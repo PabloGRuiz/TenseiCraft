@@ -41,6 +41,14 @@ public final class ModStructures {
             STRUCTURE_PIECES.register("city_approach",
                     () -> (StructurePieceType.ContextlessType) CapitalCityPieces.CityApproachPiece::new);
 
+    // Santuarios Divinos (Sprint 4)
+    public static final DeferredHolder<StructureType<?>, StructureType<com.pablo.tenseicraft.world.shrine.DivineShrineStructure>> DIVINE_SHRINE =
+            STRUCTURE_TYPES.register("divine_shrine", () -> () -> com.pablo.tenseicraft.world.shrine.DivineShrineStructure.CODEC);
+
+    public static final DeferredHolder<StructurePieceType, StructurePieceType> DIVINE_SHRINE_PIECE =
+            STRUCTURE_PIECES.register("divine_shrine",
+                    () -> (StructurePieceType.ContextlessType) com.pablo.tenseicraft.world.shrine.DivineShrinePiece::new);
+
     private ModStructures() {}
 
     public static void register(IEventBus modEventBus) {

@@ -1,0 +1,21 @@
+{
+  "name": "Megu's Forge & Shop",
+  "category": "tenseicraft:guild_and_allies",
+  "icon": "tenseicraft:magic_anvil",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(6)Megu the Artisan$(0) (Artisan District) reforges weapons, tools and armor with $(d)Soul Crystals$(0). Each reforge now also costs $(l)Tencs$(0), from 35 for Rank F up to 3,200 for Catastrophe.$(br2)A successful roll raises the item's rank, adds random stats and grants $(a)bonus max durability$(0) (+15% per rank)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Megu can take an item all the way to $(c)Catastrophe$(0), the highest reforge rank. $(l)Genesis$(0) cannot be reached by reforging.$(br2)A failed roll $(c)destroys the item$(0). The Spiritual Sword can never be reforged. The old lightning mechanic of the forge has been removed."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "tenseicraft:magic_anvil",
+      "text": "Reforge an item to max level (Catastrophe) with Megu and she will sell you your own Magic Anvil for $(b)2,500 Tencs$(0) in her shop, so you can reforge at your base."
+    }
+  ]
+}

@@ -1,6 +1,8 @@
 package com.pablo.tenseicraft.client.gui;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.compat.irons.IronsSpellsCompat;
+import com.pablo.tenseicraft.config.RpgClientConfig;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import net.minecraft.client.Minecraft;
@@ -11,8 +13,6 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
-
-import com.pablo.tenseicraft.config.RpgClientConfig;
 
 @EventBusSubscriber(modid = TenseiCraftMod.MOD_ID, value = Dist.CLIENT)
 public class ManaHudClientEvents {
@@ -39,7 +39,7 @@ public class ManaHudClientEvents {
         }
 
         // Si Iron's Spells está instalado, se unifica utilizando exclusivamente su barra nativa de maná en el HUD
-        if (com.pablo.tenseicraft.compat.irons.IronsSpellsCompat.isLoaded()) {
+        if (IronsSpellsCompat.isLoaded()) {
             return;
         }
 
@@ -78,12 +78,12 @@ public class ManaHudClientEvents {
         float maxMana = (data != null) ? data.getMaxMana(mc.player) : 100.0f;
         float currentMana = (data != null) ? data.getCurrentMana(mc.player) : maxMana;
 
-        if (com.pablo.tenseicraft.compat.irons.IronsSpellsCompat.isLoaded()) {
-            float ironsMana = com.pablo.tenseicraft.compat.irons.IronsSpellsCompat.getIronsMana(mc.player);
+        if (IronsSpellsCompat.isLoaded()) {
+            float ironsMana = IronsSpellsCompat.getIronsMana(mc.player);
             if (ironsMana >= 0.0f) {
                 currentMana = ironsMana;
             }
-            float ironsMax = com.pablo.tenseicraft.compat.irons.IronsSpellsCompat.getIronsMaxMana(mc.player);
+            float ironsMax = IronsSpellsCompat.getIronsMaxMana(mc.player);
             if (ironsMax > 0.0f) {
                 maxMana = ironsMax;
             }

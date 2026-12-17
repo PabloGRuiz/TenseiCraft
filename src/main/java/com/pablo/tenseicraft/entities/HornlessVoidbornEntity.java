@@ -197,11 +197,15 @@ public class HornlessVoidbornEntity extends Monster implements RangedAttackMob {
 
         // 2. Movimiento táctico de tirador
         if (dist <= 5.0D && backdashCooldown <= 0 && this.onGround()) {
-            Vec3 away = this.position().subtract(target.position()).multiply(1.0D, 0.0D, 1.0D).normalize();
-            this.setDeltaMovement(away.x * 0.95D, 0.35D, away.z * 0.95D);
-            this.hurtMarked = true;
-            this.backdashCooldown = 50;
-            this.playSound(SoundEvents.PLAYER_ATTACK_SWEEP, 1.0F, 1.5F);
+            if (this.random.nextFloat() < 0.35F) {
+                Vec3 away = this.position().subtract(target.position()).multiply(1.0D, 0.0D, 1.0D).normalize();
+                this.setDeltaMovement(away.x * 0.95D, 0.35D, away.z * 0.95D);
+                this.hurtMarked = true;
+                this.backdashCooldown = 160; // 8s cooldown
+                this.playSound(SoundEvents.PLAYER_ATTACK_SWEEP, 1.0F, 1.5F);
+            } else {
+                this.backdashCooldown = 40;
+            }
         } else if (dist > 17.0D || !canSee) {
             this.getNavigation().moveTo(target, 1.15D);
         } else {

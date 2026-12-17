@@ -1,6 +1,7 @@
 package com.pablo.tenseicraft.client;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.client.cinematics.ReimuIntroCinematicClient;
 import com.pablo.tenseicraft.compat.BetterCombatCompat;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.InteractionHand;
@@ -21,7 +22,7 @@ public class AutoAttackClientEvents {
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null || mc.screen != null || mc.isPaused()
-                || com.pablo.tenseicraft.client.cinematics.ReimuIntroCinematicClient.isActive()) {
+                || ReimuIntroCinematicClient.isActive()) {
             wasAttackKeyDown = false;
             allowNextClick = true;
             return;

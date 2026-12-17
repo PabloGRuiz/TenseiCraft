@@ -1,14 +1,48 @@
 package com.pablo.tenseicraft.network;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.advancements.ModAdvancements;
+import com.pablo.tenseicraft.compat.patchouli.PatchouliCompat;
 import com.pablo.tenseicraft.data.AdventurerRank;
+import com.pablo.tenseicraft.data.FactionType;
+import com.pablo.tenseicraft.data.GreekGod;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
+import com.pablo.tenseicraft.data.ReputationTier;
+import com.pablo.tenseicraft.data.ThreatLevel;
+import com.pablo.tenseicraft.economy.FactionShopCatalog;
+import com.pablo.tenseicraft.economy.TencEconomyHelper;
 import com.pablo.tenseicraft.entities.AdventurerNpcEntity;
+import com.pablo.tenseicraft.entities.AliceNpcEntity;
+import com.pablo.tenseicraft.entities.CompanionStance;
+import com.pablo.tenseicraft.entities.ElderWizardNpcEntity;
+import com.pablo.tenseicraft.entities.GuildMasterNpcEntity;
+import com.pablo.tenseicraft.entities.MeguNpcEntity;
+import com.pablo.tenseicraft.entities.MiraiCaptainNpcEntity;
+import com.pablo.tenseicraft.entities.RedfoxEntity;
+import com.pablo.tenseicraft.entities.ReimuNpcEntity;
+import com.pablo.tenseicraft.entities.RogueMageEntity;
 import com.pablo.tenseicraft.entities.TownswomanNpcEntity;
+import com.pablo.tenseicraft.entities.WorldTravelerNpcEntity;
+import com.pablo.tenseicraft.events.BetweenWorldsDimensionEvents;
+import com.pablo.tenseicraft.events.MagicAdvancementEvents;
 import com.pablo.tenseicraft.events.ModAttributesHandler;
+import com.pablo.tenseicraft.events.QuestEvents;
+import com.pablo.tenseicraft.init.ModBlocks;
+import com.pablo.tenseicraft.init.ModMobEffects;
+import com.pablo.tenseicraft.items.AdventurerCardItem;
+import com.pablo.tenseicraft.items.ModItems;
+import com.pablo.tenseicraft.items.OverseerCaneItem;
+import com.pablo.tenseicraft.items.SpiritualSwordItem;
+import com.pablo.tenseicraft.items.WantedPosterItem;
+import com.pablo.tenseicraft.magic.GrimoireElementHelper;
+import com.pablo.tenseicraft.party.PartyManager;
+import com.pablo.tenseicraft.quests.PlayerQuestData;
 import com.pablo.tenseicraft.social.NpcSocialManager;
+import com.pablo.tenseicraft.world.dimension.AbyssTeleportHelper;
+import com.pablo.tenseicraft.world.dimension.ModDimensions;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -21,14 +55,18 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import java.util.List;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 
 public record NpcDialogueActionPayload(int entityId, int actionType) implements CustomPacketPayload {
 
@@ -67,6 +105,20 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
     public static final int ACTION_REDFOX_TRAIN_PRIMORDIAL_FURY = 33;
     public static final int ACTION_ELDER_WIZARD_RECEIVE_GRIMOIRE = 34;
     public static final int ACTION_ELDER_WIZARD_START_INITIATION = 35;
+    public static final int ACTION_ALICE_START_COMBAT_TRIAL = 36;
+    public static final int ACTION_ALICE_START_REDFOX_TRIAL = 37;
+    public static final int ACTION_ALICE_START_SQUAD_QUEST = 38;
+    public static final int ACTION_ALICE_CLAIM_EMBLEM = 39;
+    public static final int ACTION_ALICE_BUY_EMBLEM = 40;
+    public static final int ACTION_MIRAI_RECRUIT = 41;
+    public static final int ACTION_MIRAI_PROMOTE_SUB_LT = 42;
+    public static final int ACTION_MIRAI_CLAIM_INVASIONS = 43;
+    public static final int ACTION_MIRAI_RETURN_WORLD = 44;
+    public static final int ACTION_MEGU_OPEN_SHOP = 45;
+    public static final int ACTION_ELDER_WIZARD_START_ROGUE_HUNT = 46;
+    public static final int ACTION_ELDER_WIZARD_CLAIM_MANTLE = 47;
+    public static final int ACTION_GUILD_RANKING = 48;
+    public static final int ACTION_GUILD_SHOP = 49;
 
     public static final Type<NpcDialogueActionPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "npc_dialogue_action"));
@@ -100,20 +152,22 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                 handleTownswomanAction(player, townswoman, payload.actionType());
             } else if (entity instanceof Villager villager) {
                 handleVillagerAction(player, villager, payload.actionType());
-            } else if (entity instanceof com.pablo.tenseicraft.entities.GuildMasterNpcEntity guildMaster) {
+            } else if (entity instanceof GuildMasterNpcEntity guildMaster) {
                 handleGuildMasterAction(player, guildMaster, payload.actionType());
-            } else if (entity instanceof com.pablo.tenseicraft.entities.AliceNpcEntity alice) {
+            } else if (entity instanceof AliceNpcEntity alice) {
                 handleAliceAction(player, alice, payload.actionType());
-            } else if (entity instanceof com.pablo.tenseicraft.entities.RedfoxEntity redfox) {
+            } else if (entity instanceof RedfoxEntity redfox) {
                 handleRedfoxAction(player, redfox, payload.actionType());
-            } else if (entity instanceof com.pablo.tenseicraft.entities.MeguNpcEntity megu) {
+            } else if (entity instanceof MeguNpcEntity megu) {
                 handleMeguAction(player, megu, payload.actionType());
-            } else if (entity instanceof com.pablo.tenseicraft.entities.ReimuNpcEntity reimu) {
+            } else if (entity instanceof ReimuNpcEntity reimu) {
                 handleReimuAction(player, reimu, payload.actionType());
-            } else if (entity instanceof com.pablo.tenseicraft.entities.ElderWizardNpcEntity wizard) {
+            } else if (entity instanceof ElderWizardNpcEntity wizard) {
                 handleElderWizardAction(player, wizard, payload.actionType());
-            } else if (entity instanceof com.pablo.tenseicraft.entities.WorldTravelerNpcEntity traveler) {
+            } else if (entity instanceof WorldTravelerNpcEntity traveler) {
                 handleWorldTravelerAction(player, traveler, payload.actionType());
+            } else if (entity instanceof MiraiCaptainNpcEntity mirai) {
+                handleMiraiAction(player, mirai, payload.actionType());
             }
         });
     }
@@ -130,7 +184,7 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
             case ACTION_CHAT -> {
                 if (adventurer.hasPendingFriendshipEvent(player)) {
                     adventurer.setEternalComrade(true);
-                    adventurer.setStance(com.pablo.tenseicraft.entities.CompanionStance.FOLLOW);
+                    adventurer.setStance(CompanionStance.FOLLOW);
                     player.serverLevel().playSound(null, adventurer.getX(), adventurer.getY(), adventurer.getZ(),
                             SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0F, 1.0F);
                     player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
@@ -169,8 +223,8 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                 responseDialogue = result.responseDialogue();
             }
             case ACTION_HIRE -> {
-                com.pablo.tenseicraft.data.PlayerRpgData rpgData = player.getData(com.pablo.tenseicraft.data.ModAttachments.PLAYER_RPG_DATA);
-                if (rpgData != null && rpgData.getReputationTier() == com.pablo.tenseicraft.data.ReputationTier.PUBLIC_ENEMY) {
+                PlayerRpgData rpgData = player.getData(ModAttachments.PLAYER_RPG_DATA);
+                if (rpgData != null && rpgData.getReputationTier() == ReputationTier.PUBLIC_ENEMY) {
                     responseDialogue = "tenseicraft.dialogue.adventurer.hire_public_enemy";
                     player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                             SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 1.0F, 1.0F);
@@ -194,14 +248,14 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                         adventurer.addAffinity(player, 5);
                         currentAffinity = adventurer.getAffinity(player);
 
-                        com.pablo.tenseicraft.advancements.ModAdvancements.award(player, com.pablo.tenseicraft.advancements.ModAdvancements.HIRE_ADVENTURER);
+                        ModAdvancements.award(player, ModAdvancements.HIRE_ADVENTURER);
 
                         NpcSocialManager.spawnAffinityEffects(adventurer, true);
                         player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                                 SoundEvents.ARMOR_EQUIP_IRON.value(), SoundSource.PLAYERS, 1.0F, 1.0F);
 
                         // Hero bonus dialogue vs standard
-                        if (rpgData != null && rpgData.getReputationTier() == com.pablo.tenseicraft.data.ReputationTier.HERO_LEGENDARY) {
+                        if (rpgData != null && rpgData.getReputationTier() == ReputationTier.HERO_LEGENDARY) {
                             responseDialogue = "tenseicraft.dialogue.adventurer.hire_hero";
                         } else {
                             responseDialogue = "tenseicraft.dialogue.adventurer.hire_standard";
@@ -233,7 +287,7 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
             }
             case ACTION_STANCE_FOLLOW -> {
                 if (adventurer.isHiredBy(player)) {
-                    adventurer.setStance(com.pablo.tenseicraft.entities.CompanionStance.FOLLOW);
+                    adventurer.setStance(CompanionStance.FOLLOW);
                     responseDialogue = "tenseicraft.dialogue.adventurer.stance_follow";
                     player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                             SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 1.0F, 1.2F);
@@ -242,7 +296,7 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
             case ACTION_STANCE_BASE -> {
                 if (adventurer.isHiredBy(player)) {
                     adventurer.setHomeBasePos(adventurer.blockPosition());
-                    adventurer.setStance(com.pablo.tenseicraft.entities.CompanionStance.WANDER_BASE);
+                    adventurer.setStance(CompanionStance.WANDER_BASE);
                     responseDialogue = "tenseicraft.dialogue.adventurer.stance_base";
                     player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                             SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 1.0F, 1.2F);
@@ -250,7 +304,7 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
             }
             case ACTION_STANCE_GUARD -> {
                 if (adventurer.isHiredBy(player)) {
-                    adventurer.setStance(com.pablo.tenseicraft.entities.CompanionStance.STAY_GUARD);
+                    adventurer.setStance(CompanionStance.STAY_GUARD);
                     responseDialogue = "tenseicraft.dialogue.adventurer.stance_guard";
                     player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                             SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 1.0F, 1.2F);
@@ -328,11 +382,11 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
             case ACTION_ARRIVE_BASE -> {
                 if (townswoman.isHiredBy(player) && townswoman.getWorkerStatus() == TownswomanNpcEntity.WorkerStatus.ESCORTING) {
                     townswoman.arrivedAtBase(player);
-                    ItemStack cane = com.pablo.tenseicraft.items.OverseerCaneItem.createCaneForWorker(townswoman);
+                    ItemStack cane = OverseerCaneItem.createCaneForWorker(townswoman);
                     if (!player.getInventory().add(cane)) {
                         player.drop(cane, false);
                     }
-                    com.pablo.tenseicraft.items.OverseerCaneItem.sendSetupGuide(player);
+                    OverseerCaneItem.sendSetupGuide(player);
                     responseDialogue = "tenseicraft.dialogue.townswoman.arrive_base";
                     player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                             SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.9F, 1.2F);
@@ -340,7 +394,7 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
             }
             case ACTION_EDIT_WORK -> {
                 if (townswoman.isHiredBy(player)) {
-                    ItemStack cane = com.pablo.tenseicraft.items.OverseerCaneItem.createCaneForWorker(townswoman, true);
+                    ItemStack cane = OverseerCaneItem.createCaneForWorker(townswoman, true);
                     if (!player.getInventory().add(cane)) {
                         player.drop(cane, false);
                     }
@@ -393,7 +447,7 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                     if (townswoman.getVassalRank() >= 4) {
                         responseDialogue = "tenseicraft.dialogue.townswoman.baptism_max";
                     } else {
-                        com.pablo.tenseicraft.data.PlayerRpgData rpgData = player.getData(com.pablo.tenseicraft.data.ModAttachments.PLAYER_RPG_DATA);
+                        PlayerRpgData rpgData = player.getData(ModAttachments.PLAYER_RPG_DATA);
                         float requiredMana = 50.0F;
                         if (rpgData != null && rpgData.consumeMana(player, requiredMana)) {
                             PacketDistributor.sendToPlayer(player, new SyncManaPayload(rpgData.getCurrentMana(player), rpgData.getMaxMana(player)));
@@ -449,12 +503,12 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
     }
 
     private static long countEmeralds(Player player) {
-        return com.pablo.tenseicraft.economy.TencEconomyHelper.getEffectiveBalance(player);
+        return TencEconomyHelper.getEffectiveBalance(player);
     }
 
     private static void consumeEmeralds(Player player, int amount) {
         if (player instanceof ServerPlayer serverPlayer) {
-            com.pablo.tenseicraft.economy.TencEconomyHelper.spend(serverPlayer, amount);
+            TencEconomyHelper.spend(serverPlayer, amount);
         }
     }
 
@@ -518,17 +572,17 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
         ));
     }
 
-    private static void handleGuildMasterAction(ServerPlayer player, com.pablo.tenseicraft.entities.GuildMasterNpcEntity guildMaster, int action) {
+    private static void handleGuildMasterAction(ServerPlayer player, GuildMasterNpcEntity guildMaster, int action) {
         String masterName = guildMaster.hasCustomName() ? guildMaster.getCustomName().getString() : "entity.tenseicraft.guild_master";
         String playerName = player.getName().getString();
-        com.pablo.tenseicraft.data.PlayerRpgData rpgData = player.getData(com.pablo.tenseicraft.data.ModAttachments.PLAYER_RPG_DATA);
+        PlayerRpgData rpgData = player.getData(ModAttachments.PLAYER_RPG_DATA);
         if (rpgData == null) return;
 
         String responseDialogue = "";
 
         switch (action) {
             case ACTION_CHAT -> {
-                com.pablo.tenseicraft.data.GreekGod god = rpgData.getPatronGod();
+                GreekGod god = rpgData.getPatronGod();
                 String godKey = (god != null) ? ("tenseicraft.god." + god.getId() + ".name") : "tenseicraft.dialogue.guild.olympian_god";
                 if (rpgData.getReputationScore() < 0) {
                     responseDialogue = OpenNpcDialoguePayload.encodeText("tenseicraft.dialogue.guild.chat_criminal", godKey);
@@ -538,7 +592,7 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                     rpgData.setReceivedAdventurerCard(true);
                     ModNetworking.syncToPlayer(player);
 
-                    ItemStack card = com.pablo.tenseicraft.items.AdventurerCardItem.createPlayerCard(player, rpgData);
+                    ItemStack card = AdventurerCardItem.createPlayerCard(player, rpgData);
                     if (!player.getInventory().add(card)) {
                         player.drop(card, false);
                     }
@@ -551,6 +605,10 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                     responseDialogue = OpenNpcDialoguePayload.encodeText("tenseicraft.dialogue.guild.chat_card_given", playerName);
                 } else if (!rpgData.hasDivineBlessingUnlocked()) {
                     responseDialogue = OpenNpcDialoguePayload.encodeText("tenseicraft.dialogue.guild.chat_no_blessing", playerName);
+                } else if (rpgData.needsGuildExam()) {
+                    String nextRankSub = OpenNpcDialoguePayload.encodeSub("tenseicraft.rank.badge", rpgData.getRank().getNextRank().getName());
+                    responseDialogue = OpenNpcDialoguePayload.encodeText("tenseicraft.dialogue.guild.chat_exam_needed",
+                            playerName, rpgData.getCurrentMilestoneCap(), nextRankSub);
                 } else if (rpgData.isAtMilestoneCap()) {
                     responseDialogue = OpenNpcDialoguePayload.encodeText("tenseicraft.dialogue.guild.chat_milestone_cap",
                             rpgData.getCurrentMilestoneCap(), playerName, godKey);
@@ -569,28 +627,28 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                     String rankSub = OpenNpcDialoguePayload.encodeSub("tenseicraft.rank.badge", rpgData.getRank().getName());
                     responseDialogue = OpenNpcDialoguePayload.encodeText("tenseicraft.dialogue.guild.already_registered", rankSub);
                 } else {
-                    com.pablo.tenseicraft.data.AdventurerRank currentRank = rpgData.getRank();
+                    AdventurerRank currentRank = rpgData.getRank();
                     rpgData.setGuildRegistered(true);
                     rpgData.setReceivedAdventurerCard(true);
                     ModNetworking.syncToPlayer(player);
-                    com.pablo.tenseicraft.events.QuestEvents.syncMainQuests(player, true);
+                    QuestEvents.syncMainQuests(player, true);
                     ModNetworking.syncQuestsToPlayer(player);
 
                     // Deliver official Adventurer Card
-                    ItemStack card = com.pablo.tenseicraft.items.AdventurerCardItem.createPlayerCard(player, rpgData);
+                    ItemStack card = AdventurerCardItem.createPlayerCard(player, rpgData);
                     if (!player.getInventory().add(card)) {
                         player.drop(card, false);
                     }
 
                     // Deliver Patchouli Guide Book if available
-                    ItemStack guideBook = com.pablo.tenseicraft.compat.patchouli.PatchouliCompat.getGuideBookStack();
+                    ItemStack guideBook = PatchouliCompat.getGuideBookStack();
                     if (!guideBook.isEmpty()) {
                         if (!player.getInventory().add(guideBook)) {
                             player.drop(guideBook, false);
                         }
                     }
 
-                    com.pablo.tenseicraft.advancements.ModAdvancements.award(player, com.pablo.tenseicraft.advancements.ModAdvancements.FIND_GUILD);
+                    ModAdvancements.award(player, ModAdvancements.FIND_GUILD);
 
                     player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                             SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0F, 1.2F);
@@ -611,7 +669,7 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                     player.sendSystemMessage(Component.translatable("tenseicraft.guild.register.ascend"));
                     player.sendSystemMessage(Component.empty());
 
-                    if (currentRank.getIndex() > com.pablo.tenseicraft.data.AdventurerRank.F.getIndex()) {
+                    if (currentRank.getIndex() > AdventurerRank.F.getIndex()) {
                         String rankSub = OpenNpcDialoguePayload.encodeSub("tenseicraft.rank.badge", currentRank.getName());
                         responseDialogue = OpenNpcDialoguePayload.encodeText("tenseicraft.dialogue.guild.register_high_rank", playerName, rankSub);
                     } else {
@@ -620,7 +678,7 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                 }
             }
             case ACTION_GUILD_ASCEND -> {
-                com.pablo.tenseicraft.data.GreekGod god = rpgData.getPatronGod();
+                GreekGod god = rpgData.getPatronGod();
                 String godKey = (god != null) ? ("tenseicraft.god." + god.getId() + ".name") : "tenseicraft.dialogue.guild.your_god";
                 if (!rpgData.isGuildRegistered()) {
                     responseDialogue = "tenseicraft.dialogue.guild.ascend_not_registered";
@@ -633,6 +691,15 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                                 reqLevel, rpgData.getRpgLevel(), godKey);
                         player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                                 SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 1.0F, 1.0F);
+                    } else if (rpgData.needsGuildExam()) {
+                        // Examen de Ascenso: el Maestro lleva al aventurero al Coliseo del Gremio
+                        if (com.pablo.tenseicraft.guild.GuildExamManager.tryStart(player)) {
+                            return;
+                        }
+                        int wait = com.pablo.tenseicraft.guild.GuildExamManager.retrySecondsLeft(player);
+                        responseDialogue = wait > 0
+                                ? OpenNpcDialoguePayload.encodeText("tenseicraft.dialogue.guild.exam_retry", wait)
+                                : "tenseicraft.dialogue.guild.exam_unavailable";
                     } else {
                         String nextRankSub = OpenNpcDialoguePayload.encodeSub("tenseicraft.rank.badge", rpgData.getRank().getNextRank().getName());
                         responseDialogue = OpenNpcDialoguePayload.encodeText("tenseicraft.dialogue.guild.ascend_ready",
@@ -640,6 +707,19 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                         player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                                 SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 1.0F, 1.1F);
                     }
+                }
+            }
+            case ACTION_GUILD_RANKING -> {
+                com.pablo.tenseicraft.guild.GuildRanking.openFor(player);
+                return;
+            }
+            case ACTION_GUILD_SHOP -> {
+                if (!rpgData.isGuildRegistered()) {
+                    responseDialogue = "tenseicraft.dialogue.guild.ascend_not_registered";
+                } else {
+                    PacketDistributor.sendToPlayer(player, new OpenFactionShopPayload(
+                            guildMaster.getId(), com.pablo.tenseicraft.economy.FactionShopCatalog.SHOP_ADVENTURERS_GUILD, masterName));
+                    return;
                 }
             }
             case ACTION_GUILD_ASCEND_COMPANION -> {
@@ -697,12 +777,12 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
         ));
     }
 
-    private static void handleAliceAction(ServerPlayer player, com.pablo.tenseicraft.entities.AliceNpcEntity alice, int action) {
+    private static void handleAliceAction(ServerPlayer player, AliceNpcEntity alice, int action) {
         String playerName = player.getName().getString();
         PlayerRpgData rpgData = player.getData(ModAttachments.PLAYER_RPG_DATA);
         if (rpgData == null) return;
 
-        com.pablo.tenseicraft.advancements.ModAdvancements.award(player, com.pablo.tenseicraft.advancements.ModAdvancements.MEET_ALICE);
+        ModAdvancements.award(player, ModAdvancements.MEET_ALICE);
 
         String responseDialogue = "";
 
@@ -727,18 +807,18 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                             SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0F, 1.2F);
                     player.serverLevel().sendParticles(ParticleTypes.CLOUD, player.getX(), player.getY() + 1.0, player.getZ(), 35, 0.5, 0.7, 0.5, 0.05);
                     player.serverLevel().sendParticles(ParticleTypes.END_ROD, player.getX(), player.getY() + 1.1, player.getZ(), 25, 0.4, 0.6, 0.4, 0.08);
-                } else if (sword != null && com.pablo.tenseicraft.items.SpiritualSwordItem.isFirstReleaseUnlocked(sword)) {
+                } else if (sword != null && SpiritualSwordItem.isFirstReleaseUnlocked(sword)) {
                     responseDialogue = OpenNpcDialoguePayload.encodeText("tenseicraft.dialogue.alice.chat_release_unlocked", playerName);
                     player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                             SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 1.0F, 1.2F);
-                } else if (sword != null && com.pablo.tenseicraft.items.SpiritualSwordItem.getAffinity(sword) >= 100) {
-                    com.pablo.tenseicraft.items.SpiritualSwordItem.setTrialReady(sword, true);
+                } else if (sword != null && SpiritualSwordItem.getAffinity(sword) >= 100) {
+                    SpiritualSwordItem.setTrialReady(sword, true);
                     responseDialogue = OpenNpcDialoguePayload.encodeText("tenseicraft.dialogue.alice.chat_trial_ready", playerName);
                     player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                             SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0F, 1.1F);
                     player.serverLevel().sendParticles(ParticleTypes.ENCHANT, player.getX(), player.getY() + 1.0, player.getZ(), 40, 0.4, 0.6, 0.4, 0.2);
-                } else if (sword != null && com.pablo.tenseicraft.items.SpiritualSwordItem.isSoulBound(sword)) {
-                    int affinity = com.pablo.tenseicraft.items.SpiritualSwordItem.getAffinity(sword);
+                } else if (sword != null && SpiritualSwordItem.isSoulBound(sword)) {
+                    int affinity = SpiritualSwordItem.getAffinity(sword);
                     responseDialogue = OpenNpcDialoguePayload.encodeText("tenseicraft.dialogue.alice.chat_affinity_progress", affinity);
                     player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                             SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 1.0F, 1.0F);
@@ -752,13 +832,45 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                             SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 1.0F, 1.1F);
                 }
             }
+            case ACTION_ALICE_START_COMBAT_TRIAL -> {
+                if (rpgData.getRank().getIndex() < AdventurerRank.D.getIndex()) {
+                    responseDialogue = "tenseicraft.npc.alice.dialogue.rank_d_required";
+                    player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.9F, 1.0F);
+                } else {
+                    BetweenWorldsDimensionEvents.startAliceCombatTrial(player);
+                    return; // Teletransporta directo a Between Worlds sin reabrir el diálogo
+                }
+            }
+            case ACTION_ALICE_START_REDFOX_TRIAL -> {
+                if (!rpgData.isAliceCombatTrialCompleted()) {
+                    responseDialogue = "tenseicraft.npc.alice.dialogue.trial1_intro";
+                    player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.9F, 1.0F);
+                } else {
+                    BetweenWorldsDimensionEvents.startRedfoxCombatTrial(player);
+                    return;
+                }
+            }
             case ACTION_ALICE_START_QUEST -> {
+                if (rpgData.getRank().getIndex() < AdventurerRank.D.getIndex()) {
+                    responseDialogue = "tenseicraft.npc.alice.dialogue.rank_d_required";
+                    player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.9F, 1.0F);
+                    break;
+                }
+                if (!rpgData.isAliceCombatTrialCompleted()) {
+                    responseDialogue = "tenseicraft.npc.alice.dialogue.trial1_intro";
+                    player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.9F, 1.0F);
+                    break;
+                }
                 rpgData.setAliceQuestActive(true);
                 rpgData.setAliceDMonstersKilled(0);
                 rpgData.setAliceQuestCompleted(false);
                 ModNetworking.syncToPlayer(player);
 
-                com.pablo.tenseicraft.quests.PlayerQuestData questData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
+                PlayerQuestData questData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
                 if (questData != null) {
                     questData.acceptQuest("alice_spiritual_trial");
                     ModNetworking.sendQuestToast(player, "tenseicraft.quest.alice_trial.title", "0/5", false);
@@ -776,7 +888,7 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                     ModNetworking.syncToPlayer(player);
 
                     boolean claimedFromQuest = false;
-                    com.pablo.tenseicraft.quests.PlayerQuestData questData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
+                    PlayerQuestData questData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
                     if (questData != null) {
                         claimedFromQuest = questData.claimReward("alice_spiritual_trial", player);
                         ModNetworking.syncQuestsToPlayer(player);
@@ -784,9 +896,9 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
 
                     // Entregar Espada Espiritual solo si no vino ya de la recompensa de la misión
                     if (!claimedFromQuest) {
-                        rpgData.addFactionStanding(com.pablo.tenseicraft.data.FactionType.SPIRITUAL_REAPERS, 25);
+                        rpgData.addFactionStanding(FactionType.SPIRITUAL_REAPERS, 25);
                         ModNetworking.syncToPlayer(player);
-                        ItemStack sword = new ItemStack(com.pablo.tenseicraft.items.ModItems.SPIRITUAL_SWORD.get());
+                        ItemStack sword = new ItemStack(ModItems.SPIRITUAL_SWORD.get());
                         if (!player.addItem(sword)) {
                             player.drop(sword, false);
                         }
@@ -797,7 +909,7 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                     player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                             SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0F, 1.0F);
 
-                    com.pablo.tenseicraft.advancements.ModAdvancements.award(player, com.pablo.tenseicraft.advancements.ModAdvancements.OBTAIN_SPIRITUAL_SWORD);
+                    ModAdvancements.award(player, ModAdvancements.OBTAIN_SPIRITUAL_SWORD);
 
                     player.serverLevel().sendParticles(ParticleTypes.TOTEM_OF_UNDYING,
                             player.getX(), player.getY() + 1.0, player.getZ(), 25, 0.4, 0.5, 0.4, 0.1);
@@ -823,7 +935,7 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                 if (!rpgData.hasReceivedSpiritualSword()) {
                     responseDialogue = "tenseicraft.dialogue.alice.cultist_not_initiated";
                 } else {
-                    com.pablo.tenseicraft.quests.PlayerQuestData questData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
+                    PlayerQuestData questData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
                     if (questData != null) {
                         questData.acceptQuest("alice_cultist_hunt");
                         ModNetworking.sendQuestToast(player, "tenseicraft.quest.cultist_hunt.title", "0/1", false);
@@ -835,7 +947,7 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                 }
             }
             case ACTION_ALICE_CLAIM_CULTIST_REWARD -> {
-                com.pablo.tenseicraft.quests.PlayerQuestData questData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
+                PlayerQuestData questData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
                 boolean killed = player.getPersistentData().getBoolean("RpgKilledCultistBoss");
                 if (questData != null && (questData.isCompleted("alice_cultist_hunt") || killed) && !questData.isQuestClaimed("alice_cultist_hunt")) {
                     questData.claimReward("alice_cultist_hunt", player);
@@ -855,19 +967,19 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                 if (!rpgData.hasReceivedSpiritualSword()) {
                     responseDialogue = "tenseicraft.dialogue.alice.abyss_not_initiated";
                 } else {
-                    com.pablo.tenseicraft.quests.PlayerQuestData questData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
+                    PlayerQuestData questData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
                     if (questData != null && !questData.isQuestActive("alice_cultist_hunt") && !questData.isQuestClaimed("alice_cultist_hunt")) {
                         questData.acceptQuest("alice_cultist_hunt");
                         ModNetworking.sendQuestToast(player, "tenseicraft.quest.cultist_hunt.title", "0/1", false);
                         ModNetworking.syncQuestsToPlayer(player);
                     }
 
-                    List<ServerPlayer> travelers = new java.util.ArrayList<>();
+                    List<ServerPlayer> travelers = new ArrayList<>();
                     travelers.add(player);
 
-                    var party = com.pablo.tenseicraft.party.PartyManager.getParty(player.getUUID());
+                    var party = PartyManager.getParty(player.getUUID());
                     if (party != null) {
-                        for (java.util.UUID memberUuid : party.getMemberUUIDs()) {
+                        for (UUID memberUuid : party.getMemberUUIDs()) {
                             ServerPlayer member = player.serverLevel().getServer().getPlayerList().getPlayer(memberUuid);
                             if (member != null && !member.getUUID().equals(player.getUUID()) && member.distanceToSqr(player) <= 1024.0) {
                                 travelers.add(member);
@@ -875,13 +987,13 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                         }
                     }
 
-                    ServerLevel abyssLevel = player.getServer().getLevel(com.pablo.tenseicraft.world.dimension.ModDimensions.ABYSS_RIFT_LEVEL);
+                    ServerLevel abyssLevel = player.getServer().getLevel(ModDimensions.ABYSS_RIFT_LEVEL);
 
                     for (ServerPlayer traveler : travelers) {
-                        traveler.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                                com.pablo.tenseicraft.init.ModMobEffects.ABYSSAL_WARD, 24000, 0, false, false, true
+                        traveler.addEffect(new MobEffectInstance(
+                                ModMobEffects.ABYSSAL_WARD, 24000, 0, false, false, true
                         ));
-                        com.pablo.tenseicraft.world.dimension.AbyssTeleportHelper.enterAbyssRift(traveler);
+                        AbyssTeleportHelper.enterAbyssRift(traveler);
                         traveler.sendSystemMessage(Component.translatable("tenseicraft.alice.abyss_ward_applied"));
                     }
 
@@ -889,8 +1001,8 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                 }
             }
             case ACTION_ALICE_REQUEST_WARD -> {
-                player.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                        com.pablo.tenseicraft.init.ModMobEffects.ABYSSAL_WARD, 24000, 0, false, false, true
+                player.addEffect(new MobEffectInstance(
+                        ModMobEffects.ABYSSAL_WARD, 24000, 0, false, false, true
                 ));
 
                 player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
@@ -910,7 +1022,7 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                 NpcSocialManager.GiftResult result = NpcSocialManager.evaluateAliceGift(heldItem, alreadyDelivered);
 
                 if (result.affinityGain() > 0 && !heldItem.isEmpty()) {
-                    boolean wasShadowblade = heldItem.is(com.pablo.tenseicraft.items.ModItems.CULTIST_SPIRITUAL_SWORD.get());
+                    boolean wasShadowblade = heldItem.is(ModItems.CULTIST_SPIRITUAL_SWORD.get());
                     if (!player.isCreative()) {
                         heldItem.shrink(1);
                     }
@@ -962,7 +1074,7 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                             SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 1.0F, 1.0F);
                 } else {
                     consumeEmeralds(player, 20);
-                    ItemStack newSword = new ItemStack(com.pablo.tenseicraft.items.ModItems.SPIRITUAL_SWORD.get());
+                    ItemStack newSword = new ItemStack(ModItems.SPIRITUAL_SWORD.get());
                     if (!player.addItem(newSword)) {
                         player.drop(newSword, false);
                     }
@@ -991,14 +1103,14 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
 
                     // Roll new traits
                     var random = player.getRandom();
-                    com.pablo.tenseicraft.items.SpiritualSwordItem.BladeStyle newStyle =
-                            com.pablo.tenseicraft.items.SpiritualSwordItem.BladeStyle.values()[random.nextInt(com.pablo.tenseicraft.items.SpiritualSwordItem.BladeStyle.values().length)];
-                    com.pablo.tenseicraft.items.SpiritualSwordItem.BladeElement newElement =
-                            com.pablo.tenseicraft.items.SpiritualSwordItem.BladeElement.ACTIVE_ELEMENTS[random.nextInt(com.pablo.tenseicraft.items.SpiritualSwordItem.BladeElement.ACTIVE_ELEMENTS.length)];
-                    com.pablo.tenseicraft.items.SpiritualSwordItem.BladeRelease newRelease =
-                            com.pablo.tenseicraft.items.SpiritualSwordItem.BladeRelease.values()[random.nextInt(com.pablo.tenseicraft.items.SpiritualSwordItem.BladeRelease.values().length)];
-                    com.pablo.tenseicraft.items.SpiritualSwordItem.BladeResonance newResonance =
-                            com.pablo.tenseicraft.items.SpiritualSwordItem.BladeResonance.values()[random.nextInt(com.pablo.tenseicraft.items.SpiritualSwordItem.BladeResonance.values().length)];
+                    SpiritualSwordItem.BladeStyle newStyle =
+                            SpiritualSwordItem.BladeStyle.values()[random.nextInt(SpiritualSwordItem.BladeStyle.values().length)];
+                    SpiritualSwordItem.BladeElement newElement =
+                            SpiritualSwordItem.BladeElement.ACTIVE_ELEMENTS[random.nextInt(SpiritualSwordItem.BladeElement.ACTIVE_ELEMENTS.length)];
+                    SpiritualSwordItem.BladeRelease newRelease =
+                            SpiritualSwordItem.BladeRelease.values()[random.nextInt(SpiritualSwordItem.BladeRelease.values().length)];
+                    SpiritualSwordItem.BladeResonance newResonance =
+                            SpiritualSwordItem.BladeResonance.values()[random.nextInt(SpiritualSwordItem.BladeResonance.values().length)];
                     int newVariant = random.nextInt(2);
 
                     // Update player RPG data (retains FirstReleaseUnlocked!)
@@ -1006,14 +1118,14 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
 
                     // Mutate any spiritual swords in inventory/hand
                     for (ItemStack item : player.getInventory().items) {
-                        if (!item.isEmpty() && item.getItem() instanceof com.pablo.tenseicraft.items.SpiritualSwordItem) {
-                            com.pablo.tenseicraft.items.SpiritualSwordItem.setBladeStyle(item, newStyle);
-                            com.pablo.tenseicraft.items.SpiritualSwordItem.setBladeElement(item, newElement);
-                            com.pablo.tenseicraft.items.SpiritualSwordItem.setBladeRelease(item, newRelease);
-                            com.pablo.tenseicraft.items.SpiritualSwordItem.setBladeResonance(item, newResonance);
-                            com.pablo.tenseicraft.items.SpiritualSwordItem.setBladeVariant(item, newVariant);
-                            if (com.pablo.tenseicraft.items.SpiritualSwordItem.isFirstRelease(item)) {
-                                com.pablo.tenseicraft.items.SpiritualSwordItem.syncAwakenedSpell(item);
+                        if (!item.isEmpty() && item.getItem() instanceof SpiritualSwordItem) {
+                            SpiritualSwordItem.setBladeStyle(item, newStyle);
+                            SpiritualSwordItem.setBladeElement(item, newElement);
+                            SpiritualSwordItem.setBladeRelease(item, newRelease);
+                            SpiritualSwordItem.setBladeResonance(item, newResonance);
+                            SpiritualSwordItem.setBladeVariant(item, newVariant);
+                            if (SpiritualSwordItem.isFirstRelease(item)) {
+                                SpiritualSwordItem.syncAwakenedSpell(item);
                             }
                         }
                     }
@@ -1050,6 +1162,93 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                     );
                 }
             }
+            case ACTION_ALICE_START_SQUAD_QUEST -> {
+                if (!rpgData.hasReceivedSpiritualSword()) {
+                    responseDialogue = "tenseicraft.dialogue.alice.squad_not_reaper";
+                } else if (rpgData.isReaperEmblemUnlocked()) {
+                    responseDialogue = "tenseicraft.dialogue.alice.emblem_already_unlocked";
+                } else {
+                    PlayerQuestData qd = player.getData(ModAttachments.PLAYER_QUEST_DATA);
+                    if (qd != null && !qd.isQuestActive("reaper_squad_voidborns") && !qd.isQuestClaimed("reaper_squad_voidborns")) {
+                        qd.acceptQuest("reaper_squad_voidborns");
+                        ModNetworking.sendQuestToast(player, "tenseicraft.quest.reaper_squad_voidborns.title", "0/5", false);
+                        ModNetworking.syncQuestsToPlayer(player);
+                    }
+                    player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.8F, 1.2F);
+                    responseDialogue = OpenNpcDialoguePayload.encodeText("tenseicraft.dialogue.alice.squad_quest_started", playerName);
+                }
+            }
+            case ACTION_ALICE_CLAIM_EMBLEM -> {
+                PlayerQuestData qd = player.getData(ModAttachments.PLAYER_QUEST_DATA);
+                boolean ready = qd != null && (qd.isCompleted("reaper_squad_voidborns") || qd.isQuestClaimed("reaper_squad_voidborns"));
+                if (!rpgData.hasReceivedSpiritualSword() || !ready) {
+                    responseDialogue = "tenseicraft.dialogue.alice.squad_incomplete";
+                    player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.9F, 1.0F);
+                } else if (rpgData.isReaperEmblemUnlocked()) {
+                    responseDialogue = "tenseicraft.dialogue.alice.emblem_already_unlocked";
+                } else {
+                    if (qd.isCompleted("reaper_squad_voidborns") && !qd.isQuestClaimed("reaper_squad_voidborns")) {
+                        qd.claimReward("reaper_squad_voidborns", player);
+                        ModNetworking.syncQuestsToPlayer(player);
+                    }
+                    rpgData.setReaperEmblemUnlocked(true);
+                    ModNetworking.syncToPlayer(player);
+
+                    ItemStack emblem = new ItemStack(ModItems.REAPER_EMBLEM.get());
+                    if (!player.addItem(emblem)) {
+                        player.drop(emblem, false);
+                    }
+
+                    player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0F, 1.1F);
+                    player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.1F, 1.3F);
+                    player.serverLevel().sendParticles(ParticleTypes.TOTEM_OF_UNDYING,
+                            player.getX(), player.getY() + 1.0, player.getZ(), 30, 0.4, 0.5, 0.4, 0.15);
+
+                    responseDialogue = OpenNpcDialoguePayload.encodeText("tenseicraft.dialogue.alice.emblem_granted", playerName);
+                }
+            }
+            case ACTION_ALICE_BUY_EMBLEM -> {
+                final int emblemCost = 150;
+                boolean hasEmblem = false;
+                for (ItemStack it : player.getInventory().items) {
+                    if (!it.isEmpty() && it.is(ModItems.REAPER_EMBLEM.get())) {
+                        hasEmblem = true;
+                        break;
+                    }
+                }
+                if (player.getOffhandItem().is(ModItems.REAPER_EMBLEM.get())) {
+                    hasEmblem = true;
+                }
+
+                if (!rpgData.isReaperEmblemUnlocked()) {
+                    responseDialogue = "tenseicraft.dialogue.alice.emblem_locked";
+                } else if (hasEmblem) {
+                    responseDialogue = "tenseicraft.dialogue.alice.emblem_already_have";
+                    player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.9F, 1.0F);
+                } else if (countEmeralds(player) < emblemCost && !player.isCreative()) {
+                    responseDialogue = OpenNpcDialoguePayload.encodeText("tenseicraft.dialogue.alice.emblem_no_tencs", emblemCost);
+                    player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.9F, 1.0F);
+                } else {
+                    if (!player.isCreative()) {
+                        consumeEmeralds(player, emblemCost);
+                    }
+                    ItemStack emblem = new ItemStack(ModItems.REAPER_EMBLEM.get());
+                    if (!player.addItem(emblem)) {
+                        player.drop(emblem, false);
+                    }
+                    player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0F, 1.25F);
+                    player.serverLevel().sendParticles(ParticleTypes.ENCHANT,
+                            player.getX(), player.getY() + 1.0, player.getZ(), 25, 0.4, 0.5, 0.4, 0.12);
+                    responseDialogue = "tenseicraft.dialogue.alice.emblem_rebought";
+                }
+            }
         }
 
         boolean hasDeliveredShadowblade = player.getPersistentData().getBoolean("AliceShadowbladeGifted");
@@ -1078,14 +1277,14 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
 
     private static ItemStack findSpiritualSword(ServerPlayer player) {
         if (player == null) return null;
-        if (player.getMainHandItem().getItem() instanceof com.pablo.tenseicraft.items.SpiritualSwordItem) {
+        if (player.getMainHandItem().getItem() instanceof SpiritualSwordItem) {
             return player.getMainHandItem();
         }
-        if (player.getOffhandItem().getItem() instanceof com.pablo.tenseicraft.items.SpiritualSwordItem) {
+        if (player.getOffhandItem().getItem() instanceof SpiritualSwordItem) {
             return player.getOffhandItem();
         }
         for (ItemStack item : player.getInventory().items) {
-            if (item.getItem() instanceof com.pablo.tenseicraft.items.SpiritualSwordItem) {
+            if (item.getItem() instanceof SpiritualSwordItem) {
                 return item;
             }
         }
@@ -1107,7 +1306,7 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
         player.sendSystemMessage(Component.empty());
     }
 
-    private static void handleRedfoxAction(ServerPlayer player, com.pablo.tenseicraft.entities.RedfoxEntity redfox, int action) {
+    private static void handleRedfoxAction(ServerPlayer player, RedfoxEntity redfox, int action) {
         PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
         int rankIdx = data != null ? data.getRank().getIndex() : AdventurerRank.F.getIndex();
         int currentAffinity = redfox.getAffinity(player);
@@ -1165,7 +1364,7 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                 ItemStack held = player.getMainHandItem();
                 if (held.isEmpty()) {
                     dialogue = "tenseicraft.dialogue.redfox.gift_empty";
-                } else if (held.is(Items.SWEET_BERRIES) || held.is(Items.GLOW_BERRIES) || held.is(Items.SALMON) || held.is(Items.COOKED_SALMON) || held.is(Items.EMERALD) || held.is(com.pablo.tenseicraft.items.ModItems.TENC.get())) {
+                } else if (held.is(Items.SWEET_BERRIES) || held.is(Items.GLOW_BERRIES) || held.is(Items.SALMON) || held.is(Items.COOKED_SALMON) || held.is(Items.EMERALD) || held.is(ModItems.TENC.get())) {
                     held.shrink(1);
                     redfox.addAffinity(player, 5);
                     dialogue = "tenseicraft.dialogue.redfox.gift_liked";
@@ -1202,18 +1401,7 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
         ));
     }
 
-    private static boolean isAdvancedGear(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) return false;
-        if (stack.getItem() instanceof com.pablo.tenseicraft.items.SpiritualSwordItem) return true;
-        if (stack.is(com.pablo.tenseicraft.items.ModItems.CULTIST_SPIRITUAL_SWORD.get())) return true;
-        if (stack.is(com.pablo.tenseicraft.items.ModItems.RAW_VOIDSTEEL.get())
-                || stack.is(com.pablo.tenseicraft.items.ModItems.VOIDSTEEL_INGOT.get())) return true;
-        var key = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem());
-        String path = key.getPath();
-        return path.contains("netherite") || path.contains("voidsteel");
-    }
-
-    private static void handleMeguAction(ServerPlayer player, com.pablo.tenseicraft.entities.MeguNpcEntity megu, int action) {
+    private static void handleMeguAction(ServerPlayer player, MeguNpcEntity megu, int action) {
         PlayerRpgData rpgData = player.getData(ModAttachments.PLAYER_RPG_DATA);
         if (rpgData == null) return;
 
@@ -1233,17 +1421,17 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
             case ACTION_GIFT -> {
                 ItemStack held = player.getItemInHand(InteractionHand.MAIN_HAND);
                 boolean highTierMat = !held.isEmpty() && (
-                        held.is(com.pablo.tenseicraft.items.ModItems.LESSER_SOUL_FRAGMENT.get())
-                        || held.is(com.pablo.tenseicraft.items.ModItems.RESONANT_SOUL_CRYSTAL.get())
-                        || held.is(com.pablo.tenseicraft.items.ModItems.RADIANT_SOUL_GEM.get())
-                        || held.is(com.pablo.tenseicraft.items.ModItems.PRIMORDIAL_SOUL_CORE.get())
-                        || held.is(com.pablo.tenseicraft.items.ModItems.RAW_VOIDSTEEL.get())
-                        || held.is(com.pablo.tenseicraft.items.ModItems.VOIDSTEEL_INGOT.get())
+                        held.is(ModItems.LESSER_SOUL_FRAGMENT.get())
+                        || held.is(ModItems.RESONANT_SOUL_CRYSTAL.get())
+                        || held.is(ModItems.RADIANT_SOUL_GEM.get())
+                        || held.is(ModItems.PRIMORDIAL_SOUL_CORE.get())
+                        || held.is(ModItems.RAW_VOIDSTEEL.get())
+                        || held.is(ModItems.VOIDSTEEL_INGOT.get())
                 );
                 boolean standardMat = !held.isEmpty() && (
                         held.is(Items.DIAMOND)
                         || held.is(Items.EMERALD)
-                        || held.is(com.pablo.tenseicraft.items.ModItems.TENC.get())
+                        || held.is(ModItems.TENC.get())
                         || held.is(Items.IRON_INGOT)
                         || held.is(Items.GOLD_INGOT)
                         || held.is(Items.AMETHYST_SHARD)
@@ -1270,34 +1458,36 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                 }
             }
             case ACTION_MEGU_REFORGE -> {
-                boolean advancedGear = isAdvancedGear(player.getMainHandItem()) || isAdvancedGear(player.getOffhandItem());
-                if (rpgData.getRank().getIndex() >= AdventurerRank.C.getIndex() || advancedGear) {
-                    if (!rpgData.isMeguAnvilUnlocked()) {
-                        rpgData.setMeguAnvilUnlocked(true);
-                        ModNetworking.syncToPlayer(player);
-                    }
-                }
                 PacketDistributor.sendToPlayer(player, new OpenReforgeScreenPayload(
                         false,
                         megu.getId(),
-                        net.minecraft.core.BlockPos.ZERO
+                        BlockPos.ZERO
                 ));
                 return;
             }
+            case ACTION_MEGU_OPEN_SHOP -> {
+                ModNetworking.syncReputationAndBounty(player);
+                PacketDistributor.sendToPlayer(player, new OpenFactionShopPayload(
+                        megu.getId(),
+                        FactionShopCatalog.SHOP_MEGU_FORGE,
+                        "Megu"));
+                return;
+            }
             case ACTION_MEGU_BUY_MAGIC_ANVIL -> {
+                final int magicAnvilCost = 2500;
                 if (!rpgData.isMeguAnvilUnlocked()) {
                     player.serverLevel().playSound(null, megu.getX(), megu.getY(), megu.getZ(),
                             SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.9F, 1.0F);
                     responseDialogue = "tenseicraft.dialogue.megu.anvil_locked";
-                } else if (countEmeralds(player) < 30 && !player.isCreative()) {
+                } else if (countEmeralds(player) < magicAnvilCost && !player.isCreative()) {
                     player.serverLevel().playSound(null, megu.getX(), megu.getY(), megu.getZ(),
                             SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.9F, 1.0F);
                     responseDialogue = "tenseicraft.dialogue.megu.anvil_no_emeralds";
                 } else {
                     if (!player.isCreative()) {
-                        consumeEmeralds(player, 30);
+                        consumeEmeralds(player, magicAnvilCost);
                     }
-                    ItemStack anvilStack = new ItemStack(com.pablo.tenseicraft.init.ModBlocks.MAGIC_ANVIL.get());
+                    ItemStack anvilStack = new ItemStack(ModBlocks.MAGIC_ANVIL.get());
                     if (!player.addItem(anvilStack)) {
                         player.drop(anvilStack, false);
                     }
@@ -1336,7 +1526,7 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
         ));
     }
 
-    private static void handleReimuAction(ServerPlayer player, com.pablo.tenseicraft.entities.ReimuNpcEntity reimu, int action) {
+    private static void handleReimuAction(ServerPlayer player, ReimuNpcEntity reimu, int action) {
         PlayerRpgData rpgData = player.getData(ModAttachments.PLAYER_RPG_DATA);
         if (rpgData == null) return;
 
@@ -1361,7 +1551,7 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
             case ACTION_GIFT -> {
                 ItemStack held = player.getItemInHand(InteractionHand.MAIN_HAND);
                 boolean treasure = !held.isEmpty() && (
-                        held.is(com.pablo.tenseicraft.items.ModItems.TENC.get())
+                        held.is(ModItems.TENC.get())
                         || held.is(Items.EMERALD)
                         || held.is(Items.GOLD_INGOT)
                         || held.is(Items.GOLD_NUGGET)
@@ -1419,7 +1609,7 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
         ));
     }
 
-    private static void handleElderWizardAction(ServerPlayer player, com.pablo.tenseicraft.entities.ElderWizardNpcEntity wizard, int action) {
+    private static void handleElderWizardAction(ServerPlayer player, ElderWizardNpcEntity wizard, int action) {
         PlayerRpgData rpgData = player.getData(ModAttachments.PLAYER_RPG_DATA);
         if (rpgData == null) return;
 
@@ -1427,7 +1617,7 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
 
         switch (action) {
             case ACTION_ELDER_WIZARD_START_INITIATION -> {
-                com.pablo.tenseicraft.quests.PlayerQuestData qData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
+                PlayerQuestData qData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
                 if (rpgData.hasCourtGrimoire()) {
                     responseDialogue = "tenseicraft.dialogue.elder_wizard.already_has_grimoire";
                 } else if (rpgData.getRank().getIndex() < AdventurerRank.D.getIndex()) {
@@ -1435,20 +1625,50 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                             SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 0.9F, 0.9F);
                     responseDialogue = "tenseicraft.dialogue.elder_wizard.rank_too_low";
                 } else if (qData != null) {
-                    if (!qData.isQuestActive("court_magic_initiation") && !qData.isQuestClaimed("court_magic_initiation")) {
-                        qData.acceptQuest("court_magic_initiation");
-                        qData.setPinnedQuestId("court_magic_initiation");
-                        ModNetworking.syncQuestsToPlayer(player);
-                        ModNetworking.sendQuestToast(player, "tenseicraft.quest.court_magic_initiation.title", "0/1", false);
-                        player.serverLevel().playSound(null, wizard.getX(), wizard.getY(), wizard.getZ(),
-                                SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.PLAYERS, 0.9F, 1.25F);
+                    // El camino se decide (y queda fijado) al presentarse ante el Hechicero Anciano
+                    if (rpgData.getCourtPath() == com.pablo.tenseicraft.data.CourtMagePath.NONE) {
+                        int spirit = rpgData.getTotalStatPoints(player, com.pablo.tenseicraft.data.StatType.SPIRIT);
+                        rpgData.setCourtPath(com.pablo.tenseicraft.data.CourtMagePath.resolve(rpgData.getSoulDensity(), spirit));
+                        ModNetworking.syncToPlayer(player);
                     }
-                    responseDialogue = "tenseicraft.dialogue.elder_wizard.initiation_started";
+                    com.pablo.tenseicraft.data.CourtMagePath path = rpgData.getCourtPath();
+                    if (path == com.pablo.tenseicraft.data.CourtMagePath.ANTIMAGIC) {
+                        // "Los Excluidos": sin magia que examinar, el Anciano le encomienda pruebas distintas
+                        if (!qData.isQuestActive("court_outcast_trial") && !qData.isQuestClaimed("court_outcast_trial")) {
+                            qData.acceptQuest("court_outcast_trial");
+                            qData.setPinnedQuestId("court_outcast_trial");
+                            ModNetworking.sendQuestToast(player, "tenseicraft.quest.court_outcast_trial.title", "0/8", false);
+                        }
+                        if (!qData.isQuestActive("court_outcast_grimoire") && !qData.isQuestClaimed("court_outcast_grimoire")) {
+                            qData.acceptQuest("court_outcast_grimoire");
+                        }
+                        ModNetworking.syncQuestsToPlayer(player);
+                        player.serverLevel().playSound(null, wizard.getX(), wizard.getY(), wizard.getZ(),
+                                SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 0.9F, 0.8F);
+                        responseDialogue = OpenNpcDialoguePayload.encodeText(
+                                "tenseicraft.dialogue.elder_wizard.initiation_outcast", player.getName().getString());
+                    } else {
+                        if (!qData.isQuestActive("court_magic_initiation") && !qData.isQuestClaimed("court_magic_initiation")) {
+                            qData.acceptQuest("court_magic_initiation");
+                            qData.setPinnedQuestId("court_magic_initiation");
+                            ModNetworking.syncQuestsToPlayer(player);
+                            ModNetworking.sendQuestToast(player, "tenseicraft.quest.court_magic_initiation.title", "0/1", false);
+                            player.serverLevel().playSound(null, wizard.getX(), wizard.getY(), wizard.getZ(),
+                                    SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.PLAYERS, 0.9F, 1.25F);
+                        }
+                        responseDialogue = (path == com.pablo.tenseicraft.data.CourtMagePath.NOBLE)
+                                ? OpenNpcDialoguePayload.encodeText("tenseicraft.dialogue.elder_wizard.initiation_noble",
+                                        player.getName().getString())
+                                : "tenseicraft.dialogue.elder_wizard.initiation_started";
+                    }
                 }
             }
             case ACTION_ELDER_WIZARD_RECEIVE_GRIMOIRE -> {
-                com.pablo.tenseicraft.quests.PlayerQuestData qData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
-                boolean trialDone = qData != null && (qData.isCompleted("court_magic_initiation") || qData.isQuestClaimed("court_magic_initiation"));
+                PlayerQuestData qData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
+                boolean outcast = rpgData.isAntiMagicMage();
+                boolean trialDone = qData != null && (outcast
+                        ? (isQuestDone(qData, "court_outcast_trial") && isQuestDone(qData, "court_outcast_grimoire"))
+                        : (qData.isCompleted("court_magic_initiation") || qData.isQuestClaimed("court_magic_initiation")));
                 if (rpgData.hasCourtGrimoire()) {
                     responseDialogue = "tenseicraft.dialogue.elder_wizard.already_has_grimoire";
                 } else if (rpgData.getRank().getIndex() < AdventurerRank.D.getIndex()) {
@@ -1459,28 +1679,30 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                     player.serverLevel().playSound(null, wizard.getX(), wizard.getY(), wizard.getZ(),
                             SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 0.9F, 0.95F);
                     responseDialogue = "tenseicraft.dialogue.elder_wizard.trial_not_completed";
+                } else if (outcast) {
+                    responseDialogue = grantAntiMagicGrimoire(player, rpgData, qData);
                 } else {
                     if (qData != null && qData.isQuestActive("court_magic_initiation")) {
                         qData.claimReward("court_magic_initiation", player);
                         ModNetworking.syncQuestsToPlayer(player);
                     }
-                    // Asegurar jerarquía inicial: Caballero Mágico Inferior (mínimo 40 de reputación de facción)
-                    if (rpgData.getFactionStanding(com.pablo.tenseicraft.data.FactionType.COURT_MAGES) < 40) {
-                        rpgData.setFactionStanding(com.pablo.tenseicraft.data.FactionType.COURT_MAGES, 40);
+                    // Al recibir el Grimorio aún falta la Prueba Final (cazar un Mago Desertor) para recibir el Manto oficial
+                    if (rpgData.getFactionStanding(FactionType.COURT_MAGES) < 15) {
+                        rpgData.setFactionStanding(FactionType.COURT_MAGES, 15);
                     }
 
-                    com.pablo.tenseicraft.items.SpiritualSwordItem.BladeElement element =
-                            com.pablo.tenseicraft.magic.GrimoireElementHelper.ensurePlayerElement(player, rpgData);
+                    SpiritualSwordItem.BladeElement element =
+                            GrimoireElementHelper.ensurePlayerElement(player, rpgData);
                     io.redspace.ironsspellbooks.api.spells.AbstractSpell starterSpell =
-                            com.pablo.tenseicraft.magic.GrimoireElementHelper.getStarterSpell(element);
+                            GrimoireElementHelper.getStarterSpell(element);
 
                     rpgData.setHasCourtGrimoire(true);
-                    rpgData.unlockSkill(com.pablo.tenseicraft.events.MagicAdvancementEvents.SKILL_ID);
+                    rpgData.unlockSkill(MagicAdvancementEvents.SKILL_ID);
                     if (starterSpell != null) {
                         rpgData.unlockGrimoireSpell(starterSpell.getSpellId(), 1);
                     }
                     io.redspace.ironsspellbooks.api.spells.AbstractSpell rankCSpell =
-                            com.pablo.tenseicraft.magic.GrimoireElementHelper.tryGrantRankCSpell(player, rpgData);
+                            GrimoireElementHelper.tryGrantRankCSpell(player, rpgData);
                     ModAttributesHandler.updatePlayerAttributes(player);
                     ModNetworking.syncToPlayer(player);
 
@@ -1512,6 +1734,105 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                             : "tenseicraft.dialogue.elder_wizard.grimoire_granted";
                 }
             }
+            case ACTION_ELDER_WIZARD_START_ROGUE_HUNT -> {
+                PlayerQuestData qData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
+                if (!rpgData.hasCourtGrimoire()) {
+                    responseDialogue = "tenseicraft.dialogue.elder_wizard.rogue_need_grimoire";
+                } else if (rpgData.isCourtMantleAwarded()) {
+                    responseDialogue = "tenseicraft.dialogue.elder_wizard.mantle_already_awarded";
+                } else if (qData != null) {
+                    if (!qData.isQuestActive("court_rogue_mage_hunt") && !qData.isQuestClaimed("court_rogue_mage_hunt")) {
+                        // Elegir un rango de amenaza entre D y A acorde al rango del jugador
+                        int pIdx = rpgData.getRank().getIndex();
+                        ThreatLevel rogueRank;
+                        if (pIdx <= AdventurerRank.D.getIndex()) {
+                            rogueRank = player.getRandom().nextBoolean() ? ThreatLevel.D : ThreatLevel.C;
+                        } else if (pIdx == AdventurerRank.C.getIndex()) {
+                            rogueRank = player.getRandom().nextBoolean() ? ThreatLevel.C : ThreatLevel.B;
+                        } else {
+                            rogueRank = player.getRandom().nextBoolean() ? ThreatLevel.B : ThreatLevel.A;
+                        }
+
+                        BlockPos roguePos = RogueMageEntity
+                                .spawnRogueMageForQuest(player.serverLevel(), player, rogueRank);
+                        qData.acceptQuest("court_rogue_mage_hunt");
+                        if (roguePos != null) {
+                            qData.setQuestTargetPos("court_rogue_mage_hunt", roguePos);
+                            qData.setPinnedQuestId("court_rogue_mage_hunt");
+                            int dist = (int) Math.round(Math.hypot(roguePos.getX() - player.getX(), roguePos.getZ() - player.getZ()));
+                            player.sendSystemMessage(Component.translatable(
+                                    "tenseicraft.quest.court_rogue_mage.spawned_coords",
+                                    rogueRank.getBadge(), roguePos.getX(), roguePos.getY(), roguePos.getZ(), dist)
+                                    .withStyle(ChatFormatting.AQUA));
+                        }
+                        ModNetworking.sendQuestToast(player, "tenseicraft.quest.court_rogue_mage_hunt.title", "0/1", false);
+                        ModNetworking.syncQuestsToPlayer(player);
+                        player.serverLevel().playSound(null, wizard.getX(), wizard.getY(), wizard.getZ(),
+                                SoundEvents.EVOKER_PREPARE_SUMMON, SoundSource.PLAYERS, 0.9F, 1.1F);
+                    }
+                    responseDialogue = "tenseicraft.dialogue.elder_wizard.rogue_hunt_started";
+                }
+            }
+            case ACTION_ELDER_WIZARD_CLAIM_MANTLE -> {
+                PlayerQuestData qData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
+                boolean huntDone = qData != null && (qData.isCompleted("court_rogue_mage_hunt") || qData.isQuestClaimed("court_rogue_mage_hunt"));
+                if (!rpgData.hasCourtGrimoire() || !huntDone) {
+                    player.serverLevel().playSound(null, wizard.getX(), wizard.getY(), wizard.getZ(),
+                            SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 0.9F, 0.95F);
+                    responseDialogue = "tenseicraft.dialogue.elder_wizard.rogue_not_completed";
+                } else if (rpgData.isCourtMantleAwarded()) {
+                    responseDialogue = "tenseicraft.dialogue.elder_wizard.mantle_already_awarded";
+                } else {
+                    if (qData.isQuestActive("court_rogue_mage_hunt")) {
+                        qData.claimReward("court_rogue_mage_hunt", player);
+                        ModNetworking.syncQuestsToPlayer(player);
+                    }
+                    rpgData.setCourtMantleAwarded(true);
+                    if (rpgData.getFactionStanding(FactionType.COURT_MAGES) < 40) {
+                        rpgData.setFactionStanding(FactionType.COURT_MAGES, 40);
+                    }
+                    if (!rpgData.hasManaZoneUnlocked()) {
+                        GrimoireElementHelper.grantManaZone(player, rpgData);
+                    }
+                    ModNetworking.syncToPlayer(player);
+
+                    boolean noble = rpgData.isNobleMage();
+                    ItemStack mantle = new ItemStack(noble
+                            ? ModItems.NOBLE_MAGIC_KNIGHT_MANTLE.get()
+                            : ModItems.MAGIC_KNIGHT_MANTLE.get());
+                    if (!player.addItem(mantle)) {
+                        player.drop(mantle, false);
+                    }
+                    if (noble) {
+                        player.sendSystemMessage(Component.empty());
+                        player.sendSystemMessage(Component.translatable("tenseicraft.court.noble.mantle_header"));
+                        player.sendSystemMessage(Component.translatable("tenseicraft.court.noble.mantle_desc"));
+                        player.sendSystemMessage(Component.empty());
+                        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendNobleAura(player.serverLevel(),
+                                player.getX(), player.getY() + 0.05, player.getZ(), 0xFFE7A0, 1.6F, 40);
+                    }
+
+                    ServerLevel sl = player.serverLevel();
+                    sl.playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.1F, 1.05F);
+                    sl.playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.0F, 1.25F);
+                    sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING,
+                            player.getX(), player.getY() + 1.1, player.getZ(), 45, 0.5, 0.7, 0.5, 0.18);
+
+                    Component rankTitle = FactionType.COURT_MAGES.getRelationTitleComponent(40);
+                    player.sendSystemMessage(Component.translatable(
+                            "tenseicraft.quest.claimed.faction_tier_up",
+                            FactionType.COURT_MAGES.getDisplayNameComponent(),
+                            rankTitle));
+
+                    responseDialogue = OpenNpcDialoguePayload.encodeText(
+                            rpgData.isNobleMage()
+                                    ? "tenseicraft.dialogue.elder_wizard.mantle_awarded_noble"
+                                    : "tenseicraft.dialogue.elder_wizard.mantle_awarded",
+                            player.getName().getString());
+                }
+            }
             case ACTION_CHAT -> {
                 int idx = player.getRandom().nextInt(4);
                 responseDialogue = "tenseicraft.dialogue.elder_wizard.chat_" + (idx + 1);
@@ -1529,7 +1850,7 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                         || held.is(Items.AMETHYST_SHARD)
                         || held.is(Items.LAPIS_LAZULI)
                         || held.is(Items.EMERALD)
-                        || held.is(com.pablo.tenseicraft.items.ModItems.TENC.get())
+                        || held.is(ModItems.TENC.get())
                 );
                 if (liked) {
                     if (!player.isCreative()) {
@@ -1570,7 +1891,7 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
         ));
     }
 
-    private static void handleWorldTravelerAction(ServerPlayer player, com.pablo.tenseicraft.entities.WorldTravelerNpcEntity traveler, int action) {
+    private static void handleWorldTravelerAction(ServerPlayer player, WorldTravelerNpcEntity traveler, int action) {
         PlayerRpgData rpgData = player.getData(ModAttachments.PLAYER_RPG_DATA);
         if (rpgData == null) return;
 
@@ -1606,5 +1927,230 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                 false,
                 responseDialogue
         ));
+    }
+
+    private static void handleMiraiAction(ServerPlayer player, MiraiCaptainNpcEntity mirai, int action) {
+        PlayerRpgData rpgData = player.getData(ModAttachments.PLAYER_RPG_DATA);
+        if (rpgData == null) return;
+
+        String playerName = player.getName().getString();
+        String responseDialogue = "tenseicraft.dialogue.mirai.greeting_sub_lt_done";
+
+        switch (action) {
+            case ACTION_CHAT -> {
+                int idx = player.getRandom().nextInt(3) + 1;
+                responseDialogue = "tenseicraft.dialogue.mirai.chat_" + idx;
+                player.serverLevel().playSound(null, mirai.getX(), mirai.getY(), mirai.getZ(),
+                        SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.NEUTRAL, 0.85F, 1.15F);
+            }
+            case ACTION_GIFT -> {
+                responseDialogue = "tenseicraft.dialogue.mirai.gift_refuse";
+                player.serverLevel().playSound(null, mirai.getX(), mirai.getY(), mirai.getZ(),
+                        SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.85F, 1.05F);
+            }
+            case ACTION_MIRAI_RECRUIT -> {
+                if (!rpgData.hasReceivedSpiritualSword()) {
+                    responseDialogue = "tenseicraft.dialogue.mirai.not_reaper";
+                } else if (rpgData.isMiraiRecruited()) {
+                    responseDialogue = "tenseicraft.dialogue.mirai.already_recruited";
+                } else {
+                    rpgData.setMiraiRecruited(true);
+                    int curStanding = rpgData.getFactionStanding(FactionType.SPIRITUAL_REAPERS);
+                    if (curStanding < 120) {
+                        rpgData.addFactionStanding(FactionType.SPIRITUAL_REAPERS, 120 - curStanding);
+                    }
+                    ModNetworking.syncToPlayer(player);
+
+                    PlayerQuestData qd = player.getData(ModAttachments.PLAYER_QUEST_DATA);
+                    if (qd != null && !qd.isQuestActive("reaper_mirai_awakening") && !qd.isQuestClaimed("reaper_mirai_awakening")) {
+                        qd.acceptQuest("reaper_mirai_awakening");
+                        boolean alreadyAwakened = MiraiCaptainNpcEntity.hasAwakenedSwordOrPrimordial(player, rpgData);
+                        if (alreadyAwakened) {
+                            qd.setProgress("reaper_mirai_awakening", 1);
+                            ModNetworking.sendQuestToast(player, "tenseicraft.quest.reaper_mirai_awakening.title", "1/1", true);
+                        } else {
+                            ModNetworking.sendQuestToast(player, "tenseicraft.quest.reaper_mirai_awakening.title", "0/1", false);
+                        }
+                        ModNetworking.syncQuestsToPlayer(player);
+                    }
+
+                    ServerLevel sl = player.serverLevel();
+                    sl.playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0F, 1.1F);
+                    sl.playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0F, 1.0F);
+                    sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING,
+                            player.getX(), player.getY() + 1.0, player.getZ(), 40, 0.5, 0.7, 0.5, 0.18);
+
+                    Component rankTitle = FactionType.SPIRITUAL_REAPERS.getRelationTitleComponent(120);
+                    player.sendSystemMessage(Component.translatable(
+                            "tenseicraft.quest.claimed.faction_tier_up",
+                            FactionType.SPIRITUAL_REAPERS.getDisplayNameComponent(),
+                            rankTitle));
+
+                    responseDialogue = OpenNpcDialoguePayload.encodeText("tenseicraft.dialogue.mirai.recruited", playerName);
+                }
+            }
+            case ACTION_MIRAI_PROMOTE_SUB_LT -> {
+                boolean awakened = MiraiCaptainNpcEntity.hasAwakenedSwordOrPrimordial(player, rpgData);
+                if (!rpgData.isMiraiRecruited()) {
+                    responseDialogue = "tenseicraft.dialogue.mirai.greeting_recruit";
+                } else if (rpgData.isMiraiSubLieutenant()) {
+                    responseDialogue = "tenseicraft.dialogue.mirai.greeting_sub_lt_done";
+                } else if (!awakened) {
+                    responseDialogue = "tenseicraft.dialogue.mirai.greeting_sub_lt_wait";
+                    player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.9F, 1.0F);
+                } else {
+                    PlayerQuestData qd = player.getData(ModAttachments.PLAYER_QUEST_DATA);
+                    if (qd != null) {
+                        if (!qd.isQuestActive("reaper_mirai_awakening") && !qd.isQuestClaimed("reaper_mirai_awakening")) {
+                            qd.acceptQuest("reaper_mirai_awakening");
+                        }
+                        if (qd.isQuestActive("reaper_mirai_awakening")) {
+                            qd.setProgress("reaper_mirai_awakening", 1);
+                            qd.claimReward("reaper_mirai_awakening", player);
+                        }
+                        ModNetworking.syncQuestsToPlayer(player);
+                    }
+
+                    rpgData.setMiraiSubLieutenant(true);
+                    int curStanding = rpgData.getFactionStanding(FactionType.SPIRITUAL_REAPERS);
+                    if (curStanding < 250) {
+                        rpgData.addFactionStanding(FactionType.SPIRITUAL_REAPERS, 250 - curStanding);
+                    }
+                    if (rpgData.hasDivineBlessingUnlocked()) {
+                        rpgData.addRpgXp(player, 1500);
+                    }
+                    ModNetworking.syncToPlayer(player);
+
+                    ServerLevel sl = player.serverLevel();
+                    sl.playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.1F, 1.0F);
+                    sl.playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.0F, 1.25F);
+                    sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING,
+                            player.getX(), player.getY() + 1.1, player.getZ(), 55, 0.6, 0.8, 0.6, 0.22);
+
+                    Component rankTitle = FactionType.SPIRITUAL_REAPERS.getRelationTitleComponent(250);
+                    player.sendSystemMessage(Component.translatable(
+                            "tenseicraft.quest.claimed.faction_tier_up",
+                            FactionType.SPIRITUAL_REAPERS.getDisplayNameComponent(),
+                            rankTitle));
+
+                    responseDialogue = OpenNpcDialoguePayload.encodeText("tenseicraft.dialogue.mirai.promoted_sub_lt", playerName);
+                }
+            }
+            case ACTION_MIRAI_CLAIM_INVASIONS -> {
+                int count = rpgData.getPendingInvasionReports();
+                if (count <= 0) {
+                    responseDialogue = "tenseicraft.dialogue.mirai.no_invasions";
+                } else {
+                    int lvlSum = Math.max(count, rpgData.getPendingInvasionLevelSum());
+                    long tencReward = lvlSum * 120L;
+                    int rpgXpReward = lvlSum * 350;
+                    int vanillaXpReward = lvlSum * 80;
+
+                    TencEconomyHelper.deposit(player, tencReward);
+                    player.giveExperiencePoints(vanillaXpReward);
+                    if (rpgData.hasDivineBlessingUnlocked()) {
+                        rpgData.addRpgXp(player, rpgXpReward);
+                    }
+                    rpgData.clearPendingInvasionReports();
+                    ModNetworking.syncToPlayer(player);
+
+                    ServerLevel sl = player.serverLevel();
+                    sl.playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0F, 1.15F);
+                    sl.playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 1.0F, 1.2F);
+                    sl.sendParticles(ParticleTypes.HAPPY_VILLAGER,
+                            mirai.getX(), mirai.getY() + 1.2, mirai.getZ(), 20, 0.4, 0.5, 0.4, 0.08);
+
+                    player.sendSystemMessage(Component.translatable(
+                            "tenseicraft.mirai.invasion_reward_chat",
+                            count,
+                            WantedPosterItem.formatTencs(tencReward),
+                            rpgXpReward)
+                            .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+
+                    responseDialogue = OpenNpcDialoguePayload.encodeText(
+                            "tenseicraft.dialogue.mirai.invasions_claimed",
+                            count,
+                            WantedPosterItem.formatTencs(tencReward),
+                            rpgXpReward);
+                }
+            }
+            case ACTION_MIRAI_RETURN_WORLD -> {
+                BetweenWorldsDimensionEvents.returnFromBetweenWorlds(player);
+                return;
+            }
+        }
+
+        boolean awakened = MiraiCaptainNpcEntity.hasAwakenedSwordOrPrimordial(player, rpgData);
+        PacketDistributor.sendToPlayer(player, new OpenNpcDialoguePayload(
+                mirai.getId(),
+                "Mirai",
+                "mirai",
+                0,
+                rpgData.getRank().getIndex(),
+                50,
+                false,
+                false,
+                0L,
+                false,
+                0,
+                awakened,
+                rpgData.getPendingInvasionReports(),
+                false,
+                0,
+                false,
+                responseDialogue
+        ));
+    }
+
+    private static boolean isQuestDone(PlayerQuestData qData, String questId) {
+        return qData.isCompleted(questId) || qData.isQuestClaimed(questId);
+    }
+
+    /**
+     * Camino Antimagia: el Hechicero Anciano entrega el Grimorio Polvoriento recuperado de la grieta.
+     * Ninguna página tiene magia; al invocarlo con [X] emerge la Espada Antimagia.
+     */
+    private static String grantAntiMagicGrimoire(ServerPlayer player, PlayerRpgData rpgData, PlayerQuestData qData) {
+        if (qData != null) {
+            for (String id : new String[]{"court_outcast_trial", "court_outcast_grimoire"}) {
+                if (qData.isQuestActive(id)) {
+                    qData.claimReward(id, player);
+                }
+            }
+            ModNetworking.syncQuestsToPlayer(player);
+        }
+        if (rpgData.getFactionStanding(FactionType.COURT_MAGES) < 15) {
+            rpgData.setFactionStanding(FactionType.COURT_MAGES, 15);
+        }
+        GrimoireElementHelper.ensurePlayerElement(player, rpgData);
+        rpgData.setHasCourtGrimoire(true);
+        com.pablo.tenseicraft.magic.GrimoireAffinity.migrateIfNeeded(player, rpgData);
+        ModAttributesHandler.updatePlayerAttributes(player);
+        ModNetworking.syncToPlayer(player);
+
+        ServerLevel sl = player.serverLevel();
+        sl.playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.WITHER_SKELETON_AMBIENT, SoundSource.PLAYERS, 1.0F, 0.6F);
+        sl.playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0F, 0.8F);
+        sl.sendParticles(ParticleTypes.LARGE_SMOKE,
+                player.getX(), player.getY() + 1.1, player.getZ(), 40, 0.45, 0.6, 0.45, 0.04);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendSpellNullify(sl,
+                player.getX(), player.getY() + 1.0, player.getZ(), 1.8F, 24);
+
+        player.sendSystemMessage(Component.empty());
+        player.sendSystemMessage(Component.translatable("tenseicraft.court.antimagic.ceremony.title"));
+        player.sendSystemMessage(Component.translatable("tenseicraft.court.antimagic.ceremony.desc"));
+        player.sendSystemMessage(Component.translatable("tenseicraft.court.antimagic.ceremony.hint"));
+        player.sendSystemMessage(Component.empty());
+        return OpenNpcDialoguePayload.encodeText("tenseicraft.dialogue.elder_wizard.grimoire_granted_antimagic",
+                player.getName().getString());
     }
 }

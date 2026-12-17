@@ -161,6 +161,14 @@ public class SpiritualResonanceSpell extends AbstractSpell {
 
                     // Recalcular atributos inmediatamente para duplicar vida, daño, velocidad, armadura
                     ModAttributesHandler.updatePlayerAttributes(serverPlayer);
+
+                    // VFX 3D de liberación de Resonancia Espiritual
+                    com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendPillar(
+                            serverLevel, player.getX(), player.getY() + 0.05D, player.getZ(), auraColorRgb, 2.8F, 48);
+                    com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendShockwave(
+                            serverLevel, player.getX(), player.getY() + 0.15D, player.getZ(), auraColorRgb, 7.5F, 28);
+                    com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendDomainDome(
+                            serverLevel, player.getX(), player.getY() + 0.05D, player.getZ(), auraColorRgb, 6.2F, 42);
                 }
 
                 // Efectos sonoros y de partículas de inicio

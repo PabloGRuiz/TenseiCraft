@@ -3,10 +3,14 @@ package com.pablo.tenseicraft.entities;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.data.ReputationTier;
+import com.pablo.tenseicraft.economy.FactionShopCatalog;
 import com.pablo.tenseicraft.entities.ai.RpgCombatDuelist;
 import com.pablo.tenseicraft.entities.ai.RpgDuelCombatGoal;
 import com.pablo.tenseicraft.init.ModParticles;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
+import com.pablo.tenseicraft.network.ModNetworking;
+import com.pablo.tenseicraft.network.OpenFactionShopPayload;
+import com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -15,10 +19,13 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.DifficultyInstance;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -41,6 +48,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -201,18 +209,22 @@ public class SpiritualReaperEntity extends PathfinderMob implements RpgCombatDue
             if (target != null && target.isAlive() && this.dashCooldown <= 0 && this.onGround()) {
                 double distSq = this.distanceToSqr(target);
                 if (distSq >= 25.0D && distSq <= 210.0D && this.hasLineOfSight(target)) {
-                    Vec3 dir = target.position().subtract(this.position()).normalize();
-                    this.setDeltaMovement(dir.x * 0.95, 0.24, dir.z * 0.95);
-                    this.hurtMarked = true;
-                    this.dashCooldown = 70;
-                    int rgb = ModParticles.getElementColorRgb(getSwordElement());
-                    com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.send(
-                            sl, com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_BEAM_TRAIL,
-                            this.getX(), this.getY() + 0.9, this.getZ(),
-                            this.getX() + dir.x * 3.0, this.getY() + 0.9, this.getZ() + dir.z * 3.0,
-                            rgb, 0.95F, 10);
-                    sl.playSound(null, this.getX(), this.getY(), this.getZ(),
-                            SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.NEUTRAL, 0.85F, 1.35F);
+                    if (this.random.nextFloat() < 0.35F) {
+                        Vec3 dir = target.position().subtract(this.position()).normalize();
+                        this.setDeltaMovement(dir.x * 0.95, 0.24, dir.z * 0.95);
+                        this.hurtMarked = true;
+                        this.dashCooldown = 180; // 9s cooldown
+                        int rgb = ModParticles.getElementColorRgb(getSwordElement());
+                        SpawnLodestoneVfxPayload.send(
+                                sl, SpawnLodestoneVfxPayload.TYPE_BEAM_TRAIL,
+                                this.getX(), this.getY() + 0.9, this.getZ(),
+                                this.getX() + dir.x * 3.0, this.getY() + 0.9, this.getZ() + dir.z * 3.0,
+                                rgb, 0.95F, 10);
+                        sl.playSound(null, this.getX(), this.getY(), this.getZ(),
+                                SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.NEUTRAL, 0.85F, 1.35F);
+                    } else {
+                        this.dashCooldown = 50;
+                    }
                 }
             }
         }
@@ -243,27 +255,27 @@ public class SpiritualReaperEntity extends PathfinderMob implements RpgCombatDue
     }
 
     @Override
-    protected net.minecraft.world.InteractionResult mobInteract(Player player, net.minecraft.world.InteractionHand hand) {
-        if (hand != net.minecraft.world.InteractionHand.MAIN_HAND) {
-            return net.minecraft.world.InteractionResult.PASS;
+    protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+        if (hand != InteractionHand.MAIN_HAND) {
+            return InteractionResult.PASS;
         }
-        if (!this.level().isClientSide() && player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+        if (!this.level().isClientSide() && player instanceof ServerPlayer serverPlayer) {
             if (this.getTarget() == serverPlayer) {
-                return net.minecraft.world.InteractionResult.PASS;
+                return InteractionResult.PASS;
             }
             PlayerRpgData data = serverPlayer.getData(ModAttachments.PLAYER_RPG_DATA);
             if (data != null && ReputationTier.fromScore(data.getReputationScore()) == ReputationTier.PUBLIC_ENEMY) {
                 serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.faction_shop.refused_criminal"));
-                return net.minecraft.world.InteractionResult.sidedSuccess(false);
+                return InteractionResult.sidedSuccess(false);
             }
-            com.pablo.tenseicraft.network.ModNetworking.syncReputationAndBounty(serverPlayer);
-            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(serverPlayer,
-                    new com.pablo.tenseicraft.network.OpenFactionShopPayload(
+            ModNetworking.syncReputationAndBounty(serverPlayer);
+            PacketDistributor.sendToPlayer(serverPlayer,
+                    new OpenFactionShopPayload(
                             this.getId(),
-                            com.pablo.tenseicraft.economy.FactionShopCatalog.SHOP_SPIRITUAL_REAPERS,
+                            FactionShopCatalog.SHOP_SPIRITUAL_REAPERS,
                             this.getDisplayName().getString()));
         }
-        return net.minecraft.world.InteractionResult.sidedSuccess(this.level().isClientSide());
+        return InteractionResult.sidedSuccess(this.level().isClientSide());
     }
 
     @Override

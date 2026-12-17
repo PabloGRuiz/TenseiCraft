@@ -3,19 +3,25 @@ package com.pablo.tenseicraft.entities;
 import com.pablo.tenseicraft.data.AdventurerRank;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
+import com.pablo.tenseicraft.items.ModItems;
 import com.pablo.tenseicraft.network.ModNetworking;
 import com.pablo.tenseicraft.network.OpenNpcDialoguePayload;
+import com.pablo.tenseicraft.quests.PlayerQuestData;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.PathfinderMob;
@@ -24,13 +30,15 @@ import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.OpenDoorGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
+import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -115,7 +123,7 @@ public class AliceNpcEntity extends PathfinderMob {
     }
 
     @Override
-    public void addAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
+    public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putInt("DespawnDelay", this.despawnDelay);
         tag.putBoolean("IsVisiting", this.isVisiting);
@@ -125,7 +133,7 @@ public class AliceNpcEntity extends PathfinderMob {
             tag.putLong("EscortExpiry", escortExpiryGameTime);
         }
 
-        net.minecraft.nbt.CompoundTag affTag = new net.minecraft.nbt.CompoundTag();
+        CompoundTag affTag = new CompoundTag();
         for (Map.Entry<UUID, Integer> entry : affinityMap.entrySet()) {
             affTag.putInt(entry.getKey().toString(), entry.getValue());
         }
@@ -133,7 +141,7 @@ public class AliceNpcEntity extends PathfinderMob {
     }
 
     @Override
-    public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
+    public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         if (tag.contains("DespawnDelay")) {
             this.despawnDelay = tag.getInt("DespawnDelay");
@@ -145,8 +153,8 @@ public class AliceNpcEntity extends PathfinderMob {
             this.escortOwnerUuid = tag.getUUID("EscortOwner");
             this.escortExpiryGameTime = tag.getLong("EscortExpiry");
         }
-        if (tag.contains("Affinities", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
-            net.minecraft.nbt.CompoundTag affTag = tag.getCompound("Affinities");
+        if (tag.contains("Affinities", Tag.TAG_COMPOUND)) {
+            CompoundTag affTag = tag.getCompound("Affinities");
             for (String key : affTag.getAllKeys()) {
                 try {
                     UUID uuid = UUID.fromString(key);
@@ -302,7 +310,7 @@ public class AliceNpcEntity extends PathfinderMob {
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
-        this.goalSelector.addGoal(1, new net.minecraft.world.entity.ai.goal.MeleeAttackGoal(this, 1.25D, true) {
+        this.goalSelector.addGoal(1, new MeleeAttackGoal(this, 1.25D, true) {
             @Override
             public boolean canUse() {
                 return AliceNpcEntity.this.isEscorting() && super.canUse();
@@ -324,8 +332,8 @@ public class AliceNpcEntity extends PathfinderMob {
         this.goalSelector.addGoal(5, new RandomLookAroundGoal(this));
 
         // Targeting goals when escorting
-        this.targetSelector.addGoal(1, new net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal<>(this, Monster.class, true, e -> this.isEscorting()));
-        this.targetSelector.addGoal(2, new net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal(this));
+        this.targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(this, Monster.class, true, e -> this.isEscorting()));
+        this.targetSelector.addGoal(2, new HurtByTargetGoal(this));
     }
 
     @Override
@@ -334,7 +342,7 @@ public class AliceNpcEntity extends PathfinderMob {
         this.setCustomName(Component.translatable("tenseicraft.npc.alice.custom_name"));
         this.setCustomNameVisible(true);
         this.setPersistenceRequired();
-        this.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new net.minecraft.world.item.ItemStack(com.pablo.tenseicraft.items.ModItems.SPIRITUAL_SWORD.get()));
+        this.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(ModItems.SPIRITUAL_SWORD.get()));
         return data;
     }
 
@@ -351,7 +359,7 @@ public class AliceNpcEntity extends PathfinderMob {
             }
 
             if (data.isAliceQuestActive() && !data.isAliceQuestCompleted()) {
-                com.pablo.tenseicraft.quests.PlayerQuestData questData = serverPlayer.getData(ModAttachments.PLAYER_QUEST_DATA);
+                PlayerQuestData questData = serverPlayer.getData(ModAttachments.PLAYER_QUEST_DATA);
                 if (questData != null && !questData.isQuestActive("alice_spiritual_trial") && !questData.isQuestClaimed("alice_spiritual_trial")) {
                     questData.acceptQuest("alice_spiritual_trial");
                     if (data.getAliceDMonstersKilled() > 0) {
@@ -362,7 +370,20 @@ public class AliceNpcEntity extends PathfinderMob {
             }
 
             String dialogue;
-            if (!data.isAliceQuestActive()) {
+            boolean isRankD = data.getRank().getIndex() >= AdventurerRank.D.getIndex();
+            if (!data.hasReceivedSpiritualSword() && !isRankD) {
+                dialogue = Component.translatable("tenseicraft.npc.alice.dialogue.rank_d_required").getString();
+                this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                        SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.9F, 1.1F);
+            } else if (!data.hasReceivedSpiritualSword() && !data.isAliceCombatTrialCompleted()) {
+                dialogue = Component.translatable("tenseicraft.npc.alice.dialogue.trial1_intro").getString();
+                this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                        SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 0.9F, 1.2F);
+            } else if (!data.hasReceivedSpiritualSword() && !data.isRedfoxCombatTrialCompleted()) {
+                dialogue = Component.translatable("tenseicraft.npc.alice.dialogue.trial2_intro").getString();
+                this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                        SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 0.9F, 1.2F);
+            } else if (!data.isAliceQuestActive()) {
                 dialogue = Component.translatable("tenseicraft.npc.alice.dialogue.start").getString();
                 this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
                         SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 0.9F, 1.2F);
@@ -375,6 +396,24 @@ public class AliceNpcEntity extends PathfinderMob {
                 dialogue = Component.translatable("tenseicraft.npc.alice.dialogue.completed").getString();
                 this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
                         SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.NEUTRAL, 1.0F, 1.2F);
+            } else if (!data.isReaperEmblemUnlocked()) {
+                PlayerQuestData qd = serverPlayer.getData(ModAttachments.PLAYER_QUEST_DATA);
+                boolean squadActive = qd != null && qd.isQuestActive("reaper_squad_voidborns");
+                boolean squadDone = qd != null && qd.isCompleted("reaper_squad_voidborns");
+                if (squadDone) {
+                    dialogue = Component.translatable("tenseicraft.npc.alice.dialogue.squad_ready").getString();
+                    this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                            SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.NEUTRAL, 0.9F, 1.2F);
+                } else if (squadActive) {
+                    int prog = qd.getProgress("reaper_squad_voidborns");
+                    dialogue = Component.translatable("tenseicraft.npc.alice.dialogue.squad_progress", prog).getString();
+                    this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                            SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 0.9F, 1.1F);
+                } else {
+                    dialogue = Component.translatable("tenseicraft.npc.alice.dialogue.squad_intro").getString();
+                    this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                            SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 0.9F, 1.2F);
+                }
             } else if (data.getRank().getIndex() >= AdventurerRank.B.getIndex()) {
                 dialogue = Component.translatable("tenseicraft.npc.alice.dialogue.cultist").getString();
                 this.level().playSound(null, this.getX(), this.getY(), this.getZ(),

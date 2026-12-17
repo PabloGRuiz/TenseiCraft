@@ -2,6 +2,8 @@ package com.pablo.tenseicraft.network;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
 import com.pablo.tenseicraft.client.renderer.KiAuraRenderer;
+import com.pablo.tenseicraft.client.renderer.LodestoneAuraVfx;
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -30,7 +32,7 @@ public record SyncOppressiveAuraPayload(int entityId, long durationTicks, float 
 
     public static void handle(SyncOppressiveAuraPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+            Minecraft mc = Minecraft.getInstance();
             if (mc.level != null) {
                 if (payload.durationTicks() <= 0L) {
                     KiAuraRenderer.clearOppressiveAura(payload.entityId());
@@ -41,7 +43,7 @@ public record SyncOppressiveAuraPayload(int entityId, long durationTicks, float 
                     float g = ((payload.colorRgb() >> 8) & 0xFF) / 255.0f;
                     float b = (payload.colorRgb() & 0xFF) / 255.0f;
                     KiAuraRenderer.setOppressiveAura(payload.entityId(), currentTick, expireTick, payload.maxRadius(), payload.auraPower(), r, g, b);
-                    com.pablo.tenseicraft.client.renderer.LodestoneAuraVfx.triggerActivationBurst(
+                    LodestoneAuraVfx.triggerActivationBurst(
                             payload.entityId(), r, g, b, Math.max(1.5f, payload.maxRadius() / 6.0f), true);
                 }
             }

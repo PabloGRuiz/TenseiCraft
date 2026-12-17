@@ -9,7 +9,7 @@ import com.pablo.tenseicraft.entities.ChubbyEntity;
 import com.pablo.tenseicraft.entities.StarryEntity;
 import com.pablo.tenseicraft.items.ModItems;
 import com.pablo.tenseicraft.mobs.BossScalingHandler;
-import net.minecraft.ChatFormatting;
+import com.pablo.tenseicraft.network.ModNetworking;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -99,7 +99,7 @@ public class GuardianVitalEnergyEvents {
                 seedsDropped++;
                 dropLifeSeed(level, guardian, owner);
             }
-            com.pablo.tenseicraft.network.ModNetworking.syncToPlayer(owner);
+            ModNetworking.syncToPlayer(owner);
 
             if (seedsDropped > 0) {
                 level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING,

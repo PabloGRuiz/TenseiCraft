@@ -3,6 +3,7 @@ package com.pablo.tenseicraft.network;
 import com.pablo.tenseicraft.TenseiCraftMod;
 import com.pablo.tenseicraft.party.PartyManager;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -51,7 +52,7 @@ public record PartyActionPayload(int actionType, String targetData) implements C
                     if (target != null) {
                         PartyManager.invitePlayer(player, target);
                     } else {
-                        player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("tenseicraft.party.player_not_found", payload.targetData()));
+                        player.sendSystemMessage(Component.translatable("tenseicraft.party.player_not_found", payload.targetData()));
                     }
                 }
                 case ACTION_ACCEPT -> PartyManager.acceptInvite(player);

@@ -39,13 +39,7 @@ public final class RpgUiHelper {
         }
     }
 
-    private static NavTab lastOpenedTab = NavTab.PROFILE;
-
     private RpgUiHelper() {}
-
-    public static NavTab getLastOpenedTab() {
-        return lastOpenedTab;
-    }
 
     public static void drawPanelFrame(GuiGraphics g, int leftPos, int topPos, int width, int height) {
         g.fillGradient(leftPos, topPos, leftPos + width, topPos + height, 0xF2101320, 0xF2181D2E);
@@ -69,10 +63,6 @@ public final class RpgUiHelper {
 
     public static void addNavigationBar(Screen screen, Consumer<Button> addWidget,
                                         int leftPos, int topPos, int guiWidth, NavTab activeTab) {
-        if (activeTab != null) {
-            lastOpenedTab = activeTab;
-        }
-
         int startX = leftPos + 8;
         int endX = leftPos + guiWidth - 26;
         int gap = 4;
@@ -124,7 +114,6 @@ public final class RpgUiHelper {
     public static void openTabScreen(NavTab tab) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
-        lastOpenedTab = tab;
         switch (tab) {
             case PROFILE -> mc.setScreen(new RpgStatsScreen(null));
             case SKILLS -> mc.setScreen(new RpgPhysicalSkillsScreen(null));

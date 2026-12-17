@@ -1,0 +1,21 @@
+{
+  "name": "The Court Mages",
+  "category": "tenseicraft:factions",
+  "icon": "tenseicraft:court_grimoire",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "In the Arcane District, the $(5)Elder Wizard$(0) examines candidates for the $(b)Unique Order of Magic Knights$(0). Reach $(l)Power Rank D$(0) to take the initiation trial.$(br2)Passing it awakens your $(l)Personal Grimoire$(0) with the first spell of your Spiritual Element. Press $(k:key.tenseicraft.summon_grimoire)$(0) to summon it."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Final Trial:$(0) the Court will send you after a $(c)Rogue Deserter Mage$(0) hiding around $(l)200 blocks$(0) away. Track him down and defeat him to prove your worth.$(br2)Defeating him completes $(l)Chapter 7$(0) and earns you the Order's mantle."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "tenseicraft:magic_knight_mantle",
+      "text": "Official mantle of the Court Magic Knights.$(br)$(b)+200 Max Mana$(0)$(br)Iron Chestplate defense."
+    }
+  ]
+}

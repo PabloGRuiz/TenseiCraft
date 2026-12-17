@@ -1,8 +1,16 @@
 package com.pablo.tenseicraft.reforge;
 
 import com.pablo.tenseicraft.data.ThreatLevel;
+import com.pablo.tenseicraft.items.AncientRingItem;
+import com.pablo.tenseicraft.items.ExperienceAmuletItem;
+import com.pablo.tenseicraft.items.GuildMedalItem;
+import com.pablo.tenseicraft.items.MagicKnightMantleItem;
+import com.pablo.tenseicraft.items.NightStalkerRingItem;
 import com.pablo.tenseicraft.items.SoulCrystalItem;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
+import com.pablo.tenseicraft.items.UndeadBeltItem;
+import com.pablo.tenseicraft.items.WarriorRingItem;
+import com.pablo.tenseicraft.items.WindBeltItem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -35,9 +43,12 @@ public final class ReforgeManager {
     public static final String TAG_SPEED = "BonusMoveSpeed";
     public static final String TAG_LUCK = "BonusLuck";
     public static final String TAG_EFFECTS = "Effects";
+    public static final String TAG_BASE_MAX_DAMAGE = "BaseMaxDamage";
+    public static final String TAG_BONUS_DURABILITY = "BonusDurability";
 
-    /** Límite máximo que Megu puede forjar con sus manos mortales; a partir de A requiere Yunque Mágico. */
-    public static final ThreatLevel MEGU_MAX_RANK = ThreatLevel.B;
+    /** Límite máximo de reforja (tanto con Megu como en el Yunque Mágico): Catástrofe. Génesis es imposible por reforja. */
+    public static final ThreatLevel MAX_REFORGE_RANK = ThreatLevel.CATASTROPHE;
+    public static final ThreatLevel MEGU_MAX_RANK = ThreatLevel.CATASTROPHE;
 
     public enum EffectType {
         REGENERATION("regeneration", "❤ Regeneración Vital", ChatFormatting.LIGHT_PURPLE, true),
@@ -98,11 +109,54 @@ public final class ReforgeManager {
                 || item instanceof TridentItem
                 || item instanceof ShieldItem
                 || item instanceof MaceItem
-                || stack.isDamageableItem()) {
+                || item instanceof MagicKnightMantleItem
+                || item instanceof WindBeltItem
+                || item instanceof UndeadBeltItem
+                || item instanceof NightStalkerRingItem
+                || stack.isDamageableItem()
+                || (item instanceof top.theillusivec4.curios.api.type.capability.ICurioItem
+                        && !(item instanceof GuildMedalItem))) {
             return true;
         }
         var mods = stack.get(DataComponents.ATTRIBUTE_MODIFIERS);
         return mods != null && !mods.modifiers().isEmpty();
+    }
+
+    public static int getAccessoryTierFromReforge(ItemStack stack) {
+        int ord = getReforgeRankOrdinal(stack);
+        if (ord >= ThreatLevel.HAZARD.ordinal()) return 3;
+        if (ord >= ThreatLevel.B.ordinal()) return 2;
+        return 1;
+    }
+
+    public static long getReforgeTencCost(ThreatLevel targetRank) {
+        if (targetRank == null) return 0L;
+        return switch (targetRank) {
+            case F -> 60L;
+            case E -> 110L;
+            case D -> 190L;
+            case C -> 320L;
+            case B -> 540L;
+            case A -> 850L;
+            case HAZARD -> 1350L;
+            case CALAMITY -> 2000L;
+            case DISASTER -> 2900L;
+            case GRAND_DISASTER -> 4100L;
+            case CATASTROPHE -> 5800L;
+            case GENESIS -> 999999L;
+        };
+    }
+
+    /**
+     * Coste en Tencs de reforjar un ítem concreto.
+     * Las 4 Espadas Únicas de Espíritus (ISpiritWeapon) cuestan 5× más de lo normal.
+     */
+    public static long getReforgeTencCost(ItemStack stack, ThreatLevel targetRank) {
+        long base = getReforgeTencCost(targetRank);
+        if (stack != null && !stack.isEmpty() && stack.getItem() instanceof com.pablo.tenseicraft.items.spirit.ISpiritWeapon) {
+            return base * 5L;
+        }
+        return base;
     }
 
     public static boolean isValidEquippedReforge(ItemStack stack, EquipmentSlot slot) {
@@ -143,6 +197,10 @@ public final class ReforgeManager {
                 list.add(armor);
             }
         }
+        top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(player).ifPresent(inv ->
+                inv.findCurios(stack -> !stack.isEmpty() && getReforgeRankOrdinal(stack) >= 0)
+                        .forEach(sr -> list.add(sr.stack()))
+        );
         return list;
     }
 
@@ -178,7 +236,7 @@ public final class ReforgeManager {
         int current = getReforgeRankOrdinal(stack);
         ThreatLevel[] values = ThreatLevel.values();
         if (current < 0) return ThreatLevel.F;
-        if (current >= values.length - 1) return null; // Ya es Génesis
+        if (current >= MAX_REFORGE_RANK.ordinal() || current >= values.length - 1) return null; // Tope Catástrofe (Génesis imposible)
         return values[current + 1];
     }
 
@@ -201,15 +259,6 @@ public final class ReforgeManager {
             }
         }
         return map;
-    }
-
-    public static int getCrystalDensity(SoulCrystalItem.Tier tier) {
-        return switch (tier) {
-            case LESSER -> 1;
-            case RESONANT -> 5;
-            case RADIANT -> 25;
-            case PRIMORDIAL -> 125;
-        };
     }
 
     public static int getRequiredSoulPowerForMax(ThreatLevel rank) {
@@ -267,40 +316,61 @@ public final class ReforgeManager {
 
         root.putInt(TAG_RANK, nextRank.ordinal());
 
-        double scale = 1.0 + (nextRank.ordinal() * 0.45);
-        int statRolls = (nextRank.ordinal() >= ThreatLevel.B.ordinal() && random.nextFloat() < 0.65f) ? 2 : 1;
+        double scale = 1.0 + (nextRank.ordinal() * 0.55);
+        boolean isArmorPiece = stack.getItem() instanceof ArmorItem;
+        boolean isAccessoryItem = !isArmorPiece && (stack.getItem() instanceof top.theillusivec4.curios.api.type.capability.ICurioItem
+                || stack.getItem() instanceof WindBeltItem
+                || stack.getItem() instanceof UndeadBeltItem
+                || stack.getItem() instanceof NightStalkerRingItem);
+
         List<String> gainNotes = new ArrayList<>();
+
+        // Crecimiento garantizado fuerte para Armaduras (Cuero al máx > Voidsteel base; Voidsteel al máx = endgame)
+        if (isArmorPiece) {
+            double guaranteedArmor = round2(1.25 + (nextRank.ordinal() * 0.25));
+            double guaranteedHp = round2(2.0 + (nextRank.ordinal() * 0.65));
+            root.putDouble(TAG_ARMOR, round2(root.getDouble(TAG_ARMOR) + guaranteedArmor));
+            root.putDouble(TAG_HP, round2(root.getDouble(TAG_HP) + guaranteedHp));
+            gainNotes.add("§b+" + fmt(guaranteedArmor) + " Armadura");
+            gainNotes.add("§d+" + fmt(guaranteedHp) + " HP");
+        }
+
+        // Los accesorios reciben siempre 2 rolls mejorados (1.35x) para que reforjarlos valga muchísimo la pena
+        double rollMult = isAccessoryItem ? scale * 1.35 : scale;
+        int statRolls = isAccessoryItem
+                ? 2
+                : ((nextRank.ordinal() >= ThreatLevel.B.ordinal() && random.nextFloat() < 0.70f) ? 2 : 1);
 
         for (int r = 0; r < statRolls; r++) {
             int pick = random.nextInt(6);
             switch (pick) {
                 case 0 -> {
-                    double add = round2((0.8 + random.nextDouble() * 1.4) * scale);
+                    double add = round2((1.0 + random.nextDouble() * 1.6) * rollMult);
                     root.putDouble(TAG_DMG, round2(root.getDouble(TAG_DMG) + add));
                     gainNotes.add("§c+" + fmt(add) + " Daño");
                 }
                 case 1 -> {
-                    double add = round3((0.03 + random.nextDouble() * 0.03) * scale);
+                    double add = round3((0.03 + random.nextDouble() * 0.035) * rollMult);
                     root.putDouble(TAG_ATK_SPD, round3(root.getDouble(TAG_ATK_SPD) + add));
                     gainNotes.add("§e+" + fmt(add * 100.0) + "% Vel.Atq");
                 }
                 case 2 -> {
-                    double add = round2((1.0 + random.nextDouble() * 1.5) * scale);
+                    double add = round2((1.5 + random.nextDouble() * 2.0) * rollMult);
                     root.putDouble(TAG_HP, round2(root.getDouble(TAG_HP) + add));
                     gainNotes.add("§d+" + fmt(add) + " HP");
                 }
                 case 3 -> {
-                    double add = round2((0.6 + random.nextDouble() * 0.9) * scale);
+                    double add = round2((0.9 + random.nextDouble() * 1.2) * rollMult);
                     root.putDouble(TAG_ARMOR, round2(root.getDouble(TAG_ARMOR) + add));
                     gainNotes.add("§b+" + fmt(add) + " Armadura");
                 }
                 case 4 -> {
-                    double add = round3((0.015 + random.nextDouble() * 0.02) * scale);
+                    double add = round3((0.015 + random.nextDouble() * 0.02) * rollMult);
                     root.putDouble(TAG_SPEED, round3(root.getDouble(TAG_SPEED) + add));
                     gainNotes.add("§a+" + fmt(add * 100.0) + "% Velocidad");
                 }
                 default -> {
-                    double add = round2((0.5 + random.nextDouble() * 0.7) * scale);
+                    double add = round2((0.6 + random.nextDouble() * 0.8) * rollMult);
                     root.putDouble(TAG_LUCK, round2(root.getDouble(TAG_LUCK) + add));
                     gainNotes.add("§a+" + fmt(add) + " Suerte");
                 }
@@ -316,10 +386,10 @@ public final class ReforgeManager {
 
             // Construir candidatos que aún no estén en Tier 3
             List<EffectType> candidates = new ArrayList<>();
-            boolean isArmor = stack.getItem() instanceof ArmorItem;
+            boolean passiveOnly = isArmorPiece || isAccessoryItem;
             for (EffectType type : EffectType.values()) {
-                // Armaduras priorizan efectos pasivos; armas pueden llevar pasivos y de impacto
-                if (isArmor && !type.isPassive()) continue;
+                // Armaduras y accesorios priorizan efectos pasivos; armas pueden llevar pasivos y de impacto
+                if (passiveOnly && !type.isPassive()) continue;
                 int curTier = effTag.contains(type.getId()) ? effTag.getInt(type.getId()) : 0;
                 if (curTier < 3) {
                     candidates.add(type);
@@ -333,6 +403,43 @@ public final class ReforgeManager {
                 root.put(TAG_EFFECTS, effTag);
                 gainNotes.add(chosen.getColor() + chosen.getDisplayName() + " " + roman(nextTier));
             }
+        }
+
+        // Aumento de durabilidad máxima en ítems desgastables (+15% por rango de reforja)
+        if (stack.isDamageableItem()) {
+            int baseMax = root.contains(TAG_BASE_MAX_DAMAGE, Tag.TAG_INT)
+                    ? root.getInt(TAG_BASE_MAX_DAMAGE)
+                    : stack.getMaxDamage();
+            if (baseMax <= 0) baseMax = Math.max(1, stack.getMaxDamage());
+            root.putInt(TAG_BASE_MAX_DAMAGE, baseMax);
+
+            int bonusDur = Math.max(10 * (nextRank.ordinal() + 1),
+                    (int) Math.round(baseMax * 0.15D * (nextRank.ordinal() + 1)));
+            int newMax = Math.min(1_000_000, baseMax + bonusDur);
+            int prevBonus = root.getInt(TAG_BONUS_DURABILITY);
+            int addedDur = Math.max(0, bonusDur - prevBonus);
+            root.putInt(TAG_BONUS_DURABILITY, bonusDur);
+
+            stack.set(DataComponents.MAX_DAMAGE, newMax);
+            if (stack.getDamageValue() > 0) {
+                int repaired = Math.max(1, stack.getDamageValue() / 4);
+                stack.setDamageValue(Math.max(0, stack.getDamageValue() - repaired));
+            }
+            if (addedDur > 0) {
+                gainNotes.add("§3+" + addedDur + " Durab.");
+            }
+        }
+
+        // Si es uno de los accesorios mejorables, actualizar también su tier automáticamente
+        if (stack.getItem() instanceof ExperienceAmuletItem) {
+            int newTier = nextRank.ordinal() >= ThreatLevel.HAZARD.ordinal() ? 3 : (nextRank.ordinal() >= ThreatLevel.B.ordinal() ? 2 : 1);
+            fullTag.putInt("AmuletTier", newTier);
+        } else if (stack.getItem() instanceof WarriorRingItem) {
+            int newTier = nextRank.ordinal() >= ThreatLevel.HAZARD.ordinal() ? 3 : (nextRank.ordinal() >= ThreatLevel.B.ordinal() ? 2 : 1);
+            fullTag.putInt("RingTier", newTier);
+        } else if (stack.getItem() instanceof AncientRingItem) {
+            int newTier = nextRank.ordinal() >= ThreatLevel.HAZARD.ordinal() ? 3 : (nextRank.ordinal() >= ThreatLevel.B.ordinal() ? 2 : 1);
+            fullTag.putInt("AncientRingTier", newTier);
         }
 
         fullTag.put(TAG_ROOT, root);

@@ -2,7 +2,6 @@ package com.pablo.tenseicraft.compat.patchouli;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.ModList;
 import vazkii.patchouli.api.PatchouliAPI;
@@ -23,14 +22,6 @@ public class PatchouliCompat {
             return PatchouliAPI.get().getBookStack(BOOK_ID);
         } catch (Throwable t) {
             return ItemStack.EMPTY;
-        }
-    }
-
-    public static void openBook(ServerPlayer player) {
-        if (isLoaded() && player != null) {
-            try {
-                PatchouliAPI.get().openBookGUI(player, BOOK_ID);
-            } catch (Throwable ignored) {}
         }
     }
 }

@@ -1,11 +1,14 @@
 package com.pablo.tenseicraft.entities;
 
-import com.pablo.tenseicraft.data.AdventurerRank;
+import com.pablo.tenseicraft.advancements.ModAdvancements;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.ThreatLevel;
 import com.pablo.tenseicraft.entities.ai.RpgCombatDuelist;
 import com.pablo.tenseicraft.entities.ai.RpgDuelCombatGoal;
 import com.pablo.tenseicraft.items.ModItems;
+import com.pablo.tenseicraft.network.ModNetworking;
+import com.pablo.tenseicraft.party.PartyManager;
+import com.pablo.tenseicraft.quests.PlayerQuestData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -27,6 +30,7 @@ import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobSpawnType;
@@ -51,6 +55,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Final Alpha Boss: "Cultista" (Hazard Threat Level)
@@ -337,6 +342,8 @@ public class CultistBossEntity extends Monster implements RpgCombatDuelist {
         serverLevel.playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 1.0F, 1.3F);
 
         serverLevel.sendParticles(ParticleTypes.DRAGON_BREATH, this.getX(), this.getY() + 1.0, this.getZ(), 40, 0.5, 0.8, 0.5, 0.15);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendPillar(
+                serverLevel, this.getX(), this.getY(), this.getZ(), 0xAA22EE, 2.6F, 40);
         serverLevel.sendParticles(ParticleTypes.PORTAL, this.getX(), this.getY() + 1.0, this.getZ(), 50, 0.6, 0.8, 0.6, 0.3);
 
         // Sword Awakening Announcement
@@ -362,6 +369,8 @@ public class CultistBossEntity extends Monster implements RpgCombatDuelist {
         serverLevel.playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.HOSTILE, 1.5F, 0.9F);
 
         serverLevel.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, this.getX(), this.getY() + 1.0, this.getZ(), 80, 0.6, 1.0, 0.6, 0.25);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendShockwave(
+                serverLevel, this.getX(), this.getY() + 0.08D, this.getZ(), 0xFF2244, 6.0F, 20);
         serverLevel.sendParticles(ParticleTypes.ANGRY_VILLAGER, this.getX(), this.getY() + 2.0, this.getZ(), 15, 0.4, 0.4, 0.4, 0.05);
 
         // Chat announcement of ancient advanced technique
@@ -409,6 +418,8 @@ public class CultistBossEntity extends Monster implements RpgCombatDuelist {
         serverLevel.playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.HOSTILE, 0.7F, 1.8F);
 
         serverLevel.sendParticles(ParticleTypes.PORTAL, this.getX(), this.getY() + 0.8, this.getZ(), 20, 0.3, 0.4, 0.3, 0.1);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendDashBurst(
+                serverLevel, this.getX(), this.getY() + 0.95D, this.getZ(), this.getYRot(), 0.0F, 0x8822CC, 1.5F, 10);
         serverLevel.sendParticles(ParticleTypes.SMOKE, this.getX(), this.getY() + 0.5, this.getZ(), 15, 0.2, 0.2, 0.2, 0.05);
     }
 
@@ -524,10 +535,11 @@ public class CultistBossEntity extends Monster implements RpgCombatDuelist {
         super.dropCustomDeathLoot(level, damageSource, recentlyHit);
 
         // Guaranteed Boss XP drop
-        net.minecraft.world.entity.ExperienceOrb.award(level, this.position(), 600);
+        ExperienceOrb.award(level, this.position(), 600);
 
-        // Alpha Finale Drops: Awakened Sword, Escape Scrolls, Emeralds, Diamonds
+        // Alpha Finale Drops: Awakened Sword, Cultist Blade Scroll, Escape Scrolls, Tencs, Diamonds
         this.spawnAtLocation(new ItemStack(ModItems.CULTIST_SPIRITUAL_SWORD.get(), 1));
+        this.spawnAtLocation(new ItemStack(ModItems.CULTIST_BLADE_SCROLL.get(), 1));
         this.spawnAtLocation(new ItemStack(ModItems.ESCAPE_SCROLL.get(), 3));
         this.spawnAtLocation(new ItemStack(ModItems.TENC.get(), 16 + level.getRandom().nextInt(16)));
         this.spawnAtLocation(new ItemStack(Items.DIAMOND, 3 + level.getRandom().nextInt(4)));
@@ -537,28 +549,28 @@ public class CultistBossEntity extends Monster implements RpgCombatDuelist {
         for (Player player : level.getEntitiesOfClass(Player.class, this.getBoundingBox().inflate(96.0))) {
             player.getPersistentData().putBoolean("RpgKilledCultistBoss", true);
 
-            com.pablo.tenseicraft.quests.PlayerQuestData questData = player.getData(com.pablo.tenseicraft.data.ModAttachments.PLAYER_QUEST_DATA);
+            PlayerQuestData questData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
             if (questData != null && questData.isQuestActive("alice_cultist_hunt")) {
                 questData.setProgress("alice_cultist_hunt", 1);
             }
 
             if (player instanceof ServerPlayer sp) {
-                var party = com.pablo.tenseicraft.party.PartyManager.getParty(sp.getUUID());
+                var party = PartyManager.getParty(sp.getUUID());
                 if (party != null) {
-                    for (java.util.UUID memberUuid : party.getMemberUUIDs()) {
+                    for (UUID memberUuid : party.getMemberUUIDs()) {
                         ServerPlayer member = sp.serverLevel().getServer().getPlayerList().getPlayer(memberUuid);
                         if (member != null) {
                             member.getPersistentData().putBoolean("RpgKilledCultistBoss", true);
-                            var mQuestData = member.getData(com.pablo.tenseicraft.data.ModAttachments.PLAYER_QUEST_DATA);
+                            var mQuestData = member.getData(ModAttachments.PLAYER_QUEST_DATA);
                             if (mQuestData != null && mQuestData.isQuestActive("alice_cultist_hunt")) {
                                 mQuestData.setProgress("alice_cultist_hunt", 1);
-                                com.pablo.tenseicraft.network.ModNetworking.syncQuestsToPlayer(member);
+                                ModNetworking.syncQuestsToPlayer(member);
                             }
                         }
                     }
                 }
-                com.pablo.tenseicraft.network.ModNetworking.syncQuestsToPlayer(sp);
-                com.pablo.tenseicraft.advancements.ModAdvancements.award(sp, com.pablo.tenseicraft.advancements.ModAdvancements.DEFEAT_CULTIST);
+                ModNetworking.syncQuestsToPlayer(sp);
+                ModAdvancements.award(sp, ModAdvancements.DEFEAT_CULTIST);
                 sp.connection.send(new ClientboundSetTitlesAnimationPacket(10, 80, 20));
                 sp.connection.send(new ClientboundSetTitleTextPacket(Component.translatable("tenseicraft.boss.cultist.victory_title")));
                 sp.connection.send(new ClientboundSetSubtitleTextPacket(Component.translatable("tenseicraft.boss.cultist.victory_subtitle")));

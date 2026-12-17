@@ -1,8 +1,13 @@
 package com.pablo.tenseicraft.world.dimension;
 
+import com.pablo.tenseicraft.advancements.ModAdvancements;
+import com.pablo.tenseicraft.entities.AdventurerNpcEntity;
+import com.pablo.tenseicraft.entities.CompanionStance;
 import com.pablo.tenseicraft.init.ModBlocks;
+import com.pablo.tenseicraft.init.ModMobEffects;
 import com.pablo.tenseicraft.items.ModItems;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
@@ -14,11 +19,11 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
 import java.util.List;
 import java.util.Set;
-import com.pablo.tenseicraft.entities.CompanionStance;
 
 public class AbyssTeleportHelper {
 
@@ -34,10 +39,6 @@ public class AbyssTeleportHelper {
         } else {
             return Component.translatable("tenseicraft.abyss.zone_heart");
         }
-    }
-
-    public static String getZoneName(double distance) {
-        return getZoneComponent(distance).getString();
     }
 
     public static Component getThreatBadge(double distance) {
@@ -68,7 +69,7 @@ public class AbyssTeleportHelper {
 
         // Validación de Rechazo del Vacío: Requiere el efecto de Inmunidad de Alice
         if (!player.isCreative() && !player.isSpectator()) {
-            boolean hasWard = player.hasEffect(com.pablo.tenseicraft.init.ModMobEffects.ABYSSAL_WARD);
+            boolean hasWard = player.hasEffect(ModMobEffects.ABYSSAL_WARD);
             if (!hasWard) {
                 AbyssPortalBlock.executeVoidRejection(player);
                 return;
@@ -81,8 +82,8 @@ public class AbyssTeleportHelper {
         player.getPersistentData().putDouble("RpgOverworldEntryZ", player.getZ());
 
         // Collect hired companions within 64 blocks BEFORE teleporting player
-        List<com.pablo.tenseicraft.entities.AdventurerNpcEntity> companions = player.serverLevel().getEntitiesOfClass(
-                com.pablo.tenseicraft.entities.AdventurerNpcEntity.class,
+        List<AdventurerNpcEntity> companions = player.serverLevel().getEntitiesOfClass(
+                AdventurerNpcEntity.class,
                 player.getBoundingBox().inflate(64.0),
                 adv -> adv.isAlive() && adv.isHiredBy(player)
         );
@@ -102,7 +103,7 @@ public class AbyssTeleportHelper {
             compOffset += 0.7;
         }
 
-        com.pablo.tenseicraft.advancements.ModAdvancements.award(player, com.pablo.tenseicraft.advancements.ModAdvancements.ENTER_ABYSS);
+        ModAdvancements.award(player, ModAdvancements.ENTER_ABYSS);
 
         // Ensure player has an Escape Scroll to return safely
         boolean hasScroll = false;
@@ -153,8 +154,8 @@ public class AbyssTeleportHelper {
         }
 
         // Collect companions in Abyss within 64 blocks
-        List<com.pablo.tenseicraft.entities.AdventurerNpcEntity> companions = player.serverLevel().getEntitiesOfClass(
-                com.pablo.tenseicraft.entities.AdventurerNpcEntity.class,
+        List<AdventurerNpcEntity> companions = player.serverLevel().getEntitiesOfClass(
+                AdventurerNpcEntity.class,
                 player.getBoundingBox().inflate(64.0),
                 adv -> adv.isAlive() && adv.isHiredBy(player)
         );
@@ -215,7 +216,7 @@ public class AbyssTeleportHelper {
 
         // Use Block.UPDATE_CLIENTS (2) inside a single chunk (X: 6..10, Z: 6..10 in chunk 0,0)
         // to avoid cross-chunk neighbor cascades and lighting deadlocks during dimension entry.
-        final int flags = net.minecraft.world.level.block.Block.UPDATE_CLIENTS;
+        final int flags = Block.UPDATE_CLIENTS;
         var deepslate = Blocks.POLISHED_DEEPSLATE.defaultBlockState();
         var air = Blocks.AIR.defaultBlockState();
         var torch = Blocks.SOUL_TORCH.defaultBlockState();
@@ -250,7 +251,7 @@ public class AbyssTeleportHelper {
         level.setBlock(new BlockPos(centerX + 1, floorY + 4, pz), cryingObsidian, flags);
 
         // Rellenar interior del portal (2 ancho x 3 alto)
-        var portalState = ModBlocks.ABYSS_PORTAL.get().defaultBlockState().setValue(AbyssPortalBlock.AXIS, net.minecraft.core.Direction.Axis.X);
+        var portalState = ModBlocks.ABYSS_PORTAL.get().defaultBlockState().setValue(AbyssPortalBlock.AXIS, Direction.Axis.X);
         for (int dy = 1; dy <= 3; dy++) {
             level.setBlock(new BlockPos(centerX, floorY + dy, pz), portalState, flags);
             level.setBlock(new BlockPos(centerX + 1, floorY + dy, pz), portalState, flags);

@@ -4,8 +4,13 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.reflect.TypeToken;
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.quests.LetterDeliveryManager;
+import com.pablo.tenseicraft.quests.PlayerQuestData;
+import com.pablo.tenseicraft.quests.Quest;
+import com.pablo.tenseicraft.quests.QuestRegistry;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.player.Player;
@@ -135,13 +140,23 @@ public final class ClientWaypointManager {
         extractLetterMarker(player.getOffhandItem(), markers);
 
         // Marcadores de misiones especiales con coordenadas guardadas en PlayerQuestData (ej. Aventurero No Muerto)
-        com.pablo.tenseicraft.quests.PlayerQuestData qData = player.getData(com.pablo.tenseicraft.data.ModAttachments.PLAYER_QUEST_DATA);
+        PlayerQuestData qData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
         if (qData != null) {
             for (var entry : qData.getQuestTargetPositions().entrySet()) {
                 String qId = entry.getKey();
-                net.minecraft.core.BlockPos pos = entry.getValue();
+                BlockPos pos = entry.getValue();
+                if (pos != null && qId.startsWith("gate:")) {
+                    String label = net.minecraft.network.chat.Component.translatable("tenseicraft.marker.gate").getString();
+                    markers.add(new QuestObjectiveMarker(qId, label, pos.getX(), pos.getY(), pos.getZ()));
+                    continue;
+                }
+                if (pos != null && qId.startsWith("divine:")) {
+                    String label = net.minecraft.network.chat.Component.translatable("tenseicraft.marker." + qId.substring(7).replace(':', '_')).getString();
+                    markers.add(new QuestObjectiveMarker(qId, label, pos.getX(), pos.getY(), pos.getZ()));
+                    continue;
+                }
                 if (pos != null && qData.isQuestActive(qId) && !qData.isCompleted(qId, player)) {
-                    com.pablo.tenseicraft.quests.Quest q = com.pablo.tenseicraft.quests.QuestRegistry.getQuest(qId);
+                    Quest q = QuestRegistry.getQuest(qId);
                     String label = (q != null) ? q.getTitle().getString() : qId;
                     markers.add(new QuestObjectiveMarker(qId, label, pos.getX(), pos.getY(), pos.getZ()));
                 }

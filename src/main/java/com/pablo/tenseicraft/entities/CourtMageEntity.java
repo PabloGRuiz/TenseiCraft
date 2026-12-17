@@ -3,9 +3,12 @@ package com.pablo.tenseicraft.entities;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.data.ReputationTier;
+import com.pablo.tenseicraft.economy.FactionShopCatalog;
 import com.pablo.tenseicraft.entities.ai.RpgCombatDuelist;
 import com.pablo.tenseicraft.items.ModItems;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
+import com.pablo.tenseicraft.network.ModNetworking;
+import com.pablo.tenseicraft.network.OpenFactionShopPayload;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -15,9 +18,11 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -40,6 +45,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.EnumSet;
@@ -251,27 +257,27 @@ public class CourtMageEntity extends PathfinderMob implements RpgCombatDuelist, 
     }
 
     @Override
-    protected net.minecraft.world.InteractionResult mobInteract(Player player, InteractionHand hand) {
+    protected InteractionResult mobInteract(Player player, InteractionHand hand) {
         if (hand != InteractionHand.MAIN_HAND) {
-            return net.minecraft.world.InteractionResult.PASS;
+            return InteractionResult.PASS;
         }
-        if (!this.level().isClientSide() && player instanceof net.minecraft.server.level.ServerPlayer serverPlayer) {
+        if (!this.level().isClientSide() && player instanceof ServerPlayer serverPlayer) {
             if (this.getTarget() == serverPlayer) {
-                return net.minecraft.world.InteractionResult.PASS;
+                return InteractionResult.PASS;
             }
             PlayerRpgData data = serverPlayer.getData(ModAttachments.PLAYER_RPG_DATA);
             if (data != null && ReputationTier.fromScore(data.getReputationScore()) == ReputationTier.PUBLIC_ENEMY) {
                 serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.faction_shop.refused_criminal"));
-                return net.minecraft.world.InteractionResult.sidedSuccess(false);
+                return InteractionResult.sidedSuccess(false);
             }
-            com.pablo.tenseicraft.network.ModNetworking.syncReputationAndBounty(serverPlayer);
-            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(serverPlayer,
-                    new com.pablo.tenseicraft.network.OpenFactionShopPayload(
+            ModNetworking.syncReputationAndBounty(serverPlayer);
+            PacketDistributor.sendToPlayer(serverPlayer,
+                    new OpenFactionShopPayload(
                             this.getId(),
-                            com.pablo.tenseicraft.economy.FactionShopCatalog.SHOP_COURT_MAGES,
+                            FactionShopCatalog.SHOP_COURT_MAGES,
                             this.getDisplayName().getString()));
         }
-        return net.minecraft.world.InteractionResult.sidedSuccess(this.level().isClientSide());
+        return InteractionResult.sidedSuccess(this.level().isClientSide());
     }
 
     @Override

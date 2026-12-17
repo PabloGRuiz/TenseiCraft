@@ -1,6 +1,7 @@
 package com.pablo.tenseicraft.mobs;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.config.RpgServerConfig;
 import com.pablo.tenseicraft.data.ThreatLevel;
 import com.pablo.tenseicraft.entities.AdventurerNpcEntity;
 import com.pablo.tenseicraft.entities.AliceNpcEntity;
@@ -52,7 +53,7 @@ public class HighRankExplosiveAttackHandler {
 
     @SubscribeEvent
     public static void onEntityTick(EntityTickEvent.Post event) {
-        if (!com.pablo.tenseicraft.config.RpgServerConfig.isHighRankExplosiveEnabled()) {
+        if (!RpgServerConfig.isHighRankExplosiveEnabled()) {
             return;
         }
         if (!(event.getEntity() instanceof Mob mob) || mob.level().isClientSide() || !mob.isAlive()) {
@@ -171,7 +172,7 @@ public class HighRankExplosiveAttackHandler {
             public float getEntityDamageAmount(Explosion explosion, Entity entity) {
                 double dist = Math.sqrt(entity.distanceToSqr(tx, ty, tz));
                 float factor = (float) Mth.clamp(1.0 - (dist / (radius * 1.35)), 0.25, 1.0);
-                return maxDamage * factor * com.pablo.tenseicraft.config.RpgServerConfig.getHighRankExplosionDamageMultiplier();
+                return maxDamage * factor * RpgServerConfig.getHighRankExplosionDamageMultiplier();
             }
         };
 

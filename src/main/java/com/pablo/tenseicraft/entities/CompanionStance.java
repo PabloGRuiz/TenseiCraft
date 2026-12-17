@@ -33,10 +33,6 @@ public enum CompanionStance {
         return Component.translatable(buttonKey);
     }
 
-    public String getButtonLabel() {
-        return getButtonLabelComponent().getString();
-    }
-
     public static CompanionStance fromId(int id) {
         for (CompanionStance stance : values()) {
             if (stance.id == id) {

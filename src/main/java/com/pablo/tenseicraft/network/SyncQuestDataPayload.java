@@ -5,6 +5,7 @@ import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.quests.PlayerQuestData;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
@@ -18,7 +19,7 @@ public record SyncQuestDataPayload(CompoundTag tag) implements CustomPacketPaylo
 
     public static final StreamCodec<RegistryFriendlyByteBuf, SyncQuestDataPayload> STREAM_CODEC =
             StreamCodec.composite(
-                    net.minecraft.network.codec.ByteBufCodecs.COMPOUND_TAG,
+                    ByteBufCodecs.COMPOUND_TAG,
                     SyncQuestDataPayload::tag,
                     SyncQuestDataPayload::new
             );

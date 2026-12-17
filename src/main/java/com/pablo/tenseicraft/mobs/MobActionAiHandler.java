@@ -1,7 +1,6 @@
 package com.pablo.tenseicraft.mobs;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
-import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.ThreatLevel;
 import com.pablo.tenseicraft.entities.AdventurerNpcEntity;
 import com.pablo.tenseicraft.entities.TownswomanNpcEntity;
@@ -32,10 +31,10 @@ public class MobActionAiHandler {
     private static final String TAG_LAST_ACTION_TICK = "RpgLastActionTick";
 
     /**
-     * Cooldown scaling per Rank (Rank F = 10s down to Rank SSS = 1.2s)
+     * Cooldown scaling per Rank (Rank F = 12s down to min 7s so mobs cannot spam dashes)
      */
     public static int getActionCooldownTicks(int rankIndex) {
-        return Math.max(24, 200 - (rankIndex * 22));
+        return Math.max(140, 240 - (rankIndex * 14));
     }
 
     /**
@@ -61,13 +60,6 @@ public class MobActionAiHandler {
 
         // Hostile monsters, neutral mobs, or any mob currently targeting someone
         return mob instanceof Enemy || mob instanceof NeutralMob || mob.getTarget() != null;
-    }
-
-    public static int getMobRank(Mob mob) {
-        if (mob.hasData(ModAttachments.MOB_RANK)) {
-            return mob.getData(ModAttachments.MOB_RANK);
-        }
-        return 0; // Default Rank F
     }
 
     @SubscribeEvent
@@ -113,7 +105,7 @@ public class MobActionAiHandler {
         }
 
         long lastAction = mob.getPersistentData().getLong(TAG_LAST_ACTION_TICK);
-        int actionCooldown = isIrregular ? 60 : getActionCooldownTicks(rankIndex);
+        int actionCooldown = isIrregular ? 160 : getActionCooldownTicks(rankIndex);
 
         if (currentTick - lastAction < actionCooldown) {
             return;
@@ -273,8 +265,8 @@ public class MobActionAiHandler {
         }
 
         double distSq = mob.distanceToSqr(target);
-        // Only retreat if target is close (within 8.5 blocks)
-        if (distSq > 72.0) {
+        // Only retreat if target is close (within 8.5 blocks) and with controlled probability
+        if (distSq > 72.0 || mob.getRandom().nextFloat() > 0.25f) {
             return false;
         }
 
@@ -326,8 +318,8 @@ public class MobActionAiHandler {
             return;
         }
 
-        // Irregulars gap-close with balanced 45% chance instead of 85%
-        float triggerChance = isIrregular ? 0.45f : (0.25f + (rankIndex * 0.08f));
+        // Probabilidad reducida para que los enemigos no spameen dashes ofensivos
+        float triggerChance = isIrregular ? 0.20f : Math.min(0.30f, 0.10f + (rankIndex * 0.03f));
         if (mob.getRandom().nextFloat() > triggerChance) {
             return;
         }
@@ -431,10 +423,10 @@ public class MobActionAiHandler {
             return;
         }
 
-        // Dodge chance scales with rank and desperation
-        float baseChance = 0.15f + (rankIndex * 0.10f); // Rank E: 25%, Rank D: 35% ... Rank SSS: 95%
+        // Dodge chance scales moderately with rank (capped so mobs don't spam dodges)
+        float baseChance = Math.min(0.32f, 0.08f + (rankIndex * 0.04f));
         if (isMortal) {
-            baseChance += 0.25f;
+            baseChance = Math.min(0.45f, baseChance + 0.12f);
         }
 
         if (mob.getRandom().nextFloat() > baseChance) {

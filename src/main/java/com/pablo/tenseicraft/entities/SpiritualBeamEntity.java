@@ -1,8 +1,8 @@
 package com.pablo.tenseicraft.entities;
 
+import com.pablo.tenseicraft.compat.irons.IronsSpellsCompat;
 import com.pablo.tenseicraft.magic.beam.BeamClashManager;
 import net.minecraft.core.particles.DustParticleOptions;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -23,9 +23,9 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
-import javax.annotation.Nullable;
 import java.util.List;
 import java.util.UUID;
+import javax.annotation.Nullable;
 
 /**
  * Entidad que representa el haz continuo de energía de la técnica "Spiritual Beam"
@@ -192,8 +192,8 @@ public class SpiritualBeamEntity extends Entity {
 
             // 2. Si el lanzador es un jugador, cortar si se interrumpe, se cancela o se queda sin maná
             if (caster instanceof Player player) {
-                if (com.pablo.tenseicraft.compat.irons.IronsSpellsCompat.isLoaded()) {
-                    float mana = com.pablo.tenseicraft.compat.irons.IronsSpellsCompat.getIronsMana(player);
+                if (IronsSpellsCompat.isLoaded()) {
+                    float mana = IronsSpellsCompat.getIronsMana(player);
                     if (mana <= 0.0F) {
                         this.discard();
                         return;

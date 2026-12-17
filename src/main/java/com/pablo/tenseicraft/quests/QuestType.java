@@ -11,5 +11,12 @@ public enum QuestType {
     KILL_ABYSS_VOIDBORN,
     KILL_ISB_BOSS,
     DELIVER_LETTER,
-    CAST_BASIC_MAGIC_NEAR_EXAMINER
+    CAST_BASIC_MAGIC_NEAR_EXAMINER,
+    // Contratos de Campo del Gremio (Sprint 3)
+    FIELD_BOUNTY,
+    FIELD_ESCORT,
+    FIELD_INVESTIGATE,
+    GRAND_COMMISSION,
+    // Contrato de Portal: abrir y cerrar una mazmorra (Sprint 5)
+    GATE_RAID
 }

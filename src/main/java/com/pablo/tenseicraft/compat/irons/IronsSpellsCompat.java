@@ -4,16 +4,24 @@ import com.pablo.tenseicraft.TenseiCraftMod;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.events.MagicAdvancementEvents;
+import com.pablo.tenseicraft.items.ModItems;
+import com.pablo.tenseicraft.items.SpiritualSwordItem;
+import com.pablo.tenseicraft.magic.GrimoireElementHelper;
+import com.pablo.tenseicraft.magic.spiritual.SpiritualSchool;
+import com.pablo.tenseicraft.magic.spiritual.SpiritualSpells;
+import com.pablo.tenseicraft.network.ModNetworking;
 import io.redspace.ironsspellbooks.api.events.InscribeSpellEvent;
 import io.redspace.ironsspellbooks.api.events.SpellPreCastEvent;
-import io.redspace.ironsspellbooks.gui.inscription_table.InscriptionTableMenu;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.registry.AttributeRegistry;
+import io.redspace.ironsspellbooks.gui.inscription_table.InscriptionTableMenu;
 import io.redspace.ironsspellbooks.network.SyncManaPacket;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -26,6 +34,8 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.util.TriState;
+import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 public class IronsSpellsCompat {
@@ -34,6 +44,14 @@ public class IronsSpellsCompat {
             ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "stat_spirit_max_mana");
     private static final ResourceLocation MOD_SPIRIT_MANA_REGEN =
             ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "stat_spirit_mana_regen");
+    private static final ResourceLocation MOD_MASTERY_MAX_MANA =
+            ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "mastery_max_mana");
+    private static final ResourceLocation MOD_MASTERY_MANA_REGEN =
+            ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "mastery_mana_regen");
+    private static final ResourceLocation MOD_DOMINION_MAX_MANA =
+            ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "dominion_max_mana");
+    private static final ResourceLocation MOD_DOMINION_SPELL_POWER =
+            ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "dominion_spell_power");
     private static final ResourceLocation MOD_SPIRIT_GENERAL_SPELL_POWER =
             ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "stat_spirit_general_spell_power");
     private static final ResourceLocation MOD_DEX_CAST_TIME_REDUCTION =
@@ -48,6 +66,8 @@ public class IronsSpellsCompat {
             ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "mana_zone_spell_power");
     private static final ResourceLocation MOD_GRIMOIRE_ACTIVE_SPELL_POWER =
             ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "grimoire_active_spell_power");
+    private static final ResourceLocation MOD_GRIMOIRE_ACTIVE_COOLDOWN =
+            ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "grimoire_active_cooldown_reduction");
 
     public static void boostBossSpellPower(LivingEntity entity, double bonusSpellPower) {
         if (!isLoaded() || entity == null || entity.level().isClientSide() || bonusSpellPower <= 0.0) return;
@@ -69,18 +89,23 @@ public class IronsSpellsCompat {
 
     private static boolean isSpiritualSwordExclusiveSpell(String spellId) {
         if (spellId == null) return false;
-        return spellId.equals(com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.SPIRITUAL_RESONANCE.get().getSpellId())
-                || spellId.equals(com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.SPIRITUAL_SLASH.get().getSpellId())
-                || spellId.equals(com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.SOUL_VORTEX.get().getSpellId())
-                || spellId.equals(com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.SHADOW_STEP.get().getSpellId())
-                || spellId.equals(com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.SPIRITUAL_OVERDRIVE.get().getSpellId())
-                || spellId.equals(com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.CELESTIAL_PIERCER.get().getSpellId())
-                || spellId.equals(com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.DIMENSIONAL_JUDGEMENT.get().getSpellId())
-                || spellId.equals(com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.SPIRIT_DOMINION.get().getSpellId())
-                || spellId.equals(com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.THOUSAND_BLADES.get().getSpellId())
-                || spellId.equals(com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.SENBONZAKURA_CHIRE.get().getSpellId())
-                || spellId.equals(com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.SENBONZAKURA_VORTEX.get().getSpellId())
-                || spellId.equals(com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.SPIRITUAL_BEAM.get().getSpellId());
+        return spellId.equals(SpiritualSpells.SPIRITUAL_RESONANCE.get().getSpellId())
+                || spellId.equals(SpiritualSpells.SPIRITUAL_SLASH.get().getSpellId())
+                || spellId.equals(SpiritualSpells.SOUL_VORTEX.get().getSpellId())
+                || spellId.equals(SpiritualSpells.SHADOW_STEP.get().getSpellId())
+                || spellId.equals(SpiritualSpells.SPIRITUAL_OVERDRIVE.get().getSpellId())
+                || spellId.equals(SpiritualSpells.CELESTIAL_PIERCER.get().getSpellId())
+                || spellId.equals(SpiritualSpells.DIMENSIONAL_JUDGEMENT.get().getSpellId())
+                || spellId.equals(SpiritualSpells.SPIRIT_DOMINION.get().getSpellId())
+                || spellId.equals(SpiritualSpells.THOUSAND_BLADES.get().getSpellId())
+                || spellId.equals(SpiritualSpells.SENBONZAKURA_CHIRE.get().getSpellId())
+                || spellId.equals(SpiritualSpells.SENBONZAKURA_VORTEX.get().getSpellId())
+                || spellId.equals(SpiritualSpells.SPIRITUAL_BEAM.get().getSpellId())
+                || spellId.equals(SpiritualSpells.CRIMSON_BREATH_DANCE.get().getSpellId())
+                || spellId.equals(SpiritualSpells.MIRROR_STANCE.get().getSpellId())
+                || spellId.equals(SpiritualSpells.BLADE_SANCTUARY.get().getSpellId())
+                || spellId.equals(SpiritualSpells.FLASH_IAIDO.get().getSpellId())
+                || spellId.equals(SpiritualSpells.BLADE_TEMPEST.get().getSpellId());
     }
 
     public static boolean isLoaded() {
@@ -156,6 +181,28 @@ public class IronsSpellsCompat {
         }
     }
 
+    /** Bonos porcentuales de Maestría sobre el maná máximo y su regeneración (multiplicativos sobre el total). */
+    public static void applyMasteryModifiers(Player player, double maxManaBonus, double regenBonus) {
+        if (!isLoaded() || player == null || player.level().isClientSide()) return;
+        try {
+            applyModifier(player, AttributeRegistry.MAX_MANA, MOD_MASTERY_MAX_MANA, maxManaBonus, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+            applyModifier(player, AttributeRegistry.MANA_REGEN, MOD_MASTERY_MANA_REGEN, regenBonus, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+        } catch (Throwable t) {
+            TenseiCraftMod.LOGGER.debug("TenseiCraft: no se pudieron aplicar los modificadores de Maestría", t);
+        }
+    }
+
+    /** Dominio: +1 % de maná máximo y de Poder Mágico (ISB) por punto sobre 100. */
+    public static void applyDominionModifiers(Player player, double dominionBonus) {
+        if (!isLoaded() || player == null || player.level().isClientSide()) return;
+        try {
+            applyModifier(player, AttributeRegistry.MAX_MANA, MOD_DOMINION_MAX_MANA, dominionBonus, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+            applyModifier(player, AttributeRegistry.SPELL_POWER, MOD_DOMINION_SPELL_POWER, dominionBonus, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+        } catch (Throwable t) {
+            TenseiCraftMod.LOGGER.debug("TenseiCraft: no se pudieron aplicar los modificadores de Dominio", t);
+        }
+    }
+
     public static void applySpiritModifiers(Player player, int spirit, int channelTier, boolean spiritSurge) {
         double fallbackSpellPower = Math.max(0.0, (spirit - 5) * 0.020);
         applySpiritModifiers(player, spirit, channelTier, spiritSurge, fallbackSpellPower, 0.0, 0.0);
@@ -196,9 +243,15 @@ public class IronsSpellsCompat {
             boolean manaZoneActive = rpgData != null && rpgData.isManaZoneActive(player.level().getGameTime());
             applyModifier(player, AttributeRegistry.SPELL_POWER, MOD_MANA_ZONE_SPELL_POWER, manaZoneActive ? 0.50 : 0.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 
-            // Grimorio Personal activo: x2 Poder Mágico (+100% ADD_MULTIPLIED_TOTAL), con costo x2 de maná
+            // Grimorio Personal activo (costo x2 de maná): Poder Mágico x2.25 -> x2.75 y
+            // reducción de enfriamiento 20% -> 35%, ambos escalando con la Afinidad del Grimorio (0..1000)
             boolean grimoireActive = rpgData != null && rpgData.isGrimoireSummoned();
-            applyModifier(player, AttributeRegistry.SPELL_POWER, MOD_GRIMOIRE_ACTIVE_SPELL_POWER, grimoireActive ? 1.0 : 0.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+            double affinityFrac = rpgData != null
+                    ? Math.min(1.0, rpgData.getGrimoireAffinity() / (double) PlayerRpgData.GRIMOIRE_AFFINITY_MAX) : 0.0;
+            double grimoirePower = grimoireActive ? 1.25 + 0.50 * affinityFrac : 0.0;
+            double grimoireCdr = grimoireActive ? 0.20 + 0.15 * affinityFrac : 0.0;
+            applyModifier(player, AttributeRegistry.SPELL_POWER, MOD_GRIMOIRE_ACTIVE_SPELL_POWER, grimoirePower, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+            applyModifier(player, AttributeRegistry.COOLDOWN_REDUCTION, MOD_GRIMOIRE_ACTIVE_COOLDOWN, grimoireCdr, AttributeModifier.Operation.ADD_VALUE);
         } catch (Throwable t) {
             TenseiCraftMod.LOGGER.error("Error aplicando modificadores de espíritu para Iron's Spells: ", t);
         }
@@ -222,7 +275,7 @@ public class IronsSpellsCompat {
     }
 
     public static void ensureSpiritualSpellbookUnlocked(ItemStack stack) {
-        if (stack == null || stack.isEmpty() || !stack.is(com.pablo.tenseicraft.items.ModItems.SPIRITUAL_SPELLBOOK.get())) return;
+        if (stack == null || stack.isEmpty() || !stack.is(ModItems.SPIRITUAL_SPELLBOOK.get())) return;
         io.redspace.ironsspellbooks.api.spells.ISpellContainer container = io.redspace.ironsspellbooks.api.spells.ISpellContainer.get(stack);
         if (container == null) return;
 
@@ -254,8 +307,8 @@ public class IronsSpellsCompat {
             ItemStack stack = event.getStack();
             if (!(stack.getItem() instanceof io.redspace.ironsspellbooks.item.SpellBook)) return;
 
-            if (!stack.is(com.pablo.tenseicraft.items.ModItems.COURT_GRIMOIRE.get())) {
-                event.setEquipResult(net.neoforged.neoforge.common.util.TriState.FALSE);
+            if (!stack.is(ModItems.COURT_GRIMOIRE.get())) {
+                event.setEquipResult(TriState.FALSE);
                 if (!player.level().isClientSide()) {
                     player.displayClientMessage(
                             Component.translatable("tenseicraft.irons.common_grimoires_sealed"),
@@ -267,24 +320,24 @@ public class IronsSpellsCompat {
 
             PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
             if (data == null || !data.hasCourtGrimoire() || !data.isGrimoireSummoned()) {
-                event.setEquipResult(net.neoforged.neoforge.common.util.TriState.FALSE);
+                event.setEquipResult(TriState.FALSE);
             } else {
-                event.setEquipResult(net.neoforged.neoforge.common.util.TriState.TRUE);
+                event.setEquipResult(TriState.TRUE);
             }
         }
 
         @SubscribeEvent
         public void onCurioCanUnequip(top.theillusivec4.curios.api.event.CurioCanUnequipEvent event) {
             if (!(event.getEntity() instanceof Player player)) return;
-            if (!event.getStack().is(com.pablo.tenseicraft.items.ModItems.COURT_GRIMOIRE.get())) return;
+            if (!event.getStack().is(ModItems.COURT_GRIMOIRE.get())) return;
             // Permitir colocar/retirar el Grimorio Personal temporalmente mientras la Mesa de Inscripción está abierta
             if (player.containerMenu instanceof InscriptionTableMenu) {
-                event.setUnequipResult(net.neoforged.neoforge.common.util.TriState.TRUE);
+                event.setUnequipResult(TriState.TRUE);
                 return;
             }
             PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
             if (data != null && data.isGrimoireSummoned()) {
-                event.setUnequipResult(net.neoforged.neoforge.common.util.TriState.FALSE);
+                event.setUnequipResult(TriState.FALSE);
             }
         }
 
@@ -314,8 +367,32 @@ public class IronsSpellsCompat {
             }
 
             io.redspace.ironsspellbooks.api.spells.SchoolType spellSchool = event.getSchoolType();
-            io.redspace.ironsspellbooks.api.spells.SchoolType spiritualSchool = com.pablo.tenseicraft.magic.spiritual.SpiritualSchool.SPIRITUAL.get();
-            boolean isManaZone = com.pablo.tenseicraft.magic.GrimoireElementHelper.isUniversalGrimoireSpellId(event.getSpellId());
+            io.redspace.ironsspellbooks.api.spells.SchoolType spiritualSchool = SpiritualSchool.SPIRITUAL.get();
+            // Camino Antimagia: su cuerpo no puede canalizar magia de Iron's Spells
+            if (data.isAntiMagicMage()) {
+                event.setCanceled(true);
+                player.displayClientMessage(
+                        Component.translatable("tenseicraft.antimagic.cannot_cast").withStyle(ChatFormatting.DARK_GRAY),
+                        true
+                );
+                return;
+            }
+
+            boolean isUniversal = GrimoireElementHelper.isUniversalGrimoireSpellId(event.getSpellId());
+            boolean isManaZone = GrimoireElementHelper.isManaZoneSpellId(event.getSpellId());
+
+            // Ultimate del Grimorio: requiere 1000 de Afinidad del Grimorio
+            if (com.pablo.tenseicraft.magic.GrimoireAffinity.isUltimateSpellId(event.getSpellId())
+                    && !com.pablo.tenseicraft.magic.GrimoireAffinity.hasUltimate(data)) {
+                event.setCanceled(true);
+                player.displayClientMessage(
+                        Component.translatable("tenseicraft.spell.grimoire_supreme_judgement.locked",
+                                data.getGrimoireAffinity(), com.pablo.tenseicraft.magic.GrimoireAffinity.ULTIMATE)
+                                .withStyle(ChatFormatting.RED),
+                        true
+                );
+                return;
+            }
 
             if (isManaZone && !data.hasManaZoneUnlocked()) {
                 event.setCanceled(true);
@@ -329,7 +406,7 @@ public class IronsSpellsCompat {
             // Bloquear lanzamiento desde Grimorios comunes / Grimorio del Segador o sin Grimorio Personal invocado [X]
             if (event.getCastSource() == io.redspace.ironsspellbooks.api.spells.CastSource.SPELLBOOK) {
                 ItemStack equippedBook = io.redspace.ironsspellbooks.api.util.Utils.getPlayerSpellbookStack(player);
-                if (equippedBook == null || !equippedBook.is(com.pablo.tenseicraft.items.ModItems.COURT_GRIMOIRE.get()) || !data.isGrimoireSummoned()) {
+                if (equippedBook == null || !equippedBook.is(ModItems.COURT_GRIMOIRE.get()) || !data.isGrimoireSummoned()) {
                     event.setCanceled(true);
                     player.displayClientMessage(
                             Component.translatable("tenseicraft.irons.summon_personal_grimoire"),
@@ -337,7 +414,7 @@ public class IronsSpellsCompat {
                     );
                     return;
                 }
-                if (spellSchool == spiritualSchool && !isManaZone) {
+                if (spellSchool == spiritualSchool && !isUniversal) {
                     event.setCanceled(true);
                     player.displayClientMessage(
                             Component.translatable("tenseicraft.irons.spiritual_tech_sword_only"),
@@ -348,10 +425,10 @@ public class IronsSpellsCompat {
             }
 
             // Restricción elemental estricta: en magia de ISB/Grimorio solo puedes lanzar hechizos de tu Elemento Espiritual
-            if (spellSchool != null && spellSchool != spiritualSchool && !isManaZone) {
-                com.pablo.tenseicraft.items.SpiritualSwordItem.BladeElement playerElement =
-                        com.pablo.tenseicraft.magic.GrimoireElementHelper.resolvePlayerElement(player, data);
-                if (!com.pablo.tenseicraft.magic.GrimoireElementHelper.isSchoolAllowed(playerElement, spellSchool)) {
+            if (spellSchool != null && spellSchool != spiritualSchool && !isUniversal) {
+                SpiritualSwordItem.BladeElement playerElement =
+                        GrimoireElementHelper.resolvePlayerElement(player, data);
+                if (!GrimoireElementHelper.isSchoolAllowed(playerElement, spellSchool)) {
                     event.setCanceled(true);
                     player.displayClientMessage(
                             Component.translatable("tenseicraft.irons.wrong_element"),
@@ -392,7 +469,7 @@ public class IronsSpellsCompat {
                 if (isSwordCast) {
                     event.setCanceled(true);
                     if (!player.level().isClientSide()) {
-                        String key = com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.SPIRITUAL_RESONANCE.get().getSpellId().equals(event.getSpellId())
+                        String key = SpiritualSpells.SPIRITUAL_RESONANCE.get().getSpellId().equals(event.getSpellId())
                                 ? "tenseicraft.irons.dense_soul_no_resonance"
                                 : "tenseicraft.irons.dense_soul_no_sword_abilities";
                         player.displayClientMessage(Component.translatable(key), true);
@@ -444,10 +521,10 @@ public class IronsSpellsCompat {
                             consumeIronsMana(player, baseCost);
                         }
                         event.setCanceled(true);
-                        if (player.level() instanceof net.minecraft.server.level.ServerLevel sl) {
-                            sl.sendParticles(net.minecraft.core.particles.ParticleTypes.LARGE_SMOKE,
+                        if (player.level() instanceof ServerLevel sl) {
+                            sl.sendParticles(ParticleTypes.LARGE_SMOKE,
                                     player.getX(), player.getY() + 1.1, player.getZ(), 12, 0.3, 0.4, 0.3, 0.04);
-                            sl.sendParticles(net.minecraft.core.particles.ParticleTypes.ELECTRIC_SPARK,
+                            sl.sendParticles(ParticleTypes.ELECTRIC_SPARK,
                                     player.getX(), player.getY() + 1.1, player.getZ(), 15, 0.35, 0.45, 0.35, 0.12);
                         }
                         player.level().playSound(
@@ -468,7 +545,7 @@ public class IronsSpellsCompat {
         }
 
         @SubscribeEvent
-        public void onContainerOpen(net.neoforged.neoforge.event.entity.player.PlayerContainerEvent.Open event) {
+        public void onContainerOpen(PlayerContainerEvent.Open event) {
             Player player = event.getEntity();
             if (player == null || player.level().isClientSide()) return;
             if (event.getContainer() instanceof InscriptionTableMenu menu) {
@@ -480,7 +557,7 @@ public class IronsSpellsCompat {
         }
 
         @SubscribeEvent
-        public void onContainerClose(net.neoforged.neoforge.event.entity.player.PlayerContainerEvent.Close event) {
+        public void onContainerClose(PlayerContainerEvent.Close event) {
             Player player = event.getEntity();
             if (!(player instanceof ServerPlayer serverPlayer)) return;
             if (event.getContainer() instanceof InscriptionTableMenu) {
@@ -489,10 +566,10 @@ public class IronsSpellsCompat {
                     // Si el jugador dejó el Grimorio Personal en su inventario al cerrar la mesa, re-sincronizar hechizos y re-equipar
                     for (int i = 0; i < serverPlayer.getInventory().items.size(); i++) {
                         ItemStack stack = serverPlayer.getInventory().items.get(i);
-                        if (stack.is(com.pablo.tenseicraft.items.ModItems.COURT_GRIMOIRE.get())) {
+                        if (stack.is(ModItems.COURT_GRIMOIRE.get())) {
                             syncInscribedSpellsToData(serverPlayer, data, stack);
                             serverPlayer.getInventory().items.set(i, ItemStack.EMPTY);
-                            com.pablo.tenseicraft.magic.GrimoireElementHelper.equipPersonalGrimoire(serverPlayer, data);
+                            GrimoireElementHelper.equipPersonalGrimoire(serverPlayer, data);
                             break;
                         }
                     }
@@ -503,21 +580,21 @@ public class IronsSpellsCompat {
         private static void syncInscribedSpellsToData(ServerPlayer player, PlayerRpgData data, ItemStack bookStack) {
             io.redspace.ironsspellbooks.api.spells.ISpellContainer container = io.redspace.ironsspellbooks.api.spells.ISpellContainer.get(bookStack);
             if (container == null) return;
-            com.pablo.tenseicraft.items.SpiritualSwordItem.BladeElement playerElem =
-                    com.pablo.tenseicraft.magic.GrimoireElementHelper.resolvePlayerElement(player, data);
+            SpiritualSwordItem.BladeElement playerElem =
+                    GrimoireElementHelper.resolvePlayerElement(player, data);
             boolean changed = false;
             for (io.redspace.ironsspellbooks.api.spells.SpellSlot slot : container.getAllSpells()) {
                 if (slot == null || slot.getSpell() == null) continue;
                 var spell = slot.getSpell();
-                boolean allowed = com.pablo.tenseicraft.magic.GrimoireElementHelper.isSchoolAllowed(playerElem, spell.getSchoolType())
-                        || com.pablo.tenseicraft.magic.GrimoireElementHelper.isUniversalGrimoireSpellId(spell.getSpellId());
+                boolean allowed = GrimoireElementHelper.isSchoolAllowed(playerElem, spell.getSchoolType())
+                        || GrimoireElementHelper.isUniversalGrimoireSpellId(spell.getSpellId());
                 if (allowed) {
                     data.unlockGrimoireSpell(spell.getSpellId(), Math.max(1, slot.getLevel()));
                     changed = true;
                 }
             }
             if (changed) {
-                com.pablo.tenseicraft.network.ModNetworking.syncToPlayer(player);
+                ModNetworking.syncToPlayer(player);
             }
         }
 
@@ -530,7 +607,7 @@ public class IronsSpellsCompat {
                 ItemStack bookSlotItem = menu.getSpellBookSlot().getItem();
 
                 // 1. La Espada Espiritual sigue bloqueada en la Mesa de Inscripción
-                if (bookSlotItem.is(com.pablo.tenseicraft.items.ModItems.SPIRITUAL_SWORD.get())) {
+                if (bookSlotItem.is(ModItems.SPIRITUAL_SWORD.get())) {
                     event.setCanceled(true);
                     player.displayClientMessage(
                             Component.translatable("tenseicraft.irons.inscribe_sword_blocked")
@@ -549,13 +626,13 @@ public class IronsSpellsCompat {
                 }
 
                 // 2. Grimorio Personal (COURT_GRIMOIRE): PERMITIR inscribir hechizos de tu Elemento Espiritual
-                if (bookSlotItem.is(com.pablo.tenseicraft.items.ModItems.COURT_GRIMOIRE.get())) {
+                if (bookSlotItem.is(ModItems.COURT_GRIMOIRE.get())) {
                     PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
-                    com.pablo.tenseicraft.items.SpiritualSwordItem.BladeElement playerElement =
-                            com.pablo.tenseicraft.magic.GrimoireElementHelper.resolvePlayerElement(player, data);
+                    SpiritualSwordItem.BladeElement playerElement =
+                            GrimoireElementHelper.resolvePlayerElement(player, data);
                     io.redspace.ironsspellbooks.api.spells.AbstractSpell spell = event.getSpellData().getSpell();
-                    boolean isUniversal = com.pablo.tenseicraft.magic.GrimoireElementHelper.isUniversalGrimoireSpellId(spell.getSpellId());
-                    boolean matchesElement = com.pablo.tenseicraft.magic.GrimoireElementHelper.isSchoolAllowed(playerElement, spell.getSchoolType());
+                    boolean isUniversal = GrimoireElementHelper.isUniversalGrimoireSpellId(spell.getSpellId());
+                    boolean matchesElement = GrimoireElementHelper.isSchoolAllowed(playerElement, spell.getSchoolType());
 
                     if (!matchesElement && !isUniversal) {
                         event.setCanceled(true);
@@ -572,7 +649,7 @@ public class IronsSpellsCompat {
                     // Persistir el hechizo inscrito en PlayerRpgData para que no se pierda al ocultar/invocar el Grimorio con [X]
                     if (!player.level().isClientSide() && player instanceof ServerPlayer sp && data != null) {
                         data.unlockGrimoireSpell(spell.getSpellId(), Math.max(1, event.getSpellData().getLevel()));
-                        com.pablo.tenseicraft.network.ModNetworking.syncToPlayer(sp);
+                        ModNetworking.syncToPlayer(sp);
                         sp.displayClientMessage(Component.translatable("tenseicraft.irons.inscribe_grimoire_success",
                                 Component.translatable(spell.getComponentId())), true);
                     }

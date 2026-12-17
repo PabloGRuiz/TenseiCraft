@@ -6,7 +6,7 @@ import com.pablo.tenseicraft.data.FactionType;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.network.QuestActionPayload;
-import com.pablo.tenseicraft.quests.DailyQuestManager;
+import com.pablo.tenseicraft.quests.GuildContractManager;
 import com.pablo.tenseicraft.quests.PlayerQuestData;
 import com.pablo.tenseicraft.quests.Quest;
 import com.pablo.tenseicraft.quests.QuestRegistry;
@@ -25,6 +25,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public class RpgQuestsScreen extends Screen {
 
@@ -55,11 +56,6 @@ public class RpgQuestsScreen extends Screen {
         }
     }
 
-    public void openFactionsTab() {
-        this.selectedTab = 2;
-        this.currentPage = 0;
-    }
-
     @Override
     protected void init() {
         super.init();
@@ -80,8 +76,8 @@ public class RpgQuestsScreen extends Screen {
 
         // 2. Tres sub-pestañas limpias del tablón (sin diarias): Historia | Gremio (1h) | Facciones
         int tabY = topPos + 42;
-        int tabW = 110;
-        int tabGap = 5;
+        int tabW = 82;
+        int tabGap = 4;
 
         Component tab0Text = Component.literal(selectedTab == 0 ? "§d§l" : "§7").append(Component.translatable("tenseicraft.gui.quests.tab.story"));
         this.addRenderableWidget(Button.builder(tab0Text, b -> {
@@ -108,6 +104,15 @@ public class RpgQuestsScreen extends Screen {
             this.rebuildWidgets();
         }).bounds(leftPos + 10 + (tabW + tabGap) * 2, tabY, tabW, 17)
         .tooltip(Tooltip.create(Component.translatable("tenseicraft.gui.quests.tab.factions_tooltip")))
+        .build());
+
+        Component tab3Text = Component.literal(selectedTab == 3 ? "§a§l" : "§7").append(Component.translatable("tenseicraft.gui.quests.tab.path"));
+        this.addRenderableWidget(Button.builder(tab3Text, b -> {
+            selectedTab = 3;
+            currentPage = 0;
+            this.rebuildWidgets();
+        }).bounds(leftPos + 10 + (tabW + tabGap) * 3, tabY, tabW, 17)
+        .tooltip(Tooltip.create(Component.translatable("tenseicraft.gui.quests.tab.path_tooltip")))
         .build());
 
         if (selectedTab == 0) {
@@ -388,34 +393,43 @@ public class RpgQuestsScreen extends Screen {
         boolean isAtWizard = "elder_wizard".equals(npcType);
 
         List<Quest> displayQuests = new ArrayList<>();
+        if (selectedTab == 3) {
+            // Camino del Aventurero: guía por capítulos (se completa sola)
+            return com.pablo.tenseicraft.quests.AdventurerPath.visibleQuests(questData, rank);
+        }
         if (selectedTab == 2) {
             if (isAtAlice) {
                 displayQuests.addAll(QuestRegistry.getQuestsForFaction(FactionType.SPIRITUAL_REAPERS));
             } else if (isAtWizard) {
                 displayQuests.addAll(QuestRegistry.getQuestsForFaction(FactionType.COURT_MAGES));
-            } else {
-                for (Quest q : QuestRegistry.getQuestsForFaction(FactionType.SPIRITUAL_REAPERS)) {
-                    if (isQuestAccepted(q, rpgData, questData)) {
-                        displayQuests.add(q);
-                    }
-                }
-                for (Quest q : QuestRegistry.getQuestsForFaction(FactionType.COURT_MAGES)) {
-                    if (isQuestAccepted(q, rpgData, questData) && !displayQuests.contains(q)) {
-                        displayQuests.add(q);
-                    }
+            }
+            // Todo lo que las facciones tienen en curso para el jugador: misiones dadas por diálogo
+            // (Alice, Mirai, Hechicero Anciano) y encargos de los Heraldos, estés donde estés
+            if (rpgData != null && rpgData.isAliceQuestActive() && !rpgData.hasReceivedSpiritualSword()) {
+                Quest alice = QuestRegistry.getQuest("alice_spiritual_trial");
+                if (alice != null && !displayQuests.contains(alice)) displayQuests.add(alice);
+            }
+            if (questData != null) {
+                for (String activeId : questData.getActiveQuests().keySet()) {
+                    Quest q = QuestRegistry.getQuest(activeId);
+                    if (q == null || q.isMain() || displayQuests.contains(q)) continue;
+                    FactionType f = q.faction();
+                    boolean factionQuest = f == FactionType.SPIRITUAL_REAPERS || f == FactionType.COURT_MAGES
+                            || f == FactionType.HERALDS_OF_GODS;
+                    if (!factionQuest) continue;
+                    if (isAtAlice && f != FactionType.SPIRITUAL_REAPERS) continue;
+                    if (isAtWizard && f != FactionType.COURT_MAGES) continue;
+                    displayQuests.add(q);
                 }
             }
         } else {
             // Pestaña 1: Misiones del Gremio (Contratos rotativos de 1h + encargos del Gremio)
             // Solo visibles en el tablón al hablar con el Maestro del Gremio; fuera de él, solo se ven las ya aceptadas
-            List<Quest> hourlyContracts = DailyQuestManager.getHourlyGuildQuests(questData, rank);
+            // El tablón ofrece 5 misiones distintas elegidas del pool del rango (ver GuildContractManager.getBoardOffer)
             if (isAtGuildMaster && isRegistered) {
-                displayQuests.addAll(hourlyContracts);
-                for (Quest q : QuestRegistry.getQuestsForRank(rank)) {
-                    if (!DailyQuestManager.isTimedGuildContractId(q.id()) && !displayQuests.contains(q)) {
-                        displayQuests.add(q);
-                    }
-                }
+                displayQuests.addAll(GuildContractManager.getBoardOffer(questData, rank));
+            } else {
+                GuildContractManager.getHourlyGuildQuests(questData, rank);
             }
             if (questData != null) {
                 for (String activeId : questData.getActiveQuests().keySet()) {
@@ -423,6 +437,8 @@ public class RpgQuestsScreen extends Screen {
                     if (q != null && !q.isMain()
                             && q.faction() != FactionType.SPIRITUAL_REAPERS
                             && q.faction() != FactionType.COURT_MAGES
+                            && q.faction() != FactionType.HERALDS_OF_GODS
+                            && !com.pablo.tenseicraft.quests.AdventurerPath.isPathQuest(q.id())
                             && !displayQuests.contains(q)) {
                         displayQuests.add(q);
                     }
@@ -500,6 +516,12 @@ public class RpgQuestsScreen extends Screen {
         String parentNpc = (this.parentScreen instanceof NpcDialogueScreen ds) ? ds.getNpcType() : "";
         Component subHeader = switch (selectedTab) {
             case 0 -> Component.translatable("tenseicraft.gui.quests.subheader.story");
+            case 3 -> {
+                AdventurerRank chapter = com.pablo.tenseicraft.quests.AdventurerPath.currentChapter(questData, rank);
+                int[] prog = com.pablo.tenseicraft.quests.AdventurerPath.chapterProgress(questData, chapter);
+                yield Component.translatable("tenseicraft.gui.quests.subheader.path",
+                        Component.translatable("tenseicraft.path.chapter." + chapter.getIndex()), prog[0], prog[1]);
+            }
             case 2 -> {
                 if ("alice".equals(parentNpc)) yield Component.translatable("tenseicraft.gui.quests.subheader.alice");
                 if ("elder_wizard".equals(parentNpc)) yield Component.translatable("tenseicraft.gui.quests.subheader.wizard");
@@ -511,7 +533,7 @@ public class RpgQuestsScreen extends Screen {
                     long mins = remSec / 60L;
                     long secs = remSec % 60L;
                     yield Component.translatable("tenseicraft.gui.quests.subheader.guild_timed",
-                            String.format(java.util.Locale.ROOT, "%02d:%02d", mins, secs));
+                            String.format(Locale.ROOT, "%02d:%02d", mins, secs));
                 }
                 yield Component.translatable("tenseicraft.gui.quests.subheader.guild");
             }
@@ -536,7 +558,9 @@ public class RpgQuestsScreen extends Screen {
             boolean isBoardForThisTab = (selectedTab == 1)
                     ? "guild_master".equals(parentNpc)
                     : (selectedTab == 2 && ("alice".equals(parentNpc) || "elder_wizard".equals(parentNpc)));
-            Component emptyMsg = isBoardForThisTab
+            Component emptyMsg = selectedTab == 3
+                    ? Component.translatable("tenseicraft.gui.quests.empty_path")
+                    : isBoardForThisTab
                     ? Component.translatable("tenseicraft.gui.quests.empty_category")
                     : Component.translatable("tenseicraft.gui.quests.empty_accepted");
             guiGraphics.drawCenteredString(this.font, emptyMsg, leftPos + GUI_WIDTH / 2, topPos + 115, 0xFFAAAAAA);

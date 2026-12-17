@@ -1,15 +1,22 @@
 package com.pablo.tenseicraft.entities;
 
+import com.pablo.tenseicraft.advancements.ModAdvancements;
 import com.pablo.tenseicraft.data.AdventurerRank;
+import com.pablo.tenseicraft.data.GreekGod;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.data.ThreatLevel;
 import com.pablo.tenseicraft.entities.ai.AdventurerCompanionGoal;
 import com.pablo.tenseicraft.entities.ai.CompanionAttackTargetGoal;
 import com.pablo.tenseicraft.entities.ai.CompanionDefendOwnerGoal;
+import com.pablo.tenseicraft.entities.ai.DefendVillagersGoal;
+import com.pablo.tenseicraft.entities.ai.RpgCombatDuelist;
+import com.pablo.tenseicraft.entities.ai.RpgDuelCombatGoal;
+import com.pablo.tenseicraft.entities.ai.RpgTacticalBowGoal;
 import com.pablo.tenseicraft.network.OpenNpcDialoguePayload;
 import com.pablo.tenseicraft.social.NpcSocialManager;
 import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -32,6 +39,7 @@ import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -42,39 +50,34 @@ import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
+import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
-import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.monster.RangedAttackMob;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.BowItem;
+import net.minecraft.world.item.CrossbowItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CampfireBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import com.pablo.tenseicraft.entities.ai.AdventurerCompanionGoal;
-import com.pablo.tenseicraft.entities.ai.CompanionAttackTargetGoal;
-import com.pablo.tenseicraft.entities.ai.CompanionDefendOwnerGoal;
-import com.pablo.tenseicraft.entities.ai.DefendVillagersGoal;
-import com.pablo.tenseicraft.entities.ai.RpgCombatDuelist;
-import com.pablo.tenseicraft.entities.ai.RpgDuelCombatGoal;
-import com.pablo.tenseicraft.entities.ai.RpgTacticalBowGoal;
-import net.minecraft.world.entity.monster.RangedAttackMob;
-import net.minecraft.world.entity.projectile.AbstractArrow;
-import net.minecraft.world.entity.projectile.ProjectileUtil;
-import net.minecraft.world.item.BowItem;
-import net.minecraft.world.item.CrossbowItem;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
@@ -120,9 +123,9 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
     private boolean isStaying = false;
     private boolean isEternalComrade = false;
     private CompanionStance stance = CompanionStance.FOLLOW;
-    private net.minecraft.core.BlockPos homeBasePos = null;
+    private BlockPos homeBasePos = null;
     private boolean gateGuard = false;
-    private net.minecraft.core.BlockPos guardPostPos = null;
+    private BlockPos guardPostPos = null;
     private String guardGateKey = "";
 
     // Progression: Level & Experience
@@ -194,7 +197,7 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
         return this.guardGateKey != null ? this.guardGateKey : "";
     }
 
-    public void configureAsGateGuard(net.minecraft.core.BlockPos post, String gateKey, AdventurerRank rank) {
+    public void configureAsGateGuard(BlockPos post, String gateKey, AdventurerRank rank) {
         this.gateGuard = true;
         this.guardPostPos = post;
         this.guardGateKey = gateKey != null ? gateKey : "south";
@@ -368,7 +371,7 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
             // Stance: Return to home base if in base wander mode and wandered too far
             if (this.stance == CompanionStance.WANDER_BASE && this.homeBasePos != null) {
                 if (this.tickCount % 40 == 0) {
-                    double distSq = this.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(this.homeBasePos));
+                    double distSq = this.distanceToSqr(Vec3.atCenterOf(this.homeBasePos));
                     if (distSq > 256.0) { // More than 16 blocks away
                         this.getNavigation().moveTo(homeBasePos.getX() + 0.5, homeBasePos.getY(), homeBasePos.getZ() + 0.5, 1.0);
                     }
@@ -501,7 +504,7 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
         }
     }
 
-    private int findSlotWithItem(net.minecraft.world.item.Item item) {
+    private int findSlotWithItem(Item item) {
         for (int i = 0; i < this.companionInventory.getContainerSize(); i++) {
             ItemStack s = this.companionInventory.getItem(i);
             if (!s.isEmpty() && s.is(item)) {
@@ -608,8 +611,8 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
 
         // 2. Comentario de campamento / descanso si hay una fogata encendida cerca y no hay monstruos
         if ((now - lastBanterGameTime) > 1200L && this.getTarget() == null) {
-            net.minecraft.core.BlockPos pos = this.blockPosition();
-            for (net.minecraft.core.BlockPos near : net.minecraft.core.BlockPos.betweenClosed(pos.offset(-3, -1, -3), pos.offset(3, 1, 3))) {
+            BlockPos pos = this.blockPosition();
+            for (BlockPos near : BlockPos.betweenClosed(pos.offset(-3, -1, -3), pos.offset(3, 1, 3))) {
                 BlockState state = this.level().getBlockState(near);
                 if ((state.is(Blocks.CAMPFIRE) || state.is(Blocks.SOUL_CAMPFIRE)) && state.hasProperty(CampfireBlock.LIT) && state.getValue(CampfireBlock.LIT)) {
                     sayBanter(Component.translatable("tenseicraft.npc.adventurer.banter.campfire"), false);
@@ -707,11 +710,11 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
         }
     }
 
-    public net.minecraft.core.BlockPos getHomeBasePos() {
+    public BlockPos getHomeBasePos() {
         return this.homeBasePos;
     }
 
-    public void setHomeBasePos(net.minecraft.core.BlockPos pos) {
+    public void setHomeBasePos(BlockPos pos) {
         this.homeBasePos = pos;
     }
 
@@ -805,8 +808,8 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
             applyRankAttributes(getRank());
             req = getRequiredXpForNextLevel();
 
-            if (this.level() instanceof net.minecraft.server.level.ServerLevel sl) {
-                sl.sendParticles(net.minecraft.core.particles.ParticleTypes.HAPPY_VILLAGER, this.getX(), this.getY() + 1.2, this.getZ(), 8, 0.3, 0.4, 0.3, 0.05);
+            if (this.level() instanceof ServerLevel sl) {
+                sl.sendParticles(ParticleTypes.HAPPY_VILLAGER, this.getX(), this.getY() + 1.2, this.getZ(), 8, 0.3, 0.4, 0.3, 0.05);
                 sl.playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.PLAYER_LEVELUP, SoundSource.NEUTRAL, 0.8F, 1.4F);
             }
 
@@ -821,7 +824,7 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
     }
 
     @Override
-    public void awardKillScore(net.minecraft.world.entity.Entity victim, int scoreValue, net.minecraft.world.damagesource.DamageSource damageSource) {
+    public void awardKillScore(Entity victim, int scoreValue, DamageSource damageSource) {
         super.awardKillScore(victim, scoreValue, damageSource);
         if (!this.level().isClientSide() && victim instanceof LivingEntity target) {
             int xpReward = (target instanceof Monster) ? 25 : 15;
@@ -846,9 +849,9 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
         // Curar por completo al ascender
         this.setHealth(this.getMaxHealth());
 
-        if (this.level() instanceof net.minecraft.server.level.ServerLevel sl) {
-            sl.sendParticles(net.minecraft.core.particles.ParticleTypes.TOTEM_OF_UNDYING, this.getX(), this.getY() + 1.0, this.getZ(), 35, 0.4, 0.6, 0.4, 0.15);
-            sl.sendParticles(net.minecraft.core.particles.ParticleTypes.HAPPY_VILLAGER, this.getX(), this.getY() + 1.2, this.getZ(), 20, 0.3, 0.4, 0.3, 0.05);
+        if (this.level() instanceof ServerLevel sl) {
+            sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, this.getX(), this.getY() + 1.0, this.getZ(), 35, 0.4, 0.6, 0.4, 0.15);
+            sl.sendParticles(ParticleTypes.HAPPY_VILLAGER, this.getX(), this.getY() + 1.2, this.getZ(), 20, 0.3, 0.4, 0.3, 0.05);
             sl.playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.2F, 1.0F);
         }
 
@@ -878,7 +881,7 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
         if (amount > 0) {
             PlayerRpgData pData = player.getData(ModAttachments.PLAYER_RPG_DATA);
             if (pData != null && pData.hasDivineGodBlessingUnlocked()
-                    && pData.getPatronGod() == com.pablo.tenseicraft.data.GreekGod.APHRODITE) {
+                    && pData.getPatronGod() == GreekGod.APHRODITE) {
                 amount = Math.max(amount + 1, Math.round(amount * 1.5f));
             }
         }
@@ -888,8 +891,8 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
         if (this.entityData != null) {
             this.entityData.set(DATA_AFFINITY, newScore);
         }
-        if (newScore >= 50 && player instanceof net.minecraft.server.level.ServerPlayer sp) {
-            com.pablo.tenseicraft.advancements.ModAdvancements.award(sp, com.pablo.tenseicraft.advancements.ModAdvancements.HIGH_AFFINITY);
+        if (newScore >= 50 && player instanceof ServerPlayer sp) {
+            ModAdvancements.award(sp, ModAdvancements.HIGH_AFFINITY);
         }
     }
 
@@ -1228,7 +1231,7 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
         this.gateGuard = compound.getBoolean("IsGateGuard");
         this.guardGateKey = compound.getString("GuardGateKey");
         if (compound.contains("GuardPostX")) {
-            this.guardPostPos = new net.minecraft.core.BlockPos(
+            this.guardPostPos = new BlockPos(
                     compound.getInt("GuardPostX"),
                     compound.getInt("GuardPostY"),
                     compound.getInt("GuardPostZ")
@@ -1238,7 +1241,7 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
             this.entityData.set(DATA_IS_GATE_GUARD, this.gateGuard);
         }
         if (compound.contains("HomeBaseX")) {
-            this.homeBasePos = new net.minecraft.core.BlockPos(
+            this.homeBasePos = new BlockPos(
                     compound.getInt("HomeBaseX"),
                     compound.getInt("HomeBaseY"),
                     compound.getInt("HomeBaseZ")
@@ -1310,7 +1313,7 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
         this.level().addFreshEntity(arrow);
     }
 
-    private static class ReturnToGuardPostGoal extends net.minecraft.world.entity.ai.goal.Goal {
+    private static class ReturnToGuardPostGoal extends Goal {
         private final AdventurerNpcEntity guard;
 
         ReturnToGuardPostGoal(AdventurerNpcEntity guard) {

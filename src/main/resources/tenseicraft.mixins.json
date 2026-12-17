@@ -4,7 +4,8 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "StructureManagerAccessor",
-    "ChunkGeneratorMixin"
+    "ChunkGeneratorMixin",
+    "RangedAttributeAccessor"
   ],
   "injectors": {
     "defaultRequire": 1

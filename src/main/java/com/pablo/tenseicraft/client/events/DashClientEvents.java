@@ -2,6 +2,7 @@ package com.pablo.tenseicraft.client.events;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
 import com.pablo.tenseicraft.client.ModKeyMappings;
+import com.pablo.tenseicraft.client.cinematics.ReimuIntroCinematicClient;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.data.StatType;
@@ -9,6 +10,7 @@ import com.pablo.tenseicraft.network.PerformDashPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -16,6 +18,8 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.Locale;
 
 @EventBusSubscriber(modid = TenseiCraftMod.MOD_ID, value = Dist.CLIENT)
 public class DashClientEvents {
@@ -31,7 +35,7 @@ public class DashClientEvents {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (player == null || mc.level == null || mc.screen != null
-                || com.pablo.tenseicraft.client.cinematics.ReimuIntroCinematicClient.isActive()) {
+                || ReimuIntroCinematicClient.isActive()) {
             return;
         }
 
@@ -52,14 +56,14 @@ public class DashClientEvents {
         long maxRem = Math.max(localRem, dataRem);
         if (maxRem > 0) {
             float remainingSec = maxRem / 20.0f;
-            player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
-                    "tenseicraft.dash.cooldown", String.format(java.util.Locale.ROOT, "%.1f", remainingSec)), true);
+            player.displayClientMessage(Component.translatable(
+                    "tenseicraft.dash.cooldown", String.format(Locale.ROOT, "%.1f", remainingSec)), true);
             return;
         }
 
         float dashManaCost = PlayerRpgData.DASH_MANA_COST * data.getSkillManaCostMultiplier();
         if (data.getCurrentMana(player) < dashManaCost) {
-            player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+            player.displayClientMessage(Component.translatable(
                     "tenseicraft.dash.no_mana", (int) Math.ceil(dashManaCost)), true);
             player.playSound(SoundEvents.VILLAGER_NO, 0.8f, 1.2f);
             return;

@@ -6,6 +6,7 @@ import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.data.StatType;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
 import com.pablo.tenseicraft.magic.spiritual.SpiritualSchool;
+import com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload;
 import io.redspace.ironsspellbooks.api.config.DefaultConfig;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.spells.*;
@@ -114,10 +115,17 @@ public class CelestialPiercerSpell extends AbstractSpell {
         serverLevel.playSound(null, entity.getX(), entity.getY(), entity.getZ(),
                 SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 1.0f, 1.4f);
         Vec3 endPos = start.add(dir.scale(maxDist));
-        com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.send(
-                serverLevel, com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_BEAM_TRAIL,
+        int pierceRgb = SpiritualSwordItem.getElementColorRgb(element, false);
+        SpawnLodestoneVfxPayload.send(
+                serverLevel, SpawnLodestoneVfxPayload.TYPE_BEAM_TRAIL,
                 start.x, start.y, start.z, endPos.x, endPos.y, endPos.z,
-                SpiritualSwordItem.getElementColorRgb(element, false), 1.4f, 40);
+                pierceRgb, 1.4f, 40);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendCastSeal(
+                serverLevel, entity.getX(), entity.getEyeY() - 0.12D, entity.getZ(),
+                entity.getYRot(), entity.getXRot(), pierceRgb, 1.55F, 24);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendDashBurst(
+                serverLevel, entity.getX(), entity.getEyeY() - 0.15D, entity.getZ(),
+                entity.getYRot(), entity.getXRot(), pierceRgb, 1.4F, 14);
 
         Set<LivingEntity> hitEntities = new HashSet<>();
 
@@ -152,6 +160,9 @@ public class CelestialPiercerSpell extends AbstractSpell {
             for (LivingEntity target : inStep) {
                 hitEntities.add(target);
                 target.hurt(level.damageSources().indirectMagic(entity, entity), damage);
+                com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendImpactCross(
+                        serverLevel, target.getX(), target.getY() + target.getBbHeight() * 0.55D, target.getZ(),
+                        entity.getYRot(), 0.0F, pierceRgb, 2.0F, 12);
 
                 // Empuje directo en la dirección del disparo
                 Vec3 push = dir.scale(0.6).add(0, 0.15, 0);

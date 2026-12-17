@@ -1,6 +1,7 @@
 package com.pablo.tenseicraft.network;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.client.gui.ReforgeClientHandler;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -32,7 +33,7 @@ public record OpenReforgeScreenPayload(boolean isMagicAnvil, int meguEntityId, B
     public static void handle(OpenReforgeScreenPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
             if (FMLEnvironment.dist.isClient()) {
-                com.pablo.tenseicraft.client.gui.ReforgeClientHandler.openReforgeScreen(
+                ReforgeClientHandler.openReforgeScreen(
                         payload.isMagicAnvil(),
                         payload.meguEntityId(),
                         payload.anvilPos()

@@ -4,7 +4,7 @@ import com.pablo.tenseicraft.TenseiCraftMod;
 import com.pablo.tenseicraft.data.AdventurerRank;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
-import com.pablo.tenseicraft.quests.DailyQuestManager;
+import com.pablo.tenseicraft.quests.GuildContractManager;
 import com.pablo.tenseicraft.quests.LetterDeliveryManager;
 import com.pablo.tenseicraft.quests.PlayerQuestData;
 import com.pablo.tenseicraft.quests.Quest;
@@ -134,9 +134,9 @@ public class QuestHudClientEvents {
         }
 
         Quest quest = QuestRegistry.getQuest(pinnedId);
-        if (quest == null && DailyQuestManager.isTimedGuildContractId(pinnedId)) {
+        if (quest == null && GuildContractManager.isTimedGuildContractId(pinnedId)) {
             AdventurerRank rank = (rpgData != null) ? rpgData.getRank() : AdventurerRank.F;
-            DailyQuestManager.getHourlyGuildQuests(questData, rank);
+            GuildContractManager.getHourlyGuildQuests(questData, rank);
             quest = QuestRegistry.getQuest(pinnedId);
         }
         if (quest == null) {

@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    { "item": "tenseicraft:ancient_metal_ingot" }
+  ],
+  "result": {
+    "id": "tenseicraft:ancient_metal_nugget",
+    "count": 9
+  }
+}

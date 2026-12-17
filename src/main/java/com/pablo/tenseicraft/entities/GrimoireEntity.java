@@ -30,6 +30,9 @@ public class GrimoireEntity extends Entity {
             SynchedEntityData.defineId(GrimoireEntity.class, EntityDataSerializers.OPTIONAL_UUID);
     private static final EntityDataAccessor<String> DATA_ELEMENT_ID =
             SynchedEntityData.defineId(GrimoireEntity.class, EntityDataSerializers.STRING);
+    /** Grimorio sin hechizos del camino Antimagia (el renderer usa una textura negra y desgastada). */
+    private static final EntityDataAccessor<Boolean> DATA_ANTIMAGIC =
+            SynchedEntityData.defineId(GrimoireEntity.class, EntityDataSerializers.BOOLEAN);
 
     public GrimoireEntity(EntityType<?> entityType, Level level) {
         super(entityType, level);
@@ -45,6 +48,10 @@ public class GrimoireEntity extends Entity {
         this(ModEntities.GRIMOIRE.get(), level);
         this.setOwnerUUID(owner.getUUID());
         this.setElementId(element != null ? element.getId() : "");
+        if (owner instanceof Player player) {
+            PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
+            this.setAntiMagic(data != null && data.isAntiMagicMage());
+        }
         double[] anchor = computeTargetAnchor(owner);
         this.moveTo(anchor[0], anchor[1], anchor[2], owner.getYRot(), 0.0F);
     }
@@ -53,6 +60,15 @@ public class GrimoireEntity extends Entity {
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(DATA_OWNER_UUID, Optional.empty());
         builder.define(DATA_ELEMENT_ID, "");
+        builder.define(DATA_ANTIMAGIC, false);
+    }
+
+    public boolean isAntiMagic() {
+        return this.entityData.get(DATA_ANTIMAGIC);
+    }
+
+    public void setAntiMagic(boolean antiMagic) {
+        this.entityData.set(DATA_ANTIMAGIC, antiMagic);
     }
 
     public UUID getOwnerUUID() {
@@ -164,6 +180,7 @@ public class GrimoireEntity extends Entity {
         if (tag.contains("ElementId")) {
             setElementId(tag.getString("ElementId"));
         }
+        setAntiMagic(tag.getBoolean("AntiMagic"));
     }
 
     @Override
@@ -173,5 +190,6 @@ public class GrimoireEntity extends Entity {
             tag.putUUID("Owner", ownerUuid);
         }
         tag.putString("ElementId", getElementId());
+        tag.putBoolean("AntiMagic", isAntiMagic());
     }
 }

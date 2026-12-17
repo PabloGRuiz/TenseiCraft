@@ -1,5 +1,7 @@
 package com.pablo.tenseicraft.data;
 
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.util.RandomSource;
 
 import java.util.Locale;
@@ -13,7 +15,7 @@ public enum SoulDensity {
     MINOR("minor", "Menor", 40, 45, false, 1.0f, 0.0f, 1.0f),
     MODERATE("moderate", "Moderada", 50, 55, false, 1.0f, 0.0f, 1.0f),
     HIGH("high", "Alta", 60, 60, true, 1.50f, 0.15f, 0.80f),
-    IRREGULAR("irregular", "Irregular", Integer.MAX_VALUE, Integer.MAX_VALUE, true, 2.00f, 0.25f, 0.65f);
+    IRREGULAR("irregular", "Irregular", 65, 65, true, 2.00f, 0.25f, 0.65f);
 
     private final String id;
     private final String displayName;
@@ -48,8 +50,8 @@ public enum SoulDensity {
         return id;
     }
 
-    public net.minecraft.network.chat.MutableComponent getDisplayNameComponent() {
-        return net.minecraft.network.chat.Component.translatable("tenseicraft.soul_density." + id);
+    public MutableComponent getDisplayNameComponent() {
+        return Component.translatable("tenseicraft.soul_density." + id);
     }
 
     public String getDisplayName() {
@@ -68,10 +70,6 @@ public enum SoulDensity {
         return denseSoul;
     }
 
-    public boolean isUncapped() {
-        return this == IRREGULAR;
-    }
-
     public float getManaCostMultiplier() {
         return manaCostMultiplier;
     }
@@ -85,9 +83,6 @@ public enum SoulDensity {
     }
 
     public int rollStatCap(RandomSource random) {
-        if (isUncapped()) {
-            return Integer.MAX_VALUE;
-        }
         if (minCap >= maxCap) {
             return minCap;
         }

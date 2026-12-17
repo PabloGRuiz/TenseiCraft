@@ -8,10 +8,10 @@ import com.pablo.tenseicraft.entities.ai.RpgDuelCombatGoal;
 import com.pablo.tenseicraft.init.ModParticles;
 import com.pablo.tenseicraft.items.ModItems;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
+import com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -46,7 +46,6 @@ import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.phys.AABB;
@@ -296,20 +295,24 @@ public class OutlawEntity extends Monster implements RpgCombatDuelist, GrimoireB
             if (target != null && target.isAlive()) {
                 double distSq = this.distanceToSqr(target);
 
-                // Embestida veloz para cerrar distancia
+                // Embestida veloz para cerrar distancia (cooldown largo y probabilidad controlada)
                 if (this.dashCooldown <= 0 && this.onGround() && distSq >= 36.0D && distSq <= 324.0D && this.hasLineOfSight(target)) {
-                    Vec3 dir = target.position().subtract(this.position()).normalize();
-                    this.setDeltaMovement(dir.x * 1.15, 0.28, dir.z * 1.15);
-                    this.hurtMarked = true;
-                    this.dashCooldown = isHazardTier() ? 75 : 95;
-                    int rgb = ModParticles.getElementColorRgb(elem);
-                    com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.send(
-                            sl, com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_BEAM_TRAIL,
-                            this.getX(), this.getY() + 1.0, this.getZ(),
-                            this.getX() + dir.x * 3.5, this.getY() + 1.0, this.getZ() + dir.z * 3.5,
-                            rgb, 1.1F, 12);
-                    sl.playSound(null, this.getX(), this.getY(), this.getZ(),
-                            SoundEvents.ENDER_DRAGON_FLAP, SoundSource.HOSTILE, 0.8F, 1.5F);
+                    if (this.random.nextFloat() < 0.40F) {
+                        Vec3 dir = target.position().subtract(this.position()).normalize();
+                        this.setDeltaMovement(dir.x * 1.15, 0.28, dir.z * 1.15);
+                        this.hurtMarked = true;
+                        this.dashCooldown = isHazardTier() ? 180 : 220;
+                        int rgb = ModParticles.getElementColorRgb(elem);
+                        SpawnLodestoneVfxPayload.send(
+                                sl, SpawnLodestoneVfxPayload.TYPE_BEAM_TRAIL,
+                                this.getX(), this.getY() + 1.0, this.getZ(),
+                                this.getX() + dir.x * 3.5, this.getY() + 1.0, this.getZ() + dir.z * 3.5,
+                                rgb, 1.1F, 12);
+                        sl.playSound(null, this.getX(), this.getY(), this.getZ(),
+                                SoundEvents.ENDER_DRAGON_FLAP, SoundSource.HOSTILE, 0.8F, 1.5F);
+                    } else {
+                        this.dashCooldown = 60;
+                    }
                 }
 
                 // Hechizo aleatorio del Grimorio
@@ -332,8 +335,8 @@ public class OutlawEntity extends Monster implements RpgCombatDuelist, GrimoireB
         sl.playSound(null, this.getX(), this.getY(), this.getZ(),
                 SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 0.85F, 1.35F);
         int rgb = ModParticles.getElementColorRgb(elem);
-        com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.send(
-                sl, com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_EXPLOSION_BLAST,
+        SpawnLodestoneVfxPayload.send(
+                sl, SpawnLodestoneVfxPayload.TYPE_EXPLOSION_BLAST,
                 this.getX(), this.getY() + 0.8, this.getZ(),
                 0.0, 1.0, 0.0, rgb, 2.2F, 28);
         for (LivingEntity near : sl.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(5.5D))) {

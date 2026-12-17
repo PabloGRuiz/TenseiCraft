@@ -1,13 +1,13 @@
 package com.pablo.tenseicraft.magic.spiritual.spells;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.entities.MagicSpellProjectileEntity;
 import com.pablo.tenseicraft.magic.spiritual.SpiritualSchool;
+import com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload;
 import io.redspace.ironsspellbooks.api.config.DefaultConfig;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.spells.*;
 import io.redspace.ironsspellbooks.api.util.AnimationHolder;
-import io.redspace.ironsspellbooks.api.util.Utils;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
@@ -17,8 +17,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.phys.EntityHitResult;
-import net.minecraft.world.phys.HitResult;
 
 import java.util.List;
 import java.util.Optional;
@@ -77,9 +75,9 @@ public class LowHealingSpell extends AbstractSpell {
         float healAmount = (float) (4.0 + (spellLevel * 1.5) * getEntityPowerMultiplier(caster));
 
         if (!level.isClientSide()) {
-            com.pablo.tenseicraft.entities.MagicSpellProjectileEntity projectile =
-                    new com.pablo.tenseicraft.entities.MagicSpellProjectileEntity(
-                            level, caster, com.pablo.tenseicraft.entities.MagicSpellProjectileEntity.SpellType.LOW_HEALING, "none", healAmount
+            MagicSpellProjectileEntity projectile =
+                    new MagicSpellProjectileEntity(
+                            level, caster, MagicSpellProjectileEntity.SpellType.LOW_HEALING, "none", healAmount
                     );
             projectile.shootFromRotation(caster, caster.getXRot(), caster.getYRot(), 0.0F, 1.6F, 1.0F);
             level.addFreshEntity(projectile);
@@ -87,8 +85,8 @@ public class LowHealingSpell extends AbstractSpell {
             if (level instanceof ServerLevel serverLevel) {
                 serverLevel.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
                         SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.2f, 1.4f);
-                com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.send(
-                        serverLevel, com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_RING_BURST,
+                SpawnLodestoneVfxPayload.send(
+                        serverLevel, SpawnLodestoneVfxPayload.TYPE_RING_BURST,
                         caster.getX(), caster.getEyeY() - 0.2, caster.getZ(), 0, 0, 0, 0x55FF99, 1.0f, 16);
             }
         }

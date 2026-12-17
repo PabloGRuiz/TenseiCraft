@@ -3,6 +3,12 @@ package com.pablo.tenseicraft.client.renderer;
 import com.pablo.tenseicraft.TenseiCraftMod;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
+import com.pablo.tenseicraft.entities.GrimoireEntity;
+import com.pablo.tenseicraft.entities.OutlawEntity;
+import com.pablo.tenseicraft.entities.SwordSpiritEntity;
+import com.pablo.tenseicraft.entities.TrueHeroLeoEntity;
+import com.pablo.tenseicraft.init.ModParticles;
+import com.pablo.tenseicraft.items.SpiritualSwordItem;
 import com.pablo.tenseicraft.magic.GrimoireElementHelper;
 import com.pablo.tenseicraft.magic.spiritual.spells.ManaZoneSpell;
 import com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload;
@@ -13,6 +19,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -188,12 +195,12 @@ public class LodestoneAuraVfx {
         }
 
         // 5. El Verdadero Héroe Leo: Aura dorada masiva continua y Alas de Ave Fénix en resurrección / fase 2
-        List<com.pablo.tenseicraft.entities.TrueHeroLeoEntity> leos = level.getEntitiesOfClass(
-                com.pablo.tenseicraft.entities.TrueHeroLeoEntity.class,
+        List<TrueHeroLeoEntity> leos = level.getEntitiesOfClass(
+                TrueHeroLeoEntity.class,
                 mc.player.getBoundingBox().inflate(56.0D),
                 Entity::isAlive
         );
-        for (com.pablo.tenseicraft.entities.TrueHeroLeoEntity leo : leos) {
+        for (TrueHeroLeoEntity leo : leos) {
             boolean phoenix = leo.isPhoenixResurrecting() || leo.isPhoenixAwakened();
             float leoPower = phoenix ? 215.0f : 165.0f;
             float lr = 1.0f;
@@ -206,15 +213,15 @@ public class LodestoneAuraVfx {
         }
 
         // 6. Grimorios flotantes invocados: el aura elemental envuelve al LIBRO (no al portador)
-        List<com.pablo.tenseicraft.entities.GrimoireEntity> books = level.getEntitiesOfClass(
-                com.pablo.tenseicraft.entities.GrimoireEntity.class,
+        List<GrimoireEntity> books = level.getEntitiesOfClass(
+                GrimoireEntity.class,
                 mc.player.getBoundingBox().inflate(48.0D),
                 Entity::isAlive
         );
-        for (com.pablo.tenseicraft.entities.GrimoireEntity book : books) {
-            com.pablo.tenseicraft.items.SpiritualSwordItem.BladeElement elem =
-                    com.pablo.tenseicraft.items.SpiritualSwordItem.BladeElement.byId(book.getElementId());
-            int rgb = com.pablo.tenseicraft.init.ModParticles.getElementColorRgb(elem);
+        for (GrimoireEntity book : books) {
+            SpiritualSwordItem.BladeElement elem =
+                    SpiritualSwordItem.BladeElement.byId(book.getElementId());
+            int rgb = ModParticles.getElementColorRgb(elem);
             float br = ((rgb >> 16) & 0xFF) / 255.0f;
             float bg = ((rgb >> 8) & 0xFF) / 255.0f;
             float bb = (rgb & 0xFF) / 255.0f;
@@ -222,26 +229,26 @@ public class LodestoneAuraVfx {
         }
 
         // 7. Forajidos y Espíritus de la Espada: aura ceñida al cuerpo
-        List<com.pablo.tenseicraft.entities.OutlawEntity> outlaws = level.getEntitiesOfClass(
-                com.pablo.tenseicraft.entities.OutlawEntity.class,
+        List<OutlawEntity> outlaws = level.getEntitiesOfClass(
+                OutlawEntity.class,
                 mc.player.getBoundingBox().inflate(48.0D),
                 Entity::isAlive
         );
-        for (com.pablo.tenseicraft.entities.OutlawEntity outlaw : outlaws) {
-            int rgb = com.pablo.tenseicraft.init.ModParticles.getElementColorRgb(outlaw.getGrimoireElement());
+        for (OutlawEntity outlaw : outlaws) {
+            int rgb = ModParticles.getElementColorRgb(outlaw.getGrimoireElement());
             float or = ((rgb >> 16) & 0xFF) / 255.0f;
             float og = ((rgb >> 8) & 0xFF) / 255.0f;
             float ob = (rgb & 0xFF) / 255.0f;
             spawnBodyShroudAura(level, outlaw, currentTick, random, or, og, ob, false);
         }
 
-        List<com.pablo.tenseicraft.entities.SwordSpiritEntity> spirits = level.getEntitiesOfClass(
-                com.pablo.tenseicraft.entities.SwordSpiritEntity.class,
+        List<SwordSpiritEntity> spirits = level.getEntitiesOfClass(
+                SwordSpiritEntity.class,
                 mc.player.getBoundingBox().inflate(48.0D),
                 Entity::isAlive
         );
-        for (com.pablo.tenseicraft.entities.SwordSpiritEntity spirit : spirits) {
-            int rgb = com.pablo.tenseicraft.init.ModParticles.getElementColorRgb(spirit.getBladeElement());
+        for (SwordSpiritEntity spirit : spirits) {
+            int rgb = ModParticles.getElementColorRgb(spirit.getBladeElement());
             float sr = ((rgb >> 16) & 0xFF) / 255.0f;
             float sg = ((rgb >> 8) & 0xFF) / 255.0f;
             float sb = (rgb & 0xFF) / 255.0f;
@@ -250,22 +257,22 @@ public class LodestoneAuraVfx {
     }
 
     private static int resolveHeldSwordRgb(Player player) {
-        net.minecraft.world.item.ItemStack main = player.getMainHandItem();
-        net.minecraft.world.item.ItemStack off = player.getOffhandItem();
-        net.minecraft.world.item.ItemStack sword = (main.getItem() instanceof com.pablo.tenseicraft.items.SpiritualSwordItem
-                && com.pablo.tenseicraft.items.SpiritualSwordItem.isFirstRelease(main))
+        ItemStack main = player.getMainHandItem();
+        ItemStack off = player.getOffhandItem();
+        ItemStack sword = (main.getItem() instanceof SpiritualSwordItem
+                && SpiritualSwordItem.isFirstRelease(main))
                 ? main
-                : ((off.getItem() instanceof com.pablo.tenseicraft.items.SpiritualSwordItem
-                && com.pablo.tenseicraft.items.SpiritualSwordItem.isFirstRelease(off)) ? off : net.minecraft.world.item.ItemStack.EMPTY);
+                : ((off.getItem() instanceof SpiritualSwordItem
+                && SpiritualSwordItem.isFirstRelease(off)) ? off : ItemStack.EMPTY);
         if (sword.isEmpty()) {
             return 0x88F2FF;
         }
-        if (com.pablo.tenseicraft.items.SpiritualSwordItem.isSenbonzakura(sword)) {
+        if (SpiritualSwordItem.isSenbonzakura(sword)) {
             return 0xFF94C2; // Rosa cerezo Senbonzakura
         }
-        com.pablo.tenseicraft.items.SpiritualSwordItem.BladeElement elem =
-                com.pablo.tenseicraft.items.SpiritualSwordItem.getBladeElement(sword);
-        return com.pablo.tenseicraft.init.ModParticles.getElementColorRgb(elem);
+        SpiritualSwordItem.BladeElement elem =
+                SpiritualSwordItem.getBladeElement(sword);
+        return ModParticles.getElementColorRgb(elem);
     }
 
     /**
@@ -369,7 +376,7 @@ public class LodestoneAuraVfx {
     /**
      * Aura elemental compacta de Lodestone que rodea directamente al Grimorio flotante (no al jugador).
      */
-    private static void spawnGrimoireBookAura(ClientLevel level, com.pablo.tenseicraft.entities.GrimoireEntity book,
+    private static void spawnGrimoireBookAura(ClientLevel level, GrimoireEntity book,
                                               long gameTime, RandomSource random, float r, float g, float b) {
         float hotR = Mth.clamp(r * 0.45f + 0.55f, 0f, 1f);
         float hotG = Mth.clamp(g * 0.45f + 0.55f, 0f, 1f);
@@ -416,7 +423,7 @@ public class LodestoneAuraVfx {
         }
     }
 
-    private static void spawnPhoenixFlameWings(ClientLevel level, com.pablo.tenseicraft.entities.TrueHeroLeoEntity leo,
+    private static void spawnPhoenixFlameWings(ClientLevel level, TrueHeroLeoEntity leo,
                                                long gameTime, RandomSource random) {
         float bodyYawRad = (leo.yBodyRot + 90.0F) * Mth.DEG_TO_RAD;
         double fwdX = Math.cos(bodyYawRad);

@@ -113,6 +113,19 @@
         "blocking": 1
       },
       "model": "tenseicraft:item/spiritual_sword_phantom_v2_blocking"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 99
+      },
+      "model": "tenseicraft:item/cultist_spiritual_sword"
+    },
+    {
+      "predicate": {
+        "custom_model_data": 99,
+        "blocking": 1
+      },
+      "model": "tenseicraft:item/cultist_spiritual_sword_blocking"
     }
   ]
 }

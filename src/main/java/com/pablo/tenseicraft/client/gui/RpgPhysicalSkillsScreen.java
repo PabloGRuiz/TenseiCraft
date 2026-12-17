@@ -10,11 +10,11 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.Style;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
@@ -73,7 +73,7 @@ public class RpgPhysicalSkillsScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         if (maxScroll > 0.0) {
-            this.scrollOffset = net.minecraft.util.Mth.clamp(this.scrollOffset - scrollY * 22.0, 0.0, this.maxScroll);
+            this.scrollOffset = Mth.clamp(this.scrollOffset - scrollY * 22.0, 0.0, this.maxScroll);
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
@@ -481,7 +481,7 @@ public class RpgPhysicalSkillsScreen extends Screen {
 
         int totalContentH = itemY - startY;
         this.maxScroll = Math.max(0.0, totalContentH - viewH);
-        this.scrollOffset = net.minecraft.util.Mth.clamp(this.scrollOffset, 0.0, this.maxScroll);
+        this.scrollOffset = Mth.clamp(this.scrollOffset, 0.0, this.maxScroll);
         RpgUiHelper.drawScrollbar(graphics, leftPos + GUI_WIDTH - 11, viewTop, viewH, scrollOffset, maxScroll);
 
         String hint = Component.translatable("tenseicraft.gui.skills.footer_hint").getString();

@@ -1,6 +1,9 @@
 package com.pablo.tenseicraft.network;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.client.gui.NpcDialogueScreen;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -137,7 +140,7 @@ public record OpenNpcDialoguePayload(
             for (int i = 1; i < parts.length; i++) {
                 args[i - 1] = translateSub(parts[i]);
             }
-            return net.minecraft.client.resources.language.I18n.get(parts[0], args);
+            return I18n.get(parts[0], args);
         }
 
         private static String translateSub(String raw) {
@@ -149,16 +152,16 @@ public record OpenNpcDialoguePayload(
             }
             String[] subParts = raw.split(ENC_SUB, -1);
             if (subParts.length == 1) {
-                return net.minecraft.client.resources.language.I18n.get(subParts[0]);
+                return I18n.get(subParts[0]);
             }
             Object[] subArgs = new Object[subParts.length - 1];
             for (int i = 1; i < subParts.length; i++) {
                 String p = subParts[i];
                 subArgs[i - 1] = (p.startsWith("tenseicraft.") || p.startsWith("entity."))
-                        ? net.minecraft.client.resources.language.I18n.get(p)
+                        ? I18n.get(p)
                         : p;
             }
-            return net.minecraft.client.resources.language.I18n.get(subParts[0], subArgs);
+            return I18n.get(subParts[0], subArgs);
         }
 
         private static void handle(OpenNpcDialoguePayload payload) {
@@ -181,11 +184,11 @@ public record OpenNpcDialoguePayload(
                     payload.companionReadyToAscend(),
                     translateEncoded(payload.dialogueText())
             );
-            net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-            if (mc.screen instanceof com.pablo.tenseicraft.client.gui.NpcDialogueScreen screen && screen.getEntityId() == translated.entityId()) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.screen instanceof NpcDialogueScreen screen && screen.getEntityId() == translated.entityId()) {
                 screen.updateState(translated);
             } else {
-                mc.setScreen(new com.pablo.tenseicraft.client.gui.NpcDialogueScreen(translated));
+                mc.setScreen(new NpcDialogueScreen(translated));
             }
         }
     }

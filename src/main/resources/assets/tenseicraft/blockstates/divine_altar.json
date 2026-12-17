@@ -1,0 +1,40 @@
+{
+  "variants": {
+    "god=0": {
+      "model": "tenseicraft:block/divine_altar"
+    },
+    "god=1": {
+      "model": "tenseicraft:block/divine_altar"
+    },
+    "god=2": {
+      "model": "tenseicraft:block/divine_altar"
+    },
+    "god=3": {
+      "model": "tenseicraft:block/divine_altar"
+    },
+    "god=4": {
+      "model": "tenseicraft:block/divine_altar"
+    },
+    "god=5": {
+      "model": "tenseicraft:block/divine_altar"
+    },
+    "god=6": {
+      "model": "tenseicraft:block/divine_altar"
+    },
+    "god=7": {
+      "model": "tenseicraft:block/divine_altar"
+    },
+    "god=8": {
+      "model": "tenseicraft:block/divine_altar"
+    },
+    "god=9": {
+      "model": "tenseicraft:block/divine_altar"
+    },
+    "god=10": {
+      "model": "tenseicraft:block/divine_altar"
+    },
+    "god=11": {
+      "model": "tenseicraft:block/divine_altar"
+    }
+  }
+}

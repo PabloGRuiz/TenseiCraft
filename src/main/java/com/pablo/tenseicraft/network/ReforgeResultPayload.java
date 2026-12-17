@@ -1,6 +1,7 @@
 package com.pablo.tenseicraft.network;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.client.gui.ReforgeClientHandler;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -37,7 +38,7 @@ public record ReforgeResultPayload(
         context.enqueueWork(() -> {
             if (FMLEnvironment.dist.isClient()) {
                 String summary = OpenNpcDialoguePayload.ClientHandler.translateEncoded(payload.resultSummary());
-                com.pablo.tenseicraft.client.gui.ReforgeClientHandler.onReforgeResult(
+                ReforgeClientHandler.onReforgeResult(
                         payload.success(),
                         payload.winChancePct(),
                         payload.finalAngleDeg(),

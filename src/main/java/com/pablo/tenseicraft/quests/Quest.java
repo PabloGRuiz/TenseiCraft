@@ -22,24 +22,24 @@ public record Quest(
         int rewardItemCount,
         int rewardReputation,
         @Nullable Item requiredItem,
-        boolean isDaily,
+        boolean isBoardContract,
         boolean isMain,
         @Nullable String prerequisiteId,
         @Nullable FactionType faction,
         int rewardFactionStanding,
         @Nullable String targetMobId,
         boolean repeatable) {
-    // Constructor de compatibilidad para contratos diarios y secundarios del Gremio
+    // Atajo para contratos del tablón rotativo y misiones secundarias del Gremio
     public Quest(String id, String titleKey, String descKey, AdventurerRank requiredRank,
             QuestType type, int targetCount, int targetRankIndex, int rewardXp,
             @Nullable Item rewardItem, int rewardItemCount, int rewardReputation,
-            @Nullable Item requiredItem, boolean isDaily) {
+            @Nullable Item requiredItem, boolean isBoardContract) {
         this(id, titleKey, descKey, null, requiredRank, type, targetCount, targetRankIndex,
-                rewardXp, rewardItem, rewardItemCount, rewardReputation, requiredItem, isDaily, false, null,
+                rewardXp, rewardItem, rewardItemCount, rewardReputation, requiredItem, isBoardContract, false, null,
                 FactionType.ADVENTURERS_GUILD, Math.max(15, rewardReputation), null, false);
     }
 
-    // Constructor de compatibilidad para misiones estáticas existentes
+    // Atajo para misiones estáticas del Gremio (sin requisitos de objeto)
     public Quest(String id, String titleKey, String descKey, AdventurerRank requiredRank,
             QuestType type, int targetCount, int targetRankIndex, int rewardXp,
             @Nullable Item rewardItem, int rewardItemCount) {

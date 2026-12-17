@@ -2,6 +2,7 @@ package com.pablo.tenseicraft.network;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
 import com.pablo.tenseicraft.client.gui.QuestHudClientEvents;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -35,10 +36,10 @@ public record QuestToastPayload(String title, String progressText, boolean isCom
         context.enqueueWork(() -> {
             if (FMLEnvironment.dist.isClient()) {
                 String title = (payload.title() != null && payload.title().startsWith("tenseicraft."))
-                        ? net.minecraft.client.resources.language.I18n.get(payload.title())
+                        ? I18n.get(payload.title())
                         : payload.title();
                 String progress = (payload.progressText() != null && payload.progressText().startsWith("tenseicraft."))
-                        ? net.minecraft.client.resources.language.I18n.get(payload.progressText())
+                        ? I18n.get(payload.progressText())
                         : payload.progressText();
                 QuestHudClientEvents.triggerToast(title, progress, payload.isCompleted());
             }

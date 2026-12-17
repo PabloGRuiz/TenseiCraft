@@ -1,13 +1,15 @@
 package com.pablo.tenseicraft.client.cinematics;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.client.renderer.LodestoneAuraVfx;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
+import com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload;
+import com.pablo.tenseicraft.network.StartSpiritualResonanceCinematicPayload;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -70,10 +72,6 @@ public class SpiritualResonanceCinematicClient {
         }
     }
 
-    public static boolean isCinematicActive() {
-        return cinematicActive;
-    }
-
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         if (!cinematicActive) return;
@@ -88,11 +86,11 @@ public class SpiritualResonanceCinematicClient {
 
         // Partículas convergentes de energía con Lodestone durante la concentración (ticks 0..34)
         if (currentTick < shockwaveTick && currentTick % 2 == 0) {
-            boolean isPrimordial = (cinematicMode == com.pablo.tenseicraft.network.StartSpiritualResonanceCinematicPayload.MODE_PRIMORDIAL_FORM);
+            boolean isPrimordial = (cinematicMode == StartSpiritualResonanceCinematicPayload.MODE_PRIMORDIAL_FORM);
             int rgb = isPrimordial ? 0xFFF2AA : (isHoldingSenbonzakura ? 0xFFB7C5 : 0x59D1FF);
-            com.pablo.tenseicraft.client.renderer.LodestoneAuraVfx.handleNetworkVfx(
-                    new com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload(
-                            com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_VORTEX_SWIRL,
+            LodestoneAuraVfx.handleNetworkVfx(
+                    new SpawnLodestoneVfxPayload(
+                            SpawnLodestoneVfxPayload.TYPE_VORTEX_SWIRL,
                             mc.player.getX(), mc.player.getY() + 0.6, mc.player.getZ(),
                             0, 0, 0, rgb, 1.6f, 6));
         }
@@ -207,7 +205,7 @@ public class SpiritualResonanceCinematicClient {
 
         // Título cinematográfico de la transformación (aparece a partir del tick 20)
         if (currentTick >= 20 && currentTick <= totalTicks - 5) {
-            boolean isPrimordial = (cinematicMode == com.pablo.tenseicraft.network.StartSpiritualResonanceCinematicPayload.MODE_PRIMORDIAL_FORM);
+            boolean isPrimordial = (cinematicMode == StartSpiritualResonanceCinematicPayload.MODE_PRIMORDIAL_FORM);
             Component titleComp = Component.translatable(
                     isPrimordial
                             ? "tenseicraft.cinematic.primordial.title"

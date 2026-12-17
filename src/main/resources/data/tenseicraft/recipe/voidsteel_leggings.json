@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "VVV",
+    "V V",
+    "V V"
+  ],
+  "key": {
+    "V": { "item": "tenseicraft:voidsteel_ingot" }
+  },
+  "result": {
+    "id": "tenseicraft:voidsteel_leggings",
+    "count": 1
+  }
+}

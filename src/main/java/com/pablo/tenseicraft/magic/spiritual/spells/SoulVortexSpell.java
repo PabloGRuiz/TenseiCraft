@@ -6,6 +6,7 @@ import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.data.StatType;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
 import com.pablo.tenseicraft.magic.spiritual.SpiritualSchool;
+import com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload;
 import io.redspace.ironsspellbooks.api.config.DefaultConfig;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.spells.*;
@@ -105,19 +106,18 @@ public class SoulVortexSpell extends AbstractSpell {
         double radius = 6.0;
         serverLevel.playSound(null, entity.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(), SoundSource.PLAYERS, 0.9f, 1.25f);
         serverLevel.playSound(null, entity.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.1f, 1.6f);
-        com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.send(
-                serverLevel, com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_VORTEX_SWIRL,
-                entity.getX(), entity.getY() + 0.4, entity.getZ(), 0, 0, 0,
-                SpiritualSwordItem.getElementColorRgb(element, false), (float) radius, 38);
+        int vortexRgb = SpiritualSwordItem.getElementColorRgb(element, false);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendPillar(
+                serverLevel, entity.getX(), entity.getY() + 0.05D, entity.getZ(), vortexRgb, 2.3F, 34);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendShockwave(
+                serverLevel, entity.getX(), entity.getY() + 0.15D, entity.getZ(), vortexRgb, (float) radius, 22);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendMagicCircle(
+                serverLevel, entity.getX(), entity.getY() + 0.08D, entity.getZ(), entity.getYRot(), 0.0F, vortexRgb, (float) radius * 0.75F, 32);
 
-        // Anillos concéntricos de partículas
-        for (double r = 2.0; r <= radius; r += 2.0) {
-            for (int angle = 0; angle < 360; angle += 20) {
-                double rad = Math.toRadians(angle);
-                double px = entity.getX() + Math.cos(rad) * r;
-                double pz = entity.getZ() + Math.sin(rad) * r;
-                spawnRingParticles(serverLevel, px, entity.getY() + 0.25, pz, element);
-            }
+        // Chispas sutiles de acento
+        for (int angle = 0; angle < 360; angle += 60) {
+            double rad = Math.toRadians(angle);
+            spawnRingParticles(serverLevel, entity.getX() + Math.cos(rad) * 3.0, entity.getY() + 0.35, entity.getZ() + Math.sin(rad) * 3.0, element);
         }
 
         if (element == SpiritualSwordItem.BladeElement.FULGUR) {

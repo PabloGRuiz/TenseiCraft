@@ -8,7 +8,6 @@ public class RpgClientConfig {
     public static final ModConfigSpec.BooleanValue MANA_BAR_ENABLED;
     public static final ModConfigSpec.IntValue MANA_BAR_X_OFFSET;
     public static final ModConfigSpec.IntValue MANA_BAR_Y_OFFSET;
-    public static final ModConfigSpec.BooleanValue COMPACT_HUD_MODE;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -25,10 +24,6 @@ public class RpgClientConfig {
         MANA_BAR_Y_OFFSET = builder
                 .comment("Desplazamiento vertical (Y) de la barra de maná (en píxeles). Útil si tienes mods como AppleSkin o Iron's Spells encima de la comida.")
                 .defineInRange("y_offset", 0, -500, 500);
-
-        COMPACT_HUD_MODE = builder
-                .comment("Modo HUD compacto: reduce elementos secundarios en pantalla para mejorar la visibilidad.")
-                .define("compact_hud_mode", false);
         builder.pop();
 
         SPEC = builder.build();

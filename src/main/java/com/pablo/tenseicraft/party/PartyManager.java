@@ -1,11 +1,11 @@
 package com.pablo.tenseicraft.party;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.data.AdventurerRank;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.entities.AdventurerNpcEntity;
 import com.pablo.tenseicraft.entities.TownswomanNpcEntity;
-import com.pablo.tenseicraft.network.ModNetworking;
 import com.pablo.tenseicraft.network.SyncPartyPayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -435,7 +435,7 @@ public class PartyManager {
                     rankStr = Component.translatable(party.isLeader(memberUUID)
                             ? "tenseicraft.party.role.leader"
                             : "tenseicraft.party.role.member").getString();
-                    totalRankPoints += com.pablo.tenseicraft.data.AdventurerRank.F.getIndex();
+                    totalRankPoints += AdventurerRank.F.getIndex();
                 }
                 count++;
 
@@ -496,8 +496,8 @@ public class PartyManager {
         }
 
         // Calcular rango promedio del grupo directamente sin redundancia
-        int avgRank = (count > 0) ? (int) Math.round((double) totalRankPoints / count) : com.pablo.tenseicraft.data.AdventurerRank.F.getIndex();
-        com.pablo.tenseicraft.data.AdventurerRank partyRank = com.pablo.tenseicraft.data.AdventurerRank.fromIndex(avgRank);
+        int avgRank = (count > 0) ? (int) Math.round((double) totalRankPoints / count) : AdventurerRank.F.getIndex();
+        AdventurerRank partyRank = AdventurerRank.fromIndex(avgRank);
 
         // Enviar paquete sincronizado a cada miembro
         for (UUID memberUUID : party.getMemberUUIDs()) {
@@ -509,8 +509,8 @@ public class PartyManager {
         }
     }
 
-    public static com.pablo.tenseicraft.data.AdventurerRank calculatePartyRank(Party party, MinecraftServer server) {
-        if (party == null || server == null) return com.pablo.tenseicraft.data.AdventurerRank.F;
+    public static AdventurerRank calculatePartyRank(Party party, MinecraftServer server) {
+        if (party == null || server == null) return AdventurerRank.F;
 
         int totalRankPoints = 0;
         int count = 0;
@@ -522,7 +522,7 @@ public class PartyManager {
                 if (data != null && data.isGuildRegistered()) {
                     totalRankPoints += data.getRank().getIndex();
                 } else {
-                    totalRankPoints += com.pablo.tenseicraft.data.AdventurerRank.F.getIndex();
+                    totalRankPoints += AdventurerRank.F.getIndex();
                 }
                 count++;
 
@@ -538,9 +538,9 @@ public class PartyManager {
             }
         }
 
-        if (count == 0) return com.pablo.tenseicraft.data.AdventurerRank.F;
+        if (count == 0) return AdventurerRank.F;
         int avg = (int) Math.round((double) totalRankPoints / count);
-        return com.pablo.tenseicraft.data.AdventurerRank.fromIndex(avg);
+        return AdventurerRank.fromIndex(avg);
     }
 
     /**

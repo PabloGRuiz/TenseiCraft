@@ -2,8 +2,11 @@ package com.pablo.tenseicraft.entities;
 
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.ThreatLevel;
+import com.pablo.tenseicraft.entities.ai.RpgCombatDuelist;
+import com.pablo.tenseicraft.entities.ai.RpgDuelCombatGoal;
+import com.pablo.tenseicraft.entities.ai.RpgTacticalBowGoal;
+import com.pablo.tenseicraft.items.ModItems;
 import com.pablo.tenseicraft.mobs.IrregularMobHandler;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
@@ -19,16 +22,14 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
-import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
-import net.minecraft.world.entity.ai.goal.RangedBowAttackGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
@@ -41,14 +42,9 @@ import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import org.jetbrains.annotations.Nullable;
-
-import com.pablo.tenseicraft.entities.ai.RpgCombatDuelist;
-import com.pablo.tenseicraft.entities.ai.RpgDuelCombatGoal;
-import com.pablo.tenseicraft.entities.ai.RpgTacticalBowGoal;
 
 public class BanditEntity extends Monster implements RangedAttackMob, RpgCombatDuelist {
 
@@ -374,7 +370,7 @@ public class BanditEntity extends Monster implements RangedAttackMob, RpgCombatD
         // 4. Tencs (moneda del Gremio)
         int tencCount = isLeader() ? (3 + random.nextInt(5)) : (random.nextInt(3));
         if (tencCount > 0) {
-            this.spawnAtLocation(new ItemStack(com.pablo.tenseicraft.items.ModItems.TENC.get(), tencCount));
+            this.spawnAtLocation(new ItemStack(ModItems.TENC.get(), tencCount));
         }
     }
 

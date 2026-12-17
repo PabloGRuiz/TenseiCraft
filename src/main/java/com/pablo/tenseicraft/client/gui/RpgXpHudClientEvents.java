@@ -149,11 +149,18 @@ public class RpgXpHudClientEvents {
 
         // 3. Bottom Row: Numerical Progression or Milestone Ascension prompt
         String bottomText = isAtCap
-                ? I18n.get("tenseicraft.hud.xp.sleep_to_ascend")
+                ? I18n.get(needsExamClient() ? "tenseicraft.hud.xp.exam_to_ascend" : "tenseicraft.hud.xp.sleep_to_ascend")
                 : String.format("§7%d / %d XP §8(§e%d%%§8)", currentXp, maxXp, (int) (clampedProgress * 100));
         int bottomW = font.width(bottomText);
         int bottomX = startX + (frameWidth - bottomW) / 2;
         guiGraphics.drawString(font, Component.literal(bottomText), bottomX, startY + 16, withAlpha(0xFFAAAAAA, alpha), false);
+    }
+
+    private static boolean needsExamClient() {
+        net.minecraft.client.player.LocalPlayer p = net.minecraft.client.Minecraft.getInstance().player;
+        if (p == null) return false;
+        com.pablo.tenseicraft.data.PlayerRpgData d = p.getData(com.pablo.tenseicraft.data.ModAttachments.PLAYER_RPG_DATA);
+        return d != null && d.needsGuildExam();
     }
 
     private static int withAlpha(int argb, float alpha) {

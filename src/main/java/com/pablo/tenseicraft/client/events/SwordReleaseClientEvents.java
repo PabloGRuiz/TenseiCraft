@@ -36,7 +36,7 @@ public class SwordReleaseClientEvents {
                 continue;
             }
 
-            PacketDistributor.sendToServer(new ToggleSwordReleasePayload(true));
+            PacketDistributor.sendToServer(new ToggleSwordReleasePayload());
         }
     }
 }

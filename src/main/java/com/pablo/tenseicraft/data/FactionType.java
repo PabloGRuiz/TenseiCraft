@@ -50,7 +50,7 @@ public enum FactionType {
             0xFFFACC15,
             "Dios Patrón Olímpico",
             "Fieles devotos que responden al llamado astral y cazan criaturas impuras.",
-            200
+            500
     );
 
     private final String id;
@@ -102,10 +102,6 @@ public enum FactionType {
         return Component.translatable("tenseicraft.faction." + id + ".emissary");
     }
 
-    public String getEmissary() {
-        return getEmissaryComponent().getString();
-    }
-
     public MutableComponent getDescriptionComponent() {
         return Component.translatable("tenseicraft.faction." + id + ".desc");
     }
@@ -128,6 +124,8 @@ public enum FactionType {
             return tier > 0 ? ("tenseicraft.faction.guild.tier." + tier) : "tenseicraft.faction.tier.neutral";
         }
         if (this == HERALDS_OF_GODS) {
+            if (standing >= 500) return "tenseicraft.faction.heralds.tier.6";
+            if (standing >= 300) return "tenseicraft.faction.heralds.tier.5";
             if (standing >= 200) return "tenseicraft.faction.heralds.tier.4";
             if (standing >= 100) return "tenseicraft.faction.heralds.tier.3";
             if (standing >= 50) return "tenseicraft.faction.heralds.tier.2";
@@ -149,6 +147,9 @@ public enum FactionType {
             case COURT_MAGES -> "tenseicraft.faction.court.tier.2";
             default -> "tenseicraft.faction.generic.tier.2";
         };
+        if (standing >= 25 && this == SPIRITUAL_REAPERS) {
+            return "tenseicraft.faction.reapers.tier.1";
+        }
         if (standing >= 40) return switch (this) {
             case SPIRITUAL_REAPERS -> "tenseicraft.faction.reapers.tier.1";
             case COURT_MAGES -> "tenseicraft.faction.court.tier.1";
@@ -159,33 +160,6 @@ public enum FactionType {
 
     public MutableComponent getRelationTitleComponent(int standing) {
         return Component.translatable(getRelationTierKey(standing));
-    }
-
-    public String getRelationTitle(int standing) {
-        return getRelationTitleComponent(standing).getString();
-    }
-
-    public int getNextTierThreshold(int standing) {
-        if (this == ADVENTURERS_GUILD) {
-            if (standing < 40) return 40;
-            if (standing < 100) return 100;
-            if (standing < 180) return 180;
-            if (standing < 280) return 280;
-            if (standing < 400) return 400;
-            if (standing < 550) return 550;
-            return 750;
-        }
-        if (this == HERALDS_OF_GODS) {
-            if (standing < 25) return 25;
-            if (standing < 50) return 50;
-            if (standing < 100) return 100;
-            return 200;
-        }
-        if (standing < 40) return 40;
-        if (standing < 120) return 120;
-        if (standing < 250) return 250;
-        if (standing < 400) return 400;
-        return 500;
     }
 
     public int getHierarchyTier(int standing) {
@@ -200,6 +174,8 @@ public enum FactionType {
             return 0;
         }
         if (this == HERALDS_OF_GODS) {
+            if (standing >= 500) return 6;
+            if (standing >= 300) return 5;
             if (standing >= 200) return 4;
             if (standing >= 100) return 3;
             if (standing >= 50) return 2;
@@ -209,6 +185,7 @@ public enum FactionType {
         if (standing >= 400) return 4;
         if (standing >= 250) return 3;
         if (standing >= 120) return 2;
+        if (standing >= 25 && this == SPIRITUAL_REAPERS) return 1;
         if (standing >= 40) return 1;
         return 0;
     }

@@ -4,7 +4,9 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.math.Axis;
 import com.pablo.tenseicraft.client.ModKeyMappings;
+import com.pablo.tenseicraft.client.map.ClientVoidInvasions;
 import com.pablo.tenseicraft.client.map.ClientWaypointManager;
+import com.pablo.tenseicraft.client.map.WorldMapCache;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.entities.AliceNpcEntity;
@@ -16,22 +18,20 @@ import com.pablo.tenseicraft.entities.ReimuNpcEntity;
 import com.pablo.tenseicraft.entities.WindMasterNpcEntity;
 import com.pablo.tenseicraft.entities.WorldTravelerNpcEntity;
 import com.pablo.tenseicraft.mobs.BossScalingHandler;
+import com.pablo.tenseicraft.network.SyncVoidInvasionsPayload;
 import com.pablo.tenseicraft.party.ClientPartyData;
 import com.pablo.tenseicraft.party.PartyMemberInfo;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.BiomeColors;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.tags.BlockTags;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -39,13 +39,10 @@ import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.level.material.FluidState;
-import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.AABB;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -58,11 +55,18 @@ import java.util.UUID;
  * - Rueda del mouse o botones +/- para hacer zoom in/out.
  * - Clic derecho sobre el mapa para crear un Waypoint personalizado o eliminar uno cercano.
  * - Muestra objetivos dorados de misiones de entrega/cartas, grupo (verde), NPCs importantes (dorado) y radar.
+ * - Renderiza TODO lo explorado guardado en {@link WorldMapCache} (no solo los chunks cargados).
+ * - Dibuja las zonas de Invasión del Vacío (anillo pulsante) con una lista lateral para centrar el mapa en ellas.
  */
 public class WorldMapScreen extends Screen {
 
-    private static final int TEX_W = 280;
-    private static final int TEX_H = 180;
+    /** Resolución máxima de la textura del mapa (1 texel = 2 px de pantalla). */
+    private static final int MAX_TEX_W = 640;
+    private static final int MAX_TEX_H = 400;
+    private static final float MIN_ZOOM = 0.08F;
+    private static final float MAX_ZOOM = 6.0F;
+    private static final int INVASION_PANEL_W = 150;
+    private static final int INVASION_ROW_H = 13;
     private static final int[] WAYPOINT_PALETTE = {
             0xFFD700, // Dorado
             0x44EEFF, // Cian
@@ -74,10 +78,24 @@ public class WorldMapScreen extends Screen {
 
     private DynamicTexture fullMapTexture;
     private ResourceLocation fullMapLocation;
+    private int texW;
+    private int texH;
 
     private double viewCenterX;
     private double viewCenterZ;
-    private float zoom = 1.25F; // píxeles de pantalla por bloque de mundo (0.5 .. 4.0)
+    private float zoom = 1.25F; // píxeles de pantalla por bloque de mundo (MIN_ZOOM .. MAX_ZOOM)
+    private float targetZoom = 1.25F;
+    /** Punto anclado durante el zoom suave (queda fijo bajo el cursor). */
+    private double zoomAnchorScreenX;
+    private double zoomAnchorScreenY;
+    private double zoomAnchorWorldX;
+    private double zoomAnchorWorldZ;
+    /** Destino del centrado animado (NaN = sin animación). */
+    private double panTargetX = Double.NaN;
+    private double panTargetZ = Double.NaN;
+    /** Filas clicables de la lista de invasiones: {x0, y0, x1, y1} → entrada. */
+    private final List<int[]> invasionRowRects = new ArrayList<>();
+    private final List<SyncVoidInvasionsPayload.Entry> invasionRowEntries = new ArrayList<>();
     private boolean dragging = false;
     private double lastDragX;
     private double lastDragY;
@@ -113,9 +131,17 @@ public class WorldMapScreen extends Screen {
         this.mapWidth = Math.max(200, this.width - 36);
         this.mapHeight = Math.max(120, this.height - 54);
 
-        if (this.fullMapTexture == null && this.minecraft != null) {
-            this.fullMapTexture = new DynamicTexture(TEX_W, TEX_H, true);
+        int wantW = Mth.clamp(this.mapWidth / 2, 64, MAX_TEX_W);
+        int wantH = Mth.clamp(this.mapHeight / 2, 48, MAX_TEX_H);
+        if (this.minecraft != null && (this.fullMapTexture == null || wantW != this.texW || wantH != this.texH)) {
+            releaseTexture();
+            this.texW = wantW;
+            this.texH = wantH;
+            this.fullMapTexture = new DynamicTexture(this.texW, this.texH, true);
             this.fullMapLocation = this.minecraft.getTextureManager().register("tenseicraft_worldmap_full", this.fullMapTexture);
+        }
+        if (this.minecraft != null) {
+            WorldMapCache.ensureContext(this.minecraft);
         }
         this.dirtyTexture = true;
 
@@ -174,20 +200,62 @@ public class WorldMapScreen extends Screen {
         }).bounds(mx + modalW - 100, my + 68, 90, 17).build());
     }
 
+    /** Zoom multiplicativo suave anclado en el centro del mapa (botones +/-). */
     private void adjustZoom(float delta) {
-        float next = Mth.clamp(this.zoom + delta, 0.45F, 4.0F);
-        if (Math.abs(next - this.zoom) > 0.001F) {
+        zoomAround(delta, this.mapLeft + this.mapWidth / 2.0D, this.mapTop + this.mapHeight / 2.0D);
+    }
+
+    /** Fija un nuevo zoom objetivo manteniendo fijo el punto del mundo bajo (sx, sy). */
+    private void zoomAround(float steps, double sx, double sy) {
+        float factor = (float) Math.pow(1.18D, steps / 0.25D);
+        this.targetZoom = Mth.clamp(this.targetZoom * factor, MIN_ZOOM, MAX_ZOOM);
+        this.zoomAnchorScreenX = sx;
+        this.zoomAnchorScreenY = sy;
+        this.zoomAnchorWorldX = screenToWorldX(sx);
+        this.zoomAnchorWorldZ = screenToWorldZ(sy);
+        this.panTargetX = Double.NaN;
+        this.panTargetZ = Double.NaN;
+    }
+
+    /** Interpola zoom y centrado animado; marca la textura para re-generar si algo cambió. */
+    private void animateView() {
+        if (Math.abs(this.targetZoom - this.zoom) > 0.0005F) {
+            float next = this.zoom + (this.targetZoom - this.zoom) * 0.35F;
+            if (Math.abs(this.targetZoom - next) < 0.0005F) next = this.targetZoom;
             this.zoom = next;
+            this.viewCenterX = this.zoomAnchorWorldX - (this.zoomAnchorScreenX - (this.mapLeft + this.mapWidth / 2.0D)) / this.zoom;
+            this.viewCenterZ = this.zoomAnchorWorldZ - (this.zoomAnchorScreenY - (this.mapTop + this.mapHeight / 2.0D)) / this.zoom;
             this.dirtyTexture = true;
+        }
+        if (!Double.isNaN(this.panTargetX)) {
+            double dx = this.panTargetX - this.viewCenterX;
+            double dz = this.panTargetZ - this.viewCenterZ;
+            if (Math.abs(dx) < 0.5D && Math.abs(dz) < 0.5D) {
+                this.viewCenterX = this.panTargetX;
+                this.viewCenterZ = this.panTargetZ;
+                this.panTargetX = Double.NaN;
+                this.panTargetZ = Double.NaN;
+            } else {
+                this.viewCenterX += dx * 0.25D;
+                this.viewCenterZ += dz * 0.25D;
+            }
+            this.dirtyTexture = true;
+        }
+    }
+
+    private void centerOn(double wx, double wz) {
+        this.panTargetX = wx;
+        this.panTargetZ = wz;
+        if (this.minecraft != null) {
+            this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.0F, 1.2F));
         }
     }
 
     private void centerOnPlayer() {
         Player p = Minecraft.getInstance().player;
         if (p != null) {
-            this.viewCenterX = p.getX();
-            this.viewCenterZ = p.getZ();
-            this.dirtyTexture = true;
+            this.panTargetX = p.getX();
+            this.panTargetZ = p.getZ();
         }
     }
 
@@ -214,7 +282,7 @@ public class WorldMapScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         if (!addingWaypoint && isInsideMap(mouseX, mouseY)) {
-            adjustZoom((float) (scrollY * 0.25F));
+            zoomAround((float) (scrollY * 0.25F), mouseX, mouseY);
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
@@ -228,9 +296,29 @@ public class WorldMapScreen extends Screen {
         if (super.mouseClicked(mouseX, mouseY, button)) {
             return true;
         }
+        if (button == 0) {
+            for (int i = 0; i < this.invasionRowRects.size(); i++) {
+                int[] r = this.invasionRowRects.get(i);
+                if (mouseX >= r[0] && mouseX <= r[2] && mouseY >= r[1] && mouseY <= r[3]) {
+                    SyncVoidInvasionsPayload.Entry e = this.invasionRowEntries.get(i);
+                    centerOn(e.centerX() + 0.5D, e.centerZ() + 0.5D);
+                    return true;
+                }
+            }
+            if (isInsideMap(mouseX, mouseY)) {
+                for (SyncVoidInvasionsPayload.Entry e : ClientVoidInvasions.get()) {
+                    if (Math.hypot(mouseX - worldToScreenX(e.centerX() + 0.5D), mouseY - worldToScreenY(e.centerZ() + 0.5D)) <= 8.0D) {
+                        centerOn(e.centerX() + 0.5D, e.centerZ() + 0.5D);
+                        return true;
+                    }
+                }
+            }
+        }
         if (isInsideMap(mouseX, mouseY)) {
             if (button == 0) {
                 this.dragging = true;
+                this.panTargetX = Double.NaN;
+                this.panTargetZ = Double.NaN;
                 this.lastDragX = mouseX;
                 this.lastDragY = mouseY;
                 return true;
@@ -270,6 +358,11 @@ public class WorldMapScreen extends Screen {
             this.lastDragY = mouseY;
             this.viewCenterX -= dx / this.zoom;
             this.viewCenterZ -= dy / this.zoom;
+            // Un arrastre cancela el anclaje del zoom en curso
+            this.zoomAnchorWorldX -= dx / this.zoom;
+            this.zoomAnchorWorldZ -= dy / this.zoom;
+            this.zoomAnchorScreenX = this.mapLeft + this.mapWidth / 2.0D + (this.zoomAnchorWorldX - this.viewCenterX) * this.zoom;
+            this.zoomAnchorScreenY = this.mapTop + this.mapHeight / 2.0D + (this.zoomAnchorWorldZ - this.viewCenterZ) * this.zoom;
             this.dirtyTexture = true;
             return true;
         }
@@ -295,11 +388,18 @@ public class WorldMapScreen extends Screen {
 
     @Override
     public void onClose() {
-        if (this.fullMapTexture != null) {
-            this.fullMapTexture.close();
-            this.fullMapTexture = null;
-        }
+        releaseTexture();
         super.onClose();
+    }
+
+    private void releaseTexture() {
+        if (this.fullMapLocation != null && this.minecraft != null) {
+            this.minecraft.getTextureManager().release(this.fullMapLocation); // también cierra la DynamicTexture
+        } else if (this.fullMapTexture != null) {
+            this.fullMapTexture.close();
+        }
+        this.fullMapTexture = null;
+        this.fullMapLocation = null;
     }
 
     @Override
@@ -318,6 +418,7 @@ public class WorldMapScreen extends Screen {
         // Encabezado
         guiGraphics.drawString(this.font, Component.translatable("tenseicraft.worldmap.title"),
                 this.mapLeft, 9, 0xFFFFD859, true);
+        animateView();
         String zoomStr = String.format(Locale.ROOT, "Zoom %.2fx", this.zoom);
         guiGraphics.drawString(this.font, zoomStr, this.mapLeft + 150, 9, 0xFF9FB2CC, false);
 
@@ -335,18 +436,23 @@ public class WorldMapScreen extends Screen {
         if (this.fullMapLocation != null) {
             RenderSystem.enableBlend();
             RenderSystem.defaultBlendFunc();
-            guiGraphics.blit(this.fullMapLocation, mapLeft, mapTop, mapWidth, mapHeight, 0.0F, 0.0F, TEX_W, TEX_H, TEX_W, TEX_H);
+            guiGraphics.blit(this.fullMapLocation, mapLeft, mapTop, mapWidth, mapHeight, 0.0F, 0.0F, this.texW, this.texH, this.texW, this.texH);
             RenderSystem.disableBlend();
         }
 
         // Overlays dentro de scissor
         guiGraphics.enableScissor(mapLeft, mapTop, mapLeft + mapWidth, mapTop + mapHeight);
+        SyncVoidInvasionsPayload.Entry hoveredInvasion = null;
         if (level != null && player != null) {
+            hoveredInvasion = renderVoidInvasionZones(guiGraphics, player, mouseX, mouseY);
             renderEntitiesOnFullMap(guiGraphics, level, player);
             renderWaypointsAndQuests(guiGraphics, mc, player);
             renderPlayerArrow(guiGraphics, player);
         }
         guiGraphics.disableScissor();
+        if (player != null) {
+            renderInvasionListPanel(guiGraphics, player, mouseX, mouseY);
+        }
 
         // Pie de controles y coordenadas del cursor
         int footerY = mapTop + mapHeight + 8;
@@ -380,116 +486,166 @@ public class WorldMapScreen extends Screen {
         }
 
         super.render(guiGraphics, mouseX, mouseY, partialTick);
+
+        if (hoveredInvasion != null && !addingWaypoint && player != null) {
+            guiGraphics.renderComponentTooltip(this.font, buildInvasionTooltip(hoveredInvasion, player), mouseX, mouseY);
+        }
     }
 
+    /**
+     * Genera la textura del mapa desde {@link WorldMapCache} (todo lo explorado). Si un chunk visible está
+     * cargado pero aún no se muestreó, se muestrea al vuelo para que el mapa siempre esté al día.
+     */
     private void bakeFullMapTopology(Level level) {
         NativeImage img = this.fullMapTexture.getPixels();
         if (img == null) return;
 
-        int minY = level.getMinBuildHeight();
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        double blocksPerTexX = (this.mapWidth / (double) TEX_W) / this.zoom;
-        double blocksPerTexZ = (this.mapHeight / (double) TEX_H) / this.zoom;
+        double blocksPerTexX = (this.mapWidth / (double) this.texW) / this.zoom;
+        double blocksPerTexZ = (this.mapHeight / (double) this.texH) / this.zoom;
+        Set<Long> sampledNow = new HashSet<>();
 
-        int[] heights = new int[TEX_W * TEX_H];
-        int[] colors = new int[TEX_W * TEX_H];
-        boolean[] water = new boolean[TEX_W * TEX_H];
-
-        for (int pz = 0; pz < TEX_H; pz++) {
-            int wz = Mth.floor(this.viewCenterZ + (pz - TEX_H / 2.0D) * blocksPerTexZ);
-            for (int px = 0; px < TEX_W; px++) {
-                int wx = Mth.floor(this.viewCenterX + (px - TEX_W / 2.0D) * blocksPerTexX);
-                int idx = pz * TEX_W + px;
-
-                if (!level.hasChunk(wx >> 4, wz >> 4)) {
-                    heights[idx] = minY;
-                    colors[idx] = ((px ^ pz) & 4) == 0 ? 0x0B0F1A : 0x0E1321;
-                    continue;
-                }
-
-                int sy = level.getHeight(Heightmap.Types.WORLD_SURFACE, wx, wz) - 1;
-                if (sy < minY) {
-                    heights[idx] = minY;
-                    colors[idx] = 0x0D121F;
-                    continue;
-                }
-
-                pos.set(wx, sy, wz);
-                BlockState state = level.getBlockState(pos);
-                while (sy > minY && state.getMapColor(level, pos) == MapColor.NONE) {
-                    sy--;
-                    pos.set(wx, sy, wz);
-                    state = level.getBlockState(pos);
-                }
-
-                heights[idx] = sy;
-                FluidState fluid = state.getFluidState();
-                if (!fluid.isEmpty() && fluid.is(FluidTags.WATER)) {
-                    water[idx] = true;
-                    int depth = 1;
-                    while (depth < 8 && sy - depth > minY) {
-                        pos.set(wx, sy - depth, wz);
-                        if (!level.getFluidState(pos).is(FluidTags.WATER)) break;
-                        depth++;
+        for (int pz = 0; pz < this.texH; pz++) {
+            int wz = Mth.floor(this.viewCenterZ + (pz - this.texH / 2.0D) * blocksPerTexZ);
+            for (int px = 0; px < this.texW; px++) {
+                int wx = Mth.floor(this.viewCenterX + (px - this.texW / 2.0D) * blocksPerTexX);
+                int rgb = WorldMapCache.getColor(wx, wz);
+                if (rgb == WorldMapCache.UNKNOWN && level.hasChunk(wx >> 4, wz >> 4)) {
+                    long ck = ((long) (wx >> 4) << 32) | ((wz >> 4) & 0xFFFFFFFFL);
+                    if (sampledNow.add(ck) && WorldMapCache.sampleChunk(level, wx >> 4, wz >> 4)) {
+                        rgb = WorldMapCache.getColor(wx, wz);
                     }
-                    pos.set(wx, sy, wz);
-                    int tint = BiomeColors.getAverageWaterColor(level, pos);
-                    float df = Mth.clamp(1.06F - depth * 0.075F, 0.50F, 1.05F);
-                    int r = Mth.clamp((int) (((tint >> 16) & 0xFF) * df * 0.72F), 14, 150);
-                    int g = Mth.clamp((int) (((tint >> 8) & 0xFF) * df * 0.88F), 32, 200);
-                    int b = Mth.clamp((int) ((tint & 0xFF) * df * 1.05F), 62, 235);
-                    colors[idx] = (r << 16) | (g << 8) | b;
-                } else {
-                    colors[idx] = resolveBlockColor(level, pos, state);
                 }
-            }
-        }
-
-        for (int pz = 0; pz < TEX_H; pz++) {
-            for (int px = 0; px < TEX_W; px++) {
-                int idx = pz * TEX_W + px;
-                int rgb = colors[idx];
+                if (rgb == WorldMapCache.UNKNOWN) {
+                    // Niebla de guerra: cuadrícula oscura en lo no explorado
+                    int gx = Mth.floor(wx / 64.0D);
+                    int gz = Mth.floor(wz / 64.0D);
+                    rgb = ((gx + gz) & 1) == 0 ? 0x0B0F1A : 0x0E1321;
+                }
                 int r = (rgb >> 16) & 0xFF;
                 int g = (rgb >> 8) & 0xFF;
                 int b = rgb & 0xFF;
-
-                if (!water[idx] && heights[idx] > minY) {
-                    int h = heights[idx];
-                    int hN = (pz > 0) ? heights[(pz - 1) * TEX_W + px] : h;
-                    int hW = (px > 0) ? heights[pz * TEX_W + (px - 1)] : h;
-                    int slope = (h - hN) + (h - hW);
-                    float shade = (slope > 0) ? Math.min(1.24F, 1.0F + slope * 0.068F)
-                            : (slope < 0 ? Math.max(0.68F, 1.0F + slope * 0.078F) : 0.98F);
-                    if ((h % 8 == 0) && slope != 0) shade *= 0.92F;
-                    r = Mth.clamp((int) (r * shade), 0, 255);
-                    g = Mth.clamp((int) (g * shade), 0, 255);
-                    b = Mth.clamp((int) (b * shade), 0, 255);
-                }
-
-                int abgr = (0xFF << 24) | (b << 16) | (g << 8) | r;
-                img.setPixelRGBA(px, pz, abgr);
+                img.setPixelRGBA(px, pz, (0xFF << 24) | (b << 16) | (g << 8) | r);
             }
         }
         this.fullMapTexture.upload();
     }
 
-    private static int resolveBlockColor(Level level, BlockPos pos, BlockState state) {
-        if (state.is(Blocks.GRASS_BLOCK) || state.is(Blocks.SHORT_GRASS) || state.is(Blocks.TALL_GRASS) || state.is(Blocks.FERN)) {
-            int c1 = BiomeColors.getAverageGrassColor(level, pos);
-            int r = (int) (((c1 >> 16) & 0xFF) * 0.78F + 78 * 0.22F);
-            int g = (int) (((c1 >> 8) & 0xFF) * 0.78F + 142 * 0.22F);
-            int b = (int) ((c1 & 0xFF) * 0.78F + 58 * 0.22F);
-            return (Mth.clamp(r, 0, 255) << 16) | (Mth.clamp(g, 0, 255) << 8) | Mth.clamp(b, 0, 255);
+    // =========================================================================
+    // Zonas de Invasión del Vacío
+    // =========================================================================
+
+    /** Dibuja todas las zonas y devuelve la que está bajo el cursor (para el tooltip), si la hay. */
+    private SyncVoidInvasionsPayload.Entry renderVoidInvasionZones(GuiGraphics gui, Player player, int mouseX, int mouseY) {
+        List<SyncVoidInvasionsPayload.Entry> entries = ClientVoidInvasions.get();
+        if (entries.isEmpty()) return null;
+
+        float pulse = 0.5F + 0.5F * Mth.sin((Util.getMillis() % 100000L) / 260.0F);
+        SyncVoidInvasionsPayload.Entry hovered = null;
+
+        for (SyncVoidInvasionsPayload.Entry e : entries) {
+            float cx = worldToScreenX(e.centerX() + 0.5D);
+            float cy = worldToScreenY(e.centerZ() + 0.5D);
+            int radius = Math.max(12, Math.round(e.radius() * this.zoom));
+            if (cx + radius < mapLeft || cx - radius > mapLeft + mapWidth || cy + radius < mapTop || cy - radius > mapTop + mapHeight) {
+                continue;
+            }
+            int rgb = ClientVoidInvasions.zoneColorRgb(e);
+            int fillAlpha = 0x26 + Math.round(0x22 * pulse);
+            fillDisk(gui, Math.round(cx), Math.round(cy), radius, (fillAlpha << 24) | rgb);
+            drawRing(gui, cx, cy, radius, (0xC0 + Math.round(0x3F * pulse)) << 24 | rgb, 2);
+            drawRing(gui, cx, cy, radius + 3 + Math.round(3 * pulse), (0x50 << 24) | rgb, 1);
+
+            // Ícono central: rombo grande carmesí/púrpura con núcleo y signo de alerta
+            int ix = Math.round(cx);
+            int iy = Math.round(cy);
+            drawDiamond(gui, ix, iy, 6, 0xFF000000 | rgb, 0xFF1A0420);
+            drawDiamond(gui, ix, iy, 3, 0xFF2A0630, 0xFF2A0630);
+            gui.fill(ix, iy - 2, ix + 1, iy + 1, 0xFFFFE6F0);
+            gui.fill(ix, iy + 2, ix + 1, iy + 3, 0xFFFFE6F0);
+
+            // Etiquetas siempre visibles
+            Component title = Component.translatable("tenseicraft.worldmap.invasion_label", e.level());
+            Component coords = Component.translatable("tenseicraft.worldmap.invasion_coords", e.centerX(), e.centerZ());
+            int labelY = iy - 22;
+            int tw = Math.max(this.font.width(title), Math.round(this.font.width(coords) * 0.8F)) + 8;
+            gui.fill(ix - tw / 2, labelY - 2, ix + tw / 2, labelY + 18, 0xB0100614);
+            gui.renderOutline(ix - tw / 2, labelY - 2, tw, 20, 0xFF000000 | rgb);
+            gui.drawCenteredString(this.font, title, ix, labelY, 0xFFFFD6E6);
+            gui.pose().pushPose();
+            float s = 0.8F;
+            gui.pose().scale(s, s, 1.0F);
+            gui.drawCenteredString(this.font, coords, Math.round(ix / s), Math.round((labelY + 10) / s), 0xFFD9C3E6);
+            gui.pose().popPose();
+
+            if (hovered == null && Math.hypot(mouseX - cx, mouseY - cy) <= radius && isInsideMap(mouseX, mouseY)) {
+                hovered = e;
+            }
         }
-        if (state.is(BlockTags.LEAVES)) {
-            int c1 = BiomeColors.getAverageFoliageColor(level, pos);
-            int r = (int) (((c1 >> 16) & 0xFF) * 0.72F + 47 * 0.28F);
-            int g = (int) (((c1 >> 8) & 0xFF) * 0.72F + 107 * 0.28F);
-            int b = (int) ((c1 & 0xFF) * 0.72F + 40 * 0.28F);
-            return (Mth.clamp(r, 0, 255) << 16) | (Mth.clamp(g, 0, 255) << 8) | Mth.clamp(b, 0, 255);
+        return hovered;
+    }
+
+    private List<Component> buildInvasionTooltip(SyncVoidInvasionsPayload.Entry e, Player player) {
+        List<Component> lines = new ArrayList<>();
+        lines.add(Component.translatable("tenseicraft.worldmap.invasion_label", e.level()).withStyle(s -> s.withColor(0xFF7FB2).withBold(true)));
+        lines.add(Component.translatable("tenseicraft.worldmap.invasion_coords", e.centerX(), e.centerZ()).withStyle(s -> s.withColor(0xD9C3E6)));
+        lines.add(e.isActive()
+                ? Component.translatable("tenseicraft.worldmap.invasion_active", e.remaining(), e.total()).withStyle(s -> s.withColor(0xFF5577))
+                : Component.translatable("tenseicraft.worldmap.invasion_pending").withStyle(s -> s.withColor(0xC9A3FF)));
+        int dist = (int) Math.round(Math.hypot(e.centerX() + 0.5D - player.getX(), e.centerZ() + 0.5D - player.getZ()));
+        lines.add(Component.translatable("tenseicraft.worldmap.invasion_distance", dist).withStyle(s -> s.withColor(0x9FB2CC)));
+        lines.add(Component.translatable("tenseicraft.worldmap.invasion_click").withStyle(s -> s.withColor(0x7C8BA3).withItalic(true)));
+        return lines;
+    }
+
+    /** Lista lateral discreta (esquina superior izquierda del mapa) para saltar a cada invasión. */
+    private void renderInvasionListPanel(GuiGraphics gui, Player player, int mouseX, int mouseY) {
+        this.invasionRowRects.clear();
+        this.invasionRowEntries.clear();
+        List<SyncVoidInvasionsPayload.Entry> entries = ClientVoidInvasions.get();
+        if (entries.isEmpty() || addingWaypoint) return;
+
+        int x0 = mapLeft + 6;
+        int y0 = mapTop + 6;
+        int rows = Math.min(entries.size(), 6);
+        int panelH = 14 + rows * INVASION_ROW_H + 3;
+        gui.fill(x0, y0, x0 + INVASION_PANEL_W, y0 + panelH, 0xD80E0614);
+        gui.renderOutline(x0, y0, INVASION_PANEL_W, panelH, 0xFFB0305E);
+        gui.drawString(this.font, Component.translatable("tenseicraft.worldmap.invasions_header", entries.size()),
+                x0 + 5, y0 + 4, 0xFFFF7FB2, false);
+
+        for (int i = 0; i < rows; i++) {
+            SyncVoidInvasionsPayload.Entry e = entries.get(i);
+            int ry = y0 + 14 + i * INVASION_ROW_H;
+            int[] rect = {x0 + 2, ry, x0 + INVASION_PANEL_W - 2, ry + INVASION_ROW_H - 1};
+            boolean hover = mouseX >= rect[0] && mouseX <= rect[2] && mouseY >= rect[1] && mouseY <= rect[3];
+            if (hover) {
+                gui.fill(rect[0], rect[1], rect[2], rect[3], 0x40FF5599);
+            }
+            int rgb = ClientVoidInvasions.zoneColorRgb(e);
+            drawDiamond(gui, x0 + 9, ry + 5, 3, 0xFF000000 | rgb, 0xFF1A0420);
+            int dist = (int) Math.round(Math.hypot(e.centerX() + 0.5D - player.getX(), e.centerZ() + 0.5D - player.getZ()));
+            Component row = Component.translatable("tenseicraft.worldmap.invasion_row", e.level(), dist);
+            gui.drawString(this.font, row, x0 + 17, ry + 2, hover ? 0xFFFFFFFF : 0xFFE4D0EE, false);
+            this.invasionRowRects.add(rect);
+            this.invasionRowEntries.add(e);
         }
-        MapColor mc = state.getMapColor(level, pos);
-        return (mc != MapColor.NONE) ? mc.col : 0x242B3A;
+    }
+
+    private static void fillDisk(GuiGraphics gui, int cx, int cy, int r, int argb) {
+        for (int dy = -r; dy <= r; dy++) {
+            int half = (int) Math.sqrt((double) r * r - (double) dy * dy);
+            gui.fill(cx - half, cy + dy, cx + half + 1, cy + dy + 1, argb);
+        }
+    }
+
+    private static void drawRing(GuiGraphics gui, float cx, float cy, int r, int argb, int thickness) {
+        int steps = Mth.clamp(Math.round(r * 2.2F), 32, 480);
+        for (int i = 0; i < steps; i++) {
+            double a = (Math.PI * 2.0D * i) / steps;
+            int x = Math.round(cx + (float) Math.cos(a) * r);
+            int y = Math.round(cy + (float) Math.sin(a) * r);
+            gui.fill(x, y, x + thickness, y + thickness, argb);
+        }
     }
 
     private void renderEntitiesOnFullMap(GuiGraphics gui, Level level, Player player) {

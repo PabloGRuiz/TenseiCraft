@@ -1,6 +1,7 @@
 package com.pablo.tenseicraft.network;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.client.gui.PartyClientHandler;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -24,7 +25,7 @@ public record OpenPartyScreenPayload() implements CustomPacketPayload {
     public static void handle(OpenPartyScreenPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
             if (FMLEnvironment.dist.isClient()) {
-                com.pablo.tenseicraft.client.gui.PartyClientHandler.openPartyScreen();
+                PartyClientHandler.openPartyScreen();
             }
         });
     }

@@ -2,6 +2,7 @@ package com.pablo.tenseicraft.entities.ai;
 
 import com.pablo.tenseicraft.entities.TownswomanNpcEntity;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.player.Player;
@@ -50,7 +51,7 @@ public class TownswomanEscortGoal extends Goal {
 
         // Verify same dimension
         if (owner.level() != npc.level()) {
-            npc.dismissWorkerContract(owner, net.minecraft.network.chat.Component.translatable("tenseicraft.worker.dismiss_reason.dimension"));
+            npc.dismissWorkerContract(owner, Component.translatable("tenseicraft.worker.dismiss_reason.dimension"));
             return;
         }
 
@@ -58,7 +59,7 @@ public class TownswomanEscortGoal extends Goal {
 
         // Cancel if owner runs too far ahead (> 45 blocks)
         if (distSq > 45.0 * 45.0) {
-            npc.dismissWorkerContract(owner, net.minecraft.network.chat.Component.translatable("tenseicraft.worker.dismiss_reason.distance"));
+            npc.dismissWorkerContract(owner, Component.translatable("tenseicraft.worker.dismiss_reason.distance"));
             return;
         }
 
@@ -68,7 +69,7 @@ public class TownswomanEscortGoal extends Goal {
             if (warningCooldown <= 0) {
                 warningCooldown = 100; // Every 5 seconds
                 owner.displayClientMessage(
-                        net.minecraft.network.chat.Component.translatable("tenseicraft.worker.escort_falling_behind", npc.getName()),
+                        Component.translatable("tenseicraft.worker.escort_falling_behind", npc.getName()),
                         true
                 );
                 if (npc.level() instanceof ServerLevel serverLevel) {

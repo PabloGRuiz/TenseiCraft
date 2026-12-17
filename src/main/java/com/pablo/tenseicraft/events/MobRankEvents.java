@@ -5,13 +5,21 @@ import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.data.StatType;
 import com.pablo.tenseicraft.data.ThreatLevel;
+import com.pablo.tenseicraft.entities.BanditEntity;
+import com.pablo.tenseicraft.entities.SwordSpiritEntity;
+import com.pablo.tenseicraft.mobs.BossScalingHandler;
 import com.pablo.tenseicraft.mobs.IrregularMobHandler;
 import com.pablo.tenseicraft.mobs.MobRankHandler;
+import com.pablo.tenseicraft.mobs.RareMobHandler;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.Monster;
@@ -20,12 +28,43 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.FinalizeSpawnEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 import net.neoforged.neoforge.event.entity.living.LivingExperienceDropEvent;
 
 @EventBusSubscriber(modid = TenseiCraftMod.MOD_ID)
 public class MobRankEvents {
+
+    public static final ResourceLocation MOD_GLOBAL_ENTITY_HP_3X =
+            ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "global_entity_hp_3x");
+    private static final String NBT_GLOBAL_HP_3X_HEALED = "TenseiGlobalHp3xApplied";
+
+    /**
+     * Aplica un multiplicador global de x3 de Vida Máxima a TODOS los mobs y jefes (incluyendo True Hero Leo),
+     * alargando los combates sin alterar la base que usa ThreatLevel para calcular los rangos de amenaza.
+     */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onEntityJoinApplyGlobalHealth3x(EntityJoinLevelEvent event) {
+        if (event.getLevel().isClientSide()) return;
+        if (!(event.getEntity() instanceof LivingEntity living)) return;
+        if (living instanceof Player || living instanceof ArmorStand
+                || living instanceof SwordSpiritEntity) return;
+
+        AttributeInstance maxHp = living.getAttribute(Attributes.MAX_HEALTH);
+        if (maxHp == null) return;
+
+        if (!maxHp.hasModifier(MOD_GLOBAL_ENTITY_HP_3X)) {
+            float prevMax = living.getMaxHealth();
+            float ratio = (prevMax > 0.0F) ? Math.min(1.0F, living.getHealth() / prevMax) : 1.0F;
+            maxHp.addPermanentModifier(new AttributeModifier(
+                    MOD_GLOBAL_ENTITY_HP_3X, 2.0D, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+            if (!living.getPersistentData().getBoolean(NBT_GLOBAL_HP_3X_HEALED)) {
+                living.getPersistentData().putBoolean(NBT_GLOBAL_HP_3X_HEALED, true);
+                living.setHealth(living.getMaxHealth() * ratio);
+            }
+        }
+    }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onFinalizeSpawnScaleMobs(FinalizeSpawnEvent event) {
@@ -43,7 +82,7 @@ public class MobRankEvents {
         }
         if (MobRankHandler.isBossOrBlacklisted(mob)
                 || IrregularMobHandler.isIrregular(mob)
-                || com.pablo.tenseicraft.mobs.RareMobHandler.isRare(mob)) {
+                || RareMobHandler.isRare(mob)) {
             return;
         }
         if (mob.getPersistentData().getBoolean("RpgMobScaled")) {
@@ -83,7 +122,7 @@ public class MobRankEvents {
             toughness.setBaseValue(Math.max(toughness.getBaseValue(), baseRank.getTargetToughness() * 0.8));
         }
 
-        if (mob instanceof com.pablo.tenseicraft.entities.BanditEntity bandit) {
+        if (mob instanceof BanditEntity bandit) {
             bandit.updateMeasuredRankAndTitle();
         }
     }
@@ -91,7 +130,7 @@ public class MobRankEvents {
     @SubscribeEvent
     public static void onLivingDrops(LivingDropsEvent event) {
         LivingEntity entity = event.getEntity();
-        if (entity.level().isClientSide() || !(entity instanceof Monster || entity instanceof Enemy || com.pablo.tenseicraft.mobs.BossScalingHandler.isBoss(entity))) {
+        if (entity.level().isClientSide() || !(entity instanceof Monster || entity instanceof Enemy || BossScalingHandler.isBoss(entity))) {
             return;
         }
 
@@ -151,14 +190,14 @@ public class MobRankEvents {
     @SubscribeEvent
     public static void onLivingExperienceDrop(LivingExperienceDropEvent event) {
         LivingEntity entity = event.getEntity();
-        if (entity.level().isClientSide() || !(entity instanceof Monster || entity instanceof Enemy || com.pablo.tenseicraft.mobs.BossScalingHandler.isBoss(entity))) {
+        if (entity.level().isClientSide() || !(entity instanceof Monster || entity instanceof Enemy || BossScalingHandler.isBoss(entity))) {
             return;
         }
 
         int baseExp = event.getDroppedExperience();
 
-        if (com.pablo.tenseicraft.mobs.BossScalingHandler.isIronsSpellbooksBoss(entity)) {
-            net.minecraft.resources.ResourceLocation loc = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
+        if (BossScalingHandler.isIronsSpellbooksBoss(entity)) {
+            ResourceLocation loc = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
             String path = (loc != null) ? loc.getPath() : "";
             boolean isMajorBoss = "dead_king".equals(path) || "fire_boss".equals(path);
             int boostedExp = isMajorBoss ? Math.max(baseExp * 5, 650) : Math.max(baseExp * 6, 320);
@@ -171,7 +210,7 @@ public class MobRankEvents {
             event.setDroppedExperience(Math.min(250, Math.max(25, baseExp * 4)));
             return;
         }
-        if (com.pablo.tenseicraft.mobs.RareMobHandler.isRare(entity)) {
+        if (RareMobHandler.isRare(entity)) {
             event.setDroppedExperience(Math.min(180, Math.max(18, Math.round(baseExp * 2.5f))));
             return;
         }

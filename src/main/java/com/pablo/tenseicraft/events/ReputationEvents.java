@@ -1,9 +1,10 @@
 package com.pablo.tenseicraft.events;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
-import com.pablo.tenseicraft.data.AdventurerRank;
+import com.pablo.tenseicraft.config.RpgServerConfig;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
+import com.pablo.tenseicraft.data.ReputationTier;
 import com.pablo.tenseicraft.data.ThreatLevel;
 import com.pablo.tenseicraft.entities.AdventurerNpcEntity;
 import com.pablo.tenseicraft.entities.AliceNpcEntity;
@@ -16,10 +17,13 @@ import com.pablo.tenseicraft.entities.RedfoxEntity;
 import com.pablo.tenseicraft.entities.ReimuNpcEntity;
 import com.pablo.tenseicraft.entities.SpiritualReaperEntity;
 import com.pablo.tenseicraft.entities.TownswomanNpcEntity;
+import com.pablo.tenseicraft.entities.UndeadAdventurerBossEntity;
 import com.pablo.tenseicraft.entities.WindMasterNpcEntity;
 import com.pablo.tenseicraft.items.RoyalTencItem;
 import com.pablo.tenseicraft.items.WantedPosterItem;
 import com.pablo.tenseicraft.network.ModNetworking;
+import com.pablo.tenseicraft.network.WalletActionPayload;
+import com.pablo.tenseicraft.party.PartyManager;
 import com.pablo.tenseicraft.world.city.WantedPosterManager;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
@@ -29,17 +33,25 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.animal.IronGolem;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.monster.piglin.AbstractPiglin;
 import net.minecraft.world.entity.monster.warden.Warden;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.trading.MerchantOffer;
+import net.minecraft.world.item.trading.MerchantOffers;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.player.AdvancementEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.entity.player.TradeWithVillagerEvent;
+
+import java.util.List;
 
 @EventBusSubscriber(modid = TenseiCraftMod.MOD_ID)
 public class ReputationEvents {
@@ -75,7 +87,7 @@ public class ReputationEvents {
         player.displayClientMessage(msg, true);
 
         if (oldScore > -100 && data.getReputationScore() <= -100 && data.getBounty() == 0L) {
-            increaseBounty(player, com.pablo.tenseicraft.config.RpgServerConfig.getBountyPerCivilianKill());
+            increaseBounty(player, RpgServerConfig.getBountyPerCivilianKill());
         }
     }
 
@@ -108,6 +120,14 @@ public class ReputationEvents {
     }
 
     public static boolean isFriendlyCivilianOrNpc(LivingEntity victim) {
+        // Los examinadores del Gremio son rivales legítimos durante un Examen de Ascenso
+        if (victim.getTags().contains(com.pablo.tenseicraft.guild.GuildExamManager.TAG_EXAMINER)) {
+            return false;
+        }
+        // Enemigos divinos (pruebas, profanadores, heraldos rivales): siempre objetivos legítimos
+        if (victim.getTags().contains(com.pablo.tenseicraft.divine.DivinePowers.TAG_FOE)) {
+            return false;
+        }
         return victim instanceof Villager
                 || victim instanceof TownswomanNpcEntity
                 || victim instanceof AdventurerNpcEntity
@@ -154,7 +174,7 @@ public class ReputationEvents {
                         SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0F, 1.15F);
 
                 String amtStr = WantedPosterItem.formatTencs(claimed);
-                String victimBalStr = com.pablo.tenseicraft.network.WalletActionPayload.formatSignedBalance(victimData.getTencsBalance());
+                String victimBalStr = WalletActionPayload.formatSignedBalance(victimData.getTencsBalance());
                 Component broadcast = Component.translatable("tenseicraft.bounty.claimed_broadcast",
                         player.getScoreboardName(), victimPlayer.getScoreboardName(), amtStr);
                 if (player.getServer() != null) {
@@ -168,7 +188,7 @@ public class ReputationEvents {
         }
 
         // Las kills del grupo cuentan para TODOS los miembros conectados del grupo (incluida pérdida de reputación / recompensa)
-        java.util.List<ServerPlayer> partyMembers = com.pablo.tenseicraft.party.PartyManager.getOnlinePartyMembers(player);
+        List<ServerPlayer> partyMembers = PartyManager.getOnlinePartyMembers(player);
 
         // --- NEGATIVE REPUTATION / BOUNTY AT -100: KILLING INNOCENTS & FRIENDLY NPCS ---
         if (isFriendlyCivilianOrNpc(victim)) {
@@ -190,7 +210,7 @@ public class ReputationEvents {
                 boolean wasAlreadyPublicEnemyMax = (data != null && data.getReputationScore() <= -100);
                 modifyReputation(member, repLoss, reasonKey);
                 if (wasAlreadyPublicEnemyMax) {
-                    increaseBounty(member, com.pablo.tenseicraft.config.RpgServerConfig.getBountyPerCivilianKill());
+                    increaseBounty(member, RpgServerConfig.getBountyPerCivilianKill());
                 }
                 if (member != player) {
                     member.sendSystemMessage(Component.translatable(
@@ -216,14 +236,14 @@ public class ReputationEvents {
         }
 
         // Check if boss from this mod
-        if (victim instanceof com.pablo.tenseicraft.entities.UndeadAdventurerBossEntity) {
+        if (victim instanceof UndeadAdventurerBossEntity) {
             for (ServerPlayer member : partyMembers) {
                 modifyReputation(member, 15, "tenseicraft.reputation.reason.killed_boss");
             }
             return;
         }
 
-        if (victim instanceof net.minecraft.world.entity.monster.Enemy || victim instanceof Monster) {
+        if (victim instanceof Enemy || victim instanceof Monster) {
             // Check Threat Level of defeated foe
             ThreatLevel threat = ThreatLevel.determineThreatLevel(victim);
             int bonus = switch (threat) {
@@ -270,7 +290,7 @@ public class ReputationEvents {
      * - Heroes get discounts (up to -40%)
      * - Outlaws/Public Enemies get inflated prices (+25% to +60%)
      */
-    public static void applyReputationPriceModifier(Player player, net.minecraft.world.item.trading.MerchantOffers offers) {
+    public static void applyReputationPriceModifier(Player player, MerchantOffers offers) {
         if (offers == null || offers.isEmpty()) return;
         PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
         if (data == null) return;
@@ -292,7 +312,7 @@ public class ReputationEvents {
      * 3. HERO OF THE VILLAGE ADVANCEMENT (Raid repelled +20 Rep)
      */
     @SubscribeEvent
-    public static void onAdvancementEarn(net.neoforged.neoforge.event.entity.player.AdvancementEvent.AdvancementEarnEvent event) {
+    public static void onAdvancementEarn(AdvancementEvent.AdvancementEarnEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         if (event.getAdvancement() != null && event.getAdvancement().id().getPath().contains("hero_of_the_village")) {
             modifyReputation(player, 20, "tenseicraft.reputation.reason.raid_victory");
@@ -303,13 +323,13 @@ public class ReputationEvents {
      * 4. PIGLIN BARTER (Trading with Piglins decreases reputation in Overworld lore)
      */
     @SubscribeEvent
-    public static void onPlayerInteractEntity(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteract event) {
+    public static void onPlayerInteractEntity(PlayerInteractEvent.EntityInteract event) {
         if (event.getEntity().level().isClientSide()) return;
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
 
         if (event.getTarget() instanceof AbstractPiglin piglin) {
-            net.minecraft.world.item.ItemStack held = player.getItemInHand(event.getHand());
-            if (held.is(net.minecraft.world.item.Items.GOLD_INGOT)) {
+            ItemStack held = player.getItemInHand(event.getHand());
+            if (held.is(Items.GOLD_INGOT)) {
                 modifyReputation(player, -2, "tenseicraft.reputation.reason.piglin_trade");
             }
         }
@@ -320,14 +340,14 @@ public class ReputationEvents {
      * - Iron Golems attack Public Enemies (-75 to -100 reputation) on sight!
      */
     @SubscribeEvent
-    public static void onLivingChangeTarget(net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent event) {
+    public static void onLivingChangeTarget(LivingChangeTargetEvent event) {
         if (event.getEntity() instanceof IronGolem golem) {
             if (event.getNewAboutToBeSetTarget() == null) {
                 // Look for nearby public enemies within 16 blocks
                 for (Player p : golem.level().players()) {
                     if (p.distanceToSqr(golem) <= 256.0) {
                         PlayerRpgData data = p.getData(ModAttachments.PLAYER_RPG_DATA);
-                        if (data != null && data.getReputationTier() == com.pablo.tenseicraft.data.ReputationTier.PUBLIC_ENEMY) {
+                        if (data != null && data.getReputationTier() == ReputationTier.PUBLIC_ENEMY) {
                             event.setNewAboutToBeSetTarget(p);
                             break;
                         }

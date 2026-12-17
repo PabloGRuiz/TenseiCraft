@@ -1,6 +1,10 @@
 package com.pablo.tenseicraft.world.kingdom;
 
+import com.pablo.tenseicraft.data.ModAttachments;
+import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.entities.GuildMasterNpcEntity;
+import com.pablo.tenseicraft.network.ModNetworking;
+import com.pablo.tenseicraft.world.city.CapitalCityManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -8,10 +12,13 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 public class KingdomVillageManager {
 
@@ -54,18 +61,11 @@ public class KingdomVillageManager {
                 Component.translatable("tenseicraft.kingdom.name." + nameIdx));
     }
 
-    /**
-     * Obtiene el nombre del Reino basado en una cuadrícula de 1200x1200 bloques y la semilla del mundo.
-     */
-    public static String getKingdomName(Level level, BlockPos pos) {
-        return getKingdomComponent(level, pos).getString();
-    }
-
     public static Component getVillageComponent(Level level, BlockPos pos) {
         if (level != null && level.dimension().equals(Level.OVERWORLD)) {
             boolean insideVega = (level instanceof ServerLevel sl)
-                    ? com.pablo.tenseicraft.world.city.CapitalCityManager.isInsideVegaCity(sl, pos)
-                    : com.pablo.tenseicraft.world.city.CapitalCityManager.isInsideInitialCapital(pos);
+                    ? CapitalCityManager.isInsideVegaCity(sl, pos)
+                    : CapitalCityManager.isInsideInitialCapital(pos);
             if (insideVega) {
                 // Los distritos siguen existiendo estructuralmente, pero toda Ciudad Vega reporta un único nombre
                 // para no spammear notificaciones cada vez que el jugador cruza de un distrito a otro.
@@ -106,8 +106,8 @@ public class KingdomVillageManager {
     public static boolean isNearSettlement(Level level, BlockPos pos, double radius) {
         if (level != null && level.dimension().equals(Level.OVERWORLD)) {
             boolean insideVega = (level instanceof ServerLevel sl)
-                    ? com.pablo.tenseicraft.world.city.CapitalCityManager.isInsideVegaCity(sl, pos)
-                    : com.pablo.tenseicraft.world.city.CapitalCityManager.isInsideInitialCapital(pos);
+                    ? CapitalCityManager.isInsideVegaCity(sl, pos)
+                    : CapitalCityManager.isInsideInitialCapital(pos);
             if (insideVega) {
                 return true;
             }
@@ -116,11 +116,11 @@ public class KingdomVillageManager {
     }
 
     private record SettlementCacheEntry(BlockPos anchor, long expireTick) {}
-    private static final java.util.Map<net.minecraft.world.level.ChunkPos, SettlementCacheEntry> SETTLEMENT_CACHE = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<ChunkPos, SettlementCacheEntry> SETTLEMENT_CACHE = new ConcurrentHashMap<>();
 
     private static BlockPos findSettlementAnchor(Level level, BlockPos pos, double radius) {
         long gameTime = level.getGameTime();
-        net.minecraft.world.level.ChunkPos cp = new net.minecraft.world.level.ChunkPos(pos);
+        ChunkPos cp = new ChunkPos(pos);
 
         SettlementCacheEntry cached = SETTLEMENT_CACHE.get(cp);
         if (cached != null && cached.expireTick() > gameTime) {
@@ -170,7 +170,7 @@ public class KingdomVillageManager {
                 ? village + " (" + kingdom + ")"
                 : Component.translatable("tenseicraft.kingdom.wildlands", kingdom).getString();
 
-        com.pablo.tenseicraft.data.PlayerRpgData rpgData = player.getData(com.pablo.tenseicraft.data.ModAttachments.PLAYER_RPG_DATA);
+        PlayerRpgData rpgData = player.getData(ModAttachments.PLAYER_RPG_DATA);
         if (rpgData != null) {
             String prevLoc = rpgData.getCurrentLocationName();
             if (!fullLocation.equals(prevLoc)) {
@@ -183,7 +183,7 @@ public class KingdomVillageManager {
                     player.playNotifySound(SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.PLAYERS, 0.7f, 1.0f);
                 }
 
-                com.pablo.tenseicraft.network.ModNetworking.syncToPlayer(player);
+                ModNetworking.syncToPlayer(player);
             }
         }
     }

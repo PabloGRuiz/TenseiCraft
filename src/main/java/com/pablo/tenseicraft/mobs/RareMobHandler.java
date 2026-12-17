@@ -1,9 +1,13 @@
 package com.pablo.tenseicraft.mobs;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.config.RpgServerConfig;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.ThreatLevel;
+import com.pablo.tenseicraft.entities.BanditEntity;
+import com.pablo.tenseicraft.entities.VoidbornEntity;
 import com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload;
+import com.pablo.tenseicraft.world.dimension.ModDimensions;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
@@ -59,7 +63,7 @@ public class RareMobHandler {
         if (mob == null || isRare(mob) || IrregularMobHandler.isIrregular(mob)) {
             return;
         }
-        if (MobRankHandler.isBossOrBlacklisted(mob) || mob instanceof com.pablo.tenseicraft.entities.VoidbornEntity) {
+        if (MobRankHandler.isBossOrBlacklisted(mob) || mob instanceof VoidbornEntity) {
             return;
         }
 
@@ -112,7 +116,7 @@ public class RareMobHandler {
             follow.setBaseValue(Math.max(follow.getBaseValue(), 36.0));
         }
 
-        if (mob instanceof com.pablo.tenseicraft.entities.BanditEntity bandit) {
+        if (mob instanceof BanditEntity bandit) {
             bandit.updateMeasuredRankAndTitle();
         } else {
             mob.setCustomName(Component.translatable("tenseicraft.mob.rare.name", promoted.getBadge(), mob.getType().getDescription()));
@@ -134,7 +138,7 @@ public class RareMobHandler {
         if (!(mob instanceof Enemy || mob instanceof Monster)) {
             return;
         }
-        if (MobRankHandler.isBossOrBlacklisted(mob) || mob instanceof com.pablo.tenseicraft.entities.VoidbornEntity) {
+        if (MobRankHandler.isBossOrBlacklisted(mob) || mob instanceof VoidbornEntity) {
             return;
         }
         if (isRare(mob) || IrregularMobHandler.isIrregular(mob)) {
@@ -143,9 +147,9 @@ public class RareMobHandler {
 
         // Configurable en tenseicraft-server.toml (por defecto 8% Overworld, 14% Nether/End)
         float chance = (mob.level().dimension() == Level.NETHER || mob.level().dimension() == Level.END)
-                ? com.pablo.tenseicraft.config.RpgServerConfig.getRareMobNetherEndChance()
-                : com.pablo.tenseicraft.config.RpgServerConfig.getRareMobOverworldChance();
-        if (com.pablo.tenseicraft.world.dimension.ModDimensions.isAbyssRift(mob.level())) {
+                ? RpgServerConfig.getRareMobNetherEndChance()
+                : RpgServerConfig.getRareMobOverworldChance();
+        if (ModDimensions.isAbyssRift(mob.level())) {
             chance = 0.0f; // El Abismo ya usa Voidborns e Irregulares
         }
 

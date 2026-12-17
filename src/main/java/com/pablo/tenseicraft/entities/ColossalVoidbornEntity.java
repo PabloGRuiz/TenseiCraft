@@ -2,6 +2,7 @@ package com.pablo.tenseicraft.entities;
 
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.ThreatLevel;
+import com.pablo.tenseicraft.items.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
@@ -11,10 +12,13 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.BossEvent;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
@@ -59,6 +63,13 @@ public class ColossalVoidbornEntity extends Monster {
 
     private int slamCooldown = 40;
     private int throwCooldown = 50;
+
+    // Barra de jefe opcional para el Voidborn Colosal
+    private final ServerBossEvent bossEvent = (ServerBossEvent) new ServerBossEvent(
+            Component.translatable("tenseicraft.entity.colossal_voidborn.name", ThreatLevel.A.getBadge()),
+            BossEvent.BossBarColor.PURPLE,
+            BossEvent.BossBarOverlay.NOTCHED_10
+    ).setDarkenScreen(false);
 
     public ColossalVoidbornEntity(EntityType<? extends Monster> entityType, Level level) {
         super(entityType, level);
@@ -105,9 +116,9 @@ public class ColossalVoidbornEntity extends Monster {
                 .add(Attributes.ARMOR, 12.0D)
                 .add(Attributes.ARMOR_TOUGHNESS, 5.0D)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 0.80D)
-                .add(Attributes.FOLLOW_RANGE, 38.0D)
-                .add(Attributes.STEP_HEIGHT, 1.2D)
-                .add(Attributes.SCALE, 1.25D);
+                .add(Attributes.FOLLOW_RANGE, 48.0D)
+                .add(Attributes.STEP_HEIGHT, 2.5D)
+                .add(Attributes.SCALE, 3.75D);
     }
 
     @Override
@@ -136,14 +147,14 @@ public class ColossalVoidbornEntity extends Monster {
             setBaseStat(Attributes.MAX_HEALTH, 195.0D + this.random.nextDouble() * 30.0D);
             setBaseStat(Attributes.ATTACK_DAMAGE, 22.0D + this.random.nextDouble() * 4.0D);
             setBaseStat(Attributes.ARMOR, 15.0D);
-            setBaseStat(Attributes.SCALE, 1.40D);
+            setBaseStat(Attributes.SCALE, 4.20D);
             this.xpReward = 240;
         } else {
             setElite(false);
             setBaseStat(Attributes.MAX_HEALTH, 145.0D + this.random.nextDouble() * 25.0D);
             setBaseStat(Attributes.ATTACK_DAMAGE, 18.0D + this.random.nextDouble() * 3.0D);
             setBaseStat(Attributes.ARMOR, 12.0D);
-            setBaseStat(Attributes.SCALE, 1.25D);
+            setBaseStat(Attributes.SCALE, 3.75D);
             this.xpReward = 150;
         }
 
@@ -168,11 +179,40 @@ public class ColossalVoidbornEntity extends Monster {
                 threat.getBadge());
         this.setCustomName(name);
         this.setCustomNameVisible(true);
+        this.bossEvent.setName(name);
+    }
+
+    @Override
+    public void startSeenByPlayer(ServerPlayer player) {
+        super.startSeenByPlayer(player);
+        this.bossEvent.addPlayer(player);
+    }
+
+    @Override
+    public void stopSeenByPlayer(ServerPlayer player) {
+        super.stopSeenByPlayer(player);
+        this.bossEvent.removePlayer(player);
+    }
+
+    @Override
+    public void die(DamageSource damageSource) {
+        this.bossEvent.removeAllPlayers();
+        super.die(damageSource);
+    }
+
+    @Override
+    protected void dropCustomDeathLoot(ServerLevel level, DamageSource damageSource, boolean recentlyHit) {
+        super.dropCustomDeathLoot(level, damageSource, recentlyHit);
+        // Jefe opcional: Anillo del Acecho Nocturno + Tencs y Cristales de Alma
+        this.spawnAtLocation(new net.minecraft.world.item.ItemStack(ModItems.NIGHT_STALKER_RING.get(), 1));
+        this.spawnAtLocation(new net.minecraft.world.item.ItemStack(ModItems.TENC.get(), 12 + level.getRandom().nextInt(12)));
+        this.spawnAtLocation(new net.minecraft.world.item.ItemStack(ModItems.RADIANT_SOUL_GEM.get(), 1));
     }
 
     @Override
     public void customServerAiStep() {
         super.customServerAiStep();
+        this.bossEvent.setProgress(this.getHealth() / Math.max(1.0F, this.getMaxHealth()));
 
         if (!this.isAlive()) return;
 
@@ -269,6 +309,8 @@ public class ColossalVoidbornEntity extends Monster {
         }
         sl.sendParticles(ParticleTypes.EXPLOSION, this.getX(), this.getY() + 0.3D, this.getZ(), 4, 1.5D, 0.2D, 1.5D, 0.02D);
         sl.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, this.getX(), this.getY() + 0.2D, this.getZ(), 20, 2.0D, 0.2D, 2.0D, 0.04D);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendShockwave(
+                sl, this.getX(), this.getY() + 0.08D, this.getZ(), 0xB844FF, 6.2F, 18);
 
         float slamDmg = isElite() ? 22.0F : 17.0F;
         AABB box = this.getBoundingBox().inflate(5.5D, 2.5D, 5.5D);

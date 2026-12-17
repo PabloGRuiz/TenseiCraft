@@ -6,6 +6,7 @@ import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.data.StatType;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
 import com.pablo.tenseicraft.magic.spiritual.SpiritualSchool;
+import com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload;
 import io.redspace.ironsspellbooks.api.config.DefaultConfig;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.spells.*;
@@ -113,36 +114,21 @@ public class ThousandBladesSpell extends AbstractSpell {
                 SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.4f, 1.4f);
         serverLevel.playSound(null, entity.getX(), entity.getY(), entity.getZ(),
                 SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.5f, 1.2f);
-        com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.send(
-                serverLevel, com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_SLASH_ARC,
-                start.x, start.y - 0.2, start.z, look.x, look.y, look.z,
-                SpiritualSwordItem.getElementColorRgb(element, false), 2.8f, 30);
+        int bladesRgb = SpiritualSwordItem.getElementColorRgb(element, false);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendSlash(
+                serverLevel, entity.getX(), entity.getY() + entity.getBbHeight() * 0.62D, entity.getZ(),
+                entity.getYRot(), entity.getXRot() * 0.45F, -32.0F, bladesRgb, 3.2F, 15);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendSlash(
+                serverLevel, entity.getX(), entity.getY() + entity.getBbHeight() * 0.62D, entity.getZ(),
+                entity.getYRot(), entity.getXRot() * 0.45F, 32.0F, bladesRgb, 3.2F, 15);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendSlash(
+                serverLevel, entity.getX() + look.x * 2.4D, entity.getY() + entity.getBbHeight() * 0.62D, entity.getZ() + look.z * 2.4D,
+                entity.getYRot(), entity.getXRot() * 0.45F, 0.0F, bladesRgb, 3.6F, 17);
 
-        // Generar el cono de mil hojas
-        for (double d = 1.5; d <= maxDist; d += 0.8) {
+        // Chispas ligeras de acento (los tajos 3D llevan el peso visual)
+        for (double d = 2.0; d <= maxDist; d += 2.2) {
             Vec3 center = start.add(look.scale(d));
-            double spread = d * 0.35; // ensanchamiento cónico
-
-            for (int p = 0; p < 8; p++) {
-                double rx = (serverLevel.random.nextDouble() - 0.5) * spread * 2;
-                double ry = (serverLevel.random.nextDouble() - 0.5) * spread * 1.5;
-                double rz = (serverLevel.random.nextDouble() - 0.5) * spread * 2;
-                Vec3 pPos = center.add(rx, ry, rz);
-
-                serverLevel.sendParticles(ParticleTypes.CHERRY_LEAVES, pPos.x, pPos.y, pPos.z, 1, 0.05, 0.05, 0.05, 0.02);
-                serverLevel.sendParticles(ParticleTypes.CRIT, pPos.x, pPos.y, pPos.z, 1, 0.05, 0.05, 0.05, 0.08);
-
-                // Imbuir partículas del elemento si corresponde
-                if (element == SpiritualSwordItem.BladeElement.IGNIS) {
-                    serverLevel.sendParticles(ParticleTypes.FLAME, pPos.x, pPos.y, pPos.z, 1, 0.02, 0.02, 0.02, 0.01);
-                } else if (element == SpiritualSwordItem.BladeElement.FULGUR) {
-                    serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK, pPos.x, pPos.y, pPos.z, 1, 0.02, 0.02, 0.02, 0.05);
-                } else if (element == SpiritualSwordItem.BladeElement.GLACIES) {
-                    serverLevel.sendParticles(ParticleTypes.SNOWFLAKE, pPos.x, pPos.y, pPos.z, 1, 0.02, 0.02, 0.02, 0.02);
-                } else if (element == SpiritualSwordItem.BladeElement.UMBRA) {
-                    serverLevel.sendParticles(ParticleTypes.SCULK_SOUL, pPos.x, pPos.y, pPos.z, 1, 0.02, 0.02, 0.02, 0.02);
-                }
-            }
+            serverLevel.sendParticles(ParticleTypes.CHERRY_LEAVES, center.x, center.y, center.z, 2, 0.6, 0.4, 0.6, 0.04);
         }
 
         // Buscar entidades dentro del cono

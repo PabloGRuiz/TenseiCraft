@@ -2,12 +2,15 @@ package com.pablo.tenseicraft.client.gui;
 
 import com.pablo.tenseicraft.client.ModKeyMappings;
 import com.pablo.tenseicraft.data.GreekGod;
+import com.pablo.tenseicraft.data.MasteryPerk;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
+import com.pablo.tenseicraft.data.ReputationTier;
 import com.pablo.tenseicraft.data.StatType;
 import com.pablo.tenseicraft.data.ThreatLevel;
 import com.pablo.tenseicraft.items.RoyalTencItem;
 import com.pablo.tenseicraft.items.WantedPosterItem;
+import com.pablo.tenseicraft.magic.SpiritualTechnique;
 import com.pablo.tenseicraft.network.UpdatePowerControlPayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -16,7 +19,9 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
@@ -116,13 +121,17 @@ public class RpgStatsScreen extends Screen {
             .tooltip(Tooltip.create(Component.translatable("tenseicraft.gui.stats.no_blessing_tooltip")))
             .build());
         } else if (data != null && data.isAtMilestoneCap()) {
-            this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.gui.stats.ascend_btn"), b -> {
+            boolean examPending = data.needsGuildExam();
+            this.addRenderableWidget(Button.builder(Component.translatable(examPending
+                    ? "tenseicraft.gui.stats.exam_btn" : "tenseicraft.gui.stats.ascend_btn"), b -> {
                 if (this.minecraft != null && this.minecraft.player != null) {
-                    this.minecraft.player.displayClientMessage(
-                            Component.translatable("tenseicraft.gui.stats.ascend_chat", data.getCurrentMilestoneCap()), false);
+                    this.minecraft.player.displayClientMessage(examPending
+                            ? Component.translatable("tenseicraft.gui.stats.exam_chat", data.getRank().getNextRank().getBadge())
+                            : Component.translatable("tenseicraft.gui.stats.ascend_chat", data.getCurrentMilestoneCap()), false);
                 }
             }).bounds(leftBtnX, leftBtnY, leftBtnW, 18)
-            .tooltip(Tooltip.create(Component.translatable("tenseicraft.gui.stats.ascend_tooltip")))
+            .tooltip(Tooltip.create(Component.translatable(examPending
+                    ? "tenseicraft.gui.stats.exam_tooltip" : "tenseicraft.gui.stats.ascend_tooltip")))
             .build());
         } else {
             this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.gui.back_inventory"), b -> {
@@ -158,8 +167,8 @@ public class RpgStatsScreen extends Screen {
                         box.action().run();
                         if (this.minecraft != null) {
                             this.minecraft.getSoundManager().play(
-                                    net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
-                                            net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0F));
+                                    SimpleSoundInstance.forUI(
+                                            SoundEvents.UI_BUTTON_CLICK, 1.0F));
                         }
                         return true;
                     }
@@ -322,29 +331,29 @@ public class RpgStatsScreen extends Screen {
 
     private List<Component> renderStatsSection(GuiGraphics g, Player player, PlayerRpgData data, int currentLevel,
                                                int startX, int startY, int totalW, int mouseX, int mouseY, boolean insideViewport) {
-        int pendingPoints = (data != null) ? data.getPendingPointsCount(currentLevel) : 0;
+        int pendingPoints = (data != null) ? data.getPendingPointsCount() : 0;
         Component header = (pendingPoints > 0)
                 ? Component.translatable("tenseicraft.gui.unassigned_points", pendingPoints)
                 : Component.translatable("tenseicraft.gui.stats.tab.attributes");
         drawSectionHeader(g, startX, startY, totalW, header);
 
         int fortPerm = (data != null) ? data.getPermanentPoints(StatType.FORTITUDE) : 0;
-        int fortActive = (data != null) ? data.getActiveMilestonePoints(StatType.FORTITUDE, currentLevel) : 0;
+        int fortActive = (data != null) ? data.getLifePoints(StatType.FORTITUDE) : 0;
         int fortCurios = (data != null) ? data.getCuriosBonus(player, StatType.FORTITUDE) : 0;
         int fortTotal = (data != null) ? data.getTotalStatPoints(player, StatType.FORTITUDE) : 0;
 
         int dexPerm = (data != null) ? data.getPermanentPoints(StatType.DEXTERITY) : 0;
-        int dexActive = (data != null) ? data.getActiveMilestonePoints(StatType.DEXTERITY, currentLevel) : 0;
+        int dexActive = (data != null) ? data.getLifePoints(StatType.DEXTERITY) : 0;
         int dexCurios = (data != null) ? data.getCuriosBonus(player, StatType.DEXTERITY) : 0;
         int dexTotal = (data != null) ? data.getTotalStatPoints(player, StatType.DEXTERITY) : 0;
 
         int spiPerm = (data != null) ? data.getPermanentPoints(StatType.SPIRIT) : 0;
-        int spiActive = (data != null) ? data.getActiveMilestonePoints(StatType.SPIRIT, currentLevel) : 0;
+        int spiActive = (data != null) ? data.getLifePoints(StatType.SPIRIT) : 0;
         int spiCurios = (data != null) ? data.getCuriosBonus(player, StatType.SPIRIT) : 0;
         int spiTotal = (data != null) ? data.getTotalStatPoints(player, StatType.SPIRIT) : 0;
 
         int luckPerm = (data != null) ? data.getPermanentPoints(StatType.LUCK) : 0;
-        int luckActive = (data != null) ? data.getActiveMilestonePoints(StatType.LUCK, currentLevel) : 0;
+        int luckActive = (data != null) ? data.getLifePoints(StatType.LUCK) : 0;
         int luckCurios = (data != null) ? data.getCuriosBonus(player, StatType.LUCK) : 0;
         int luckTotal = (data != null) ? data.getTotalStatPoints(player, StatType.LUCK) : 0;
 
@@ -542,11 +551,46 @@ public class RpgStatsScreen extends Screen {
             return;
         }
 
-        if (data.isAtMilestoneCap()) {
-            g.drawString(this.font, Component.translatable("tenseicraft.gui.stats.milestone_cap_reached", data.getCurrentMilestoneCap()), x, y, 0xFFFFAAFF, false);
-            g.fillGradient(x, y + 10, x + width, y + 14, 0xFFFF55FF, 0xFF55FFFF);
+        if (data.isDominionUnlocked()) {
+            // Nivel 90: la progresión pasa al Dominio (+1% por punto, sin techo)
+            g.drawString(this.font, RpgUiHelper.clip(this.font, Component.translatable("tenseicraft.gui.stats.dominion_title", data.getDominion()).getString(), width), x, y, 0xFFFFD27A, false);
+            float domProgress = Math.min(1.0f, (float) data.getDominionXp() / Math.max(1, data.getXpPerDominionPoint()));
+            g.fill(x, y + 10, x + width, y + 14, 0xFF222530);
+            int domFill = (int) (width * domProgress);
+            if (domFill > 0) {
+                g.fillGradient(x, y + 10, x + domFill, y + 14, 0xFFFFE08A, 0xFFFF9A2E);
+            }
             g.renderOutline(x, y + 10, width, 4, 0xFFFFDD33);
-            g.drawString(this.font, Component.translatable("tenseicraft.gui.stats.sleep_to_ascend"), x, y + 16, 0xFFFFDD66, false);
+            Component domFooter = Component.translatable("tenseicraft.gui.stats.dominion_progress",
+                    data.getDominionXp(), data.getXpPerDominionPoint());
+            g.drawString(this.font, RpgUiHelper.clip(this.font, domFooter.getString(), width), x, y + 16, 0xFFFFDD66, false);
+            return;
+        }
+
+        if (data.isLevelCapped()) {
+            // En el tope de nivel la barra muestra el progreso de Maestría (la XP sobrante ya no se pierde)
+            Component title = data.isAtMilestoneCap()
+                    ? Component.translatable("tenseicraft.gui.stats.milestone_cap_reached", data.getCurrentMilestoneCap())
+                    : Component.translatable("tenseicraft.gui.stats.max_level_reached");
+            g.drawString(this.font, title, x, y, 0xFFFFAAFF, false);
+
+            float masteryProgress = data.isMasteryComplete() ? 1.0f
+                    : Math.min(1.0f, (float) data.getMasteryXp() / MasteryPerk.XP_PER_POINT);
+            g.fill(x, y + 10, x + width, y + 14, 0xFF222530);
+            int fill = (int) (width * masteryProgress);
+            if (fill > 0) {
+                g.fillGradient(x, y + 10, x + fill, y + 14, 0xFFFF55FF, 0xFF55FFFF);
+            }
+            g.renderOutline(x, y + 10, width, 4, 0xFFFFDD33);
+
+            // Alterna cada 3 s entre la pista de ascensión y el estado de Maestría
+            boolean showAscendHint = data.isAtMilestoneCap() && (System.currentTimeMillis() / 3000L) % 2L == 0L;
+            Component footer = showAscendHint
+                    ? Component.translatable(data.needsGuildExam()
+                            ? "tenseicraft.gui.stats.exam_to_ascend" : "tenseicraft.gui.stats.sleep_to_ascend")
+                    : Component.translatable("tenseicraft.gui.stats.mastery_progress",
+                            data.getMasteryXp(), MasteryPerk.XP_PER_POINT, data.getMasteryPoints());
+            g.drawString(this.font, RpgUiHelper.clip(this.font, footer.getString(), width), x, y + 16, 0xFFFFDD66, false);
             return;
         }
 
@@ -568,7 +612,7 @@ public class RpgStatsScreen extends Screen {
 
     private List<Component> renderReputationBar(GuiGraphics g, PlayerRpgData data, int x, int y, int width, int mouseX, int mouseY) {
         int score = (data != null) ? data.getReputationScore() : 0;
-        com.pablo.tenseicraft.data.ReputationTier tier = (data != null) ? data.getReputationTier() : com.pablo.tenseicraft.data.ReputationTier.NEUTRAL;
+        ReputationTier tier = (data != null) ? data.getReputationTier() : ReputationTier.NEUTRAL;
         String scoreStr = (score > 0 ? "+" : "") + score;
 
         Component repName = Component.translatable(tier.getTranslationKey()).withStyle(tier.getColor());
@@ -775,7 +819,7 @@ public class RpgStatsScreen extends Screen {
         String skillsKey = ModKeyMappings.OPEN_SKILLS_KEY.get().getTranslatedKeyMessage().getString();
 
         int learnedTechs = 0;
-        for (com.pablo.tenseicraft.magic.SpiritualTechnique tech : com.pablo.tenseicraft.magic.SpiritualTechnique.values()) {
+        for (SpiritualTechnique tech : SpiritualTechnique.values()) {
             if (data.hasSkill(tech.getId())) learnedTechs++;
         }
 
@@ -792,7 +836,7 @@ public class RpgStatsScreen extends Screen {
         badges.add(data.hasSkill("magic_affinity")
                 ? Component.translatable("tenseicraft.gui.stats.badge.affinity_unlocked").getString()
                 : Component.translatable("tenseicraft.gui.stats.badge.affinity_locked").getString());
-        badges.add(Component.translatable("tenseicraft.gui.stats.badge.tech_count", learnedTechs, com.pablo.tenseicraft.magic.SpiritualTechnique.values().length).getString());
+        badges.add(Component.translatable("tenseicraft.gui.stats.badge.tech_count", learnedTechs, SpiritualTechnique.values().length).getString());
         badges.add(data.hasDivineBlessingUnlocked()
                 ? Component.translatable("tenseicraft.gui.stats.badge.blessing_unlocked").getString()
                 : Component.translatable("tenseicraft.gui.stats.badge.blessing_locked").getString());

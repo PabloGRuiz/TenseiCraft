@@ -1,10 +1,10 @@
 package com.pablo.tenseicraft.magic.spiritual.spells;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
-import com.pablo.tenseicraft.data.ModAttachments;
-import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
 import com.pablo.tenseicraft.magic.spiritual.SpiritualSchool;
+import com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload;
+import com.pablo.tenseicraft.network.SyncEntityAuraPayload;
 import io.redspace.ironsspellbooks.api.config.DefaultConfig;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.spells.*;
@@ -124,11 +124,15 @@ public class SpiritualOverdriveSpell extends AbstractSpell {
             case UMBRA -> 0xAD26FF;
             default -> 0x59D1FF;
         };
-        com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.send(
-                serverLevel, com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_RING_BURST,
+        SpawnLodestoneVfxPayload.send(
+                serverLevel, SpawnLodestoneVfxPayload.TYPE_RING_BURST,
                 entity.getX(), entity.getY() + 0.2, entity.getZ(), 0, 0, 0, auraRgb, 1.6f, 28);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendPillar(
+                serverLevel, entity.getX(), entity.getY() + 0.05D, entity.getZ(), auraRgb, 2.0F, 34);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendShockwave(
+                serverLevel, entity.getX(), entity.getY() + 0.15D, entity.getZ(), auraRgb, 5.2F, 22);
         net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(
-                entity, new com.pablo.tenseicraft.network.SyncEntityAuraPayload(entity.getId(), duration, 75.0f + (spellLevel * 10.0f), auraRgb));
+                entity, new SyncEntityAuraPayload(entity.getId(), duration, 75.0f + (spellLevel * 10.0f), auraRgb));
 
         serverLevel.playSound(null, entity.blockPosition(), SoundEvents.TOTEM_USE, SoundSource.PLAYERS, 0.9f, 1.45f);
         serverLevel.playSound(null, entity.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 1.1f, 1.3f);

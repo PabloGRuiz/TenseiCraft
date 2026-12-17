@@ -129,10 +129,12 @@ public class DivineHeraldManager {
         final float returnYRot;
         final float returnXRot;
         final int centerX;
+        final com.pablo.tenseicraft.divine.DivineErrandManager.Kind kind;
         int tickCounter = 0;
 
         AstralAudience(GreekGod god, ResourceKey<Level> returnDim, double returnX, double returnY, double returnZ,
-                       float returnYRot, float returnXRot, int centerX) {
+                       float returnYRot, float returnXRot, int centerX, com.pablo.tenseicraft.divine.DivineErrandManager.Kind kind) {
+            this.kind = kind;
             this.god = god;
             this.returnDim = returnDim;
             this.returnX = returnX;
@@ -185,7 +187,9 @@ public class DivineHeraldManager {
     public static boolean isBusyWithGod(UUID playerUuid) {
         return PENDING_CALLS.containsKey(playerUuid)
                 || ACTIVE_AUDIENCES.containsKey(playerUuid)
-                || ACTIVE_ERRANDS.containsKey(playerUuid);
+                || ACTIVE_ERRANDS.containsKey(playerUuid)
+                || com.pablo.tenseicraft.divine.DivineErrandManager.isBusy(playerUuid)
+                || com.pablo.tenseicraft.divine.DivineTrialManager.isInTrial(playerUuid);
     }
 
     public static ThreatLevel getNextImpureThreat(AdventurerRank playerRank) {
@@ -225,12 +229,14 @@ public class DivineHeraldManager {
 
     private static void tickCallScheduler(ServerPlayer player, long gameTime) {
         UUID uuid = player.getUUID();
-        if (isBusyWithGod(uuid) || WarGodTrialManager.isInTrial(uuid)) return;
+        if (isBusyWithGod(uuid) || WarGodTrialManager.isInTrial(uuid)
+                || com.pablo.tenseicraft.divine.DivineRivalryManager.isInDuel(uuid)) return;
         if (!player.isAlive() || player.isSpectator()) return;
 
         PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
         if (data == null || !data.hasDivineBlessingUnlocked() || data.getPatronGod() == null) return;
-        if (data.getDivineAffinity() >= PlayerRpgData.MAX_DIVINE_AFFINITY) return;
+        if (data.hasDivineOffering()) return;
+        if (data.getDivineAffinity() >= PlayerRpgData.MAX_DIVINE_AFFINITY && data.getPendingDivineTrial() == 0) return;
         if (!player.level().dimension().equals(Level.OVERWORLD)) return;
 
         Long scheduledAt = NEXT_CALL_TICK.get(uuid);
@@ -410,7 +416,8 @@ public class DivineHeraldManager {
         astralLevel.playSound(null, centerX + 0.5D, 65.0D, HERALD_ARENA_Z + 0.5D,
                 SoundEvents.PORTAL_TRAVEL, SoundSource.PLAYERS, 0.8f, 1.35f);
 
-        AstralAudience session = new AstralAudience(call.god, returnDim, rx, ry, rz, ryRot, rxRot, centerX);
+        AstralAudience session = new AstralAudience(call.god, returnDim, rx, ry, rz, ryRot, rxRot, centerX,
+                com.pablo.tenseicraft.divine.DivineErrandManager.chooseKind(player));
         ACTIVE_AUDIENCES.put(uuid, session);
 
         player.sendSystemMessage(Component.empty());
@@ -434,6 +441,7 @@ public class DivineHeraldManager {
 
     public static boolean returnFromCompletedErrand(ServerPlayer player) {
         if (player == null) return false;
+        if (com.pablo.tenseicraft.divine.DivineErrandManager.returnNow(player)) return true;
         ActiveErrand errand = ACTIVE_ERRANDS.get(player.getUUID());
         if (errand == null || !errand.completed) {
             player.sendSystemMessage(Component.translatable("tenseicraft.herald.no_pending_return"));
@@ -448,6 +456,7 @@ public class DivineHeraldManager {
 
     public static boolean abandonErrand(ServerPlayer player) {
         if (player == null) return false;
+        if (com.pablo.tenseicraft.divine.DivineErrandManager.abandon(player)) return true;
         ActiveErrand errand = ACTIVE_ERRANDS.remove(player.getUUID());
         if (errand == null) {
             player.sendSystemMessage(Component.translatable("tenseicraft.herald.no_active_errand"));
@@ -504,14 +513,29 @@ public class DivineHeraldManager {
             if (session.tickCounter == 45) {
                 PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
                 ThreatLevel nextThreat = getNextImpureThreat(data != null ? data.getRank() : AdventurerRank.F);
+                Component briefing = switch (session.kind) {
+                    case DEFENSE -> Component.translatable("tenseicraft.herald.audience.briefing_defense");
+                    case OFFERING -> Component.translatable("tenseicraft.herald.audience.briefing_offering");
+                    case TRIAL -> Component.translatable(data != null && data.getPendingDivineTrial() == 2
+                            ? "tenseicraft.herald.audience.briefing_avatar" : "tenseicraft.herald.audience.briefing_relic");
+                    case HUNT -> Component.translatable("tenseicraft.herald.audience.briefing", nextThreat.getShortBadge());
+                };
                 player.sendSystemMessage(session.god.getChatPrefix()
-                        .append(Component.translatable("tenseicraft.herald.audience.briefing", nextThreat.getShortBadge())
-                                .withStyle(ChatFormatting.YELLOW)));
+                        .append(briefing.copy().withStyle(ChatFormatting.YELLOW)));
                 player.playNotifySound(SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.9f, 1.15f);
             }
 
             if (session.tickCounter >= AUDIENCE_DURATION_TICKS) {
                 it.remove();
+                if (session.kind != com.pablo.tenseicraft.divine.DivineErrandManager.Kind.HUNT) {
+                    var ret = new com.pablo.tenseicraft.divine.DivineErrandManager.ReturnPoint(session.returnDim,
+                            session.returnX, session.returnY, session.returnZ, session.returnYRot, session.returnXRot);
+                    if (com.pablo.tenseicraft.divine.DivineErrandManager.launch(player, session.god, session.kind, ret)) {
+                        continue;
+                    }
+                    player.sendSystemMessage(session.god.getChatPrefix().append(
+                            Component.translatable("tenseicraft.herald.audience.fallback_hunt").withStyle(ChatFormatting.GRAY)));
+                }
                 launchImpureErrand(player, session);
             }
         }
@@ -891,6 +915,7 @@ public class DivineHeraldManager {
         if (data != null) {
             int prevAffinity = data.getDivineAffinity();
             int nextAffinity = data.addDivineAffinity(AFFINITY_PER_ERRAND);
+            com.pablo.tenseicraft.quests.AdventurerPath.count(player, "herald_errands");
             int bonusXp = 100 + errand.targetThreat.ordinal() * 45;
             data.addRpgXp(player, bonusXp);
 
@@ -963,6 +988,28 @@ public class DivineHeraldManager {
             player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                     SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 1.0f, 1.0f);
         }
+
+        if (prevAffinity < PlayerRpgData.DIVINE_AFFINITY_RELIC && newAffinity >= PlayerRpgData.DIVINE_AFFINITY_RELIC
+                && data.getDivineTrialStage() < 1) {
+            player.sendSystemMessage(Component.empty());
+            player.sendSystemMessage(Component.translatable("tenseicraft.herald.milestone_300.header"));
+            player.sendSystemMessage(Component.translatable("tenseicraft.herald.milestone_300.desc", god.getBadge()));
+            player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.END_PORTAL_FRAME_FILL, SoundSource.PLAYERS, 1.0f, 0.8f);
+            NEXT_CALL_TICK.put(player.getUUID(), player.getServer().overworld().getGameTime() + 1200L);
+        }
+
+        if (prevAffinity < PlayerRpgData.MAX_DIVINE_AFFINITY && newAffinity >= PlayerRpgData.MAX_DIVINE_AFFINITY) {
+            player.sendSystemMessage(Component.empty());
+            player.sendSystemMessage(Component.translatable("tenseicraft.herald.milestone_500.header"));
+            player.sendSystemMessage(Component.translatable(data.getDivineTrialStage() >= 1
+                    ? "tenseicraft.herald.milestone_500.desc" : "tenseicraft.herald.milestone_500.desc_need_relic", god.getBadge()));
+            player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 0.6f, 1.2f);
+            if (data.getDivineTrialStage() >= 1) {
+                NEXT_CALL_TICK.put(player.getUUID(), player.getServer().overworld().getGameTime() + 1200L);
+            }
+        }
     }
 
     private static void teleportBackToOrigin(ServerPlayer player, ResourceKey<Level> returnDim,
@@ -997,7 +1044,9 @@ public class DivineHeraldManager {
                 : "tenseicraft.herald.status.double_pts_locked");
         Component supremeTag = Component.translatable(data.hasDivineGodBlessingUnlocked()
                 ? "tenseicraft.herald.status.supreme_unlocked"
-                : "tenseicraft.herald.status.supreme_locked");
+                : "tenseicraft.herald.status.supreme_locked").copy()
+                .append(Component.translatable(data.isDivineAvatar() ? "tenseicraft.herald.status.avatar"
+                        : (data.hasDivineRelic() ? "tenseicraft.herald.status.relic" : "tenseicraft.herald.status.relic_locked")));
         Component state = ACTIVE_ERRANDS.containsKey(player.getUUID())
                 ? Component.translatable("tenseicraft.herald.status.state_errand")
                 : (ACTIVE_AUDIENCES.containsKey(player.getUUID())

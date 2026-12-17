@@ -1,0 +1,21 @@
+{
+  "name": "Los Magos de la Corte",
+  "category": "tenseicraft:factions",
+  "icon": "tenseicraft:court_grimoire",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "En el Distrito Arcano, el $(5)Hechicero Anciano$(0) examina a los aspirantes a la $(b)Orden Única de Caballeros Mágicos$(0). Alcanza el $(l)Rango de Poder D$(0) para realizar la prueba de iniciación.$(br2)Superarla despierta tu $(l)Grimorio Personal$(0) con el primer hechizo de tu Elemento Espiritual. Pulsa $(k:key.tenseicraft.summon_grimoire)$(0) para invocarlo."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Prueba Final:$(0) la Corte te enviará tras un $(c)Mago Malvado Desertor$(0) escondido a unos $(l)200 bloques$(0). Rastréalo y derrótalo para demostrar tu valía.$(br2)Vencerlo completa el $(l)Capítulo 7$(0) y te otorga el manto de la Orden."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "tenseicraft:magic_knight_mantle",
+      "text": "Manto oficial de los Caballeros Mágicos de la Corte.$(br)$(b)+200 de Maná Máximo$(0)$(br)Defensa de Peto de Hierro."
+    }
+  ]
+}

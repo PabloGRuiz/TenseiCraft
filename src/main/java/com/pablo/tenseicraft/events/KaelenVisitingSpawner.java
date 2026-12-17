@@ -7,12 +7,14 @@ import com.pablo.tenseicraft.entities.ModEntities;
 import com.pablo.tenseicraft.entities.WindMasterNpcEntity;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.level.Level;
@@ -158,10 +160,10 @@ public class KaelenVisitingSpawner {
                 BlockState feetState = level.getBlockState(candidate);
                 BlockState headState = level.getBlockState(candidate.above());
 
-                boolean isWalkable = groundState.isFaceSturdy(level, ground, net.minecraft.core.Direction.UP)
+                boolean isWalkable = groundState.isFaceSturdy(level, ground, Direction.UP)
                         || groundState.is(Blocks.DIRT_PATH)
                         || groundState.is(Blocks.FARMLAND)
-                        || groundState.is(net.minecraft.tags.BlockTags.DIRT)
+                        || groundState.is(BlockTags.DIRT)
                         || groundState.blocksMotion();
 
                 boolean isClear = (feetState.isAir() || feetState.canBeReplaced() || feetState.getCollisionShape(level, candidate).isEmpty())

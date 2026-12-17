@@ -23,6 +23,8 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.AbstractChestBlock;
+import net.minecraft.world.level.block.BarrelBlock;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -170,8 +172,8 @@ public class OverseerCaneItem extends Item {
         CompoundTag tag = customData.copyTag();
 
         boolean isChest = state.is(BlockTags.SHULKER_BOXES)
-                || state.getBlock() instanceof net.minecraft.world.level.block.AbstractChestBlock
-                || state.getBlock() instanceof net.minecraft.world.level.block.BarrelBlock;
+                || state.getBlock() instanceof AbstractChestBlock
+                || state.getBlock() instanceof BarrelBlock;
 
         boolean isBed = state.getBlock() instanceof BedBlock;
 
@@ -262,8 +264,8 @@ public class OverseerCaneItem extends Item {
         ServerLevel level = player.serverLevel();
 
         boolean isChest = state.is(BlockTags.SHULKER_BOXES)
-                || state.getBlock() instanceof net.minecraft.world.level.block.AbstractChestBlock
-                || state.getBlock() instanceof net.minecraft.world.level.block.BarrelBlock;
+                || state.getBlock() instanceof AbstractChestBlock
+                || state.getBlock() instanceof BarrelBlock;
 
         if (player.isShiftKeyDown() && isChest) {
             tag.putInt(TAG_FOOD_X, clickedPos.getX());

@@ -1,0 +1,28 @@
+{
+  "name": "Trofeos de Jefes",
+  "category": "tenseicraft:threats_and_bosses",
+  "icon": "tenseicraft:wind_belt",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "tenseicraft:wind_belt",
+      "text": "Ganado de $(l)Kaelen, Maestra del Viento$(0) en su revancha potenciada.$(br)$(b)-20% de enfriamiento del Dash$(0) mientras está equipado (ranura de cinturón)."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "tenseicraft:undead_belt",
+      "text": "Reliquia del $(l)Aventurero No Muerto$(0).$(br)Comer $(l)Carne Podrida$(0) elimina el Hambre y otorga los efectos de una Manzana Dorada (Regeneración II + Absorción)."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "tenseicraft:night_stalker_ring",
+      "text": "Lo suelta el jefe opcional $(l)Nacido del Vacío Colosal$(0).$(br)Otorga $(b)Visión Nocturna$(0) permanente mientras está equipado (ranura de anillo)."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "tenseicraft:cultist_blade_scroll",
+      "text": "Trofeo del $(l)Cultista$(0).$(br)Haz clic derecho llevando tu Espada Espiritual para cambiar permanentemente su apariencia base a la Hoja Despertada del Cultista."
+    }
+  ]
+}

@@ -2,10 +2,11 @@ package com.pablo.tenseicraft.entities;
 
 import com.pablo.tenseicraft.init.ModParticles;
 import com.pablo.tenseicraft.items.ModItems;
-import com.pablo.tenseicraft.items.SpiritualSwordItem;
 import com.pablo.tenseicraft.items.SpiritualSwordItem.BladeElement;
 import com.pablo.tenseicraft.items.SpiritualSwordItem.BladeStyle;
+import com.pablo.tenseicraft.items.SpiritualSwordItem;
 import com.pablo.tenseicraft.magic.GrimoireElementHelper;
+import com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
 import io.redspace.ironsspellbooks.api.spells.CastSource;
@@ -18,6 +19,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
@@ -32,6 +34,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.Random;
 import java.util.UUID;
 
 /**
@@ -113,7 +116,7 @@ public final class NpcSpellCasterHelper {
             result.add(starter);
         }
         List<AbstractSpell> cPool = new ArrayList<>(GrimoireElementHelper.getRankCSpellPool(element));
-        Collections.shuffle(cPool, new java.util.Random(rand.nextLong()));
+        Collections.shuffle(cPool, new Random(rand.nextLong()));
         for (AbstractSpell sp : cPool) {
             if (result.size() >= maxCount) break;
             if (sp != null && !result.contains(sp)) {
@@ -172,7 +175,7 @@ public final class NpcSpellCasterHelper {
         if (level == null || caster == null || target == null || !target.isAlive()) return;
         BladeElement safeElem = (element != null && element != BladeElement.NONE) ? element : BladeElement.ARCANA;
         aimAt(caster, target);
-        caster.swing(net.minecraft.world.InteractionHand.OFF_HAND, true);
+        caster.swing(InteractionHand.OFF_HAND, true);
 
         boolean castSucceeded = false;
         if (spell != null) {
@@ -187,8 +190,11 @@ public final class NpcSpellCasterHelper {
         }
 
         int rgb = ModParticles.getElementColorRgb(safeElem);
-        com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.send(
-                level, com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_RING_BURST,
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendMagicCircle(
+                level, caster.getX(), caster.getY() + 0.08D, caster.getZ(),
+                caster.getYRot(), 0.0F, rgb, 1.85F, 28);
+        SpawnLodestoneVfxPayload.send(
+                level, SpawnLodestoneVfxPayload.TYPE_RING_BURST,
                 caster.getX(), caster.getY() + 1.25, caster.getZ(),
                 0.0, 1.0, 0.0, rgb, 1.0F, 10);
         level.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
@@ -204,8 +210,8 @@ public final class NpcSpellCasterHelper {
         Vec3 start = caster.getEyePosition();
         Vec3 end = target.position().add(0.0, target.getBbHeight() * 0.55, 0.0);
         int rgb = ModParticles.getElementColorRgb(element);
-        com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.send(
-                level, com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_BEAM_TRAIL,
+        SpawnLodestoneVfxPayload.send(
+                level, SpawnLodestoneVfxPayload.TYPE_BEAM_TRAIL,
                 start.x, start.y, start.z, end.x, end.y, end.z, rgb, 0.9F, 14);
         target.hurt(caster.damageSources().indirectMagic(caster, caster), damage);
         applyElementalHitEffect(level, caster, target, element, 1);
@@ -215,8 +221,8 @@ public final class NpcSpellCasterHelper {
                                              BladeElement element, int potency) {
         if (element == null || target == null || !target.isAlive()) return;
         int rgb = ModParticles.getElementColorRgb(element);
-        com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.send(
-                level, com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_VORTEX_SWIRL,
+        SpawnLodestoneVfxPayload.send(
+                level, SpawnLodestoneVfxPayload.TYPE_VORTEX_SWIRL,
                 target.getX(), target.getY() + target.getBbHeight() * 0.55, target.getZ(),
                 0.0, 1.0, 0.0, rgb, 0.85F + potency * 0.2F, 8 + potency * 4);
 

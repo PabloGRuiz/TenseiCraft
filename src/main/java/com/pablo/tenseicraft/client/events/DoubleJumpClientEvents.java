@@ -1,6 +1,7 @@
 package com.pablo.tenseicraft.client.events;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.client.cinematics.ReimuIntroCinematicClient;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.data.StatType;
@@ -28,7 +29,7 @@ public class DoubleJumpClientEvents {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (player == null || mc.level == null || mc.screen != null
-                || com.pablo.tenseicraft.client.cinematics.ReimuIntroCinematicClient.isActive()) {
+                || ReimuIntroCinematicClient.isActive()) {
             return;
         }
 

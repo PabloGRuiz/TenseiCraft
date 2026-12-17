@@ -1,6 +1,7 @@
 package com.pablo.tenseicraft.network;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.client.gui.AdventurerCardClientHandler;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -28,7 +29,7 @@ public record OpenAdventurerCardPayload(CompoundTag cardTag) implements CustomPa
     public static void handle(OpenAdventurerCardPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
             if (context.player() != null && context.player().level().isClientSide()) {
-                com.pablo.tenseicraft.client.gui.AdventurerCardClientHandler.openCardFromSnapshot(payload.cardTag());
+                AdventurerCardClientHandler.openCardFromSnapshot(payload.cardTag());
             }
         });
     }

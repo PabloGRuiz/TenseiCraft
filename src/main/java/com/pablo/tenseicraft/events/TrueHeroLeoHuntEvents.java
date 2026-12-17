@@ -1,6 +1,7 @@
 package com.pablo.tenseicraft.events;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.config.RpgServerConfig;
 import com.pablo.tenseicraft.data.AdventurerRank;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
@@ -66,11 +67,11 @@ public class TrueHeroLeoHuntEvents {
         if (data == null) return false;
         if (data.getRank().getIndex() < AdventurerRank.B.getIndex()) return false;
         if (data.getReputationScore() > -100) return false;
-        if (data.getBounty() < com.pablo.tenseicraft.config.RpgServerConfig.getLeoHuntRequiredBounty()) return false;
+        if (data.getBounty() < RpgServerConfig.getLeoHuntRequiredBounty()) return false;
 
         long gameTime = sl.getGameTime();
         long lastHunt = data.getLastLeoHuntTick();
-        if (lastHunt > 0L && (gameTime - lastHunt) < com.pablo.tenseicraft.config.RpgServerConfig.getLeoHuntCooldownTicks()) {
+        if (lastHunt > 0L && (gameTime - lastHunt) < RpgServerConfig.getLeoHuntCooldownTicks()) {
             return false;
         }
 

@@ -2,8 +2,8 @@ package com.pablo.tenseicraft.client.renderer;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
 import com.pablo.tenseicraft.entities.BanditEntity;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidArmorModel;
-import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
@@ -50,7 +50,7 @@ public class BanditRenderer extends MobRenderer<BanditEntity, RpgCombatPlayerMod
 
     @Override
     protected boolean shouldShowName(BanditEntity entity) {
-        if (net.minecraft.client.Minecraft.getInstance().screen != null) {
+        if (Minecraft.getInstance().screen != null) {
             return false;
         }
         return super.shouldShowName(entity);

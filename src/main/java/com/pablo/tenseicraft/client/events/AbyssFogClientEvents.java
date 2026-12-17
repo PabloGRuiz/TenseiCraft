@@ -2,6 +2,7 @@ package com.pablo.tenseicraft.client.events;
 
 import com.mojang.blaze3d.shaders.FogShape;
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.init.ModBiomes;
 import com.pablo.tenseicraft.world.dimension.ModDimensions;
 import net.minecraft.client.Camera;
 import net.minecraft.core.BlockPos;
@@ -55,12 +56,12 @@ public class AbyssFogClientEvents {
         BlockPos pos = camera.getBlockPosition();
         Holder<Biome> biome = level.getBiome(pos);
 
-        if (biome.is(com.pablo.tenseicraft.init.ModBiomes.MAGMA_CHASM) || biome.is(Biomes.BASALT_DELTAS) || biome.is(Biomes.NETHER_WASTES)) {
+        if (biome.is(ModBiomes.MAGMA_CHASM) || biome.is(Biomes.BASALT_DELTAS) || biome.is(Biomes.NETHER_WASTES)) {
             // Dark volcanic crimson tint
             event.setRed(0.06f);
             event.setGreen(0.015f);
             event.setBlue(0.015f);
-        } else if (biome.is(com.pablo.tenseicraft.init.ModBiomes.FROSTED_HOLLOW) || biome.is(Biomes.FROZEN_PEAKS) || biome.is(Biomes.JAGGED_PEAKS) || biome.is(Biomes.ICE_SPIKES)) {
+        } else if (biome.is(ModBiomes.FROSTED_HOLLOW) || biome.is(Biomes.FROZEN_PEAKS) || biome.is(Biomes.JAGGED_PEAKS) || biome.is(Biomes.ICE_SPIKES)) {
             // Deep frosted navy cyan tint
             event.setRed(0.015f);
             event.setGreen(0.04f);

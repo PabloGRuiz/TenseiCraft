@@ -6,6 +6,7 @@ import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.data.StatType;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
 import com.pablo.tenseicraft.magic.spiritual.SpiritualSchool;
+import com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload;
 import io.redspace.ironsspellbooks.api.config.DefaultConfig;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.spells.*;
@@ -132,37 +133,29 @@ public class DimensionalJudgementSpell extends AbstractSpell {
                 e -> e != entity && SpiritualSwordItem.isValidCombatTarget(entity, e));
 
         float totalDamage = (float) (getSpellPower(spellLevel, entity) + (spirit * 0.20));
+        int dimRgb = SpiritualSwordItem.getElementColorRgb(element, false);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendDomainDome(
+                serverLevel, targetPos.x, targetPos.y - 0.4D, targetPos.z, dimRgb, (float) radius, 36);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendShockwave(
+                serverLevel, targetPos.x, targetPos.y + 0.1D, targetPos.z, dimRgb, (float) radius, 22);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendSlash(
+                serverLevel, targetPos.x, targetPos.y + 0.8D, targetPos.z,
+                entity.getYRot(), 0.0F, -35.0F, dimRgb, (float) radius * 0.65F, 16);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendSlash(
+                serverLevel, targetPos.x, targetPos.y + 0.8D, targetPos.z,
+                entity.getYRot(), 0.0F, 35.0F, dimRgb, (float) radius * 0.65F, 16);
 
-        // Partículas de cúpula dimensional
-        for (int i = 0; i < 40; i++) {
-            double theta = serverLevel.random.nextDouble() * 2 * Math.PI;
-            double phi = Math.acos(2 * serverLevel.random.nextDouble() - 1);
-            double r = radius * 0.9;
-            double px = targetPos.x + r * Math.sin(phi) * Math.cos(theta);
-            double py = targetPos.y + r * Math.sin(phi) * Math.sin(theta);
-            double pz = targetPos.z + r * Math.cos(phi);
-
-            serverLevel.sendParticles(ParticleTypes.PORTAL, px, py, pz, 1, 0, 0, 0, -0.2);
-            if (serverLevel.random.nextFloat() < 0.3f) {
-                serverLevel.sendParticles(ParticleTypes.CRIT, px, py, pz, 1, 0, 0, 0, 0.05);
-            }
-        }
+        // Chispas sutiles de portal dimensional
+        serverLevel.sendParticles(ParticleTypes.PORTAL, targetPos.x, targetPos.y + 0.6, targetPos.z, 12, radius * 0.4, 0.6, radius * 0.4, -0.15);
 
         // Cortar a cada enemigo dentro de la cúpula
         for (LivingEntity target : targets) {
             // Breve suspensión / gravedad dimensional
             target.addEffect(new MobEffectInstance(MobEffects.LEVITATION, 20, 0, false, false, false));
             target.hurt(level.damageSources().indirectMagic(entity, entity), totalDamage);
-
-            // Múltiples cortes visuales
-            for (int s = 0; s < 4; s++) {
-                double ox = (serverLevel.random.nextDouble() - 0.5) * 1.5;
-                double oy = (serverLevel.random.nextDouble() - 0.5) * 1.5 + target.getBbHeight() * 0.5;
-                double oz = (serverLevel.random.nextDouble() - 0.5) * 1.5;
-                serverLevel.sendParticles(ParticleTypes.SWEEP_ATTACK,
-                        target.getX() + ox, target.getY() + oy, target.getZ() + oz,
-                        1, 0, 0, 0, 0);
-            }
+            com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendImpactCross(
+                    serverLevel, target.getX(), target.getY() + target.getBbHeight() * 0.55D, target.getZ(),
+                    entity.getYRot(), 35.0F, dimRgb, 2.2F, 13);
 
             SpiritualSwordItem.applyElementalStatusEffect(serverLevel, entity, target, element, totalDamage);
         }
@@ -171,8 +164,8 @@ public class DimensionalJudgementSpell extends AbstractSpell {
         serverLevel.sendParticles(ParticleTypes.FLASH, targetPos.x, targetPos.y, targetPos.z, 1, 0, 0, 0, 0);
         serverLevel.playSound(null, targetPos.x, targetPos.y, targetPos.z,
                 SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 0.8f, 1.8f);
-        com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.send(
-                serverLevel, com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_EXPLOSION_BLAST,
+        SpawnLodestoneVfxPayload.send(
+                serverLevel, SpawnLodestoneVfxPayload.TYPE_EXPLOSION_BLAST,
                 targetPos.x, targetPos.y + 0.5, targetPos.z, 0, 0, 0,
                 SpiritualSwordItem.getElementColorRgb(element, false), (float) radius, 34);
 

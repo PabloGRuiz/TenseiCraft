@@ -110,9 +110,13 @@ public class RpgTacticalBowGoal<T extends PathfinderMob & RangedAttackMob> exten
         this.mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
 
         // --- 1. TACTICAL RETREAT / BACKDASH ---
-        // If enemy enters close combat range (<= 5.5 blocks), dash backwards to create distance!
+        // If enemy enters close combat range (<= 5.5 blocks), occasionally dash backwards with a 8s cooldown
         if (dist <= 5.5 && this.backdashCooldown <= 0 && this.mob.onGround()) {
-            executeBackdash(target);
+            if (this.mob.getRandom().nextFloat() < 0.35F) {
+                executeBackdash(target);
+            } else {
+                this.backdashCooldown = 40;
+            }
         }
 
         // --- 2. KITING & LATERAL STRAFING MOVEMENT ---
@@ -208,6 +212,6 @@ public class RpgTacticalBowGoal<T extends PathfinderMob & RangedAttackMob> exten
                     SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 1.0F, 1.6F);
         }
 
-        this.backdashCooldown = 45; // 2.25 seconds cooldown
+        this.backdashCooldown = 160; // 8 seconds cooldown
     }
 }

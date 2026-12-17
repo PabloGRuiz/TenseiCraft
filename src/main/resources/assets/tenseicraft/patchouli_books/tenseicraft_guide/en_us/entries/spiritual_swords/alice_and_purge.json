@@ -1,17 +1,25 @@
 {
-  "name": "Alice & the Purge",
+  "name": "Alice & the Reaper Trials",
   "category": "tenseicraft:spiritual_swords",
   "icon": "minecraft:amethyst_shard",
   "sortnum": 0,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "In villages, you may encounter $(5)Alice$(0), the engineer of the ancient Spiritual Reapers.$(br2)To prove yourself worthy of wielding one of her sacred weapons, she will task you with $(l)Purifying 5 Rank D monsters$(0) (Witches, Hoglins, or Trident Drowneds).$(br2)Upon completing the purge, speak with her to claim your reward."
+      "text": "$(5)Alice$(0), engineer of the Spiritual Reapers, waits in the Shadow District of Vega City. Once you reach $(l)Power Rank D$(0), she will send you to $(d)Between Worlds$(0) to face the faction's two initiation trials."
     },
     {
       "type": "patchouli:text",
-      "text": "$(5)$(l)Alice's Rewards:$(0)$(br)$(e)1. Unawakened Spiritual Sword:$(0) A dormant blade ready to synchronize with your soul.$(br2)$(b)2. Spiritual Awakening:$(0) The ability to gather mana and chant techniques.$(br2)$(d)3. Technique Shop:$(0) Access to learning spells in exchange for 5 emeralds each."
+      "text": "$(l)Trial 1:$(0) a duel against $(5)Alice, Spiritual Engineer$(0).$(br2)$(l)Trial 2:$(0) a duel against $(c)Redfox, Combat Specialist$(0).$(br2)Win both to return and claim your blank $(l)Spiritual Sword$(0), awaken your soul and join as an $(8)Unranked Reaper$(0)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(5)$(l)Alice's services:$(0)$(br)$(b)Techniques Shop:$(0) learn spiritual chants for $(l)Tencs$(0).$(br)$(d)Sword Reroll:$(0) re-roll style, element, release and resonance (25 Tencs).$(br)$(6)Replacement Sword:$(0) a new blank blade if you lose yours (20 Tencs)."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "tenseicraft:reaper_emblem",
+      "text": "Hunt 5 Voidborns for Alice to join a squad: she will hand you the $(l)Reaper Emblem$(0) (it can be bought again from her if lost). $(l)Captain Mirai$(0) then recruits you as an Officer; show her the Emblem to claim the Tenc and RPG XP bounty for every Void Invasion you repel."
     }
   ]
 }
-

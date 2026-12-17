@@ -1,19 +1,44 @@
 package com.pablo.tenseicraft.events;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
-import com.pablo.tenseicraft.world.dimension.ModDimensions;
+import com.pablo.tenseicraft.data.AdventurerRank;
+import com.pablo.tenseicraft.data.ModAttachments;
+import com.pablo.tenseicraft.data.PlayerRpgData;
+import com.pablo.tenseicraft.data.StatType;
+import com.pablo.tenseicraft.entities.ColossalVoidbornEntity;
+import com.pablo.tenseicraft.entities.CultistBossEntity;
+import com.pablo.tenseicraft.entities.HornedVoidbornEntity;
+import com.pablo.tenseicraft.entities.HornlessVoidbornEntity;
+import com.pablo.tenseicraft.entities.ModEntities;
+import com.pablo.tenseicraft.entities.PelotitaEntity;
+import com.pablo.tenseicraft.entities.VoidbornEntity;
+import com.pablo.tenseicraft.entities.VoidbornExecutorEntity;
+import com.pablo.tenseicraft.entities.VoidbornLeechEntity;
+import com.pablo.tenseicraft.init.ModBlocks;
+import com.pablo.tenseicraft.init.ModMobEffects;
+import com.pablo.tenseicraft.items.ModItems;
+import com.pablo.tenseicraft.quests.PlayerQuestData;
+import com.pablo.tenseicraft.world.dimension.AbyssPortalBlock;
 import com.pablo.tenseicraft.world.dimension.AbyssTeleportHelper;
+import com.pablo.tenseicraft.world.dimension.ModDimensions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
@@ -23,6 +48,9 @@ import net.minecraft.world.level.block.DropExperienceBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.Tags;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
@@ -41,19 +69,19 @@ public class AbyssDungeonEvents {
      * Se bloquean todos los monstruos normales vanilla y modded comunes (zombies, creepers, etc.).
      */
     @SubscribeEvent
-    public static void onEntityJoinAbyss(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
+    public static void onEntityJoinAbyss(EntityJoinLevelEvent event) {
         if (event.getLevel().isClientSide()) return;
         if (ModDimensions.isAbyssRift(event.getLevel())) {
-            net.minecraft.world.entity.Entity entity = event.getEntity();
-            if (entity instanceof net.minecraft.world.entity.monster.Enemy || entity instanceof net.minecraft.world.entity.monster.Monster) {
-                if (!(entity instanceof com.pablo.tenseicraft.entities.VoidbornEntity)
-                        && !(entity instanceof com.pablo.tenseicraft.entities.VoidbornLeechEntity)
-                        && !(entity instanceof com.pablo.tenseicraft.entities.VoidbornExecutorEntity)
-                        && !(entity instanceof com.pablo.tenseicraft.entities.ColossalVoidbornEntity)
-                        && !(entity instanceof com.pablo.tenseicraft.entities.HornedVoidbornEntity)
-                        && !(entity instanceof com.pablo.tenseicraft.entities.HornlessVoidbornEntity)
-                        && !(entity instanceof com.pablo.tenseicraft.entities.CultistBossEntity)
-                        && !(entity instanceof com.pablo.tenseicraft.entities.PelotitaEntity)) {
+            Entity entity = event.getEntity();
+            if (entity instanceof Enemy || entity instanceof Monster) {
+                if (!(entity instanceof VoidbornEntity)
+                        && !(entity instanceof VoidbornLeechEntity)
+                        && !(entity instanceof VoidbornExecutorEntity)
+                        && !(entity instanceof ColossalVoidbornEntity)
+                        && !(entity instanceof HornedVoidbornEntity)
+                        && !(entity instanceof HornlessVoidbornEntity)
+                        && !(entity instanceof CultistBossEntity)
+                        && !(entity instanceof PelotitaEntity)) {
                     event.setCanceled(true);
                 }
             }
@@ -74,7 +102,7 @@ public class AbyssDungeonEvents {
     }
 
     private static boolean isOreBlock(BlockState state) {
-        return state.is(net.neoforged.neoforge.common.Tags.Blocks.ORES)
+        return state.is(Tags.Blocks.ORES)
                 || state.getBlock() instanceof DropExperienceBlock
                 || state.is(BlockTags.GOLD_ORES)
                 || state.is(BlockTags.IRON_ORES)
@@ -100,7 +128,7 @@ public class AbyssDungeonEvents {
         BlockState state = event.getState();
 
         // Control de dureza y requerimiento de Pico de Netherite para el Mineral de Voidsteel
-        if (state.is(com.pablo.tenseicraft.init.ModBlocks.VOIDSTEEL_ORE.get())) {
+        if (state.is(ModBlocks.VOIDSTEEL_ORE.get())) {
             ItemStack tool = event.getPlayer().getMainHandItem();
             boolean isNetheritePickaxe = tool.is(Items.NETHERITE_PICKAXE);
             if (!isNetheritePickaxe) {
@@ -142,9 +170,9 @@ public class AbyssDungeonEvents {
 
         // Luck stat bonus (+0.5% chance per Luck point)
         float luckBonus = 0.0f;
-        com.pablo.tenseicraft.data.PlayerRpgData data = event.getPlayer().getData(com.pablo.tenseicraft.data.ModAttachments.PLAYER_RPG_DATA);
+        PlayerRpgData data = event.getPlayer().getData(ModAttachments.PLAYER_RPG_DATA);
         if (data != null) {
-            int luck = data.getTotalStatPoints(event.getPlayer(), com.pablo.tenseicraft.data.StatType.LUCK);
+            int luck = data.getTotalStatPoints(event.getPlayer(), StatType.LUCK);
             luckBonus = luck * 0.005f;
         }
 
@@ -166,7 +194,7 @@ public class AbyssDungeonEvents {
             // Zone 3: Diamonds, Emeralds
             if (random.nextFloat() < (0.25f + luckBonus)) {
                 bonusDrop = random.nextFloat() < 0.65f ? new ItemStack(Items.DIAMOND, 1 + random.nextInt(2))
-                        : new ItemStack(com.pablo.tenseicraft.items.ModItems.TENC.get(), 1 + random.nextInt(2));
+                        : new ItemStack(ModItems.TENC.get(), 1 + random.nextInt(2));
             }
         } else if (distance < 1800) {
             // Zone 4: Ancient Debris, Netherite Scrap, Diamond Blocks
@@ -219,11 +247,11 @@ public class AbyssDungeonEvents {
         if (player.tickCount % 40 == 0) {
             // Comprobación de Rechazo del Vacío: si expira el efecto de Inmunidad Abisal, es expulsado de inmediato
             if (!player.isCreative() && !player.isSpectator()) {
-                boolean hasWard = player.hasEffect(com.pablo.tenseicraft.init.ModMobEffects.ABYSSAL_WARD);
+                boolean hasWard = player.hasEffect(ModMobEffects.ABYSSAL_WARD);
 
                 if (!hasWard) {
                     AbyssTeleportHelper.exitAbyssRift(player);
-                    com.pablo.tenseicraft.world.dimension.AbyssPortalBlock.executeVoidRejection(player);
+                    AbyssPortalBlock.executeVoidRejection(player);
                     return;
                 }
             }
@@ -256,8 +284,8 @@ public class AbyssDungeonEvents {
         }
 
         ServerLevel serverLevel = player.serverLevel();
-        List<com.pablo.tenseicraft.entities.CultistBossEntity> existing = serverLevel.getEntitiesOfClass(
-                com.pablo.tenseicraft.entities.CultistBossEntity.class,
+        List<CultistBossEntity> existing = serverLevel.getEntitiesOfClass(
+                CultistBossEntity.class,
                 player.getBoundingBox().inflate(128.0)
         );
         if (!existing.isEmpty()) {
@@ -265,10 +293,10 @@ public class AbyssDungeonEvents {
         }
 
         boolean killedBefore = player.getPersistentData().getBoolean("RpgKilledCultistBoss");
-        com.pablo.tenseicraft.quests.PlayerQuestData qData = player.getData(com.pablo.tenseicraft.data.ModAttachments.PLAYER_QUEST_DATA);
-        com.pablo.tenseicraft.data.PlayerRpgData rpgData = player.getData(com.pablo.tenseicraft.data.ModAttachments.PLAYER_RPG_DATA);
+        PlayerQuestData qData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
+        PlayerRpgData rpgData = player.getData(ModAttachments.PLAYER_RPG_DATA);
         boolean hasQuestOrRankB = (qData != null && qData.isQuestActive("alice_cultist_hunt"))
-                || (rpgData != null && rpgData.getRank().getIndex() >= com.pablo.tenseicraft.data.AdventurerRank.B.getIndex());
+                || (rpgData != null && rpgData.getRank().getIndex() >= AdventurerRank.B.getIndex());
 
         if (!hasQuestOrRankB && !killedBefore) {
             return; // Only spawn if on the quest / Rank B+, or re-fighting
@@ -302,11 +330,11 @@ public class AbyssDungeonEvents {
             }
 
             if (spawnPos != null) {
-                com.pablo.tenseicraft.entities.CultistBossEntity cultist =
-                        com.pablo.tenseicraft.entities.ModEntities.CULTIST.get().create(serverLevel);
+                CultistBossEntity cultist =
+                        ModEntities.CULTIST.get().create(serverLevel);
                 if (cultist != null) {
                     cultist.moveTo(spawnPos.getX() + 0.5, spawnPos.getY(), spawnPos.getZ() + 0.5, player.getRandom().nextFloat() * 360.0F, 0.0F);
-                    cultist.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(spawnPos), net.minecraft.world.entity.MobSpawnType.EVENT, null);
+                    cultist.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(spawnPos), MobSpawnType.EVENT, null);
                     serverLevel.addFreshEntity(cultist);
 
                     player.getPersistentData().putLong("RpgLastCultistSpawnAttempt", gameTime);
@@ -314,9 +342,9 @@ public class AbyssDungeonEvents {
                     // Menacing notification sound and title
                     for (ServerPlayer sp : serverLevel.players()) {
                         if (ModDimensions.isAbyssRift(sp.level())) {
-                            sp.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket(10, 70, 20));
-                            sp.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(Component.translatable("tenseicraft.abyss.cultist_spawn.title")));
-                            sp.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(Component.translatable("tenseicraft.abyss.cultist_spawn.subtitle")));
+                            sp.connection.send(new ClientboundSetTitlesAnimationPacket(10, 70, 20));
+                            sp.connection.send(new ClientboundSetTitleTextPacket(Component.translatable("tenseicraft.abyss.cultist_spawn.title")));
+                            sp.connection.send(new ClientboundSetSubtitleTextPacket(Component.translatable("tenseicraft.abyss.cultist_spawn.subtitle")));
 
                             sp.sendSystemMessage(Component.translatable("tenseicraft.abyss.cultist_spawn.chat"));
                             sp.playNotifySound(SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 1.2F, 0.8F);
@@ -333,11 +361,11 @@ public class AbyssDungeonEvents {
      * ensuring players are never trapped even if they lost their initial scroll.
      */
     @SubscribeEvent
-    public static void onLivingDeath(net.neoforged.neoforge.event.entity.living.LivingDeathEvent event) {
+    public static void onLivingDeath(LivingDeathEvent event) {
         if (event.getEntity().level().isClientSide()) return;
         if (ModDimensions.isAbyssRift(event.getEntity().level())) {
-            if (event.getEntity() instanceof net.minecraft.world.entity.monster.Monster) {
-                event.getEntity().spawnAtLocation(new ItemStack(com.pablo.tenseicraft.items.ModItems.ESCAPE_SCROLL.get(), 1));
+            if (event.getEntity() instanceof Monster) {
+                event.getEntity().spawnAtLocation(new ItemStack(ModItems.ESCAPE_SCROLL.get(), 1));
             }
         }
     }

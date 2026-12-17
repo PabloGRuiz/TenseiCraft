@@ -1,8 +1,10 @@
 package com.pablo.tenseicraft.network;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.client.gui.AliceTechniquesShopScreen;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
+import net.minecraft.client.Minecraft;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -33,8 +35,8 @@ public record SyncRpgDataPayload(CompoundTag tag) implements CustomPacketPayload
                 PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
                 if (data != null) {
                     data.deserializeNBT(player.registryAccess(), payload.tag());
-                    net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
-                    if (mc.screen instanceof com.pablo.tenseicraft.client.gui.AliceTechniquesShopScreen shop) {
+                    Minecraft mc = Minecraft.getInstance();
+                    if (mc.screen instanceof AliceTechniquesShopScreen shop) {
                         shop.refreshFromServer();
                     }
                 }

@@ -1,16 +1,23 @@
 package com.pablo.tenseicraft.events;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.compat.irons.IronsSpellsCompat;
+import com.pablo.tenseicraft.data.AdventurerRank;
 import com.pablo.tenseicraft.data.AuraStatHelper;
 import com.pablo.tenseicraft.data.GreekGod;
+import com.pablo.tenseicraft.data.MasteryPerk;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.data.StatType;
 import com.pablo.tenseicraft.init.ModBlocks;
+import com.pablo.tenseicraft.magic.spiritual.spells.ManaZoneSpell;
 import com.pablo.tenseicraft.network.ModNetworking;
+import com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload;
+import com.pablo.tenseicraft.network.SyncManaZonePayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -20,19 +27,22 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.List;
 
 @EventBusSubscriber(modid = TenseiCraftMod.MOD_ID)
 public class LevelCheckEvents {
@@ -98,7 +108,7 @@ public class LevelCheckEvents {
         }
     }
 
-    @SubscribeEvent(priority = net.neoforged.bus.api.EventPriority.LOWEST)
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onPlayerRespawn(PlayerEvent.PlayerRespawnEvent event) {
         Player player = event.getEntity();
         if (player instanceof ServerPlayer serverPlayer) {
@@ -214,9 +224,9 @@ public class LevelCheckEvents {
                 rpgData.clearManaZone();
                 ModAttributesHandler.updatePlayerAttributes(serverPlayer);
                 ModNetworking.syncToPlayer(serverPlayer);
-                net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(
+                PacketDistributor.sendToPlayersTrackingEntityAndSelf(
                         serverPlayer,
-                        new com.pablo.tenseicraft.network.SyncManaZonePayload(serverPlayer.getId(), 0L, 0.0F, 0)
+                        new SyncManaZonePayload(serverPlayer.getId(), 0L, 0.0F, 0)
                 );
                 serverPlayer.serverLevel().playSound(null, serverPlayer.getX(), serverPlayer.getY(), serverPlayer.getZ(),
                         SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 0.85F, 1.15F);
@@ -228,7 +238,7 @@ public class LevelCheckEvents {
             checkAndPromptMilestones(serverPlayer);
             checkAndNotifyDawnAscension(serverPlayer);
 
-            if (!com.pablo.tenseicraft.compat.irons.IronsSpellsCompat.isLoaded()) {
+            if (!IronsSpellsCompat.isLoaded()) {
                 PlayerRpgData data = serverPlayer.getData(ModAttachments.PLAYER_RPG_DATA);
                 if (data != null && data.hasSkill("magic_affinity") && !PlayerRpgData.isHoldingReleasedSpiritualSword(serverPlayer)) {
                     int spirit = data.getTotalStatPoints(serverPlayer, StatType.SPIRIT);
@@ -236,6 +246,7 @@ public class LevelCheckEvents {
                     if (data.isSpiritSurgeActive(serverPlayer.level().getGameTime())) {
                         regen *= 2.0f;
                     }
+                    regen *= 1.0f + (float) data.getMasteryBonus(MasteryPerk.REGEN);
                     float before = data.getCurrentMana(serverPlayer);
                     data.regenerateMana(serverPlayer, regen);
                     float after = data.getCurrentMana(serverPlayer);
@@ -255,7 +266,7 @@ public class LevelCheckEvents {
                 player.getX() + radius, player.getY() + 10.0, player.getZ() + radius
         );
 
-        java.util.List<LivingEntity> targets = player.serverLevel().getEntitiesOfClass(
+        List<LivingEntity> targets = player.serverLevel().getEntitiesOfClass(
                 LivingEntity.class, box,
                 e -> e != player && e.isAlive() && !e.isSpectator()
         );
@@ -307,7 +318,7 @@ public class LevelCheckEvents {
     }
 
     private static void applyManaZoneTick(ServerPlayer player, PlayerRpgData data) {
-        float radius = com.pablo.tenseicraft.magic.spiritual.spells.ManaZoneSpell.computeManaZoneRadius(player, data);
+        float radius = ManaZoneSpell.computeManaZoneRadius(player, data);
         double centerX = player.getX();
         double centerY = player.getY() + 1.0;
         double centerZ = player.getZ();
@@ -318,7 +329,7 @@ public class LevelCheckEvents {
                 centerX + radius, centerY + radius, centerZ + radius
         );
 
-        java.util.List<LivingEntity> targets = player.serverLevel().getEntitiesOfClass(
+        List<LivingEntity> targets = player.serverLevel().getEntitiesOfClass(
                 LivingEntity.class, box,
                 e -> e != player && e.isAlive() && !e.isSpectator()
         );
@@ -353,7 +364,7 @@ public class LevelCheckEvents {
         // 3. Ralentizar fuertemente a enemigos cercanos (Slowness V, Weakness III) en radio de 16 bloques
         if (player.tickCount % 5 == 0) {
             AABB auraBox = player.getBoundingBox().inflate(16.0);
-            java.util.List<LivingEntity> nearby = player.serverLevel().getEntitiesOfClass(
+            List<LivingEntity> nearby = player.serverLevel().getEntitiesOfClass(
                     LivingEntity.class, auraBox,
                     e -> e != player && e.isAlive() && !e.isAlliedTo(player) && !e.isSpectator()
             );
@@ -366,7 +377,7 @@ public class LevelCheckEvents {
 
         // 4. Repeler proyectiles en radio de 10 bloques
         AABB projBox = player.getBoundingBox().inflate(10.0);
-        java.util.List<Projectile> projectiles = player.serverLevel().getEntitiesOfClass(
+        List<Projectile> projectiles = player.serverLevel().getEntitiesOfClass(
                 Projectile.class, projBox,
                 p -> p.getOwner() != player
         );
@@ -410,8 +421,8 @@ public class LevelCheckEvents {
 
         // Flash blanco y onda expansiva de partículas
         level.sendParticles(ParticleTypes.FLASH, px, py + 1.2, pz, 2, 0, 0, 0, 0);
-        com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.send(
-                level, com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_EXPLOSION_BLAST,
+        SpawnLodestoneVfxPayload.send(
+                level, SpawnLodestoneVfxPayload.TYPE_EXPLOSION_BLAST,
                 px, py + 0.5, pz, 0, 0, 0, 0x59D1FF, 5.5f, 44);
 
         // Anillo de choque expansivo (36 partículas en círculo)
@@ -426,7 +437,7 @@ public class LevelCheckEvents {
 
         // Empujar hacia atrás (knockback) a todos los enemigos en un radio de 10 bloques
         AABB blastBox = player.getBoundingBox().inflate(10.0);
-        java.util.List<LivingEntity> targets = level.getEntitiesOfClass(
+        List<LivingEntity> targets = level.getEntitiesOfClass(
                 LivingEntity.class, blastBox,
                 e -> e != player && e.isAlive() && !e.isAlliedTo(player) && !e.isSpectator()
         );
@@ -448,7 +459,7 @@ public class LevelCheckEvents {
 
         if (player.tickCount % 5 == 0) {
             AABB auraBox = player.getBoundingBox().inflate(14.0);
-            java.util.List<LivingEntity> nearby = player.serverLevel().getEntitiesOfClass(
+            List<LivingEntity> nearby = player.serverLevel().getEntitiesOfClass(
                     LivingEntity.class, auraBox,
                     e -> e != player && e.isAlive() && !e.isAlliedTo(player) && !e.isSpectator()
             );
@@ -490,8 +501,8 @@ public class LevelCheckEvents {
             level.playSound(null, player.blockPosition(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 1.3f, 1.35f);
             level.sendParticles(ParticleTypes.FLASH, px, py + 1.2, pz, 2, 0, 0, 0, 0);
 
-            com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.send(
-                    level, com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_EXPLOSION_BLAST,
+            SpawnLodestoneVfxPayload.send(
+                    level, SpawnLodestoneVfxPayload.TYPE_EXPLOSION_BLAST,
                     px, py + 0.5, pz, 0, 0, 0, 0xFFF2AA, 5.5f, 44);
 
             AABB blastBox = player.getBoundingBox().inflate(10.0);
@@ -526,9 +537,17 @@ public class LevelCheckEvents {
         if (currentDay != lastDawnNotified && timeOfDay >= 0 && timeOfDay < 600) {
             player.getPersistentData().putLong("LastAscensionDawnDay", currentDay);
 
-            com.pablo.tenseicraft.data.AdventurerRank nextRank = data.getRank().getNextRank();
+            AdventurerRank nextRank = data.getRank().getNextRank();
             GreekGod god = data.getPatronGod();
             Component godComp = (god != null) ? god.getDisplayNameComponent() : Component.translatable("tenseicraft.god.your_god");
+
+            if (data.needsGuildExam()) {
+                player.sendSystemMessage(Component.empty());
+                player.sendSystemMessage(Component.translatable("tenseicraft.guild_exam.dawn_reminder", nextRank.getBadge())
+                        .withStyle(ChatFormatting.GOLD));
+                player.sendSystemMessage(Component.empty());
+                return;
+            }
 
             player.sendSystemMessage(Component.empty());
             player.sendSystemMessage(Component.translatable("tenseicraft.level.dawn_ascension.header").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
@@ -557,7 +576,7 @@ public class LevelCheckEvents {
         }
     }
 
-    public static void sendAscensionPrompt(ServerPlayer player, com.pablo.tenseicraft.data.AdventurerRank nextRank, int reqLevel) {
+    public static void sendAscensionPrompt(ServerPlayer player, AdventurerRank nextRank, int reqLevel) {
         PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
         GreekGod god = (data != null) ? data.getPatronGod() : null;
         Component godComp = (god != null) ? god.getDisplayNameComponent() : Component.translatable("tenseicraft.god.your_god");
@@ -569,10 +588,5 @@ public class LevelCheckEvents {
         player.sendSystemMessage(Component.translatable("tenseicraft.level.milestone_ascension.hint"));
         player.sendSystemMessage(Component.empty());
         player.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0f, 1.0f);
-    }
-
-    public static void sendMilestonePrompt(ServerPlayer player, int level, int pendingPoints) {
-        player.sendSystemMessage(Component.translatable("tenseicraft.level.attribute_points_ready", level, pendingPoints));
-        player.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.75f, 1.2f);
     }
 }

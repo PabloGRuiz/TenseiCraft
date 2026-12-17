@@ -1,0 +1,16 @@
+{
+  "name": "Void Invasions",
+  "category": "tenseicraft:factions",
+  "icon": "minecraft:ender_eye",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Voidborns can breach into Overworld villages. Every $(l)Void Invasion$(0) has a level from $(a)1$(0) (skirmish) to $(c)10$(0) (calamity led by towering Colossal Voidborns). Never underestimate a Level 8+ breach.$(br2)A boss bar shows the level and the invaders remaining."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(5)Alice's Telepathy:$(0) as a Reaper, Alice will contact you telepathically when an invasion erupts, giving you the village, its coordinates and the distance.$(br2)Clearing an invasion grants RPG XP to everyone who helped, reputation, and a pending report for Captain Mirai. It also completes $(l)Chapter 7$(0) of the Main Story."
+    }
+  ]
+}

@@ -1,5 +1,8 @@
 package com.pablo.tenseicraft.world.city;
 
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+
 /**
  * Los 5 distritos de la Ciudad Real (cuadrícula 9x9, celdas de 20x20 bloques = 180x180).
  */
@@ -18,7 +21,7 @@ public enum CityDistrict {
         this.colorCode = colorCode;
     }
 
-    public net.minecraft.network.chat.MutableComponent getDisplayNameComponent() {
+    public MutableComponent getDisplayNameComponent() {
         String key = switch (this) {
             case GUILD_CENTER -> "guild_center";
             case ARCANE_COURT -> "arcane_court";
@@ -26,15 +29,11 @@ public enum CityDistrict {
             case SHADOW_QUARTER -> "shadow_quarter";
             case RESIDENTIAL -> "residential";
         };
-        return net.minecraft.network.chat.Component.translatable("tenseicraft.district." + key);
+        return Component.translatable("tenseicraft.district." + key);
     }
 
     public String getDisplayName() {
         return getDisplayNameComponent().getString();
-    }
-
-    public String getColoredName() {
-        return colorCode + getDisplayName();
     }
 
     public static CityDistrict fromRelativeCell(int gx, int gz) {
@@ -51,13 +50,5 @@ public enum CityDistrict {
             return SHADOW_QUARTER;
         }
         return RESIDENTIAL;
-    }
-
-    public static CityDistrict fromWorldOffset(int dx, int dz) {
-        int gx = Math.round(dx / (float) CapitalCityPieces.CELL_SIZE);
-        int gz = Math.round(dz / (float) CapitalCityPieces.CELL_SIZE);
-        gx = Math.max(-CapitalCityPieces.GRID_HALF, Math.min(CapitalCityPieces.GRID_HALF, gx));
-        gz = Math.max(-CapitalCityPieces.GRID_HALF, Math.min(CapitalCityPieces.GRID_HALF, gz));
-        return fromRelativeCell(gx, gz);
     }
 }

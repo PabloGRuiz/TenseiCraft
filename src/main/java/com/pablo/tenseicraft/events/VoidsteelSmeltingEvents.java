@@ -12,6 +12,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Container;
 import net.minecraft.world.inventory.BlastFurnaceMenu;
+import net.minecraft.world.inventory.ContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
@@ -22,6 +23,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
+import java.lang.reflect.Field;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -89,15 +91,15 @@ public class VoidsteelSmeltingEvents {
                 || stack.is(ModBlocks.VOIDSTEEL_ORE.asItem());
     }
 
-    private static java.lang.reflect.Field DATA_ACCESS_FIELD;
+    private static Field DATA_ACCESS_FIELD;
 
     static {
         try {
             DATA_ACCESS_FIELD = AbstractFurnaceBlockEntity.class.getDeclaredField("dataAccess");
             DATA_ACCESS_FIELD.setAccessible(true);
         } catch (Throwable t) {
-            for (java.lang.reflect.Field f : AbstractFurnaceBlockEntity.class.getDeclaredFields()) {
-                if (net.minecraft.world.inventory.ContainerData.class.isAssignableFrom(f.getType())) {
+            for (Field f : AbstractFurnaceBlockEntity.class.getDeclaredFields()) {
+                if (ContainerData.class.isAssignableFrom(f.getType())) {
                     f.setAccessible(true);
                     DATA_ACCESS_FIELD = f;
                     break;
@@ -106,10 +108,10 @@ public class VoidsteelSmeltingEvents {
         }
     }
 
-    private static net.minecraft.world.inventory.ContainerData getFurnaceData(AbstractFurnaceBlockEntity furnace) {
+    private static ContainerData getFurnaceData(AbstractFurnaceBlockEntity furnace) {
         if (DATA_ACCESS_FIELD != null) {
             try {
-                return (net.minecraft.world.inventory.ContainerData) DATA_ACCESS_FIELD.get(furnace);
+                return (ContainerData) DATA_ACCESS_FIELD.get(furnace);
             } catch (Throwable ignored) {}
         }
         return null;
@@ -122,7 +124,7 @@ public class VoidsteelSmeltingEvents {
         // Slot 2: cookingProgress
         // Slot 3: cookingTotalTime
         try {
-            net.minecraft.world.inventory.ContainerData data = getFurnaceData(furnace);
+            ContainerData data = getFurnaceData(furnace);
             if (data == null) return;
 
             int litTime = data.get(0);

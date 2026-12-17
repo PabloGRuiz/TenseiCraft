@@ -1,6 +1,7 @@
 package com.pablo.tenseicraft.client.events;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.client.renderer.HumoEffectManager;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
@@ -28,7 +29,7 @@ public class HumoParticleClientEvents {
         if (player.isInvisible() || player.isSpectator()) return;
 
         // Solo emitir partículas si el humo está activo
-        if (!com.pablo.tenseicraft.client.renderer.HumoEffectManager.isSmokeActive(player)) return;
+        if (!HumoEffectManager.isMantleActive(player)) return;
 
         // Ciclo de 5 segundos (100 ticks)
         int cycle = player.tickCount % 100;

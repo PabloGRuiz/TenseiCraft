@@ -1,6 +1,7 @@
 package com.pablo.tenseicraft.network;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.client.gui.RpgXpHudClientEvents;
 import io.netty.buffer.ByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -27,7 +28,7 @@ public record SyncXpGainPayload(int gainedAmount, int currentXp, int maxXp, int 
 
     public static void handle(SyncXpGainPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            com.pablo.tenseicraft.client.gui.RpgXpHudClientEvents.onXpGainReceived(
+            RpgXpHudClientEvents.onXpGainReceived(
                     payload.gainedAmount(),
                     payload.currentXp(),
                     payload.maxXp(),

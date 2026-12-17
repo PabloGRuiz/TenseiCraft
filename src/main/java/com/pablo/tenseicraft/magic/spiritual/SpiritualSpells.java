@@ -57,6 +57,22 @@ public class SpiritualSpells {
     public static final DeferredHolder<AbstractSpell, CelestialPiercerSpell> CELESTIAL_PIERCER =
             SPELLS.register("celestial_piercer", CelestialPiercerSpell::new);
 
+    // 5 Nuevas Habilidades Únicas de Espada Espiritual (v1.4 - Estilo Bleach / Kimetsu)
+    public static final DeferredHolder<AbstractSpell, CrimsonBreathDanceSpell> CRIMSON_BREATH_DANCE =
+            SPELLS.register("crimson_breath_dance", CrimsonBreathDanceSpell::new);
+
+    public static final DeferredHolder<AbstractSpell, MirrorStanceSpell> MIRROR_STANCE =
+            SPELLS.register("mirror_stance", MirrorStanceSpell::new);
+
+    public static final DeferredHolder<AbstractSpell, BladeSanctuarySpell> BLADE_SANCTUARY =
+            SPELLS.register("blade_sanctuary", BladeSanctuarySpell::new);
+
+    public static final DeferredHolder<AbstractSpell, FlashIaidoSpell> FLASH_IAIDO =
+            SPELLS.register("flash_iaido", FlashIaidoSpell::new);
+
+    public static final DeferredHolder<AbstractSpell, BladeTempestSpell> BLADE_TEMPEST =
+            SPELLS.register("blade_tempest", BladeTempestSpell::new);
+
     public static final DeferredHolder<AbstractSpell, ConnectRealitiesSpell> CONNECT_REALITIES =
             SPELLS.register("connect_realities", ConnectRealitiesSpell::new);
 

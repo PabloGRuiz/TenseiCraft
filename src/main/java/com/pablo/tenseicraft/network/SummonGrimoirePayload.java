@@ -58,6 +58,9 @@ public record SummonGrimoirePayload() implements CustomPacketPayload {
                 // Guardar Grimorio
                 data.setGrimoireSummoned(false);
                 discardPlayerGrimoires(level, player);
+                if (data.isAntiMagicMage()) {
+                    com.pablo.tenseicraft.magic.AntiMagic.removeSwords(player);
+                }
                 Utils.setPlayerSpellbookStack(player, ItemStack.EMPTY);
                 ModNetworking.syncToPlayer(player);
                 PacketDistributor.sendToPlayer(player, new EquipmentChangedPacket());
@@ -83,6 +86,17 @@ public record SummonGrimoirePayload() implements CustomPacketPayload {
 
                 ModNetworking.syncToPlayer(player);
                 PacketDistributor.sendToPlayer(player, new EquipmentChangedPacket());
+
+                if (data.isAntiMagicMage()) {
+                    // Grimorio sin hechizos: de sus páginas emerge la Espada Antimagia
+                    com.pablo.tenseicraft.magic.AntiMagic.giveSword(player);
+                    level.playSound(null, player.blockPosition(), SoundEvents.WITHER_SKELETON_AMBIENT, SoundSource.PLAYERS, 1.0F, 0.6F);
+                    level.playSound(null, player.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.6F, 0.5F);
+                    com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendSpellNullify(level,
+                            player.getX(), player.getY() + 1.0, player.getZ(), 1.4F, 18);
+                    player.displayClientMessage(Component.translatable("tenseicraft.grimoire.summoned_antimagic"), true);
+                    return;
+                }
 
                 level.playSound(null, player.blockPosition(), SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.PLAYERS, 1.0F, 1.35F);
                 level.playSound(null, player.blockPosition(), SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 1.2F, 1.2F);

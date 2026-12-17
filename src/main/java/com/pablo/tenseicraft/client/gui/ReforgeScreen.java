@@ -4,10 +4,12 @@ import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.data.StatType;
 import com.pablo.tenseicraft.data.ThreatLevel;
+import com.pablo.tenseicraft.economy.TencEconomyHelper;
 import com.pablo.tenseicraft.items.ModItems;
+import com.pablo.tenseicraft.items.SpiritualSwordItem;
+import com.pablo.tenseicraft.items.WantedPosterItem;
 import com.pablo.tenseicraft.network.PerformReforgePayload;
 import com.pablo.tenseicraft.reforge.ReforgeManager;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -18,7 +20,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.Style;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -127,6 +128,9 @@ public class ReforgeScreen extends Screen {
         ItemStack current = getSelectedStack();
         ThreatLevel nextRank = ReforgeManager.getNextTargetRank(current);
         boolean meguBlocked = (!isMagicAnvil && nextRank != null && nextRank.ordinal() > ReforgeManager.MEGU_MAX_RANK.ordinal());
+        long tencCost = ReforgeManager.getReforgeTencCost(current, nextRank);
+        long playerTencs = (player != null) ? TencEconomyHelper.getEffectiveBalance(player) : 0L;
+        boolean canAffordTencs = (player != null && player.isCreative()) || playerTencs >= tencCost;
         float chance = computeLiveChance(nextRank);
         int totalSelected = selLesser + selResonant + selRadiant + selPrimordial;
 
@@ -134,7 +138,10 @@ public class ReforgeScreen extends Screen {
                 ? Component.translatable("tenseicraft.gui.reforge.btn_spinning")
                 : (meguBlocked
                         ? Component.translatable("tenseicraft.gui.reforge.btn_megu_limit")
-                        : Component.translatable("tenseicraft.gui.reforge.btn_reforge"));
+                        : (nextRank != null && tencCost > 0L
+                                ? Component.translatable("tenseicraft.gui.reforge.btn_reforge_tencs",
+                                        WantedPosterItem.formatTencs(tencCost))
+                                : Component.translatable("tenseicraft.gui.reforge.btn_reforge")));
         Tooltip rollTip;
         if (current.isEmpty()) {
             rollTip = Tooltip.create(Component.translatable("tenseicraft.gui.reforge.tip_empty"));
@@ -142,6 +149,11 @@ public class ReforgeScreen extends Screen {
             rollTip = Tooltip.create(Component.translatable("tenseicraft.gui.reforge.tip_max"));
         } else if (meguBlocked) {
             rollTip = Tooltip.create(Component.translatable("tenseicraft.gui.reforge.tip_megu_limit"));
+        } else if (!canAffordTencs) {
+            rollTip = Tooltip.create(Component.translatable(
+                    "tenseicraft.gui.reforge.tip_no_tencs",
+                    WantedPosterItem.formatTencs(tencCost),
+                    WantedPosterItem.formatTencs(Math.max(0L, playerTencs))));
         } else {
             rollTip = Tooltip.create(Component.translatable(
                     "tenseicraft.gui.reforge.tip_roll",
@@ -165,7 +177,7 @@ public class ReforgeScreen extends Screen {
         .tooltip(rollTip)
         .build();
 
-        reforgeBtn.active = controlsActive && !current.isEmpty() && nextRank != null && !meguBlocked && totalSelected > 0;
+        reforgeBtn.active = controlsActive && !current.isEmpty() && nextRank != null && !meguBlocked && canAffordTencs && totalSelected > 0;
         this.addRenderableWidget(reforgeBtn);
     }
 
@@ -324,8 +336,8 @@ public class ReforgeScreen extends Screen {
         graphics.renderOutline(cardX, cardY, cardW, cardH, meguBlocked ? 0xFFCC4444 : 0xFF555D7A);
 
         if (selected.isEmpty()) {
-            boolean hasSpiritualSword = (player.getMainHandItem().getItem() instanceof com.pablo.tenseicraft.items.SpiritualSwordItem)
-                    || (player.getOffhandItem().getItem() instanceof com.pablo.tenseicraft.items.SpiritualSwordItem);
+            boolean hasSpiritualSword = (player.getMainHandItem().getItem() instanceof SpiritualSwordItem)
+                    || (player.getOffhandItem().getItem() instanceof SpiritualSwordItem);
             graphics.drawCenteredString(this.font, Component.translatable("tenseicraft.gui.reforge.no_item"), cardX + cardW / 2, cardY + 18, 0xFFAAAAAA);
             graphics.drawCenteredString(this.font,
                     Component.translatable(hasSpiritualSword ? "tenseicraft.gui.reforge.spiritual_excluded" : "tenseicraft.gui.reforge.carry_items"),
@@ -346,7 +358,7 @@ public class ReforgeScreen extends Screen {
                 statusNote = Component.translatable("tenseicraft.gui.reforge.status_genesis").getString();
             } else if (meguBlocked) {
                 statusNote = Component.translatable("tenseicraft.gui.reforge.status_need_anvil").getString();
-            } else if (player.getMainHandItem().getItem() instanceof com.pablo.tenseicraft.items.SpiritualSwordItem) {
+            } else if (player.getMainHandItem().getItem() instanceof SpiritualSwordItem) {
                 statusNote = Component.translatable("tenseicraft.gui.reforge.status_sword_protected").getString();
             } else {
                 statusNote = Component.translatable("tenseicraft.gui.reforge.status_piece", selectedIdx + 1, eligibleSlots.size()).getString();
@@ -423,10 +435,17 @@ public class ReforgeScreen extends Screen {
             graphics.drawCenteredString(this.font, warn, leftPos + 289, topPos + 168, 0xFFCC7777);
         }
 
-        // Pie derecho
-        graphics.drawCenteredString(this.font,
-                Component.translatable("tenseicraft.gui.reforge.base_cap_hint"),
-                leftPos + 289, topPos + 216, 0xFF888888);
+        // Pie derecho (costo en Tencs + límite máximo Catástrofe)
+        long liveCost = ReforgeManager.getReforgeTencCost(getSelectedStack(), nextRank);
+        long liveBalance = TencEconomyHelper.getEffectiveBalance(player);
+        Component footerComp = (nextRank != null && liveCost > 0L)
+                ? Component.translatable("tenseicraft.gui.reforge.tenc_footer",
+                        WantedPosterItem.formatTencs(liveCost),
+                        WantedPosterItem.formatTencs(Math.max(0L, liveBalance)))
+                : Component.translatable("tenseicraft.gui.reforge.base_cap_hint");
+        int footerColor = (nextRank != null && liveCost > 0L && liveBalance < liveCost && !player.isCreative())
+                ? 0xFFFF6666 : 0xFFDDCC77;
+        graphics.drawCenteredString(this.font, footerComp, leftPos + 289, topPos + 216, footerColor);
 
         super.render(graphics, mouseX, mouseY, partialTick);
 

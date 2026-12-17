@@ -1,11 +1,16 @@
 package com.pablo.tenseicraft.magic;
 
-import com.pablo.tenseicraft.data.AdventurerRank;
 import com.pablo.tenseicraft.data.PlayerRpgData;
+import com.pablo.tenseicraft.init.ModParticles;
+import com.pablo.tenseicraft.items.CourtGrimoireItem;
 import com.pablo.tenseicraft.items.ModItems;
-import com.pablo.tenseicraft.items.SpiritualSwordItem;
 import com.pablo.tenseicraft.items.SpiritualSwordItem.BladeElement;
+import com.pablo.tenseicraft.items.SpiritualSwordItem;
+import com.pablo.tenseicraft.magic.court.AbstractCourtSpell;
+import com.pablo.tenseicraft.magic.court.CourtSpells;
+import com.pablo.tenseicraft.magic.spiritual.SpiritualSpells;
 import com.pablo.tenseicraft.network.ModNetworking;
+import com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload;
 import io.redspace.ironsspellbooks.api.registry.SchoolRegistry;
 import io.redspace.ironsspellbooks.api.registry.SpellRegistry;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
@@ -41,6 +46,8 @@ public final class GrimoireElementHelper {
     public static final String TAG_GRIMOIRE_OWNER_NAME = "GrimoireOwnerName";
     public static final String TAG_GRIMOIRE_OWNER_UUID = "GrimoireOwnerUUID";
     public static final String TAG_GRIMOIRE_ELEMENT = "GrimoireElement";
+    /** Ranuras del Grimorio Personal: 8 de la pista elemental + Mana Zone + Ultimate + 2 libres (inscripción). */
+    public static final int GRIMOIRE_SLOTS = 12;
 
     private GrimoireElementHelper() {}
 
@@ -198,55 +205,36 @@ public final class GrimoireElementHelper {
     }
 
     /**
-     * Otorga automáticamente un hechizo adicional del elemento del jugador al alcanzar Rango C (una vez por jugador).
+     * Antiguo hito de Rango C (desbloqueo inmediato). Desde la v1.4 los hechizos se desbloquean por
+     * Afinidad del Grimorio ({@link GrimoireAffinity}); se mantiene por compatibilidad y solo procesa hitos.
+     *
+     * @return siempre null (ya no se otorga un hechizo por rango)
      */
     public static AbstractSpell tryGrantRankCSpell(ServerPlayer player, PlayerRpgData data) {
-        if (player == null || data == null) return null;
-        if (!data.hasCourtGrimoire() || data.isGrimoireRankCSpellClaimed()) return null;
-        if (data.getRank().getIndex() < AdventurerRank.C.getIndex()) return null;
+        if (player == null || data == null || !data.hasCourtGrimoire()) return null;
+        GrimoireAffinity.processMilestones(player, data);
+        return null;
+    }
 
-        BladeElement element = ensurePlayerElement(player, data);
-        List<AbstractSpell> pool = getRankCSpellPool(element);
-        List<AbstractSpell> candidates = new ArrayList<>();
-        for (AbstractSpell spell : pool) {
-            if (spell != null && !data.getUnlockedGrimoireSpells().containsKey(spell.getSpellId())) {
-                candidates.add(spell);
-            }
-        }
-        if (candidates.isEmpty()) {
-            candidates.addAll(pool);
-        }
-        if (candidates.isEmpty()) return null;
+    // =========================================================================
+    // HECHIZOS EXCLUSIVOS DE LA CORTE (curativo elemental + ofensivo único)
+    // =========================================================================
 
-        AbstractSpell granted = candidates.get(player.getRandom().nextInt(candidates.size()));
-        data.unlockGrimoireSpell(granted.getSpellId(), 1);
-        data.setGrimoireRankCSpellClaimed(true);
+    public static boolean isCourtExclusiveSpell(AbstractSpell spell) {
+        return spell instanceof AbstractCourtSpell;
+    }
 
-        if (data.isGrimoireSummoned()) {
-            ItemStack rebuilt = buildGrimoireStack(player, data);
-            Utils.setPlayerSpellbookStack(player, rebuilt);
-            PacketDistributor.sendToPlayer(player, new EquipmentChangedPacket());
-        }
-        ModNetworking.syncToPlayer(player);
+    /**
+     * Inscribe en los datos los hechizos que ya corresponden por Afinidad del Grimorio (pista elemental
+     * de 8 hechizos, que incluye el curativo y el ofensivo único de la Corte). Idempotente.
+     */
+    public static List<AbstractSpell> syncCourtSpells(PlayerRpgData data, BladeElement element) {
+        return GrimoireAffinity.syncTrackUnlocks(data, element);
+    }
 
-        ServerLevel sl = player.serverLevel();
-        sl.playSound(null, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.9F, 1.2F);
-        sl.playSound(null, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 1.1F, 1.15F);
-        sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING,
-                player.getX(), player.getY() + 1.1, player.getZ(), 25, 0.4, 0.5, 0.4, 0.12);
-        spawnElementParticles(sl, player.getX(), player.getY() + 1.2, player.getZ(), element);
-
-        Component spellComp = Component.translatable(granted.getComponentId()).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD);
-        Component elemComp = Component.translatable(element.getTranslationKey()).withStyle(element.getColor());
-
-        player.sendSystemMessage(Component.empty());
-        player.sendSystemMessage(Component.translatable("tenseicraft.grimoire.rank_c.header"));
-        player.sendSystemMessage(Component.translatable("tenseicraft.grimoire.rank_c.unlocked", spellComp, elemComp));
-        player.sendSystemMessage(Component.empty());
-
-        return granted;
+    /** Comprobación periódica (GrimoireEvents): aplica y anuncia los hitos de Afinidad pendientes. */
+    public static boolean tryGrantCourtSpells(ServerPlayer player, PlayerRpgData data) {
+        return GrimoireAffinity.processMilestones(player, data);
     }
 
     /**
@@ -260,7 +248,14 @@ public final class GrimoireElementHelper {
         if (spellId == null || spellId.isEmpty()) {
             return false;
         }
-        AbstractSpell manaZone = com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.MANA_ZONE.get();
+        AbstractSpell manaZone = SpiritualSpells.MANA_ZONE.get();
+        if (manaZone != null && manaZone.getSpellId().equals(spellId)) return true;
+        return GrimoireAffinity.isUltimateSpellId(spellId);
+    }
+
+    public static boolean isManaZoneSpellId(String spellId) {
+        if (spellId == null || spellId.isEmpty()) return false;
+        AbstractSpell manaZone = SpiritualSpells.MANA_ZONE.get();
         return manaZone != null && manaZone.getSpellId().equals(spellId);
     }
 
@@ -271,8 +266,12 @@ public final class GrimoireElementHelper {
         if (player == null || data == null || data.hasManaZoneUnlocked()) {
             return false;
         }
+        // Desde la v1.4 la Zona de Maná se despierta con 300 de Afinidad del Grimorio (el camino Antimagia no la aprende)
+        if (data.isAntiMagicMage() || data.getGrimoireAffinity() < GrimoireAffinity.MANA_ZONE) {
+            return false;
+        }
 
-        AbstractSpell manaZone = com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.MANA_ZONE.get();
+        AbstractSpell manaZone = SpiritualSpells.MANA_ZONE.get();
         if (manaZone == null) {
             return false;
         }
@@ -312,63 +311,75 @@ public final class GrimoireElementHelper {
     }
 
     /**
+     * Lista ordenada de hechizos que el Grimorio debe mostrar para el elemento actual (máx. {@link #GRIMOIRE_SLOTS}):
+     * primero la pista de Afinidad en orden, luego Mana Zone y la Ultimate, y por último hechizos inscritos extra.
+     * Inscribe en los datos los desbloqueos que correspondan (inicial, pista y Mana Zone).
+     */
+    public static List<AbstractSpell> collectGrimoireSpells(PlayerRpgData data, BladeElement element) {
+        List<AbstractSpell> result = new ArrayList<>();
+        if (data != null && data.isAntiMagicMage()) {
+            return result; // Grimorio Antimagia: ninguna página tiene magia
+        }
+        AbstractSpell starter = getStarterSpell(element);
+        if (data == null) {
+            if (starter != null) result.add(starter);
+            return result;
+        }
+        if (starter != null) {
+            data.unlockGrimoireSpell(starter.getSpellId(), 1);
+        }
+        AbstractSpell manaZone = SpiritualSpells.MANA_ZONE.get();
+        if (data.hasManaZoneUnlocked() && manaZone != null) {
+            data.unlockGrimoireSpell(manaZone.getSpellId(), 1);
+        }
+        syncCourtSpells(data, element);
+
+        Map<String, Integer> unlocked = data.getUnlockedGrimoireSpells();
+        for (AbstractSpell spell : GrimoireAffinity.getTrack(element)) {
+            if (unlocked.containsKey(spell.getSpellId()) && !result.contains(spell)) result.add(spell);
+        }
+        if (manaZone != null && unlocked.containsKey(manaZone.getSpellId()) && !result.contains(manaZone)) {
+            result.add(manaZone);
+        }
+        AbstractSpell ult = GrimoireAffinity.getUltimateSpell();
+        if (ult != null && GrimoireAffinity.hasUltimate(data) && unlocked.containsKey(ult.getSpellId()) && !result.contains(ult)) {
+            result.add(ult);
+        }
+        for (String id : unlocked.keySet()) {
+            if (result.size() >= GRIMOIRE_SLOTS) break;
+            AbstractSpell sp = SpellRegistry.getSpell(id);
+            if (sp == null || result.contains(sp)) continue;
+            if (GrimoireAffinity.isUltimateSpellId(id)) continue;
+            if (isSchoolAllowed(element, sp.getSchoolType()) || isUniversalGrimoireSpell(sp)) {
+                result.add(sp);
+            }
+        }
+        // El hechizo inicial siempre en la primera ranura
+        if (starter != null) {
+            result.remove(starter);
+            result.add(0, starter);
+        }
+        return result.size() > GRIMOIRE_SLOTS ? new ArrayList<>(result.subList(0, GRIMOIRE_SLOTS)) : result;
+    }
+
+    /**
      * Cuenta cuántos hechizos válidos para el elemento actual tiene desbloqueados el jugador en su Grimorio.
      */
     public static int countExpectedGrimoireSpells(PlayerRpgData data, BladeElement element) {
         if (data == null) return 0;
-        if (data.hasManaZoneUnlocked()) {
-            AbstractSpell manaZone = com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.MANA_ZONE.get();
-            if (manaZone != null) {
-                data.unlockGrimoireSpell(manaZone.getSpellId(), 1);
-            }
-        }
-        AbstractSpell starter = getStarterSpell(element);
-        int count = (starter != null) ? 1 : 0;
-        for (String id : data.getUnlockedGrimoireSpells().keySet()) {
-            AbstractSpell sp = SpellRegistry.getSpell(id);
-            if (sp != null && sp != starter && (isSchoolAllowed(element, sp.getSchoolType()) || isUniversalGrimoireSpell(sp))) {
-                count++;
-                if (count >= 10) break;
-            }
-        }
-        return count;
+        return collectGrimoireSpells(data, element).size();
     }
 
     /**
-     * Construye o reconstruye la instancia de {@link com.pablo.tenseicraft.items.CourtGrimoireItem} del jugador
-     * únicamente con su hechizo inicial y los hechizos desbloqueados que coincidan con su elemento actual.
+     * Construye o reconstruye la instancia de {@link CourtGrimoireItem} del jugador
+     * con los hechizos que le corresponden por Afinidad y los inscritos de su elemento actual.
      */
     public static ItemStack buildGrimoireStack(ServerPlayer player, PlayerRpgData data) {
         BladeElement element = ensurePlayerElement(player, data);
-        AbstractSpell starter = getStarterSpell(element);
-        if (starter != null && data != null) {
-            data.unlockGrimoireSpell(starter.getSpellId(), 1);
+        if (data != null) {
+            GrimoireAffinity.migrateIfNeeded(player, data);
         }
-        if (data != null && data.hasManaZoneUnlocked()) {
-            AbstractSpell manaZone = com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.MANA_ZONE.get();
-            if (manaZone != null) {
-                data.unlockGrimoireSpell(manaZone.getSpellId(), 1);
-            }
-        }
-
-        // Si ya reclamó el hito de Rango C pero cambió de elemento (ej. reroll), garantizar un hechizo de Rango C del nuevo elemento
-        if (data != null && data.isGrimoireRankCSpellClaimed()) {
-            boolean hasElementExtra = false;
-            for (String id : data.getUnlockedGrimoireSpells().keySet()) {
-                AbstractSpell sp = SpellRegistry.getSpell(id);
-                if (sp != null && sp != starter && isSchoolAllowed(element, sp.getSchoolType())) {
-                    hasElementExtra = true;
-                    break;
-                }
-            }
-            if (!hasElementExtra) {
-                List<AbstractSpell> pool = getRankCSpellPool(element);
-                if (!pool.isEmpty()) {
-                    AbstractSpell extra = pool.get(player.getRandom().nextInt(pool.size()));
-                    data.unlockGrimoireSpell(extra.getSpellId(), 1);
-                }
-            }
-        }
+        List<AbstractSpell> spells = collectGrimoireSpells(data, element);
 
         ItemStack stack = new ItemStack(ModItems.COURT_GRIMOIRE.get());
         CompoundTag tag = new CompoundTag();
@@ -377,23 +388,14 @@ public final class GrimoireElementHelper {
         tag.putString(TAG_GRIMOIRE_ELEMENT, element.getId());
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
 
-        ISpellContainer container = ISpellContainer.create(10, true, true);
+        ISpellContainer container = ISpellContainer.create(GRIMOIRE_SLOTS, true, true);
         ISpellContainerMutable mutable = container.mutableCopy();
 
         int slotIdx = 0;
-        if (starter != null) {
-            int starterLvl = (data != null) ? data.getUnlockedGrimoireSpells().getOrDefault(starter.getSpellId(), 1) : 1;
-            mutable.addSpellAtIndex(starter, Math.max(1, starterLvl), slotIdx++, true);
-        }
-
-        if (data != null) {
-            for (Map.Entry<String, Integer> entry : data.getUnlockedGrimoireSpells().entrySet()) {
-                if (slotIdx >= 10) break;
-                AbstractSpell spell = SpellRegistry.getSpell(entry.getKey());
-                if (spell == null || spell == starter) continue;
-                if (!isSchoolAllowed(element, spell.getSchoolType()) && !isUniversalGrimoireSpell(spell)) continue;
-                mutable.addSpellAtIndex(spell, Math.max(1, entry.getValue()), slotIdx++, true);
-            }
+        for (AbstractSpell spell : spells) {
+            if (slotIdx >= GRIMOIRE_SLOTS) break;
+            int lvl = (data != null) ? data.getUnlockedGrimoireSpells().getOrDefault(spell.getSpellId(), 1) : 1;
+            mutable.addSpellAtIndex(spell, Math.max(1, lvl), slotIdx++, true);
         }
 
         ISpellContainer.set(stack, mutable.toImmutable());
@@ -414,9 +416,9 @@ public final class GrimoireElementHelper {
     }
 
     public static void spawnElementParticles(ServerLevel level, double x, double y, double z, BladeElement element) {
-        int rgb = com.pablo.tenseicraft.init.ModParticles.getElementColorRgb(element);
-        com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.send(
-                level, com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_VORTEX_SWIRL,
+        int rgb = ModParticles.getElementColorRgb(element);
+        SpawnLodestoneVfxPayload.send(
+                level, SpawnLodestoneVfxPayload.TYPE_VORTEX_SWIRL,
                 x, y, z, 0.0, 1.0, 0.0, rgb, 0.65F, 10);
     }
 }

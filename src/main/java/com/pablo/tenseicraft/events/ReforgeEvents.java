@@ -76,7 +76,8 @@ public class ReforgeEvents {
             player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 80, strengthTier - 1, true, false, true));
         }
         if (resistanceTier > 0) {
-            player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 80, resistanceTier - 1, true, false, true));
+            // Limitado a Resistencia I para evitar mitigaciones excesivas junto a armadura y buffs
+            player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 80, 0, true, false, true));
         }
     }
 
@@ -170,6 +171,7 @@ public class ReforgeEvents {
         double armor = ReforgeManager.getStat(stack, ReforgeManager.TAG_ARMOR);
         double speed = ReforgeManager.getStat(stack, ReforgeManager.TAG_SPEED);
         double luck = ReforgeManager.getStat(stack, ReforgeManager.TAG_LUCK);
+        int bonusDur = (int) ReforgeManager.getStat(stack, ReforgeManager.TAG_BONUS_DURABILITY);
 
         if (dmg > 0.0) tooltip.add(Component.translatable("tenseicraft.reforge.stat.dmg", fmt(dmg)));
         if (atkSpd > 0.0) tooltip.add(Component.translatable("tenseicraft.reforge.stat.atk_spd", fmt(atkSpd * 100.0)));
@@ -177,6 +179,7 @@ public class ReforgeEvents {
         if (armor > 0.0) tooltip.add(Component.translatable("tenseicraft.reforge.stat.armor", fmt(armor)));
         if (speed > 0.0) tooltip.add(Component.translatable("tenseicraft.reforge.stat.speed", fmt(speed * 100.0)));
         if (luck > 0.0) tooltip.add(Component.translatable("tenseicraft.reforge.stat.luck", fmt(luck)));
+        if (bonusDur > 0) tooltip.add(Component.translatable("tenseicraft.reforge.stat.durability", bonusDur));
 
         Map<ReforgeManager.EffectType, Integer> effects = ReforgeManager.getEffects(stack);
         if (!effects.isEmpty()) {

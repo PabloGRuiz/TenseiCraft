@@ -1,0 +1,21 @@
+{
+  "name": "La Forja y Tienda de Megu",
+  "category": "tenseicraft:guild_and_allies",
+  "icon": "tenseicraft:magic_anvil",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "$(6)Megu la Artesana$(0) (Distrito Artesano) reforja armas, herramientas y armaduras con $(d)Cristales de Alma$(0). Cada reforja ahora también cuesta $(l)Tencs$(0), desde 35 en Rango F hasta 3.200 en Catástrofe.$(br2)Una tirada exitosa sube el rango del objeto, añade estadísticas aleatorias y otorga $(a)durabilidad máxima extra$(0) (+15% por rango)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Megu puede llevar un objeto hasta $(c)Catástrofe$(0), el rango máximo de reforja. El rango $(l)Génesis$(0) no se puede alcanzar reforjando.$(br2)Una tirada fallida $(c)destruye el objeto$(0). La Espada Espiritual nunca se puede reforjar. La antigua mecánica de rayos de la forja fue eliminada."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "tenseicraft:magic_anvil",
+      "text": "Reforja un objeto hasta el nivel máximo (Catástrofe) con Megu y te venderá tu propio Yunque Mágico por $(b)2.500 Tencs$(0) en su tienda, para que puedas reforjar en tu base."
+    }
+  ]
+}

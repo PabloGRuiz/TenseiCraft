@@ -36,7 +36,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Megu - Artesana y Herrera de Reforjas:
+ * Megu - Herrera (reforjas y forja de Metal Antiguo):
  * Realiza reforjas de equipamiento en las aldeas. Cuando el equipo o poder del jugador
  * supera los límites de su herrería mortal, reconoce su límite y ofrece en venta
  * el Yunque Mágico para que el aventurero pueda reforjar por sí mismo.

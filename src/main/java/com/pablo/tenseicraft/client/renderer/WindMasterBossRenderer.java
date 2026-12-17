@@ -2,6 +2,7 @@ package com.pablo.tenseicraft.client.renderer;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
 import com.pablo.tenseicraft.entities.WindMasterBossEntity;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidArmorModel;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
@@ -35,7 +36,7 @@ public class WindMasterBossRenderer extends MobRenderer<WindMasterBossEntity, Rp
 
     @Override
     protected boolean shouldShowName(WindMasterBossEntity entity) {
-        if (net.minecraft.client.Minecraft.getInstance().screen != null) {
+        if (Minecraft.getInstance().screen != null) {
             return false;
         }
         return super.shouldShowName(entity);

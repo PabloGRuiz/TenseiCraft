@@ -1,9 +1,12 @@
 package com.pablo.tenseicraft.entities;
 
 import com.pablo.tenseicraft.data.AdventurerRank;
+import com.pablo.tenseicraft.data.FactionType;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
+import com.pablo.tenseicraft.magic.GrimoireElementHelper;
 import com.pablo.tenseicraft.network.OpenNpcDialoguePayload;
+import com.pablo.tenseicraft.quests.PlayerQuestData;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -104,19 +107,38 @@ public class ElderWizardNpcEntity extends PathfinderMob {
 
             AdventurerRank rank = data.getRank();
             boolean hasGrimoire = data.hasCourtGrimoire();
-            com.pablo.tenseicraft.quests.PlayerQuestData questData = serverPlayer.getData(ModAttachments.PLAYER_QUEST_DATA);
-            boolean trialActive = questData != null && questData.isQuestActive("court_magic_initiation");
-            boolean trialCompleted = questData != null && (questData.isCompleted("court_magic_initiation") || questData.isQuestClaimed("court_magic_initiation"));
+            PlayerQuestData questData = serverPlayer.getData(ModAttachments.PLAYER_QUEST_DATA);
+            boolean outcast = data.isAntiMagicMage();
+            boolean trialActive = questData != null && (outcast
+                    ? (questData.isQuestActive("court_outcast_trial") || questData.isQuestActive("court_outcast_grimoire"))
+                    : questData.isQuestActive("court_magic_initiation"));
+            boolean trialCompleted = questData != null && (outcast
+                    ? ((questData.isCompleted("court_outcast_trial") || questData.isQuestClaimed("court_outcast_trial"))
+                        && (questData.isCompleted("court_outcast_grimoire") || questData.isQuestClaimed("court_outcast_grimoire")))
+                    : (questData.isCompleted("court_magic_initiation") || questData.isQuestClaimed("court_magic_initiation")));
 
-            if (data.getFactionStanding(com.pablo.tenseicraft.data.FactionType.COURT_MAGES) > 0 && !data.hasManaZoneUnlocked()) {
-                com.pablo.tenseicraft.magic.GrimoireElementHelper.grantManaZone(serverPlayer, data);
+            if (data.getFactionStanding(FactionType.COURT_MAGES) > 0 && !data.hasManaZoneUnlocked()) {
+                GrimoireElementHelper.grantManaZone(serverPlayer, data);
             }
             String dialogue;
 
             if (hasGrimoire) {
-                dialogue = data.isGrimoireRankCSpellClaimed()
-                        ? Component.translatable("tenseicraft.npc.elder_wizard.dialogue.rank_c", player.getName()).getString()
-                        : Component.translatable("tenseicraft.npc.elder_wizard.dialogue.has_grimoire", player.getName()).getString();
+                boolean mantleAwarded = data.isCourtMantleAwarded();
+                if (!mantleAwarded) {
+                    boolean rogueActive = questData != null && questData.isQuestActive("court_rogue_mage_hunt");
+                    boolean rogueDone = questData != null && (questData.isCompleted("court_rogue_mage_hunt") || questData.isQuestClaimed("court_rogue_mage_hunt"));
+                    if (rogueDone) {
+                        dialogue = Component.translatable("tenseicraft.npc.elder_wizard.dialogue.rogue_ready", player.getName()).getString();
+                    } else if (rogueActive) {
+                        dialogue = Component.translatable("tenseicraft.npc.elder_wizard.dialogue.rogue_progress", player.getName()).getString();
+                    } else {
+                        dialogue = Component.translatable("tenseicraft.npc.elder_wizard.dialogue.rogue_intro", player.getName()).getString();
+                    }
+                } else {
+                    dialogue = data.isGrimoireRankCSpellClaimed()
+                            ? Component.translatable("tenseicraft.npc.elder_wizard.dialogue.rank_c", player.getName()).getString()
+                            : Component.translatable("tenseicraft.npc.elder_wizard.dialogue.has_grimoire", player.getName()).getString();
+                }
             } else if (rank.getIndex() >= AdventurerRank.D.getIndex()) {
                 if (trialCompleted) {
                     dialogue = Component.translatable("tenseicraft.npc.elder_wizard.dialogue.trial_passed", player.getName()).getString();

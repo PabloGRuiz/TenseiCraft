@@ -2,9 +2,12 @@ package com.pablo.tenseicraft.magic;
 
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
 import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 
+import java.util.Arrays;
 import java.util.List;
 
 public enum SpiritualTechnique {
@@ -112,6 +115,19 @@ public enum SpiritualTechnique {
             ChatFormatting.GREEN,
             "Técnica intermedia de restauración automática. Detecta en un radio de 24 metros al aliado o compañero de grupo con menor porcentaje de salud y le restaura instantáneamente una cantidad masiva de vida."
     ),
+    SUMMON_SHADOW_CLONE(
+            "summon_shadow_clone",
+            "Técnica Espiritual Nro. 15: Invocar Clon de Sombra",
+            "Intermedio",
+            List.of(2, 3, 2, 1),
+            "2 - 3 - 2 - 1",
+            120.0f,
+            500, // 25s cooldown
+            15,
+            "«Umbra Duplicatio Evocatio!»",
+            ChatFormatting.DARK_PURPLE,
+            "Técnica de invocación sombría independiente del elemento del usuario. Invoca un aliado sombrío completamente negro equipado con una Espada Espiritual, de un rango inferior al invocador y con daño equivalente a dicho rango (máx. 3 clones activos)."
+    ),
     CONNECT_REALITIES(
             "connect_realities",
             "Técnica Espiritual Nro. 20: Conectar Realidades",
@@ -180,12 +196,12 @@ public enum SpiritualTechnique {
     }
 
     public String getId() { return id; }
-    public net.minecraft.network.chat.MutableComponent getDisplayNameComponent() {
-        return net.minecraft.network.chat.Component.translatable("tenseicraft.technique." + id + ".name");
+    public MutableComponent getDisplayNameComponent() {
+        return Component.translatable("tenseicraft.technique." + id + ".name");
     }
     public String getDisplayName() { return getDisplayNameComponent().getString(); }
-    public net.minecraft.network.chat.MutableComponent getTierComponent() {
-        return net.minecraft.network.chat.Component.translatable("tenseicraft.technique." + id + ".tier");
+    public MutableComponent getTierComponent() {
+        return Component.translatable("tenseicraft.technique." + id + ".tier");
     }
     public String getTier() { return getTierComponent().getString(); }
     public List<Integer> getSequence() { return sequence; }
@@ -196,8 +212,8 @@ public enum SpiritualTechnique {
     public int getEmeraldCost() { return emeraldCost; }
     public String getChant() { return chant; }
     public ChatFormatting getColor() { return color; }
-    public net.minecraft.network.chat.MutableComponent getDescriptionComponent() {
-        return net.minecraft.network.chat.Component.translatable("tenseicraft.technique." + id + ".desc");
+    public MutableComponent getDescriptionComponent() {
+        return Component.translatable("tenseicraft.technique." + id + ".desc");
     }
     public String getDescription() { return getDescriptionComponent().getString(); }
 
@@ -214,7 +230,7 @@ public enum SpiritualTechnique {
     }
 
     public static SpiritualTechnique[] getShopTechniques() {
-        return java.util.Arrays.stream(values())
+        return Arrays.stream(values())
                 .filter(SpiritualTechnique::isShopPurchasable)
                 .toArray(SpiritualTechnique[]::new);
     }
@@ -222,29 +238,25 @@ public enum SpiritualTechnique {
     /**
      * Resuelve el nombre dinámico de Elemental Ball según el elemento de la espada sostenida o vinculada.
      */
-    public static net.minecraft.network.chat.MutableComponent getDynamicElementalBallNameComponent(Player player) {
+    public static MutableComponent getDynamicElementalBallNameComponent(Player player) {
         if (player != null) {
             ItemStack main = player.getMainHandItem();
             if (main.getItem() instanceof SpiritualSwordItem && SpiritualSwordItem.isSenbonzakura(main)) {
-                return net.minecraft.network.chat.Component.translatable("tenseicraft.technique.elemental_ball.senbonzakura");
+                return Component.translatable("tenseicraft.technique.elemental_ball.senbonzakura");
             }
             ItemStack off = player.getOffhandItem();
             if (off.getItem() instanceof SpiritualSwordItem && SpiritualSwordItem.isSenbonzakura(off)) {
-                return net.minecraft.network.chat.Component.translatable("tenseicraft.technique.elemental_ball.senbonzakura");
+                return Component.translatable("tenseicraft.technique.elemental_ball.senbonzakura");
             }
         }
         SpiritualSwordItem.BladeElement elem = getPlayerElement(player);
         return switch (elem) {
-            case IGNIS -> net.minecraft.network.chat.Component.translatable("tenseicraft.technique.elemental_ball.ignis");
-            case GLACIES -> net.minecraft.network.chat.Component.translatable("tenseicraft.technique.elemental_ball.glacies");
-            case FULGUR -> net.minecraft.network.chat.Component.translatable("tenseicraft.technique.elemental_ball.fulgur");
-            case UMBRA -> net.minecraft.network.chat.Component.translatable("tenseicraft.technique.elemental_ball.umbra");
-            default -> net.minecraft.network.chat.Component.translatable("tenseicraft.technique.elemental_ball.default");
+            case IGNIS -> Component.translatable("tenseicraft.technique.elemental_ball.ignis");
+            case GLACIES -> Component.translatable("tenseicraft.technique.elemental_ball.glacies");
+            case FULGUR -> Component.translatable("tenseicraft.technique.elemental_ball.fulgur");
+            case UMBRA -> Component.translatable("tenseicraft.technique.elemental_ball.umbra");
+            default -> Component.translatable("tenseicraft.technique.elemental_ball.default");
         };
-    }
-
-    public static String getDynamicElementalBallName(Player player) {
-        return getDynamicElementalBallNameComponent(player).getString();
     }
 
     public static SpiritualSwordItem.BladeElement getPlayerElement(Player player) {

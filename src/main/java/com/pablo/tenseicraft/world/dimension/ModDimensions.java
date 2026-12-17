@@ -24,12 +24,12 @@ public class ModDimensions {
     public static final ResourceKey<Level> GENSOKYO_LEVEL = ResourceKey.create(Registries.DIMENSION, GENSOKYO_ID);
     public static final ResourceKey<DimensionType> GENSOKYO_TYPE = ResourceKey.create(Registries.DIMENSION_TYPE, GENSOKYO_ID);
 
+    public static final ResourceLocation BETWEEN_WORLDS_ID = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "between_worlds");
+    public static final ResourceKey<Level> BETWEEN_WORLDS_LEVEL = ResourceKey.create(Registries.DIMENSION, BETWEEN_WORLDS_ID);
+    public static final ResourceKey<DimensionType> BETWEEN_WORLDS_TYPE = ResourceKey.create(Registries.DIMENSION_TYPE, BETWEEN_WORLDS_ID);
+
     public static boolean isAbyssRift(Level level) {
         return level != null && level.dimension().equals(ABYSS_RIFT_LEVEL);
-    }
-
-    public static boolean isVoidTrial(Level level) {
-        return level != null && (level.dimension().equals(VOID_TRIAL_LEVEL) || level.dimension().equals(ASTRAL_LEVEL));
     }
 
     public static boolean isAstral(Level level) {
@@ -38,5 +38,12 @@ public class ModDimensions {
 
     public static boolean isGensokyo(Level level) {
         return level != null && level.dimension().equals(GENSOKYO_LEVEL);
+    }
+
+    public static final ResourceLocation GATE_REALM_ID = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "gate_realm");
+    public static final ResourceKey<Level> GATE_REALM_LEVEL = ResourceKey.create(Registries.DIMENSION, GATE_REALM_ID);
+
+    public static boolean isBetweenWorlds(Level level) {
+        return level != null && level.dimension().equals(BETWEEN_WORLDS_LEVEL);
     }
 }

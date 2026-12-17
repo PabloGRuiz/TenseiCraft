@@ -1,5 +1,17 @@
 package com.pablo.tenseicraft.quests;
 
+import com.pablo.tenseicraft.data.AdventurerRank;
+import com.pablo.tenseicraft.data.FactionType;
+import com.pablo.tenseicraft.data.ModAttachments;
+import com.pablo.tenseicraft.data.PlayerRpgData;
+import com.pablo.tenseicraft.economy.TencEconomyHelper;
+import com.pablo.tenseicraft.events.QuestEvents;
+import com.pablo.tenseicraft.items.GuildMedalItem;
+import com.pablo.tenseicraft.items.ModItems;
+import com.pablo.tenseicraft.items.RoyalTencItem;
+import com.pablo.tenseicraft.items.WantedPosterItem;
+import com.pablo.tenseicraft.magic.GrimoireElementHelper;
+import com.pablo.tenseicraft.network.ModNetworking;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -22,16 +34,82 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
     private final Set<String> claimedQuests = new HashSet<>();
     private final Map<String, net.minecraft.core.BlockPos> questTargetPositions = new LinkedHashMap<>();
     private int guildQuestsCompletedInRank = 0;
-    private long lastDailyDay = -1;
     private long guildBoardStartMs = 0L;
     private long guildBoardCycle = 0L;
     private String pinnedQuestId = "";
+    // Tablón del Gremio: las 5 misiones elegidas para el ciclo actual
+    private final List<String> boardOffer = new ArrayList<>();
+    // Camino del Aventurero: contadores de hitos (portales despejados, rezos, duelos...)
+    private final Map<String, Integer> pathCounters = new LinkedHashMap<>();
+    private long boardOfferCycle = -1L;
+    private int boardOfferRank = -1;
+    // Estado de los Contratos de Campo del Gremio (recompensas, escoltas, investigaciones, Gran Encargo)
+    private final Map<String, CompoundTag> fieldOps = new LinkedHashMap<>();
 
     public PlayerQuestData() {
     }
 
-    public long getLastDailyDay() {
-        return lastDailyDay;
+    public Map<String, CompoundTag> getFieldOps() {
+        return fieldOps;
+    }
+
+    public CompoundTag getFieldOp(String questId) {
+        return fieldOps.get(questId);
+    }
+
+    public void putFieldOp(String questId, CompoundTag state) {
+        if (questId != null && state != null) {
+            fieldOps.put(questId, state);
+        }
+    }
+
+    public void removeFieldOp(String questId) {
+        if (questId != null) {
+            fieldOps.remove(questId);
+        }
+    }
+
+    public int getPathCounter(String key) {
+        return pathCounters.getOrDefault(key, 0);
+    }
+
+    public void addPathCounter(String key, int amount) {
+        if (key != null && amount != 0) pathCounters.merge(key, amount, Integer::sum);
+    }
+
+    /** Reinicia el Camino del Aventurero (pasos y contadores). Solo para pruebas. */
+    public void resetPath() {
+        activeQuests.keySet().removeIf(AdventurerPath::isPathQuest);
+        claimedQuests.removeIf(AdventurerPath::isPathQuest);
+        pathCounters.clear();
+        if (AdventurerPath.isPathQuest(pinnedQuestId)) pinnedQuestId = "";
+    }
+
+    /** Marca una misión como cumplida y reclamada sin pasar por el flujo de entrega a un NPC. */
+    public void markClaimed(String questId) {
+        if (questId == null) return;
+        activeQuests.remove(questId);
+        claimedQuests.add(questId);
+        if (questId.equals(this.pinnedQuestId)) this.pinnedQuestId = "";
+    }
+
+    public List<String> getBoardOffer() {
+        return Collections.unmodifiableList(boardOffer);
+    }
+
+    public long getBoardOfferCycle() {
+        return boardOfferCycle;
+    }
+
+    public int getBoardOfferRank() {
+        return boardOfferRank;
+    }
+
+    public void setBoardOffer(long cycle, int rank, List<String> ids) {
+        this.boardOffer.clear();
+        this.boardOffer.addAll(ids);
+        this.boardOfferCycle = cycle;
+        this.boardOfferRank = rank;
     }
 
     public long getGuildBoardStartMs() {
@@ -42,17 +120,17 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
         if (this.guildBoardCycle <= 0L) {
             long now = System.currentTimeMillis();
             this.guildBoardStartMs = now;
-            this.guildBoardCycle = Math.max(1L, now / DailyQuestManager.CONTRACT_DURATION_MS);
+            this.guildBoardCycle = Math.max(1L, now / GuildContractManager.CONTRACT_DURATION_MS);
         }
         return this.guildBoardCycle;
     }
 
     public long getGuildBoardRemainingMs(long nowMs) {
         if (this.guildBoardStartMs <= 0L) {
-            return DailyQuestManager.CONTRACT_DURATION_MS;
+            return GuildContractManager.CONTRACT_DURATION_MS;
         }
         long elapsed = Math.max(0L, nowMs - this.guildBoardStartMs);
-        return Math.max(0L, DailyQuestManager.CONTRACT_DURATION_MS - elapsed);
+        return Math.max(0L, GuildContractManager.CONTRACT_DURATION_MS - elapsed);
     }
 
     /**
@@ -62,13 +140,13 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
     public boolean checkGuildBoardExpiry(long nowMs) {
         if (this.guildBoardStartMs <= 0L || this.guildBoardCycle <= 0L) {
             this.guildBoardStartMs = nowMs;
-            this.guildBoardCycle = Math.max(1L, nowMs / DailyQuestManager.CONTRACT_DURATION_MS);
+            this.guildBoardCycle = Math.max(1L, nowMs / GuildContractManager.CONTRACT_DURATION_MS);
             return true;
         }
-        if (nowMs - this.guildBoardStartMs >= DailyQuestManager.CONTRACT_DURATION_MS) {
-            this.activeQuests.keySet().removeIf(DailyQuestManager::isTimedGuildContractId);
-            this.claimedQuests.removeIf(DailyQuestManager::isTimedGuildContractId);
-            if (DailyQuestManager.isTimedGuildContractId(this.pinnedQuestId)) {
+        if (nowMs - this.guildBoardStartMs >= GuildContractManager.CONTRACT_DURATION_MS) {
+            this.activeQuests.keySet().removeIf(GuildContractManager::isHourlyResetGuildQuest);
+            this.claimedQuests.removeIf(GuildContractManager::isHourlyResetGuildQuest);
+            if (GuildContractManager.isHourlyResetGuildQuest(this.pinnedQuestId)) {
                 this.pinnedQuestId = "";
             }
             this.guildBoardCycle++;
@@ -76,11 +154,6 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
             return true;
         }
         return false;
-    }
-
-    public void checkDailyReset(long currentDay) {
-        this.lastDailyDay = currentDay;
-        checkGuildBoardExpiry(System.currentTimeMillis());
     }
 
     public String getPinnedQuestId() {
@@ -145,6 +218,9 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
         this.questTargetPositions.clear();
         this.guildQuestsCompletedInRank = 0;
         this.pinnedQuestId = "";
+        this.pathCounters.clear();
+        this.boardOffer.clear();
+        this.boardOfferCycle = -1L;
     }
 
     public boolean acceptQuest(String questId) {
@@ -255,13 +331,13 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
             claimedQuests.add(questId);
         }
 
-        com.pablo.tenseicraft.data.PlayerRpgData preRpgData = player
-                .getData(com.pablo.tenseicraft.data.ModAttachments.PLAYER_RPG_DATA);
+        PlayerRpgData preRpgData = player
+                .getData(ModAttachments.PLAYER_RPG_DATA);
         boolean isGuildQuest = !quest.isMain()
-                && (quest.faction() == null || quest.faction() == com.pablo.tenseicraft.data.FactionType.ADVENTURERS_GUILD);
+                && (quest.faction() == null || quest.faction() == FactionType.ADVENTURERS_GUILD);
         float guildRewardMult = (isGuildQuest && preRpgData != null)
-                ? com.pablo.tenseicraft.data.FactionType.getGuildRewardMultiplier(
-                        preRpgData.getFactionStanding(com.pablo.tenseicraft.data.FactionType.ADVENTURERS_GUILD))
+                ? FactionType.getGuildRewardMultiplier(
+                        preRpgData.getFactionStanding(FactionType.ADVENTURERS_GUILD))
                 : 1.0f;
 
         // Give XP (both vanilla XP and RPG XP if blessed by a God; escalado por rango mineral del Gremio)
@@ -269,8 +345,8 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
         if (scaledRewardXp > 0) {
             player.giveExperiencePoints(scaledRewardXp);
             if (preRpgData != null && preRpgData.hasDivineBlessingUnlocked()) {
-                boolean isFactionBounty = quest.faction() == com.pablo.tenseicraft.data.FactionType.SPIRITUAL_REAPERS
-                        || quest.faction() == com.pablo.tenseicraft.data.FactionType.COURT_MAGES;
+                boolean isFactionBounty = quest.faction() == FactionType.SPIRITUAL_REAPERS
+                        || quest.faction() == FactionType.COURT_MAGES;
                 int rpgXpGain = isFactionBounty
                         ? Math.max(120, scaledRewardXp / 2)
                         : Math.max(40, scaledRewardXp / 3);
@@ -288,16 +364,16 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
         // Give items (Tencs / Tencs Reales van directamente a la bolsa virtual de Tencs, escalados por jerarquía del Gremio)
         ItemStack rewardStack = quest.createRewardItemStack();
         if (!rewardStack.isEmpty()) {
-            if (rewardStack.is(com.pablo.tenseicraft.items.ModItems.TENC.get())
-                    || rewardStack.is(com.pablo.tenseicraft.items.ModItems.ROYAL_TENC.get())) {
-                long unit = rewardStack.is(com.pablo.tenseicraft.items.ModItems.ROYAL_TENC.get())
-                        ? com.pablo.tenseicraft.items.RoyalTencItem.TENC_VALUE
+            if (rewardStack.is(ModItems.TENC.get())
+                    || rewardStack.is(ModItems.ROYAL_TENC.get())) {
+                long unit = rewardStack.is(ModItems.ROYAL_TENC.get())
+                        ? RoyalTencItem.TENC_VALUE
                         : 1L;
                 long tencReward = Math.max(1L, Math.round((double) rewardStack.getCount() * unit * guildRewardMult));
-                com.pablo.tenseicraft.economy.TencEconomyHelper.deposit(player, tencReward);
+                TencEconomyHelper.deposit(player, tencReward);
                 player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
                         "tenseicraft.quest.claimed.tencs",
-                        com.pablo.tenseicraft.items.WantedPosterItem.formatTencs(tencReward)));
+                        WantedPosterItem.formatTencs(tencReward)));
             } else {
                 boolean added = player.getInventory().add(rewardStack);
                 if (!added && !rewardStack.isEmpty()) {
@@ -309,18 +385,18 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
         }
 
         // Otorgar Reputación / Relación de Facción (y Medalla Mineral del Gremio al subir de jerarquía)
-        com.pablo.tenseicraft.data.PlayerRpgData rpgData = preRpgData;
+        PlayerRpgData rpgData = preRpgData;
         if (rpgData != null) {
             boolean changed = false;
-            com.pablo.tenseicraft.data.FactionType targetFaction = quest.faction() != null
+            FactionType targetFaction = quest.faction() != null
                     ? quest.faction()
-                    : com.pablo.tenseicraft.data.FactionType.ADVENTURERS_GUILD;
+                    : FactionType.ADVENTURERS_GUILD;
 
-            if (targetFaction == com.pablo.tenseicraft.data.FactionType.ADVENTURERS_GUILD && !quest.isMain()) {
+            if (targetFaction == FactionType.ADVENTURERS_GUILD && !quest.isMain()) {
                 // Progresión exacta del Gremio: cada 15 misiones de tu rango actual (o superior) subís al siguiente rango jerárquico
                 int playerRankIdx = rpgData.getRank().getIndex();
                 boolean countsForRankUp = quest.requiredRank().getIndex() >= playerRankIdx
-                        || DailyQuestManager.isTimedGuildContractId(questId)
+                        || GuildContractManager.isTimedGuildContractId(questId)
                         || questId.startsWith("capital_errand_");
                 int prevStanding = rpgData.getFactionStanding(targetFaction);
                 int prevTier = targetFaction.getHierarchyTier(prevStanding);
@@ -339,7 +415,7 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
                         player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
                                 "tenseicraft.quest.claimed.faction_tier_up", targetFaction.getDisplayNameComponent(), newTierComp));
 
-                        ItemStack medal = com.pablo.tenseicraft.items.GuildMedalItem.createMedalForTier(nextTier);
+                        ItemStack medal = GuildMedalItem.createMedalForTier(nextTier);
                         if (!medal.isEmpty()) {
                             if (!player.addItem(medal.copy())) {
                                 player.drop(medal.copy(), false);
@@ -362,7 +438,9 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
                     }
                     changed = true;
                 }
-            } else if (quest.rewardFactionStanding() > 0) {
+            } else if (quest.rewardFactionStanding() > 0
+                    && targetFaction != FactionType.SPIRITUAL_REAPERS
+                    && targetFaction != FactionType.COURT_MAGES) {
                 int prevStanding = rpgData.getFactionStanding(targetFaction);
                 String prevTierKey = targetFaction.getRelationTierKey(prevStanding);
                 int newStanding = rpgData.addFactionStanding(targetFaction, quest.rewardFactionStanding());
@@ -381,7 +459,7 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
                 changed = true;
             }
 
-            if (targetFaction == com.pablo.tenseicraft.data.FactionType.ADVENTURERS_GUILD && quest.rewardReputation() > 0) {
+            if (targetFaction == FactionType.ADVENTURERS_GUILD && quest.rewardReputation() > 0) {
                 rpgData.addReputation(quest.rewardReputation());
                 player.sendSystemMessage(net.minecraft.network.chat.Component
                         .translatable("tenseicraft.quest.claimed.reputation", quest.rewardReputation())
@@ -390,18 +468,30 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
             }
 
             if (changed) {
-                com.pablo.tenseicraft.network.ModNetworking.syncToPlayer(player);
+                ModNetworking.syncToPlayer(player);
             }
 
-            if (targetFaction == com.pablo.tenseicraft.data.FactionType.COURT_MAGES && !rpgData.hasManaZoneUnlocked()) {
-                com.pablo.tenseicraft.magic.GrimoireElementHelper.grantManaZone(player, rpgData);
+            if (targetFaction == FactionType.COURT_MAGES && !rpgData.hasManaZoneUnlocked()) {
+                GrimoireElementHelper.grantManaZone(player, rpgData);
             }
         }
 
-        // Si el jugador completó TODOS los contratos del tablón horario del Gremio, reiniciar inmediatamente con un lote nuevo
-        if (DailyQuestManager.isTimedGuildContractId(questId)) {
+        // Camino del Aventurero: cuenta las misiones del Gremio entregadas
+        if (!quest.isMain() && !AdventurerPath.isPathQuest(questId)
+                && (quest.faction() == null || quest.faction() == FactionType.ADVENTURERS_GUILD)) {
+            addPathCounter("board_quests", 1);
+        }
+
+        // Si el jugador completó las 5 misiones del tablón del Gremio, reiniciar inmediatamente con un lote nuevo
+        if (GuildContractManager.isHourlyResetGuildQuest(questId) || this.boardOffer.contains(questId)) {
             long currentCycle = getGuildBoardCycle();
-            List<String> cycleIds = DailyQuestManager.getCycleQuestIds(currentCycle);
+            AdventurerRank r = (rpgData != null)
+                    ? rpgData.getRank()
+                    : AdventurerRank.F;
+            List<String> cycleIds = new ArrayList<>(this.boardOffer);
+            if (cycleIds.isEmpty()) {
+                cycleIds.addAll(GuildContractManager.getCycleQuestIds(currentCycle));
+            }
             boolean allClaimed = true;
             for (String cid : cycleIds) {
                 if (!this.claimedQuests.contains(cid)) {
@@ -410,13 +500,11 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
                 }
             }
             if (allClaimed) {
-                this.claimedQuests.removeIf(DailyQuestManager::isTimedGuildContractId);
+                this.claimedQuests.removeIf(GuildContractManager::isHourlyResetGuildQuest);
                 this.guildBoardCycle = currentCycle + 1L;
                 this.guildBoardStartMs = System.currentTimeMillis();
-                com.pablo.tenseicraft.data.AdventurerRank r = (rpgData != null)
-                        ? rpgData.getRank()
-                        : com.pablo.tenseicraft.data.AdventurerRank.F;
-                DailyQuestManager.getHourlyGuildQuests(this, r);
+                this.boardOffer.clear();
+                GuildContractManager.getHourlyGuildQuests(this, r);
                 player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("tenseicraft.quest.guild_board.all_completed_reset"));
             }
         }
@@ -425,7 +513,7 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
         player.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0F, 1.0F);
 
         if (quest.isMain()) {
-            com.pablo.tenseicraft.events.QuestEvents.syncMainQuests(player, true);
+            QuestEvents.syncMainQuests(player, true);
         }
         return true;
     }
@@ -445,11 +533,11 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
         }
         claimedQuests.add(questId);
 
-        com.pablo.tenseicraft.data.PlayerRpgData rpgData = player
-                .getData(com.pablo.tenseicraft.data.ModAttachments.PLAYER_RPG_DATA);
-        com.pablo.tenseicraft.data.AdventurerRank rank = (rpgData != null)
+        PlayerRpgData rpgData = player
+                .getData(ModAttachments.PLAYER_RPG_DATA);
+        AdventurerRank rank = (rpgData != null)
                 ? rpgData.getRank()
-                : com.pablo.tenseicraft.data.AdventurerRank.F;
+                : AdventurerRank.F;
         int lvl = (rpgData != null) ? rpgData.getRpgLevel() : 1;
 
         int vanillaXp = QuestRegistry.computeMainQuestVanillaXp(rank);
@@ -461,9 +549,11 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
                 "tenseicraft.quest.main_completed.header", quest.getTitle()));
 
         if (rpgData != null && rpgData.hasDivineBlessingUnlocked()) {
-            if (rpgData.isAtMilestoneCap()) {
+            if (rpgData.isLevelCapped()) {
+                // En el tope de nivel la recompensa se convierte en XP de Maestría
+                rpgData.addRpgXp(player, rpgXp);
                 player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
-                        "tenseicraft.quest.main_completed.cap", vanillaXp));
+                        "tenseicraft.quest.main_completed.cap", vanillaXp, rpgXp));
             } else {
                 rpgData.addRpgXp(player, rpgXp);
                 player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
@@ -476,31 +566,24 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
         player.sendSystemMessage(net.minecraft.network.chat.Component.empty());
 
         player.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0F, 1.0F);
-        com.pablo.tenseicraft.network.ModNetworking.sendQuestToast(player, quest.titleKey(), "tenseicraft.quest.toast.completed", true);
+        ModNetworking.sendQuestToast(player, quest.titleKey(), "tenseicraft.quest.toast.completed", true);
         return true;
-    }
-
-    public void copyFrom(PlayerQuestData other) {
-        this.activeQuests.clear();
-        this.activeQuests.putAll(other.activeQuests);
-        this.claimedQuests.clear();
-        this.claimedQuests.addAll(other.claimedQuests);
-        this.questTargetPositions.clear();
-        this.questTargetPositions.putAll(other.questTargetPositions);
-        this.guildQuestsCompletedInRank = other.guildQuestsCompletedInRank;
-        this.lastDailyDay = other.lastDailyDay;
-        this.guildBoardStartMs = other.guildBoardStartMs;
-        this.guildBoardCycle = other.guildBoardCycle;
-        this.pinnedQuestId = other.pinnedQuestId;
     }
 
     @Override
     public CompoundTag serializeNBT(HolderLookup.Provider provider) {
         CompoundTag tag = new CompoundTag();
-        tag.putLong("LastDailyDay", lastDailyDay);
         tag.putLong("GuildBoardStartMs", guildBoardStartMs);
         tag.putLong("GuildBoardCycle", guildBoardCycle);
         tag.putString("PinnedQuestId", pinnedQuestId);
+        ListTag offerList = new ListTag();
+        for (String id : boardOffer) offerList.add(StringTag.valueOf(id));
+        tag.put("GuildBoardOffer", offerList);
+        tag.putLong("GuildBoardOfferCycle", boardOfferCycle);
+        tag.putInt("GuildBoardOfferRank", boardOfferRank);
+        CompoundTag countersTag = new CompoundTag();
+        for (Map.Entry<String, Integer> e : pathCounters.entrySet()) countersTag.putInt(e.getKey(), e.getValue());
+        tag.put("PathCounters", countersTag);
         tag.putInt("GuildQuestsInRank", guildQuestsCompletedInRank);
 
         ListTag activeList = new ListTag();
@@ -529,6 +612,12 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
         }
         tag.put("QuestTargetPositions", targetPosList);
 
+        CompoundTag opsTag = new CompoundTag();
+        for (Map.Entry<String, CompoundTag> entry : fieldOps.entrySet()) {
+            opsTag.put(entry.getKey(), entry.getValue().copy());
+        }
+        tag.put("GuildFieldOps", opsTag);
+
         return tag;
     }
 
@@ -537,12 +626,24 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
         activeQuests.clear();
         claimedQuests.clear();
         questTargetPositions.clear();
+        fieldOps.clear();
+        if (tag.contains("GuildFieldOps", Tag.TAG_COMPOUND)) {
+            CompoundTag opsTag = tag.getCompound("GuildFieldOps");
+            for (String key : opsTag.getAllKeys()) {
+                fieldOps.put(key, opsTag.getCompound(key).copy());
+            }
+        }
         this.pinnedQuestId = tag.contains("PinnedQuestId", Tag.TAG_STRING) ? tag.getString("PinnedQuestId") : "";
+        this.boardOffer.clear();
+        ListTag offerList = tag.getList("GuildBoardOffer", Tag.TAG_STRING);
+        for (int i = 0; i < offerList.size(); i++) this.boardOffer.add(offerList.getString(i));
+        this.boardOfferCycle = tag.contains("GuildBoardOfferCycle", Tag.TAG_LONG) ? tag.getLong("GuildBoardOfferCycle") : -1L;
+        this.boardOfferRank = tag.contains("GuildBoardOfferRank", Tag.TAG_INT) ? tag.getInt("GuildBoardOfferRank") : -1;
+        this.pathCounters.clear();
+        CompoundTag countersTag = tag.getCompound("PathCounters");
+        for (String k : countersTag.getAllKeys()) this.pathCounters.put(k, countersTag.getInt(k));
         this.guildQuestsCompletedInRank = tag.contains("GuildQuestsInRank", Tag.TAG_INT) ? tag.getInt("GuildQuestsInRank") : 0;
 
-        if (tag.contains("LastDailyDay", Tag.TAG_LONG)) {
-            this.lastDailyDay = tag.getLong("LastDailyDay");
-        }
         if (tag.contains("GuildBoardStartMs", Tag.TAG_LONG)) {
             this.guildBoardStartMs = tag.getLong("GuildBoardStartMs");
         }

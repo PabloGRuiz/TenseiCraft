@@ -2,6 +2,8 @@ package com.pablo.tenseicraft.magic.spiritual.spells;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
 import com.pablo.tenseicraft.magic.spiritual.SpiritualSchool;
+import com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload;
+import com.pablo.tenseicraft.network.SyncEntityAuraPayload;
 import io.redspace.ironsspellbooks.api.config.DefaultConfig;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.spells.*;
@@ -84,11 +86,11 @@ public class PhysicalBoostSpell extends AbstractSpell {
         if (level instanceof ServerLevel serverLevel) {
             serverLevel.sendParticles(ParticleTypes.ENCHANTED_HIT, entity.getX(), entity.getY() + 1.0, entity.getZ(), 45, 0.5, 0.8, 0.5, 0.2);
             serverLevel.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, entity.getX(), entity.getY() + 0.5, entity.getZ(), 20, 0.4, 0.5, 0.4, 0.1);
-            com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.send(
-                    serverLevel, com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_PILLAR_SURGE,
+            SpawnLodestoneVfxPayload.send(
+                    serverLevel, SpawnLodestoneVfxPayload.TYPE_PILLAR_SURGE,
                     entity.getX(), entity.getY() + 0.2, entity.getZ(), 0, 0, 0, 0xFFB833, 1.4f, 26);
             net.neoforged.neoforge.network.PacketDistributor.sendToPlayersTrackingEntityAndSelf(
-                    entity, new com.pablo.tenseicraft.network.SyncEntityAuraPayload(entity.getId(), Math.min(durationTicks, 160L), 45.0f + (spellLevel * 6.0f), 0xFFB833));
+                    entity, new SyncEntityAuraPayload(entity.getId(), Math.min(durationTicks, 160L), 45.0f + (spellLevel * 6.0f), 0xFFB833));
         }
 
         super.onCast(level, spellLevel, entity, castSource, playerMagicData);

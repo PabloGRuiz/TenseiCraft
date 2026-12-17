@@ -5,6 +5,8 @@ import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.events.ModAttributesHandler;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
+import com.pablo.tenseicraft.events.GrimoireEvents;
+import com.pablo.tenseicraft.magic.GrimoireAffinity;
 import com.pablo.tenseicraft.magic.GrimoireElementHelper;
 import com.pablo.tenseicraft.magic.spiritual.SpiritualSchool;
 import com.pablo.tenseicraft.network.ModNetworking;
@@ -34,6 +36,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
@@ -196,11 +199,31 @@ public class ManaZoneSpell extends AbstractSpell {
         }
         serverLevel.sendParticles(ParticleTypes.ENCHANT, player.getX(), player.getY() + 1.2, player.getZ(),
                 40, 0.8, 0.8, 0.8, 0.25);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendDomainDome(
+                serverLevel, player.getX(), player.getY() + 0.05D, player.getZ(),
+                colorRgb, Math.min(12.0F, radius), 50);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendShockwave(
+                serverLevel, player.getX(), player.getY() + 0.15D, player.getZ(),
+                colorRgb, Math.min(10.0F, radius * 0.85F), 26);
+
+        boolean high = GrimoireAffinity.isHighManaZone(rpgData);
+        if (high) {
+            // High Mana Zone: Escudo Mágico Protector alrededor del cuerpo del mago
+            com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendDomainDome(
+                    serverLevel, player.getX(), player.getY() + 0.05D, player.getZ(),
+                    colorRgb, 1.6F, 60);
+            com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendPillar(
+                    serverLevel, player.getX(), player.getY(), player.getZ(),
+                    colorRgb, 1.5F, 40);
+            serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(),
+                    SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 1.0F, 0.85F);
+            GrimoireEvents.applyHighManaZoneShield(player, rpgData, true);
+        }
 
         player.displayClientMessage(
-                Component.translatable("tenseicraft.spell.mana_zone.activated",
+                Component.translatable(high ? "tenseicraft.spell.high_mana_zone.activated" : "tenseicraft.spell.mana_zone.activated",
                         String.format("%.1f", radius), durationTicks / 20)
-                        .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
+                        .withStyle(high ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.AQUA, ChatFormatting.BOLD),
                 true
         );
 
@@ -213,11 +236,23 @@ public class ManaZoneSpell extends AbstractSpell {
                 ? computeManaZoneRadius(p, p.getData(ModAttachments.PLAYER_RPG_DATA))
                 : 10.0F;
         int durationSec = 20 + (Math.max(0, spellLevel - 1) * 4);
-        return List.of(
-                Component.translatable("tenseicraft.spell.mana_zone.info_radius", String.format("%.1f", previewRadius)),
-                Component.translatable("tenseicraft.spell.mana_zone.info_duration", durationSec),
-                Component.translatable("tenseicraft.spell.mana_zone.info_power"),
-                Component.translatable("tenseicraft.spell.mana_zone.info_detect")
-        );
+        boolean high = caster instanceof Player p2
+                && GrimoireAffinity.isHighManaZone(p2.getData(ModAttachments.PLAYER_RPG_DATA));
+        List<MutableComponent> info = new ArrayList<>();
+        if (high) {
+            info.add(Component.translatable("tenseicraft.spell.high_mana_zone.info_title")
+                    .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
+        }
+        info.add(Component.translatable("tenseicraft.spell.mana_zone.info_radius", String.format("%.1f", previewRadius)));
+        info.add(Component.translatable("tenseicraft.spell.mana_zone.info_duration", durationSec));
+        info.add(Component.translatable("tenseicraft.spell.mana_zone.info_power"));
+        info.add(Component.translatable("tenseicraft.spell.mana_zone.info_detect"));
+        if (high) {
+            info.add(Component.translatable("tenseicraft.spell.high_mana_zone.info_shield").withStyle(ChatFormatting.LIGHT_PURPLE));
+        } else {
+            info.add(Component.translatable("tenseicraft.spell.high_mana_zone.info_locked", GrimoireAffinity.HIGH_MANA_ZONE)
+                    .withStyle(ChatFormatting.DARK_GRAY));
+        }
+        return info;
     }
 }

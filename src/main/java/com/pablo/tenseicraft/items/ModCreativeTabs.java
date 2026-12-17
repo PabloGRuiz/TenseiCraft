@@ -1,11 +1,11 @@
 package com.pablo.tenseicraft.items;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.init.ModBlocks;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 import java.util.function.Supplier;
@@ -21,7 +21,9 @@ public class ModCreativeTabs {
                     .displayItems((parameters, output) -> {
                         output.accept(ModItems.TENC.get());
                         output.accept(ModItems.ROYAL_TENC.get());
-                        output.accept(com.pablo.tenseicraft.init.ModBlocks.WANTED_POSTER.get());
+                        output.accept(ModBlocks.WANTED_POSTER.get());
+                        output.accept(ModBlocks.DIVINE_ALTAR.get());
+                        ModItems.DIVINE_RELICS.values().forEach(relic -> output.accept(relic.get()));
                         output.accept(ModItems.TRUE_HERO_LEO_SPAWN_EGG.get());
                         output.accept(ModItems.WORLD_TRAVELER_SPAWN_EGG.get());
                         output.accept(ModItems.EXPERIENCE_AMULET.get());
@@ -66,14 +68,39 @@ public class ModCreativeTabs {
                         output.accept(ModItems.RESONANT_SOUL_CRYSTAL.get());
                         output.accept(ModItems.RADIANT_SOUL_GEM.get());
                         output.accept(ModItems.PRIMORDIAL_SOUL_CORE.get());
-                        output.accept(com.pablo.tenseicraft.init.ModBlocks.ABYSSAL_STONE.get());
-                        output.accept(com.pablo.tenseicraft.init.ModBlocks.VOIDSTEEL_ORE.get());
+                        output.accept(ModBlocks.ABYSSAL_STONE.get());
+                        output.accept(ModBlocks.VOIDSTEEL_ORE.get());
                         output.accept(ModItems.RAW_VOIDSTEEL.get());
                         output.accept(ModItems.VOIDSTEEL_INGOT.get());
-                        output.accept(com.pablo.tenseicraft.init.ModBlocks.RIFT_MONOLITH.get());
-                        output.accept(com.pablo.tenseicraft.init.ModBlocks.BRAMBI_STATUE.get());
-                        output.accept(com.pablo.tenseicraft.init.ModBlocks.STARRY_STATUE.get());
-                        output.accept(com.pablo.tenseicraft.init.ModBlocks.CHUBBY_STATUE.get());
+                        output.accept(ModItems.VOIDSTEEL_HELMET.get());
+                        output.accept(ModItems.VOIDSTEEL_CHESTPLATE.get());
+                        output.accept(ModItems.VOIDSTEEL_LEGGINGS.get());
+                        output.accept(ModItems.VOIDSTEEL_BOOTS.get());
+                        output.accept(ModItems.VOID_APPLE.get());
+                        output.accept(ModItems.BUTTER_COOKIE.get());
+                        output.accept(ModItems.SYLPHS_FANG.get());
+                        output.accept(ModItems.IFRITS_EDGE.get());
+                        output.accept(ModItems.UNDINES_GRACE.get());
+                        output.accept(ModItems.GNOMES_BASTION.get());
+                        output.accept(ModItems.ANCIENT_METAL_NUGGET.get());
+                        output.accept(ModItems.ANCIENT_METAL_INGOT.get());
+                        output.accept(ModItems.ANCIENT_METAL_BLUEPRINT.get());
+                        output.accept(ModItems.ANCIENT_METAL_HELMET.get());
+                        output.accept(ModItems.ANCIENT_METAL_CHESTPLATE.get());
+                        output.accept(ModItems.ANCIENT_METAL_LEGGINGS.get());
+                        output.accept(ModItems.ANCIENT_METAL_BOOTS.get());
+                        output.accept(ModItems.ANCIENT_METAL_SWORD.get());
+                        output.accept(ModItems.ANCIENT_METAL_PICKAXE.get());
+                        output.accept(ModItems.ANCIENT_METAL_AXE.get());
+                        output.accept(ModItems.ANCIENT_METAL_SHOVEL.get());
+                        output.accept(ModItems.ANCIENT_METAL_HOE.get());
+                        for (int gateRank = 0; gateRank <= 5; gateRank++) {
+                            output.accept(com.pablo.tenseicraft.gate.MagicStoneItem.create(gateRank, 1));
+                        }
+                        output.accept(ModBlocks.RIFT_MONOLITH.get());
+                        output.accept(ModBlocks.BRAMBI_STATUE.get());
+                        output.accept(ModBlocks.STARRY_STATUE.get());
+                        output.accept(ModBlocks.CHUBBY_STATUE.get());
                         output.accept(ModItems.LIFE_SEEDS.get());
                         output.accept(ModItems.RAINBOW_PETALS.get());
                         output.accept(ModItems.RPG_EXPERIENCE_BOTTLE.get());
@@ -87,7 +114,15 @@ public class ModCreativeTabs {
                         output.accept(ModItems.SPIRITUAL_REAPER_SPAWN_EGG.get());
                         output.accept(ModItems.OUTLAW_SPAWN_EGG.get());
                         output.accept(ModItems.MAGIC_KNIGHT_MANTLE.get());
-                        output.accept(com.pablo.tenseicraft.init.ModBlocks.MAGIC_ANVIL.get());
+                        output.accept(ModItems.NOBLE_MAGIC_KNIGHT_MANTLE.get());
+                        output.accept(ModItems.HIDDENEDGE.get());
+                        output.accept(ModItems.REAPER_EMBLEM.get());
+                        output.accept(ModItems.WIND_BELT.get());
+                        output.accept(ModItems.UNDEAD_BELT.get());
+                        output.accept(ModItems.NIGHT_STALKER_RING.get());
+                        output.accept(ModItems.CULTIST_BLADE_SCROLL.get());
+                        output.accept(ModItems.ROGUE_MAGE_SPAWN_EGG.get());
+                        output.accept(ModBlocks.MAGIC_ANVIL.get());
                     })
                     .build());
 }

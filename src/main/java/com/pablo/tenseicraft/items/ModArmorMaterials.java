@@ -43,5 +43,66 @@ public final class ModArmorMaterials {
             )
     );
 
+    /** Manto Noble (Linaje Noble de la Corte): misma defensa que el Manto, textura clara (capa "noble_magic_knight"). */
+    public static final Holder<ArmorMaterial> NOBLE_MAGIC_KNIGHT = ARMOR_MATERIALS.register("noble_magic_knight", () ->
+            new ArmorMaterial(
+                    Util.make(new EnumMap<>(ArmorItem.Type.class), map -> {
+                        map.put(ArmorItem.Type.BOOTS, 2);
+                        map.put(ArmorItem.Type.LEGGINGS, 5);
+                        map.put(ArmorItem.Type.CHESTPLATE, 7);
+                        map.put(ArmorItem.Type.HELMET, 2);
+                        map.put(ArmorItem.Type.BODY, 7);
+                    }),
+                    25,
+                    SoundEvents.ARMOR_EQUIP_LEATHER,
+                    () -> Ingredient.of(Items.WHITE_WOOL, Items.GOLD_INGOT, Items.AMETHYST_SHARD),
+                    List.of(new ArmorMaterial.Layer(
+                            ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "noble_magic_knight")
+                    )),
+                    1.5F,
+                    0.0F
+            )
+    );
+
+    public static final Holder<ArmorMaterial> VOIDSTEEL = ARMOR_MATERIALS.register("voidsteel", () ->
+            new ArmorMaterial(
+                    Util.make(new EnumMap<>(ArmorItem.Type.class), map -> {
+                        map.put(ArmorItem.Type.BOOTS, 4);
+                        map.put(ArmorItem.Type.LEGGINGS, 7);
+                        map.put(ArmorItem.Type.CHESTPLATE, 9);
+                        map.put(ArmorItem.Type.HELMET, 4);
+                        map.put(ArmorItem.Type.BODY, 11);
+                    }),
+                    22,
+                    SoundEvents.ARMOR_EQUIP_NETHERITE,
+                    () -> Ingredient.of(ModItems.VOIDSTEEL_INGOT.get()),
+                    List.of(new ArmorMaterial.Layer(
+                            ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "voidsteel")
+                    )),
+                    4.0F,
+                    0.15F
+            )
+    );
+
+    public static final Holder<ArmorMaterial> ANCIENT_METAL = ARMOR_MATERIALS.register("ancient_metal", () ->
+            new ArmorMaterial(
+                    Util.make(new EnumMap<>(ArmorItem.Type.class), map -> {
+                        map.put(ArmorItem.Type.BOOTS, 3);
+                        map.put(ArmorItem.Type.LEGGINGS, 6);
+                        map.put(ArmorItem.Type.CHESTPLATE, 7);
+                        map.put(ArmorItem.Type.HELMET, 3);
+                        map.put(ArmorItem.Type.BODY, 8);
+                    }),
+                    14,
+                    SoundEvents.ARMOR_EQUIP_IRON,
+                    () -> Ingredient.of(ModItems.ANCIENT_METAL_INGOT.get()),
+                    List.of(new ArmorMaterial.Layer(
+                            ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "ancient_metal")
+                    )),
+                    1.5F,
+                    0.05F
+            )
+    );
+
     private ModArmorMaterials() {}
 }

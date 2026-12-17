@@ -1,0 +1,21 @@
+{
+  "name": "Los Segadores Espirituales",
+  "category": "tenseicraft:factions",
+  "icon": "tenseicraft:reaper_emblem",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Los $(5)Segadores Espirituales$(0) cazan a los agentes del Vacío. Al alcanzar el $(l)Rango de Poder D$(0), visita a $(5)Alice$(0) en el Distrito de las Sombras para comenzar la iniciación.$(br2)Serás llevado a $(d)Entre Mundos$(0), donde deberás superar dos pruebas: un duelo contra $(5)Alice, Ingeniera Espiritual$(0), y otro contra $(c)Redfox, Especialista en Combate$(0)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Supera ambas pruebas para recibir tu $(l)Espada Espiritual$(0) y unirte como $(8)Segador Sin Rango$(0).$(br2)$(l)Jerarquía:$(0)$(br)$(8)Sin Rango$(0): caza 5 Voidborns de cualquier tipo para Alice y obtén un escuadrón.$(br)$(b)Oficial$(0): la Capitana Mirai te recluta como Segador Oficial.$(br)$(6)Subteniente$(0): despierta tu espada (Primera Liberación) o desbloquea la Fuerza Primordial."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "tenseicraft:reaper_emblem",
+      "text": "Prueba de tu lugar en el escuadrón. Cada Invasión del Vacío que repeles queda registrada como un informe pendiente: usa el Emblema para cobrar la recompensa en Tencs y XP RPG de la $(l)Capitana Mirai$(0)."
+    }
+  ]
+}

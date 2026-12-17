@@ -2,10 +2,13 @@ package com.pablo.tenseicraft.entities;
 
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
+import com.pablo.tenseicraft.events.QuestEvents;
 import com.pablo.tenseicraft.network.ModNetworking;
 import com.pablo.tenseicraft.network.OpenNpcDialoguePayload;
+import com.pablo.tenseicraft.network.SkillUnlockedPayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -27,6 +30,8 @@ import net.minecraft.world.entity.ai.goal.OpenDoorGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -133,23 +138,23 @@ public class WorldTravelerNpcEntity extends PathfinderMob {
                     rpgData.unlockSkill("enhanced_perception");
                 }
                 ModNetworking.syncToPlayer(serverPlayer);
-                com.pablo.tenseicraft.events.QuestEvents.syncMainQuests(serverPlayer, true);
+                QuestEvents.syncMainQuests(serverPlayer, true);
 
                 if (newlyUnlocked) {
                     // Entregar suministros iniciales de bienvenida (set de herramientas de piedra + comida)
-                    giveStarterItem(serverPlayer, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE_SWORD));
-                    giveStarterItem(serverPlayer, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE_PICKAXE));
-                    giveStarterItem(serverPlayer, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE_AXE));
-                    giveStarterItem(serverPlayer, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BREAD, 8));
-                    giveStarterItem(serverPlayer, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COOKED_BEEF, 4));
+                    giveStarterItem(serverPlayer, new ItemStack(Items.STONE_SWORD));
+                    giveStarterItem(serverPlayer, new ItemStack(Items.STONE_PICKAXE));
+                    giveStarterItem(serverPlayer, new ItemStack(Items.STONE_AXE));
+                    giveStarterItem(serverPlayer, new ItemStack(Items.BREAD, 8));
+                    giveStarterItem(serverPlayer, new ItemStack(Items.COOKED_BEEF, 4));
 
-                    PacketDistributor.sendToPlayer(serverPlayer, new com.pablo.tenseicraft.network.SkillUnlockedPayload(
+                    PacketDistributor.sendToPlayer(serverPlayer, new SkillUnlockedPayload(
                             "enhanced_perception",
                             "tenseicraft.skill.enhanced_perception.name",
                             "tenseicraft.skill.category.passive",
                             "tenseicraft.skill.enhanced_perception.toast_desc"
                     ));
-                    serverPlayer.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD,
+                    serverPlayer.serverLevel().sendParticles(ParticleTypes.END_ROD,
                             serverPlayer.getX(), serverPlayer.getY() + 1.1D, serverPlayer.getZ(),
                             28, 0.45D, 0.6D, 0.45D, 0.08D);
                     serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.skill.enhanced_perception.unlocked_chat"));
@@ -187,7 +192,7 @@ public class WorldTravelerNpcEntity extends PathfinderMob {
         return InteractionResult.sidedSuccess(this.level().isClientSide());
     }
 
-    private static void giveStarterItem(ServerPlayer player, net.minecraft.world.item.ItemStack stack) {
+    private static void giveStarterItem(ServerPlayer player, ItemStack stack) {
         if (!player.addItem(stack)) {
             player.drop(stack, false);
         }

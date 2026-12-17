@@ -2,6 +2,7 @@ package com.pablo.tenseicraft.magic.spiritual.spells;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
 import com.pablo.tenseicraft.magic.spiritual.SpiritualSchool;
+import com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload;
 import io.redspace.ironsspellbooks.api.config.DefaultConfig;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.spells.*;
@@ -87,8 +88,8 @@ public class LowParalizeSpell extends AbstractSpell {
             if (level instanceof ServerLevel serverLevel) {
                 serverLevel.sendParticles(ParticleTypes.ELECTRIC_SPARK, target.getX(), target.getY() + 1.0, target.getZ(), 40, 0.4, 0.6, 0.4, 0.15);
                 serverLevel.sendParticles(ParticleTypes.GLOW, target.getX(), target.getY() + 0.5, target.getZ(), 20, 0.3, 0.5, 0.3, 0.05);
-                com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.send(
-                        serverLevel, com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_VORTEX_SWIRL,
+                SpawnLodestoneVfxPayload.send(
+                        serverLevel, SpawnLodestoneVfxPayload.TYPE_VORTEX_SWIRL,
                         target.getX(), target.getY() + 0.3, target.getZ(), 0, 0, 0, 0xFFF033, 1.4f, 22);
             }
         }

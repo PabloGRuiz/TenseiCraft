@@ -65,7 +65,7 @@ public record PerformDashPayload(float dirX, float dirY, float dirZ, boolean isA
             if (!data.consumeMana(player, dashManaCost)) {
                 return;
             }
-            com.pablo.tenseicraft.network.ModNetworking.syncMana(player);
+            ModNetworking.syncMana(player);
 
             // Sanitize and normalize client direction vector to prevent speedhack/crash exploits
             float rawX = Float.isFinite(payload.dirX()) ? payload.dirX() : 0.0f;
@@ -94,8 +94,13 @@ public record PerformDashPayload(float dirX, float dirY, float dirZ, boolean isA
             data.triggerDash(currentTick, 8);
             ModNetworking.syncToPlayer(player);
 
-            // Server-side audiovisuals for other players to witness
+            // Server-side audiovisuals + 3D directional dash burst (3 anillos visibles en 1ª persona)
             ServerLevel serverLevel = player.serverLevel();
+            SpawnVfx3dPayload.sendDashBurst(
+                    serverLevel,
+                    player.getX(), player.getY() + 1.05D, player.getZ(),
+                    player.getYRot(), player.getXRot() * 0.35F,
+                    0x66EEFF, 1.35F, 12);
             serverLevel.playSound(
                     null,
                     player.getX(), player.getY(), player.getZ(),

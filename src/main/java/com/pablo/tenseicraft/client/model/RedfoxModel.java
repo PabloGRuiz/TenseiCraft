@@ -2,7 +2,6 @@ package com.pablo.tenseicraft.client.model;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.pablo.tenseicraft.TenseiCraftMod;
-import com.pablo.tenseicraft.entities.RedfoxEntity;
 import net.minecraft.client.model.ArmedModel;
 import net.minecraft.client.model.HierarchicalModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
@@ -12,8 +11,9 @@ import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.Mob;
 
-public class RedfoxModel<T extends RedfoxEntity> extends HierarchicalModel<T> implements ArmedModel {
+public class RedfoxModel<T extends Mob> extends HierarchicalModel<T> implements ArmedModel {
 
     public static final ModelLayerLocation LAYER_LOCATION =
             new ModelLayerLocation(ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "redfox"), "main");

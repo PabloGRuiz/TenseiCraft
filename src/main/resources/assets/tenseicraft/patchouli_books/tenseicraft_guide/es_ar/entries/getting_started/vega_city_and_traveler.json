@@ -1,0 +1,24 @@
+{
+  "name": "Ciudad Vega y el Viajero",
+  "category": "tenseicraft:getting_started",
+  "icon": "minecraft:compass",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Despiertas en la Plaza Central de $(6)Ciudad Vega$(0), una ciudad-estrella circular construida alrededor de su Bosque Central. A tu lado espera un misterioso $(5)Viajero del Mundo (???)$(0): háblale primero para recibir tus suministros iniciales y despertar la $(l)Percepción Aumentada$(0), que marca a las figuras clave en tu minimapa."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Distritos:$(0)$(br)$(6)Norte:$(0) Bosque Central y Casa del Gremio.$(br)$(b)Noroeste:$(0) Hechicero Anciano y Magos de la Corte.$(br)$(e)Noreste:$(0) Megu la Artesana y parcelas libres.$(br)$(5)Suroeste:$(0) Alice y los Segadores Espirituales.$(br2)Pulsa $(k:key.tenseicraft.open_world_map)$(0) para abrir el $(l)Mapa del Mundo$(0)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Historia Principal:$(0)$(br)1. Invocado en Ciudad Vega$(br)2. El Gremio de Aventureros$(br)3. Bautismo de Combate$(br)4. Rompiendo el Primer Límite (Rango E)$(br)5. El Camino de las Facciones (Rango D)$(br)6. Jurar Lealtad$(br)7. Prueba de Fuego$(br)8. El Verdadero Despertar (Rango B)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Capítulo 6:$(0) únete a una facción: consigue una Espada Espiritual (Segadores) o el Grimorio Personal (Magos de la Corte).$(br2)$(l)Capítulo 7:$(0) despeja una Invasión del Vacío, derrota al Cultista o derrota al Mago Malvado Desertor.$(br2)$(l)Capítulo 8:$(0) logra un verdadero despertar (Primera Liberación, Fuerza Primordial o Zona de Maná) y alcanza el Rango de Poder B."
+    }
+  ]
+}

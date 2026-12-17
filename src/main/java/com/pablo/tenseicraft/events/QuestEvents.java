@@ -2,11 +2,24 @@ package com.pablo.tenseicraft.events;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
 import com.pablo.tenseicraft.data.AdventurerRank;
+import com.pablo.tenseicraft.data.FactionType;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.data.ThreatLevel;
+import com.pablo.tenseicraft.entities.BanditEntity;
+import com.pablo.tenseicraft.entities.ColossalVoidbornEntity;
+import com.pablo.tenseicraft.entities.CultistBossEntity;
+import com.pablo.tenseicraft.entities.HornedVoidbornEntity;
+import com.pablo.tenseicraft.entities.MiraiCaptainNpcEntity;
+import com.pablo.tenseicraft.entities.RogueMageEntity;
+import com.pablo.tenseicraft.entities.UndeadAdventurerBossEntity;
+import com.pablo.tenseicraft.entities.VoidbornEntity;
+import com.pablo.tenseicraft.entities.VoidbornExecutorEntity;
+import com.pablo.tenseicraft.entities.WindMasterBossEntity;
 import com.pablo.tenseicraft.mobs.BossScalingHandler;
+import com.pablo.tenseicraft.mobs.VoidInvasionManager;
 import com.pablo.tenseicraft.network.ModNetworking;
+import com.pablo.tenseicraft.party.PartyManager;
 import com.pablo.tenseicraft.quests.*;
 import com.pablo.tenseicraft.world.dimension.ModDimensions;
 import com.pablo.tenseicraft.world.kingdom.KingdomVillageManager;
@@ -63,7 +76,7 @@ public class QuestEvents {
         if (questData != null && player.level() != null) {
             questData.checkGuildBoardExpiry(System.currentTimeMillis());
             AdventurerRank rank = (rpgData != null && rpgData.isGuildRegistered()) ? rpgData.getRank() : AdventurerRank.F;
-            DailyQuestManager.getHourlyGuildQuests(questData, rank);
+            GuildContractManager.getHourlyGuildQuests(questData, rank);
         }
     }
 
@@ -87,7 +100,7 @@ public class QuestEvents {
                 if (prereq != null && !questData.isQuestClaimed(prereq)) {
                     break;
                 }
-                if (!isMainQuestUnlocked(rpgData, q.id())) {
+                if (!isMainQuestUnlocked(player, rpgData, q.id())) {
                     break;
                 }
 
@@ -102,7 +115,7 @@ public class QuestEvents {
                 }
 
                 int target = Math.max(1, q.targetCount());
-                int computed = Math.min(target, computeMainQuestProgress(rpgData, q.id()));
+                int computed = Math.min(target, computeMainQuestProgress(player, rpgData, q.id()));
                 int previous = questData.getProgress(q.id());
 
                 if (computed >= target) {
@@ -128,24 +141,47 @@ public class QuestEvents {
         }
     }
 
-    private static boolean isMainQuestUnlocked(PlayerRpgData rpgData, String questId) {
+    private static boolean isMainQuestUnlocked(ServerPlayer player, PlayerRpgData rpgData, String questId) {
         return switch (questId) {
             case "main_01_traveler" -> true;
             case "main_02_guild" -> true;
             case "main_03_first_blood" -> true;
             case "main_04_ascend_e" -> rpgData.hasDivineBlessingUnlocked();
             case "main_05_ascend_d" -> rpgData.hasDivineBlessingUnlocked();
+            case "main_06_join_faction", "main_07_void_or_boss", "main_08_true_awakening" ->
+                    rpgData.hasDivineBlessingUnlocked() && rpgData.getRank().getIndex() >= AdventurerRank.D.getIndex();
             default -> true;
         };
     }
 
-    private static int computeMainQuestProgress(PlayerRpgData rpgData, String questId) {
+    private static int computeMainQuestProgress(ServerPlayer player, PlayerRpgData rpgData, String questId) {
         return switch (questId) {
             case "main_01_traveler" -> rpgData.hasMetWorldTraveler() ? 1 : 0;
             case "main_02_guild" -> rpgData.isGuildRegistered() ? 1 : 0;
             case "main_03_first_blood" -> rpgData.hasKilledFirstMonster() ? 1 : 0;
             case "main_04_ascend_e" -> rpgData.getRank().getIndex() >= AdventurerRank.E.getIndex() ? 1 : 0;
             case "main_05_ascend_d" -> rpgData.getRank().getIndex() >= AdventurerRank.D.getIndex() ? 1 : 0;
+            case "main_06_join_faction" -> (rpgData.hasReceivedSpiritualSword() || rpgData.hasCourtGrimoire()) ? 1 : 0;
+            case "main_07_void_or_boss" -> {
+                // persistentData is lost on death: migrate the legacy flag into the attachment when seen.
+                if (!rpgData.hasDefeatedCultistBoss() && player.getPersistentData().getBoolean("RpgKilledCultistBoss")) {
+                    rpgData.setCultistBossDefeated(true);
+                }
+                boolean done = rpgData.getVoidInvasionsCleared() > 0
+                        || rpgData.hasDefeatedCultistBoss()
+                        || rpgData.isCourtMantleAwarded();
+                yield done ? 1 : 0;
+            }
+            case "main_08_true_awakening" -> {
+                int steps = 0;
+                if (MiraiCaptainNpcEntity.hasAwakenedSwordOrPrimordial(player, rpgData) || rpgData.hasManaZoneUnlocked()) {
+                    steps++;
+                }
+                if (rpgData.getRank().getIndex() >= AdventurerRank.B.getIndex()) {
+                    steps++;
+                }
+                yield steps;
+            }
             default -> 0;
         };
     }
@@ -153,9 +189,18 @@ public class QuestEvents {
     @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {
         if (event.getEntity() instanceof ServerPlayer player) {
-            // Sincronizar misiones principales cada 40 ticks (2 segundos)
+            // Sincronizar misiones principales y misión de despertar de Mirai cada 40 ticks (2 segundos)
             if ((player.tickCount + player.getId()) % 40 == 0) {
                 syncMainQuests(player, true);
+                PlayerQuestData qd = player.getData(ModAttachments.PLAYER_QUEST_DATA);
+                PlayerRpgData rd = player.getData(ModAttachments.PLAYER_RPG_DATA);
+                if (qd != null && rd != null && qd.isQuestActive("reaper_mirai_awakening")
+                        && qd.getProgress("reaper_mirai_awakening") < 1
+                        && MiraiCaptainNpcEntity.hasAwakenedSwordOrPrimordial(player, rd)) {
+                    qd.setProgress("reaper_mirai_awakening", 1);
+                    ModNetworking.sendQuestToast(player, "tenseicraft.quest.reaper_mirai_awakening.title", "1/1", true);
+                    ModNetworking.syncQuestsToPlayer(player);
+                }
             }
             // Escalonar el brillo guía sobre el destinatario de cartas activas cada 20 ticks (1 segundo)
             if ((player.tickCount + player.getId()) % 20 == 0) {
@@ -169,7 +214,7 @@ public class QuestEvents {
                     if (questData.checkGuildBoardExpiry(System.currentTimeMillis())) {
                         PlayerRpgData rpgData = player.getData(ModAttachments.PLAYER_RPG_DATA);
                         AdventurerRank rank = (rpgData != null && rpgData.isGuildRegistered()) ? rpgData.getRank() : AdventurerRank.F;
-                        DailyQuestManager.getHourlyGuildQuests(questData, rank);
+                        GuildContractManager.getHourlyGuildQuests(questData, rank);
                         ModNetworking.syncQuestsToPlayer(player);
                     }
                 }
@@ -221,7 +266,7 @@ public class QuestEvents {
         boolean nearSettlement = KingdomVillageManager.isNearSettlement(victim.level(), victim.blockPosition(), 64.0);
 
         // Las kills del grupo cuentan para todos los miembros en misiones del GREMIO (NO en misiones principales ni de facción)
-        java.util.List<ServerPlayer> partyMembers = com.pablo.tenseicraft.party.PartyManager.getOnlinePartyMembers(player);
+        java.util.List<ServerPlayer> partyMembers = PartyManager.getOnlinePartyMembers(player);
         for (ServerPlayer member : partyMembers) {
             boolean isDirectKiller = (member == player);
             PlayerQuestData memberQuestData = member.getData(ModAttachments.PLAYER_QUEST_DATA);
@@ -229,12 +274,15 @@ public class QuestEvents {
             PlayerRpgData memberRpgData = member.getData(ModAttachments.PLAYER_RPG_DATA);
 
             if (isDirectKiller) {
-                if (victim instanceof com.pablo.tenseicraft.entities.WindMasterBossEntity) {
+                if (victim instanceof WindMasterBossEntity) {
                     member.getPersistentData().putBoolean("DefeatedWindMasterBoss", true);
-                } else if (victim instanceof com.pablo.tenseicraft.entities.UndeadAdventurerBossEntity) {
+                } else if (victim instanceof UndeadAdventurerBossEntity) {
                     member.getPersistentData().putBoolean("DefeatedUndeadBoss", true);
-                } else if (victim instanceof com.pablo.tenseicraft.entities.CultistBossEntity) {
+                } else if (victim instanceof CultistBossEntity) {
                     member.getPersistentData().putBoolean("RpgKilledCultistBoss", true);
+                    if (memberRpgData != null) {
+                        memberRpgData.setCultistBossDefeated(true);
+                    }
                 }
                 syncMainQuests(member, true);
 
@@ -260,7 +308,7 @@ public class QuestEvents {
 
                 // Solo se comparten las misiones del Gremio; las Principales y las de Facción son individuales
                 boolean isGuildSharedQuest = !quest.isMain()
-                        && (quest.faction() == null || quest.faction() == com.pablo.tenseicraft.data.FactionType.ADVENTURERS_GUILD)
+                        && (quest.faction() == null || quest.faction() == FactionType.ADVENTURERS_GUILD)
                         && !"alice_spiritual_trial".equals(questId)
                         && !"alice_cultist_hunt".equals(questId);
                 if (!isDirectKiller && !isGuildSharedQuest) {
@@ -278,16 +326,31 @@ public class QuestEvents {
                 } else if (quest.type() == QuestType.PATROL_VILLAGE && isEnemy && nearSettlement) {
                     matched = true;
                 } else if (quest.type() == QuestType.KILL_SPECIFIC_MOB) {
-                    if ("alice_cultist_hunt".equals(questId) && victim instanceof com.pablo.tenseicraft.entities.CultistBossEntity) {
+                    if ("alice_cultist_hunt".equals(questId) && victim instanceof CultistBossEntity) {
                         matched = true;
                     } else if ("guild_special_undead_adventurer".equals(questId)
-                            && victim instanceof com.pablo.tenseicraft.entities.UndeadAdventurerBossEntity) {
+                            && victim instanceof UndeadAdventurerBossEntity) {
                         matched = true;
                         memberQuestData.clearQuestTargetPos(questId);
                         member.sendSystemMessage(Component.translatable("tenseicraft.quest.undead_boss.defeated_report")
                                 .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+                    } else if ("reaper_squad_voidborns".equals(questId)
+                            && VoidInvasionManager.isAnyVoidborn(victim)) {
+                        matched = true;
+                    } else if ("court_outcast_trial".equals(questId)
+                            && VoidInvasionManager.isAnyVoidborn(victim)
+                            && !(event.getSource() instanceof io.redspace.ironsspellbooks.damage.SpellDamageSource)
+                            && !event.getSource().is(net.neoforged.neoforge.common.Tags.DamageTypes.IS_MAGIC)) {
+                        // "Los Excluidos": vencer Voidborn sin usar magia
+                        matched = true;
+                    } else if ("court_rogue_mage_hunt".equals(questId)
+                            && victim instanceof RogueMageEntity) {
+                        matched = true;
+                        memberQuestData.clearQuestTargetPos(questId);
+                        member.sendSystemMessage(Component.translatable("tenseicraft.quest.court_rogue_mage.defeated_report")
+                                .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
                     } else if ((questId.startsWith("daily_bandit_") || questId.startsWith("guild_bandit_"))
-                            && (victim instanceof com.pablo.tenseicraft.entities.BanditEntity || victim instanceof AbstractIllager)) {
+                            && (victim instanceof BanditEntity || victim instanceof AbstractIllager)) {
                         matched = true;
                     }
                 } else if (quest.type() == QuestType.KILL_ABYSS_VOIDBORN) {
@@ -356,32 +419,27 @@ public class QuestEvents {
     }
 
     private static boolean matchesVoidbornTarget(LivingEntity victim, String targetMobId) {
-        boolean isAnyVoidborn = victim instanceof com.pablo.tenseicraft.entities.VoidbornEntity
-                || victim instanceof com.pablo.tenseicraft.entities.VoidbornLeechEntity
-                || victim instanceof com.pablo.tenseicraft.entities.HornlessVoidbornEntity
-                || victim instanceof com.pablo.tenseicraft.entities.HornedVoidbornEntity
-                || victim instanceof com.pablo.tenseicraft.entities.ColossalVoidbornEntity
-                || victim instanceof com.pablo.tenseicraft.entities.VoidbornExecutorEntity;
+        boolean isAnyVoidborn = VoidInvasionManager.isAnyVoidborn(victim);
         if (!isAnyVoidborn) return false;
 
         if (targetMobId == null || "any_voidborn".equals(targetMobId)) {
             return true;
         }
         if ("elite_voidborn".equals(targetMobId)) {
-            if (victim instanceof com.pablo.tenseicraft.entities.HornedVoidbornEntity
-                    || victim instanceof com.pablo.tenseicraft.entities.ColossalVoidbornEntity
-                    || victim instanceof com.pablo.tenseicraft.entities.VoidbornExecutorEntity) {
+            if (victim instanceof HornedVoidbornEntity
+                    || victim instanceof ColossalVoidbornEntity
+                    || victim instanceof VoidbornExecutorEntity) {
                 return true;
             }
-            if (victim instanceof com.pablo.tenseicraft.entities.VoidbornEntity vb) {
+            if (victim instanceof VoidbornEntity vb) {
                 return vb.isRankA() || vb.isExecutor();
             }
             return false;
         }
         if ("boss_voidborn".equals(targetMobId)) {
-            return victim instanceof com.pablo.tenseicraft.entities.ColossalVoidbornEntity
-                    || victim instanceof com.pablo.tenseicraft.entities.VoidbornExecutorEntity
-                    || (victim instanceof com.pablo.tenseicraft.entities.VoidbornEntity vb && vb.isExecutor());
+            return victim instanceof ColossalVoidbornEntity
+                    || victim instanceof VoidbornExecutorEntity
+                    || (victim instanceof VoidbornEntity vb && vb.isExecutor());
         }
         return false;
     }

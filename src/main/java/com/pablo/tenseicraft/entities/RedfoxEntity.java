@@ -3,17 +3,21 @@ package com.pablo.tenseicraft.entities;
 import com.pablo.tenseicraft.data.AdventurerRank;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
+import com.pablo.tenseicraft.items.ModItems;
 import com.pablo.tenseicraft.network.OpenNpcDialoguePayload;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
@@ -94,7 +98,7 @@ public class RedfoxEntity extends PathfinderMob {
         // Equipar arma: Espada de hierro o espada espiritual virgen si está disponible
         ItemStack weapon;
         try {
-            weapon = new ItemStack(com.pablo.tenseicraft.items.ModItems.SPIRITUAL_SWORD.get());
+            weapon = new ItemStack(ModItems.SPIRITUAL_SWORD.get());
         } catch (Throwable t) {
             weapon = new ItemStack(Items.IRON_SWORD);
         }
@@ -127,7 +131,7 @@ public class RedfoxEntity extends PathfinderMob {
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
-        if (tag.contains("Affinities", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
+        if (tag.contains("Affinities", Tag.TAG_COMPOUND)) {
             CompoundTag affTag = tag.getCompound("Affinities");
             for (String key : affTag.getAllKeys()) {
                 try {
@@ -143,17 +147,17 @@ public class RedfoxEntity extends PathfinderMob {
     }
 
     @Override
-    protected net.minecraft.sounds.SoundEvent getAmbientSound() {
+    protected SoundEvent getAmbientSound() {
         return SoundEvents.FOX_AMBIENT;
     }
 
     @Override
-    protected net.minecraft.sounds.SoundEvent getHurtSound(net.minecraft.world.damagesource.DamageSource damageSource) {
+    protected SoundEvent getHurtSound(DamageSource damageSource) {
         return SoundEvents.FOX_HURT;
     }
 
     @Override
-    protected net.minecraft.sounds.SoundEvent getDeathSound() {
+    protected SoundEvent getDeathSound() {
         return SoundEvents.FOX_DEATH;
     }
 

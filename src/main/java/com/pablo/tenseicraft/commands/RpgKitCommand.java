@@ -127,13 +127,6 @@ public class RpgKitCommand {
         dispatcher.register(cmd);
     }
 
-    /**
-     * Compatibilidad con llamadas existentes desde {@link RpgStatsCommand}.
-     */
-    public static void giveTestKit(ServerPlayer player) {
-        giveRegularKit(player);
-    }
-
     private static void showUsage(ServerPlayer player) {
         player.sendSystemMessage(Component.empty());
         player.sendSystemMessage(Component.translatable("tenseicraft.cmd.kit.usage.header"));
@@ -405,19 +398,19 @@ public class RpgKitCommand {
 
     private static void distributePointsRandomly(ServerPlayer player, PlayerRpgData data, boolean mageWeighted) {
         RandomSource rand = player.getRandom();
-        boolean uncapped = data.getSoulDensity().isUncapped();
         int cap = data.getSoulDensityStatCap();
         StatType[] allStats = StatType.values();
 
         while (data.getPendingPointsCount() > 0) {
             List<StatType> eligible = new ArrayList<>(4);
             for (StatType st : allStats) {
-                if (uncapped || data.getTotalStatPoints(st, data.getRpgLevel()) < cap) {
+                if (data.getBaseStatPoints(st) < cap) {
                     eligible.add(st);
                 }
             }
             if (eligible.isEmpty()) {
-                break;
+                // Todo al tope: con el techo blando los puntos extra siguen sumando (a mitad de rendimiento)
+                eligible.addAll(List.of(allStats));
             }
 
             StatType chosen;

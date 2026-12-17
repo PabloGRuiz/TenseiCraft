@@ -2,7 +2,6 @@ package com.pablo.tenseicraft.entities;
 
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
-import com.pablo.tenseicraft.data.StatType;
 import com.pablo.tenseicraft.entities.ai.RpgCombatDuelist;
 import com.pablo.tenseicraft.entities.ai.RpgDuelCombatGoal;
 import com.pablo.tenseicraft.events.ModAttributesHandler;
@@ -27,6 +26,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
@@ -40,6 +40,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.List;
 import java.util.UUID;
@@ -122,33 +123,13 @@ public class SwordSpiritEntity extends Monster implements RpgCombatDuelist {
         this.summonerUUID = summoner.getUUID();
         this.summonerName = summoner.getScoreboardName();
 
-        // 1. Replicar Vida Máxima
+        // 1. Replicar Vida Máxima EXACTA del invocador (ya incluye el x3 global del jugador)
         double summonerMaxHp = summoner.getMaxHealth();
-        this.getAttribute(Attributes.MAX_HEALTH).setBaseValue(Math.max(40.0, summonerMaxHp));
-        this.setHealth((float) Math.max(40.0, summonerMaxHp));
+        this.getAttribute(Attributes.MAX_HEALTH).setBaseValue(Math.max(20.0, summonerMaxHp));
+        this.setHealth((float) Math.max(20.0, summonerMaxHp));
 
-        // 2. Replicar Daño de Ataque
-        double summonerAtk = summoner.getAttributeValue(Attributes.ATTACK_DAMAGE);
-        this.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(Math.max(6.0, summonerAtk));
-
-        // 3. Replicar Velocidad de Movimiento
-        double summonerSpeed = summoner.getAttributeValue(Attributes.MOVEMENT_SPEED);
-        this.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(Math.max(0.32, summonerSpeed * 1.05));
-
-        // 4. Replicar Armadura y Resistencia
-        this.getAttribute(Attributes.ARMOR).setBaseValue(summoner.getAttributeValue(Attributes.ARMOR));
-        this.getAttribute(Attributes.ARMOR_TOUGHNESS).setBaseValue(summoner.getAttributeValue(Attributes.ARMOR_TOUGHNESS));
-
-        // 5. Estadísticas de RPG y Habilidades Físicas
-        PlayerRpgData data = summoner.getData(ModAttachments.PLAYER_RPG_DATA);
-        if (data != null) {
-            this.critChance = data.getCritChance(summoner);
-            this.critMultiplier = data.getCritDamageMultiplier(this.critChance);
-            this.hasDash = data.hasSkill("agility_dash");
-            this.hasDoubleJump = data.hasSkill("agility_double_jump");
-        }
-
-        // 6. Equipar la Espada Espiritual Liberada idéntica a la del invocador
+        // 2. Equipar la Espada Espiritual Liberada y Armadura idénticas a las del invocador
+        //    (Primero equipamos para que sus AttributeModifiers queden aplicados antes de igualar los totales)
         SpiritualSwordItem.BladeStyle style = SpiritualSwordItem.getBladeStyle(playerSword);
         SpiritualSwordItem.BladeElement element = SpiritualSwordItem.getBladeElement(playerSword);
         SpiritualSwordItem.BladeRelease release = SpiritualSwordItem.getBladeRelease(playerSword);
@@ -156,11 +137,10 @@ public class SwordSpiritEntity extends Monster implements RpgCombatDuelist {
         int variant = SpiritualSwordItem.getBladeVariant(playerSword);
 
         ItemStack spiritSword = SpiritualSwordItem.createCustomSword(summoner, style, element, release, resonance, variant);
-        SpiritualSwordItem.setFirstRelease(spiritSword, true); // En manos del espíritu siempre está liberada
+        SpiritualSwordItem.setFirstRelease(spiritSword, true);
         this.setItemSlot(EquipmentSlot.MAINHAND, spiritSword);
         this.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
 
-        // Copiar piezas de armadura visualmente para un duelo contra la sombra
         for (EquipmentSlot slot : EquipmentSlot.values()) {
             if (slot.isArmor()) {
                 ItemStack armorPiece = summoner.getItemBySlot(slot);
@@ -169,6 +149,31 @@ public class SwordSpiritEntity extends Monster implements RpgCombatDuelist {
                     this.setDropChance(slot, 0.0F);
                 }
             }
+        }
+
+        // 3. Ajustar Daño, Velocidad, Armadura y Dureza para que el valor TOTAL coincida exactamente con el jugador
+        double summonerAtk = summoner.getAttributeValue(Attributes.ATTACK_DAMAGE);
+        double equippedAtkMod = this.getAttributeValue(Attributes.ATTACK_DAMAGE) - this.getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue();
+        this.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(Math.max(1.0, summonerAtk - equippedAtkMod));
+
+        double summonerSpeed = summoner.getAttributeValue(Attributes.MOVEMENT_SPEED);
+        this.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(Math.max(0.25, summonerSpeed));
+
+        double summonerArmor = summoner.getAttributeValue(Attributes.ARMOR);
+        double equippedArmorMod = this.getAttributeValue(Attributes.ARMOR) - this.getAttribute(Attributes.ARMOR).getBaseValue();
+        this.getAttribute(Attributes.ARMOR).setBaseValue(Math.max(0.0, summonerArmor - equippedArmorMod));
+
+        double summonerTough = summoner.getAttributeValue(Attributes.ARMOR_TOUGHNESS);
+        double equippedToughMod = this.getAttributeValue(Attributes.ARMOR_TOUGHNESS) - this.getAttribute(Attributes.ARMOR_TOUGHNESS).getBaseValue();
+        this.getAttribute(Attributes.ARMOR_TOUGHNESS).setBaseValue(Math.max(0.0, summonerTough - equippedToughMod));
+
+        // 4. Estadísticas de RPG y Habilidades Físicas
+        PlayerRpgData data = summoner.getData(ModAttachments.PLAYER_RPG_DATA);
+        if (data != null) {
+            this.critChance = data.getCritChance(summoner);
+            this.critMultiplier = data.getCritDamageMultiplier(this.critChance);
+            this.hasDash = data.hasSkill("agility_dash");
+            this.hasDoubleJump = data.hasSkill("agility_double_jump");
         }
 
         this.entityData.set(DATA_STYLE, style.getCustomModelData());
@@ -238,8 +243,12 @@ public class SwordSpiritEntity extends Monster implements RpgCombatDuelist {
         if (this.hasDash && this.dashCooldown <= 0 && target != null) {
             double distSqr = this.distanceToSqr(target);
             if (distSqr >= 16.0 && distSqr <= 196.0 && this.onGround()) {
-                performSpiritDash(serverLevel, target);
-                this.dashCooldown = 90 + this.random.nextInt(35);
+                if (this.random.nextFloat() < 0.40f) {
+                    performSpiritDash(serverLevel, target);
+                    this.dashCooldown = 180 + this.random.nextInt(60); // 9-12s cooldown
+                } else {
+                    this.dashCooldown = 50;
+                }
             }
         }
 
@@ -363,7 +372,7 @@ public class SwordSpiritEntity extends Monster implements RpgCombatDuelist {
                     SpiritualSwordItem.setFirstReleaseUnlocked(sword, true);
                     SpiritualSwordItem.setFirstRelease(sword, true); // Se activa de inmediato
                     SpiritualSwordItem.syncAwakenedSpell(sword);
-                    net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(
+                    PacketDistributor.sendToPlayer(
                             summoner,
                             new io.redspace.ironsspellbooks.network.EquipmentChangedPacket()
                     );
@@ -526,7 +535,7 @@ public class SwordSpiritEntity extends Monster implements RpgCombatDuelist {
     }
 
     @Override
-    public net.minecraft.world.entity.PathfinderMob getDuelistMob() {
+    public PathfinderMob getDuelistMob() {
         return this;
     }
 }

@@ -243,8 +243,7 @@ public class AdventurerCardScreen extends Screen {
         String playerName = player.getName().getString();
         GreekGod god = data.hasDivineBlessingUnlocked() ? data.getPatronGod() : null;
 
-        String rankVal = rank.getBadge().getString()
-                + (data.hasReceivedSpiritualSword() ? " " + data.getSpiritualTier().getBadge(data.isSpiritualEngineer()).getString() : "");
+        String rankVal = rank.getBadge().getString();
         guiGraphics.drawString(font, RpgUiHelper.clip(font, Component.translatable("tenseicraft.gui.card.holder_line", playerName).getString(), maxW), x, y, 0xFFFFFFFF, false);
         guiGraphics.drawString(font, RpgUiHelper.clip(font, Component.translatable("tenseicraft.gui.card.rank_line", rankVal).getString(), maxW), x, y + 12, 0xFFFFFFFF, false);
 

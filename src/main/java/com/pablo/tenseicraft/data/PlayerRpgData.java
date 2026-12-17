@@ -1,26 +1,45 @@
 package com.pablo.tenseicraft.data;
 
+import com.pablo.tenseicraft.compat.irons.IronsSpellsCompat;
+import com.pablo.tenseicraft.config.RpgServerConfig;
+import com.pablo.tenseicraft.events.ModAttributesHandler;
 import com.pablo.tenseicraft.items.AncientRingItem;
 import com.pablo.tenseicraft.items.ExperienceAmuletItem;
+import com.pablo.tenseicraft.items.GuildMedalItem;
+import com.pablo.tenseicraft.items.SpiritualSwordItem;
 import com.pablo.tenseicraft.items.WarriorRingItem;
+import com.pablo.tenseicraft.items.WindBeltItem;
+import com.pablo.tenseicraft.magic.SpiritualTechnique;
+import com.pablo.tenseicraft.network.ModNetworking;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.ClickEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.common.util.INBTSerializable;
 import top.theillusivec4.curios.api.CuriosApi;
 
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 public class PlayerRpgData implements INBTSerializable<CompoundTag> {
-    private final Map<Integer, StatType> chosenMilestones = new HashMap<>();
     private final Set<String> unlockedSkills = new HashSet<>();
     private int lastNotifiedMilestone = 0;
     private int rankIndex = 0; // Default to 0 (Rank F) once registered
@@ -43,7 +62,13 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
     // Divine Blessing (Falna) & Independent RPG Level Progression
     public static final int DIVINE_AFFINITY_TIER1 = 100;
     public static final int DIVINE_AFFINITY_TIER2 = 200;
-    public static final int MAX_DIVINE_AFFINITY = 200;
+    /** Sprint 4: a 300 se desbloquea la Prueba de la Reliquia y a 500 la Prueba del Avatar. */
+    public static final int DIVINE_AFFINITY_RELIC = 300;
+    public static final int MAX_DIVINE_AFFINITY = 500;
+    /** 0 = sin pruebas, 1 = Reliquia obtenida, 2 = Avatar del dios. */
+    private int divineTrialStage = 0;
+    private long divinePrayerDay = -1L;
+    private net.minecraft.nbt.CompoundTag divineOffering = new net.minecraft.nbt.CompoundTag();
     public static final int MAX_FACTION_STANDING = 500;
     private boolean divineBlessingUnlocked = false;
     private String patronGodId = "";
@@ -76,7 +101,7 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
     // Guardián Espiritual Vinculado (Obtenido al ascender a Rango B: "starry", "chubby", "brambi")
     public static final int MAX_GUARDIAN_VITAL_ENERGY = 100;
     private String chosenGuardian = "";
-    private java.util.UUID summonedGuardianUuid = null;
+    private UUID summonedGuardianUuid = null;
     private int guardianVitalEnergy = 0;
 
     // 360 Dash / Dodge State
@@ -108,12 +133,20 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
     private long tencsBalance = 0L;
     private long lastPatrolTick = 0L;
 
-    // Physical Skill Tree & God of War Trial State
+    // First Kill & God of War Trial State
     private boolean hasKilledFirstMonster = false;
     private boolean warTrialCompleted = false;
-    private int physicalSkillPoints = 0;
 
     // Alice / Spiritual Reapers Quest State
+    private boolean aliceCombatTrialCompleted = false;
+    private boolean redfoxCombatTrialCompleted = false;
+    private boolean reaperEmblemUnlocked = false;
+    private boolean miraiRecruited = false;
+    private boolean miraiSubLieutenant = false;
+    private boolean courtMantleAwarded = false;
+    private int voidInvasionsCleared = 0;
+    private int pendingInvasionReports = 0;
+    private int pendingInvasionLevelSum = 0;
     private boolean aliceQuestActive = false;
     private int aliceDMonstersKilled = 0;
     private boolean aliceQuestCompleted = false;
@@ -127,10 +160,6 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
     private String soulBladeRelease = "";
     private String soulBladeResonance = "";
     private int soulBladeVariant = 0;
-
-    // Segadores Espirituales (Mushoku Tensei Tier System)
-    private int spiritualTierLevel = 1;
-    private boolean spiritualEngineer = false;
 
     // Transformación / Manto Celestial (Hagoromo divino estilo Gear 5)
     private boolean celestialMantleActive = false;
@@ -174,12 +203,31 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
     private boolean hasCourtGrimoire = false;
     private boolean grimoireSummoned = false;
     private boolean grimoireRankCSpellClaimed = false;
+    // Examen de Ascenso del Gremio: índice del rango más alto cuyo examen fue aprobado (0 = ninguno)
+    private int guildExamClearedRank = 0;
     private final Map<String, Integer> unlockedGrimoireSpells = new LinkedHashMap<>();
+    // Afinidad del Grimorio (0..1000): desbloqueo escalonado de hechizos, Mana Zone, High Mana Zone y Ultimate
+    public static final int GRIMOIRE_AFFINITY_MAX = 1000;
+    private int grimoireAffinity = 0;
+    private boolean grimoireAffinityMigrated = false;
+    private int grimoireAffinityAnnouncedTier = 0;
+    // Camino del Mago de la Corte (fijado al iniciar la iniciación)
+    private CourtMagePath courtPath = CourtMagePath.NONE;
 
     // Mana Zone (Zona de Maná exclusiva de los Magos de la Corte)
     private boolean manaZoneUnlocked = false;
+    private boolean cultistBossDefeated = false;
     private long manaZoneUntilTick = 0L;
     private float manaZoneRadius = 10.0F;
+
+    // Maestría: la XP que sobra en el tope de nivel genera puntos para ventajas menores (ver MasteryPerk)
+    private int masteryXp = 0;
+    // Dominio (post nivel 90): arranca en 100% y sube 1 punto por cada "nivel" de XP; cada punto sobre 100 = +1% de poder
+    public static final int DOMINION_BASE = 100;
+    private long dominionXp = 0L;
+    private int dominion = DOMINION_BASE;
+    private int masteryPoints = 0;
+    private final Map<MasteryPerk, Integer> masteryRanks = new EnumMap<>(MasteryPerk.class);
 
     public PlayerRpgData() {
     }
@@ -200,6 +248,78 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         this.warTrialCompleted = completed;
     }
 
+    public boolean isAliceCombatTrialCompleted() {
+        return aliceCombatTrialCompleted;
+    }
+
+    public void setAliceCombatTrialCompleted(boolean completed) {
+        this.aliceCombatTrialCompleted = completed;
+    }
+
+    public boolean isRedfoxCombatTrialCompleted() {
+        return redfoxCombatTrialCompleted;
+    }
+
+    public void setRedfoxCombatTrialCompleted(boolean completed) {
+        this.redfoxCombatTrialCompleted = completed;
+    }
+
+    public boolean isReaperEmblemUnlocked() {
+        return reaperEmblemUnlocked;
+    }
+
+    public void setReaperEmblemUnlocked(boolean unlocked) {
+        this.reaperEmblemUnlocked = unlocked;
+    }
+
+    public boolean isMiraiRecruited() {
+        return miraiRecruited;
+    }
+
+    public void setMiraiRecruited(boolean recruited) {
+        this.miraiRecruited = recruited;
+    }
+
+    public boolean isMiraiSubLieutenant() {
+        return miraiSubLieutenant;
+    }
+
+    public void setMiraiSubLieutenant(boolean subLieutenant) {
+        this.miraiSubLieutenant = subLieutenant;
+    }
+
+    public boolean isCourtMantleAwarded() {
+        return courtMantleAwarded;
+    }
+
+    public void setCourtMantleAwarded(boolean awarded) {
+        this.courtMantleAwarded = awarded;
+    }
+
+    public int getVoidInvasionsCleared() {
+        return voidInvasionsCleared;
+    }
+
+    public void recordVoidInvasionVictory(int invasionLevel) {
+        int safeLvl = Math.max(1, Math.min(10, invasionLevel));
+        this.voidInvasionsCleared++;
+        this.pendingInvasionReports++;
+        this.pendingInvasionLevelSum += safeLvl;
+    }
+
+    public int getPendingInvasionReports() {
+        return pendingInvasionReports;
+    }
+
+    public int getPendingInvasionLevelSum() {
+        return pendingInvasionLevelSum;
+    }
+
+    public void clearPendingInvasionReports() {
+        this.pendingInvasionReports = 0;
+        this.pendingInvasionLevelSum = 0;
+    }
+
     public boolean isAliceQuestActive() {
         return aliceQuestActive;
     }
@@ -214,10 +334,6 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
 
     public void setAliceDMonstersKilled(int killed) {
         this.aliceDMonstersKilled = killed;
-    }
-
-    public void incrementAliceDMonstersKilled() {
-        this.aliceDMonstersKilled++;
     }
 
     public boolean isAliceQuestCompleted() {
@@ -310,30 +426,6 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         this.soulBladeResonance = soulBladeResonance != null ? soulBladeResonance : "";
     }
 
-    public int getSpiritualTierLevel() {
-        return spiritualTierLevel;
-    }
-
-    public void setSpiritualTierLevel(int level) {
-        this.spiritualTierLevel = Math.max(1, Math.min(7, level));
-    }
-
-    public com.pablo.tenseicraft.magic.spiritual.SpiritualTier getSpiritualTier() {
-        return com.pablo.tenseicraft.magic.spiritual.SpiritualTier.fromLevel(spiritualTierLevel);
-    }
-
-    public boolean isSpiritualEngineer() {
-        return spiritualEngineer;
-    }
-
-    public void setSpiritualEngineer(boolean isEngineer) {
-        this.spiritualEngineer = isEngineer;
-    }
-
-    public String getSpiritualTitle() {
-        return getSpiritualTier().getTitle(spiritualEngineer);
-    }
-
     public int getReputationScore() {
         return reputationScore;
     }
@@ -399,71 +491,6 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         this.lastPatrolTick = Math.max(0L, tick);
     }
 
-    public int getPhysicalSkillPoints() {
-        return physicalSkillPoints;
-    }
-
-    public void addPhysicalSkillPoints(int points) {
-        this.physicalSkillPoints = Math.max(0, this.physicalSkillPoints + points);
-    }
-
-    public void setPhysicalSkillPoints(int points) {
-        this.physicalSkillPoints = Math.max(0, points);
-    }
-
-    public boolean unlockPhysicalSkill(String skillId) {
-        if (physicalSkillPoints < 1 || unlockedSkills.contains(skillId)) {
-            return false;
-        }
-        // Validate prerequisites
-        if (skillId.equals("agility_double_jump") && !hasSkill("agility_dash")) {
-            return false;
-        }
-        if (skillId.equals("agility_air_dash") && !hasSkill("agility_double_jump")) {
-            return false;
-        }
-        if (skillId.equals("strength_2") && !hasSkill("strength_1")) {
-            return false;
-        }
-        if (skillId.equals("strength_3") && !hasSkill("strength_2")) {
-            return false;
-        }
-        if (skillId.equals("fortitude_2") && !hasSkill("fortitude_1")) {
-            return false;
-        }
-        if (skillId.equals("fortitude_3") && !hasSkill("fortitude_2")) {
-            return false;
-        }
-
-        physicalSkillPoints--;
-        unlockedSkills.add(skillId);
-        return true;
-    }
-
-    public void resetPhysicalSkills() {
-        int refunded = 0;
-        Set<String> toRemove = new HashSet<>();
-        for (String s : unlockedSkills) {
-            if (s.startsWith("agility_") || s.startsWith("strength_") || s.startsWith("fortitude_")) {
-                refunded++;
-                toRemove.add(s);
-            }
-        }
-        unlockedSkills.removeAll(toRemove);
-        physicalSkillPoints += refunded;
-    }
-
-    public int getBonusPhysicalAttackDamage() {
-        int bonus = 0;
-        if (hasSkill("strength_1")) bonus++;
-        if (hasSkill("strength_2")) bonus++;
-        if (hasSkill("strength_3")) bonus++;
-        if (hasSkill("fortitude_1")) bonus++;
-        if (hasSkill("fortitude_2")) bonus++;
-        if (hasSkill("fortitude_3")) bonus++;
-        return bonus;
-    }
-
     public boolean isDashing(long currentTick) {
         return currentTick < dashIFrameUntilTick;
     }
@@ -489,7 +516,11 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         if (this.hasDivineGodBlessingUnlocked() && getPatronGod() == GreekGod.HERMES) {
             int tier = GreekGod.getBlessingTier(getRank());
             double mult = tier == 1 ? 0.80 : (tier == 2 ? 0.70 : 0.65);
-            return Math.max(MIN_DASH_COOLDOWN_TICKS, (int) Math.round(baseCd * mult));
+            baseCd = Math.max(MIN_DASH_COOLDOWN_TICKS, (int) Math.round(baseCd * mult));
+        }
+        if (player != null && WindBeltItem.isEquipped(player)) {
+            baseCd = Math.max(MIN_DASH_COOLDOWN_TICKS,
+                    (int) Math.round(baseCd * WindBeltItem.DASH_COOLDOWN_MULTIPLIER));
         }
         return baseCd;
     }
@@ -543,8 +574,8 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
     }
 
     public float getMaxMana(Player player) {
-        if (player != null && com.pablo.tenseicraft.compat.irons.IronsSpellsCompat.isLoaded()) {
-            float ironsMax = com.pablo.tenseicraft.compat.irons.IronsSpellsCompat.getIronsMaxMana(player);
+        if (player != null && IronsSpellsCompat.isLoaded()) {
+            float ironsMax = IronsSpellsCompat.getIronsMaxMana(player);
             if (ironsMax > 0.0f) {
                 return ironsMax;
             }
@@ -552,12 +583,13 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         int tier = getChannelMagicTier();
         int spirit = (player != null) ? getTotalStatPoints(player, StatType.SPIRIT) : 5;
         // Standard baseline at 5 Spirit (tier 1) = 100.0 MP. +/- 10 MP per Spirit point relative to 5, +25 MP per extra channel tier
-        return Math.max(20.0f, 100.0f + ((spirit - 5) * 10.0f) + ((tier - 1) * 25.0f));
+        float base = Math.max(20.0f, 100.0f + ((spirit - 5) * 10.0f) + ((tier - 1) * 25.0f));
+        return base * (1.0f + (float) getMasteryBonus(MasteryPerk.MANA));
     }
 
     public float getCurrentMana(Player player) {
-        if (player != null && com.pablo.tenseicraft.compat.irons.IronsSpellsCompat.isLoaded()) {
-            float ironsMana = com.pablo.tenseicraft.compat.irons.IronsSpellsCompat.getIronsMana(player);
+        if (player != null && IronsSpellsCompat.isLoaded()) {
+            float ironsMana = IronsSpellsCompat.getIronsMana(player);
             if (ironsMana >= 0.0f) {
                 this.currentMana = ironsMana;
                 return ironsMana;
@@ -575,19 +607,26 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
 
     public void setCurrentMana(Player player, float mana) {
         this.currentMana = Math.max(0.0f, mana);
-        if (player != null && com.pablo.tenseicraft.compat.irons.IronsSpellsCompat.isLoaded()) {
-            com.pablo.tenseicraft.compat.irons.IronsSpellsCompat.setIronsMana(player, this.currentMana);
+        if (player != null && IronsSpellsCompat.isLoaded()) {
+            IronsSpellsCompat.setIronsMana(player, this.currentMana);
         }
+    }
+
+    /** Restaura maná (acotado al máximo) y lo refleja en Iron's Spells. Usado por VoidApple / BladeSanctuary. */
+    public void addMana(Player player, float amount) {
+        if (amount <= 0.0f) return;
+        float max = getMaxMana(player);
+        setCurrentMana(player, Math.min(max, getCurrentMana(player) + amount));
     }
 
     public boolean consumeMana(Player player, float amount) {
         if (this.grimoireSummoned && amount > 0.0f) {
             amount *= 2.0f;
         }
-        if (player != null && com.pablo.tenseicraft.compat.irons.IronsSpellsCompat.isLoaded()) {
-            boolean consumed = com.pablo.tenseicraft.compat.irons.IronsSpellsCompat.consumeIronsMana(player, amount);
+        if (player != null && IronsSpellsCompat.isLoaded()) {
+            boolean consumed = IronsSpellsCompat.consumeIronsMana(player, amount);
             if (consumed) {
-                this.currentMana = com.pablo.tenseicraft.compat.irons.IronsSpellsCompat.getIronsMana(player);
+                this.currentMana = IronsSpellsCompat.getIronsMana(player);
                 return true;
             }
             return false;
@@ -605,7 +644,7 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
             // Con la Primera Liberación activa, el espíritu está en trance: el maná NO se regenera pasivamente
             return;
         }
-        if (player != null && com.pablo.tenseicraft.compat.irons.IronsSpellsCompat.isLoaded()) {
+        if (player != null && IronsSpellsCompat.isLoaded()) {
             // Iron's Spells gestiona su propia regeneración continua vía AttributeRegistry.MANA_REGEN
             return;
         }
@@ -642,7 +681,7 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         return Math.max(Math.min(baseTicks, 20), Math.round(baseTicks * (1.0f - cdr)));
     }
 
-    public int getTechniqueCooldownTicks(Player player, com.pablo.tenseicraft.magic.SpiritualTechnique tech) {
+    public int getTechniqueCooldownTicks(Player player, SpiritualTechnique tech) {
         return getGenericCooldownTicks(player, tech.getCooldownTicks());
     }
 
@@ -774,6 +813,15 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         this.manaZoneUnlocked = unlocked;
     }
 
+    /** Durable record of a Cultist Boss kill (persistentData is not copied on death). Used by Main Story Chapter 7. */
+    public boolean hasDefeatedCultistBoss() {
+        return cultistBossDefeated;
+    }
+
+    public void setCultistBossDefeated(boolean defeated) {
+        this.cultistBossDefeated = defeated;
+    }
+
     public void activateManaZone(long currentTick, int durationTicks, float radius) {
         this.manaZoneUntilTick = currentTick + durationTicks;
         this.manaZoneRadius = radius;
@@ -823,9 +871,7 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
 
     public int getSoulDensityStatCap() {
         SoulDensity density = getSoulDensity();
-        if (density.isUncapped()) {
-            return Integer.MAX_VALUE;
-        }
+        // Guardados antiguos de almas Irregulares tenían Integer.MAX_VALUE: cae fuera de rango y se normaliza aquí.
         if (this.soulDensityStatCap < density.getMinCap() || this.soulDensityStatCap > density.getMaxCap()) {
             return density.getMinCap();
         }
@@ -837,18 +883,21 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
     }
 
     public float getSkillManaCostMultiplier() {
-        return getSoulDensity().getManaCostMultiplier();
+        float base = getSoulDensity().getManaCostMultiplier();
+        // Linaje Noble: el sobrecoste de maná se reduce a la mitad con la afinidad (el gran caudal lo compensa el Manto Noble)
+        return base - (base - 1.0f) * 0.5f * getNobleDensityRelief();
     }
 
     public float getTechniqueFailChance() {
-        return getSoulDensity().getFailChance();
+        return getSoulDensity().getFailChance() * (1.0f - getNobleDensityRelief());
     }
 
     public float getTechniqueEffectivenessMultiplier() {
-        return getSoulDensity().getEffectivenessMultiplier();
+        float base = getSoulDensity().getEffectivenessMultiplier();
+        return base + (1.0f - base) * getNobleDensityRelief();
     }
 
-    public boolean rollSoulDensityIfNeeded(net.minecraft.util.RandomSource random) {
+    public boolean rollSoulDensityIfNeeded(RandomSource random) {
         if (this.soulDensityRolled) {
             return false;
         }
@@ -856,7 +905,7 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         return true;
     }
 
-    public void setSoulDensity(SoulDensity density, net.minecraft.util.RandomSource random) {
+    public void setSoulDensity(SoulDensity density, RandomSource random) {
         SoulDensity target = (density != null) ? density : SoulDensity.MINOR;
         this.soulDensityRolled = true;
         this.soulDensityId = target.getId();
@@ -924,12 +973,6 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         this.primordialFuryActive = active;
     }
 
-    // Métodos alias para compatibilidad
-    public boolean isDivineSmokeActive(long currentTick) { return isCelestialMantleActive(currentTick); }
-    public boolean isDivineSmokeActive() { return isCelestialMantleActive(); }
-    public void setDivineSmokeActive(boolean active) { setCelestialMantleActive(active); }
-    public void activateDivineSmoke(long currentTick, int durationTicks) { activateCelestialMantle(currentTick, durationTicks); }
-
     public void activateSpiritualResonance(long currentTick, int durationTicks, int cinematicTicks) {
         this.spiritualResonanceUntilTick = currentTick + durationTicks;
         this.spiritualResonanceCinematicUntilTick = currentTick + cinematicTicks;
@@ -972,18 +1015,18 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
     }
 
     public void setChosenGuardian(String guardian) {
-        this.chosenGuardian = (guardian != null) ? guardian.toLowerCase(java.util.Locale.ROOT).trim() : "";
+        this.chosenGuardian = (guardian != null) ? guardian.toLowerCase(Locale.ROOT).trim() : "";
     }
 
     public boolean hasChosenGuardian() {
         return chosenGuardian != null && !chosenGuardian.isEmpty();
     }
 
-    public java.util.UUID getSummonedGuardianUuid() {
+    public UUID getSummonedGuardianUuid() {
         return summonedGuardianUuid;
     }
 
-    public void setSummonedGuardianUuid(java.util.UUID uuid) {
+    public void setSummonedGuardianUuid(UUID uuid) {
         this.summonedGuardianUuid = uuid;
     }
 
@@ -1053,18 +1096,6 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         setMoveSpeedRatio(speed);
         setAttackSpeedRatio(attack);
         setJumpHeightRatio(jump);
-    }
-
-    public Map<Integer, StatType> getChosenMilestones() {
-        return Collections.unmodifiableMap(chosenMilestones);
-    }
-
-    public boolean hasChosenMilestone(int milestone) {
-        return chosenMilestones.containsKey(milestone);
-    }
-
-    public void setMilestoneChoice(int milestone, StatType statType) {
-        chosenMilestones.put(milestone, statType);
     }
 
     public Set<String> getUnlockedSkills() {
@@ -1162,7 +1193,7 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
      * Rolls innate base stats between 1 and 10 when the player first spawns in the world.
      * Standard player baseline is 5 in all stats.
      */
-    public boolean rollBirthStatsIfNeeded(net.minecraft.util.RandomSource random) {
+    public boolean rollBirthStatsIfNeeded(RandomSource random) {
         if (this.birthStatsRolled) {
             return false;
         }
@@ -1216,6 +1247,57 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         return this.divineBlessingUnlocked && this.divineAffinity >= DIVINE_AFFINITY_TIER2;
     }
 
+    // ---- Sprint 4: Reliquias, Avatar, rezos y ofrendas
+    public int getDivineTrialStage() {
+        return divineTrialStage;
+    }
+
+    public void setDivineTrialStage(int stage) {
+        this.divineTrialStage = Math.max(0, Math.min(2, stage));
+    }
+
+    public boolean hasDivineRelic() {
+        return divineBlessingUnlocked && divineTrialStage >= 1;
+    }
+
+    public boolean isDivineAvatar() {
+        return divineBlessingUnlocked && divineTrialStage >= 2;
+    }
+
+    /** Avatar despierto: Avatar del dios y nivel máximo. Desbloquea la Forma de Avatar. */
+    public boolean isAvatarAwakened() {
+        return isDivineAvatar() && getRpgLevel() >= MAX_RPG_LEVEL;
+    }
+
+    /** Prueba divina pendiente: 1 = Reliquia, 2 = Avatar, 0 = ninguna. */
+    public int getPendingDivineTrial() {
+        if (!divineBlessingUnlocked || getPatronGod() == null) return 0;
+        int aff = getDivineAffinity();
+        if (divineTrialStage < 1 && aff >= DIVINE_AFFINITY_RELIC) return 1;
+        if (divineTrialStage == 1 && aff >= MAX_DIVINE_AFFINITY) return 2;
+        return 0;
+    }
+
+    public long getDivinePrayerDay() {
+        return divinePrayerDay;
+    }
+
+    public void setDivinePrayerDay(long day) {
+        this.divinePrayerDay = day;
+    }
+
+    public net.minecraft.nbt.CompoundTag getDivineOffering() {
+        return divineOffering;
+    }
+
+    public void setDivineOffering(net.minecraft.nbt.CompoundTag tag) {
+        this.divineOffering = tag == null ? new net.minecraft.nbt.CompoundTag() : tag;
+    }
+
+    public boolean hasDivineOffering() {
+        return divineOffering != null && !divineOffering.isEmpty();
+    }
+
     public int getFactionStanding(FactionType faction) {
         if (faction == null) return 0;
         return switch (faction) {
@@ -1263,7 +1345,7 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
     }
 
     public void setRpgLevel(int level) {
-        this.rpgLevel = Math.max(1, Math.min(125, level));
+        this.rpgLevel = Math.max(1, Math.min(MAX_RPG_LEVEL, level));
     }
 
     public int getRpgXp() {
@@ -1291,17 +1373,27 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         return !getRank().isMaxRank() && getRpgLevel() >= getCurrentMilestoneCap();
     }
 
+    /** Nivel RPG absoluto: a partir del 90 el nivel se congela y la XP alimenta el Dominio. */
+    public static final int MAX_RPG_LEVEL = 90;
+
+    /**
+     * El nivel no puede subir más: tope de ascensión del rango actual, o nivel máximo absoluto.
+     * Mientras tanto, la XP ganada se convierte en Maestría en vez de perderse.
+     */
+    public boolean isLevelCapped() {
+        return isAtMilestoneCap() || getRpgLevel() >= MAX_RPG_LEVEL;
+    }
+
+    private int getLevelCap() {
+        return getRank().isMaxRank() ? MAX_RPG_LEVEL : Math.min(MAX_RPG_LEVEL, getCurrentMilestoneCap());
+    }
+
     /**
      * Grants independent RPG XP if the player has unlocked their Divine Blessing in the Astral Plane.
+     * La XP que no cabe (por estar en el tope de nivel) se desvía a Maestría.
      */
-    public boolean addRpgXp(net.minecraft.server.level.ServerPlayer player, int baseAmount) {
+    public boolean addRpgXp(ServerPlayer player, int baseAmount) {
         if (baseAmount <= 0 || !this.divineBlessingUnlocked) {
-            return false;
-        }
-
-        int cap = getCurrentMilestoneCap();
-        if (!getRank().isMaxRank() && this.rpgLevel >= cap) {
-            this.rpgXp = 0;
             return false;
         }
 
@@ -1312,63 +1404,106 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
             double athenaMult = tier == 1 ? 1.15 : (tier == 2 ? 1.20 : 1.25);
             spiritMult *= athenaMult;
         }
-        int amount = Math.max(1, (int) Math.round(baseAmount * spiritMult * com.pablo.tenseicraft.config.RpgServerConfig.getRpgXpMultiplier()));
+        int amount = Math.max(1, (int) Math.round(baseAmount * spiritMult * RpgServerConfig.getRpgXpMultiplier()));
+        return applyRpgXp(player, amount);
+    }
 
-        this.rpgXp += amount;
+    /**
+     * Otorga exactamente la XP que falta para el siguiente nivel RPG (sin multiplicadores).
+     * En el tope de rango o en el nivel 90 esa XP se convierte en Maestría o Dominio, igual que cualquier XP.
+     * Usado por la Butter Cookie.
+     */
+    public boolean grantOneRpgLevel(ServerPlayer player) {
+        if (!this.divineBlessingUnlocked) return false;
+        int amount = (this.rpgLevel >= getLevelCap())
+                ? getXpForNextLevel(Math.min(this.rpgLevel, MAX_RPG_LEVEL))
+                : Math.max(1, getXpForNextLevel(this.rpgLevel) - getRpgXp());
+        applyRpgXp(player, amount);
+        return true;
+    }
+
+    /** Suma XP RPG ya calculada (sin multiplicadores), con subida de nivel y desvío a Maestría/Dominio. */
+    private boolean applyRpgXp(ServerPlayer player, int amount) {
+        int cap = getLevelCap();
+        int overflow = 0;
         boolean leveledUp = false;
 
-        while (this.rpgXp >= getXpForNextLevel(this.rpgLevel)) {
-            if (!getRank().isMaxRank() && this.rpgLevel >= cap) {
-                this.rpgXp = 0;
-                break;
+        if (this.rpgLevel >= cap) {
+            overflow = amount;
+            this.rpgXp = 0;
+        } else {
+            this.rpgXp += amount;
+            while (this.rpgXp >= getXpForNextLevel(this.rpgLevel)) {
+                this.rpgXp -= getXpForNextLevel(this.rpgLevel);
+                this.rpgLevel++;
+                leveledUp = true;
+                if (this.rpgLevel >= cap) {
+                    overflow = this.rpgXp;
+                    this.rpgXp = 0;
+                    break;
+                }
             }
-            this.rpgXp -= getXpForNextLevel(this.rpgLevel);
-            this.rpgLevel++;
-            leveledUp = true;
+        }
 
-            if (!getRank().isMaxRank() && this.rpgLevel >= cap) {
-                this.rpgXp = 0;
-                break;
+        boolean atAbsoluteCap = this.rpgLevel >= MAX_RPG_LEVEL;
+        if (atAbsoluteCap && overflow > 0) {
+            int dominionGained = addDominionXp(overflow);
+            if (player != null) {
+                notifyDominionGain(player, overflow, dominionGained);
+            }
+        } else {
+            int masteryPointsGained = (overflow > 0) ? addMasteryXp(overflow) : 0;
+            if (player != null && overflow > 0) {
+                notifyMasteryGain(player, overflow, masteryPointsGained);
             }
         }
 
         if (player != null) {
             if (leveledUp) {
                 int pending = getPendingPointsCount();
-                player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                player.sendSystemMessage(Component.translatable(
                         "tenseicraft.rpg_level.up", this.rpgLevel, pending));
-                player.playNotifySound(net.minecraft.sounds.SoundEvents.PLAYER_LEVELUP, net.minecraft.sounds.SoundSource.PLAYERS, 0.9f, 1.2f);
+                player.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.9f, 1.2f);
 
                 if (isAtMilestoneCap()) {
                     GreekGod god = getPatronGod();
-                    net.minecraft.network.chat.Component godComp = (god != null)
+                    Component godComp = (god != null)
                             ? god.getDisplayNameComponent()
-                            : net.minecraft.network.chat.Component.translatable("tenseicraft.god.fallback");
-                    player.sendSystemMessage(net.minecraft.network.chat.Component.empty());
-                    player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("tenseicraft.milestone.cap_reached.title", cap)
-                            .withStyle(net.minecraft.ChatFormatting.BOLD));
-                    player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("tenseicraft.milestone.cap_reached.desc"));
-                    player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("tenseicraft.milestone.cap_reached.sleep", godComp));
-                    player.sendSystemMessage(net.minecraft.network.chat.Component.empty());
-                    player.playNotifySound(net.minecraft.sounds.SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, net.minecraft.sounds.SoundSource.PLAYERS, 1.0f, 1.0f);
+                            : Component.translatable("tenseicraft.god.fallback");
+                    player.sendSystemMessage(Component.empty());
+                    player.sendSystemMessage(Component.translatable("tenseicraft.milestone.cap_reached.title", cap)
+                            .withStyle(ChatFormatting.BOLD));
+                    player.sendSystemMessage(Component.translatable("tenseicraft.milestone.cap_reached.desc"));
+                    player.sendSystemMessage(Component.translatable("tenseicraft.milestone.cap_reached.sleep", godComp));
+                    player.sendSystemMessage(Component.translatable("tenseicraft.milestone.cap_reached.mastery"));
+                    player.sendSystemMessage(Component.empty());
+                    player.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0f, 1.0f);
+                }
+                if (this.rpgLevel >= MAX_RPG_LEVEL) {
+                    player.sendSystemMessage(Component.empty());
+                    player.sendSystemMessage(Component.translatable("tenseicraft.dominion.unlocked.title")
+                            .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+                    player.sendSystemMessage(Component.translatable("tenseicraft.dominion.unlocked.desc", DOMINION_BASE));
+                    player.sendSystemMessage(Component.empty());
+                    player.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0f, 0.8f);
                 }
 
-                com.pablo.tenseicraft.events.ModAttributesHandler.updatePlayerAttributes(player);
+                ModAttributesHandler.updatePlayerAttributes(player);
             }
-            com.pablo.tenseicraft.network.ModNetworking.syncToPlayer(player);
-            com.pablo.tenseicraft.network.ModNetworking.sendXpGain(
+            ModNetworking.syncToPlayer(player);
+            ModNetworking.sendXpGain(
                     player,
                     amount,
                     this.rpgXp,
                     getXpForNextLevel(this.rpgLevel),
                     this.rpgLevel,
-                    isAtMilestoneCap()
+                    isLevelCapped()
             );
         }
         return leveledUp;
     }
 
-    public static final int POINTS_PER_MILESTONE = 3;
+    private static final int LEGACY_POINTS_PER_MILESTONE = 3;
 
     public int getTotalEarnedPoints() {
         if (!this.divineBlessingUnlocked) {
@@ -1378,20 +1513,12 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         return Math.max(0, this.rpgLevel - 1) * perLevel + this.bonusPendingPoints;
     }
 
-    public int getTotalEarnedPoints(int ignoredLevel) {
-        return getTotalEarnedPoints();
-    }
-
     public int getAllocatedPointsCount() {
         return currentLifeFortitude + currentLifeDexterity + currentLifeSpirit + currentLifeLuck;
     }
 
     public int getPendingPointsCount() {
         return Math.max(0, getTotalEarnedPoints() - getAllocatedPointsCount());
-    }
-
-    public int getPendingPointsCount(int ignoredLevel) {
-        return getPendingPointsCount();
     }
 
     public boolean allocatePoint(StatType statType) {
@@ -1405,10 +1532,6 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
             case LUCK -> currentLifeLuck++;
         }
         return true;
-    }
-
-    public boolean allocatePoint(StatType statType, int ignoredLevel) {
-        return allocatePoint(statType);
     }
 
     public int getLifePoints(StatType statType) {
@@ -1436,10 +1559,6 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         this.currentLifeLuck = 0;
     }
 
-    public int getActiveMilestonePoints(StatType statType, int ignoredLevel) {
-        return getLifePoints(statType);
-    }
-
     public int getCuriosBonus(Player player, StatType statType) {
         if (player == null) return 0;
         int bonus = 0;
@@ -1464,7 +1583,7 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
             }
 
             // Medallas Jerárquicas del Gremio de Aventureros (Esmeralda+: +10 Suerte; Netherita: +5 a todos excepto Suerte)
-            int medalTier = com.pablo.tenseicraft.items.GuildMedalItem.getEquippedMedalTier(player);
+            int medalTier = GuildMedalItem.getEquippedMedalTier(player);
             if (medalTier >= 5 && statType == StatType.LUCK) {
                 bonus += 10;
             }
@@ -1480,19 +1599,16 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
      * (hasta +70% con Medalla de Netherita: ej. 100 -> 170).
      */
     public int getEffectiveStatCap(Player player) {
-        SoulDensity density = getSoulDensity();
-        if (density.isUncapped()) {
-            return Integer.MAX_VALUE;
-        }
         int baseCap = getSoulDensityStatCap();
-        int medalTier = com.pablo.tenseicraft.items.GuildMedalItem.getEquippedMedalTier(player);
+        int medalTier = GuildMedalItem.getEquippedMedalTier(player);
         if (medalTier <= 0) {
             return baseCap;
         }
         return (int) Math.round(baseCap * (1.0D + medalTier * 0.10D));
     }
 
-    public int getTotalStatPoints(StatType statType, int ignoredLevel) {
+    /** Puntos base de un atributo (innatos + asignados), sin accesorios, buffs temporales ni techo de densidad. */
+    public int getBaseStatPoints(StatType statType) {
         return getPermanentPoints(statType) + getLifePoints(statType);
     }
 
@@ -1501,6 +1617,9 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         if (statType == StatType.SPIRIT && player != null && player.level() != null) {
             total += getActiveSpiritSurgeBonus(player.level().getGameTime());
         }
+        // 1) Techo blando de la Densidad del Alma: por encima del tope, cada punto rinde la mitad.
+        total = applySoftCap(total, getEffectiveStatCap(player));
+        // 2) Las transformaciones multiplican el valor ya limitado, así siempre aportan poder (también al final del juego).
         if (isDenseSoul()) {
             // Almas Densas (Alta / Irregular): NO reciben +50% de Primera Liberación ni x2 de Resonancia,
             // sino x3 al desatar la Furia Primordial.
@@ -1517,11 +1636,12 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
                 total = total * 2;
             }
         }
-        SoulDensity density = getSoulDensity();
-        if (!density.isUncapped()) {
-            total = Math.min(total, getEffectiveStatCap(player));
-        }
         return total;
+    }
+
+    /** Techo blando: los puntos por encima de {@code cap} cuentan la mitad (redondeando hacia abajo). */
+    public static int applySoftCap(int raw, int cap) {
+        return raw <= cap ? raw : cap + (raw - cap) / 2;
     }
 
     public static boolean isHoldingReleasedSpiritualSword(Player player) {
@@ -1531,15 +1651,11 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
             return false;
         }
         ItemStack main = player.getMainHandItem();
-        if (main.getItem() instanceof com.pablo.tenseicraft.items.SpiritualSwordItem && com.pablo.tenseicraft.items.SpiritualSwordItem.isFirstRelease(main)) {
+        if (main.getItem() instanceof SpiritualSwordItem && SpiritualSwordItem.isFirstRelease(main)) {
             return true;
         }
         ItemStack off = player.getOffhandItem();
-        return off.getItem() instanceof com.pablo.tenseicraft.items.SpiritualSwordItem && com.pablo.tenseicraft.items.SpiritualSwordItem.isFirstRelease(off);
-    }
-
-    public int getNextPendingMilestone(int ignoredLevel) {
-        return (getPendingPointsCount() > 0) ? Math.min(90, getCurrentMilestoneCap()) : -1;
+        return off.getItem() instanceof SpiritualSwordItem && SpiritualSwordItem.isFirstRelease(off);
     }
 
     /**
@@ -1609,7 +1725,172 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
             int tier = GreekGod.getBlessingTier(getRank());
             chance += (tier == 1 ? 8.0 : (tier == 2 ? 12.0 : 15.0));
         }
+        chance += getMasteryBonus(MasteryPerk.CRIT) * 100.0;
         return Math.max(1.0, chance);
+    }
+
+    // ==========================================
+    // MAESTRÍA (XP sobrante en el tope de nivel)
+    // ==========================================
+
+    public int getMasteryXp() {
+        return masteryXp;
+    }
+
+    public int getMasteryPoints() {
+        return masteryPoints;
+    }
+
+    public int getMasteryRank(MasteryPerk perk) {
+        return masteryRanks.getOrDefault(perk, 0);
+    }
+
+    /** Bono fraccional de la ventaja (0.01 por rango: 0.15 = +15 %). */
+    public double getMasteryBonus(MasteryPerk perk) {
+        return getMasteryRank(perk) * 0.01;
+    }
+
+    /** Puntos ya invertidos más los pendientes de invertir. */
+    private int getMasteryPointsOwned() {
+        int spent = 0;
+        for (int rank : masteryRanks.values()) {
+            spent += rank;
+        }
+        return spent + masteryPoints;
+    }
+
+    /** Ya no se pueden obtener más puntos: todas las ventajas llenas (o cubiertas por puntos sin gastar). */
+    public boolean isMasteryComplete() {
+        return getMasteryPointsOwned() >= MasteryPerk.maxTotalPoints();
+    }
+
+    /**
+     * Acumula XP de Maestría y la convierte en puntos.
+     * @return puntos de Maestría obtenidos con esta XP.
+     */
+    public int addMasteryXp(int xp) {
+        if (xp <= 0 || isMasteryComplete()) {
+            return 0;
+        }
+        this.masteryXp += xp;
+        int gained = 0;
+        while (this.masteryXp >= MasteryPerk.XP_PER_POINT && !isMasteryComplete()) {
+            this.masteryXp -= MasteryPerk.XP_PER_POINT;
+            this.masteryPoints++;
+            gained++;
+        }
+        if (isMasteryComplete()) {
+            this.masteryXp = 0;
+        }
+        return gained;
+    }
+
+    /** Invierte un punto de Maestría en la ventaja indicada. */
+    public boolean spendMasteryPoint(MasteryPerk perk) {
+        int rank = getMasteryRank(perk);
+        if (this.masteryPoints < 1 || rank >= MasteryPerk.MAX_RANK) {
+            return false;
+        }
+        this.masteryPoints--;
+        this.masteryRanks.put(perk, rank + 1);
+        return true;
+    }
+
+    /** Admin: otorga puntos de Maestría directamente (respetando el máximo total). */
+    public int grantMasteryPoints(int points) {
+        int granted = Math.max(0, Math.min(points, MasteryPerk.maxTotalPoints() - getMasteryPointsOwned()));
+        this.masteryPoints += granted;
+        return granted;
+    }
+
+    // =========================================================================
+    // DOMINIO (post nivel 90, infinito)
+    // =========================================================================
+
+    /** Dominio actual en % (arranca en 100). */
+    public int getDominion() {
+        return Math.max(DOMINION_BASE, dominion);
+    }
+
+    public void setDominion(int value) {
+        this.dominion = Math.max(DOMINION_BASE, value);
+    }
+
+    public long getDominionXp() {
+        return Math.max(0L, dominionXp);
+    }
+
+    /** XP necesaria por punto de Dominio: lo que costaría subir del nivel 90 al 91. */
+    public int getXpPerDominionPoint() {
+        return getXpForNextLevel(MAX_RPG_LEVEL);
+    }
+
+    /** Bono multiplicativo de Dominio (0.01 por punto sobre 100). */
+    public double getDominionBonus() {
+        return (getDominion() - DOMINION_BASE) * 0.01;
+    }
+
+    public boolean isDominionUnlocked() {
+        return getRpgLevel() >= MAX_RPG_LEVEL;
+    }
+
+    /** Suma XP de Dominio y devuelve cuántos puntos se ganaron. */
+    public int addDominionXp(long xp) {
+        if (xp <= 0) return 0;
+        this.dominionXp += xp;
+        int per = Math.max(1, getXpPerDominionPoint());
+        int gained = 0;
+        while (this.dominionXp >= per) {
+            this.dominionXp -= per;
+            this.dominion = getDominion() + 1;
+            gained++;
+        }
+        return gained;
+    }
+
+    private void notifyDominionGain(ServerPlayer player, int xp, int gained) {
+        player.displayClientMessage(Component.translatable("tenseicraft.dominion.xp_gain",
+                xp, this.dominionXp, getXpPerDominionPoint()), true);
+        if (gained > 0) {
+            player.sendSystemMessage(Component.translatable("tenseicraft.dominion.point_gained", getDominion())
+                    .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+            player.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.9f, 0.7f);
+            ModAttributesHandler.updatePlayerAttributes(player);
+        }
+    }
+
+    private void notifyMasteryGain(ServerPlayer player, int xp, int pointsGained) {
+        if (isMasteryComplete() && pointsGained == 0) {
+            return;
+        }
+        player.displayClientMessage(Component.translatable("tenseicraft.mastery.xp_gain",
+                xp, this.masteryXp, MasteryPerk.XP_PER_POINT), true);
+        if (pointsGained > 0) {
+            player.sendSystemMessage(Component.translatable("tenseicraft.mastery.point_gained", pointsGained, this.masteryPoints)
+                    .withStyle(ChatFormatting.GOLD));
+            player.sendSystemMessage(buildMasteryChoiceLine());
+            player.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.8f, 1.6f);
+        }
+    }
+
+    /** Línea de chat con un botón clicable por cada ventaja que aún puede subir. */
+    public Component buildMasteryChoiceLine() {
+        MutableComponent line = Component.translatable("tenseicraft.mastery.choose_prefix");
+        for (MasteryPerk perk : MasteryPerk.values()) {
+            int rank = getMasteryRank(perk);
+            MutableComponent button = Component.literal(" [")
+                    .append(perk.getDisplayName())
+                    .append(" " + rank + "/" + MasteryPerk.MAX_RANK + "]");
+            if (rank < MasteryPerk.MAX_RANK) {
+                button = button.withStyle(style -> style
+                        .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/tenseicraft mastery " + perk.getId()))
+                        .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, perk.getDescription())));
+            } else {
+                button = button.withStyle(ChatFormatting.DARK_GRAY);
+            }
+            line.append(button);
+        }
+        return line;
     }
 
     /**
@@ -1642,10 +1923,10 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
     }
 
     public void resetProgress() {
-        this.chosenMilestones.clear();
         this.unlockedSkills.clear();
         this.lastNotifiedMilestone = 0;
         this.rankIndex = 0;
+        this.guildExamClearedRank = 0;
         this.isGuildRegistered = false;
         this.hasReceivedAdventurerCard = false;
         this.currentLifeFortitude = 0;
@@ -1660,11 +1941,17 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         this.divineBlessingUnlocked = false;
         this.patronGodId = "";
         this.divineAffinity = 0;
+        this.divineTrialStage = 0;
+        this.divinePrayerDay = -1L;
+        this.divineOffering = new net.minecraft.nbt.CompoundTag();
         this.guildFactionStanding = 0;
         this.reaperFactionStanding = 0;
         this.courtFactionStanding = 0;
         this.rpgLevel = 1;
         this.rpgXp = 0;
+        this.masteryXp = 0;
+        this.masteryPoints = 0;
+        this.masteryRanks.clear();
         this.channelMagicUses = 0;
         this.spiritSurgeUntilTick = 0;
         this.spiritSurgeBonus = 0;
@@ -1672,7 +1959,6 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         this.currentMana = -1.0f;
         this.hasKilledFirstMonster = false;
         this.warTrialCompleted = false;
-        this.physicalSkillPoints = 0;
         this.soulDensityRolled = false;
         this.soulDensityId = SoulDensity.MINOR.getId();
         this.soulDensityStatCap = 42;
@@ -1683,96 +1969,6 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         this.primordialFuryTrained = false;
         this.primordialFuryCharge = 0.0f;
         this.primordialFuryActive = false;
-    }
-
-    public void copyFrom(PlayerRpgData other) {
-        this.chosenMilestones.clear();
-        this.chosenMilestones.putAll(other.chosenMilestones);
-        this.unlockedSkills.clear();
-        this.unlockedSkills.addAll(other.unlockedSkills);
-        this.lastNotifiedMilestone = other.lastNotifiedMilestone;
-        this.rankIndex = other.rankIndex;
-        this.isGuildRegistered = other.isGuildRegistered;
-        this.hasReceivedAdventurerCard = other.hasReceivedAdventurerCard;
-        this.currentLifeFortitude = other.currentLifeFortitude;
-        this.currentLifeDexterity = other.currentLifeDexterity;
-        this.currentLifeSpirit = other.currentLifeSpirit;
-        this.currentLifeLuck = other.currentLifeLuck;
-        this.permanentFortitude = other.permanentFortitude;
-        this.permanentDexterity = other.permanentDexterity;
-        this.permanentSpirit = other.permanentSpirit;
-        this.permanentLuck = other.permanentLuck;
-        this.birthStatsRolled = other.birthStatsRolled;
-        this.divineBlessingUnlocked = other.divineBlessingUnlocked;
-        this.patronGodId = other.patronGodId;
-        this.divineAffinity = other.divineAffinity;
-        this.guildFactionStanding = other.guildFactionStanding;
-        this.reaperFactionStanding = other.reaperFactionStanding;
-        this.courtFactionStanding = other.courtFactionStanding;
-        this.hasSpawnedAtCapital = other.hasSpawnedAtCapital;
-        this.hasMetWorldTraveler = other.hasMetWorldTraveler;
-        this.rpgLevel = other.rpgLevel;
-        this.rpgXp = other.rpgXp;
-        this.channelMagicUses = other.channelMagicUses;
-        this.currentMana = other.currentMana;
-        this.bonusPendingPoints = other.bonusPendingPoints;
-        this.hasKilledFirstMonster = other.hasKilledFirstMonster;
-        this.warTrialCompleted = other.warTrialCompleted;
-        this.physicalSkillPoints = other.physicalSkillPoints;
-        this.jumpCount = other.jumpCount;
-        this.aliceQuestActive = other.aliceQuestActive;
-        this.aliceDMonstersKilled = other.aliceDMonstersKilled;
-        this.aliceQuestCompleted = other.aliceQuestCompleted;
-        this.receivedSpiritualSword = other.receivedSpiritualSword;
-        this.firstReleaseUnlocked = other.firstReleaseUnlocked;
-        this.soulBladeRolled = other.soulBladeRolled;
-        this.soulBladeStyle = other.soulBladeStyle;
-        this.soulBladeElement = other.soulBladeElement;
-        this.soulBladeRelease = other.soulBladeRelease;
-        this.soulBladeResonance = other.soulBladeResonance;
-        this.soulBladeVariant = other.soulBladeVariant;
-        this.spiritualTierLevel = other.spiritualTierLevel;
-        this.spiritualEngineer = other.spiritualEngineer;
-        this.banditsKilledToday = other.banditsKilledToday;
-        this.banditsKilledYesterday = other.banditsKilledYesterday;
-        this.lastAmbushCheckDay = other.lastAmbushCheckDay;
-        this.pendingAmbushToday = other.pendingAmbushToday;
-        this.lastDashTick = other.lastDashTick;
-        this.spiritualResonanceUntilTick = other.spiritualResonanceUntilTick;
-        this.spiritualResonanceCinematicUntilTick = other.spiritualResonanceCinematicUntilTick;
-        this.primordialCinematicUntilTick = other.primordialCinematicUntilTick;
-        this.chosenGuardian = other.chosenGuardian;
-        this.summonedGuardianUuid = other.summonedGuardianUuid;
-        this.guardianVitalEnergy = other.guardianVitalEnergy;
-        this.currentLocationName = other.currentLocationName;
-        this.skillCooldownUntilTick.clear();
-        this.skillCooldownUntilTick.putAll(other.skillCooldownUntilTick);
-        this.skillCooldownTotalTicks.clear();
-        this.skillCooldownTotalTicks.putAll(other.skillCooldownTotalTicks);
-        this.meguReforgeCount = other.meguReforgeCount;
-        this.meguAnvilUnlocked = other.meguAnvilUnlocked;
-        this.soulDensityRolled = other.soulDensityRolled;
-        this.soulDensityId = other.soulDensityId;
-        this.soulDensityStatCap = other.soulDensityStatCap;
-        this.primordialDestiny = other.primordialDestiny;
-        this.swordRejectionTriggered = other.swordRejectionTriggered;
-        this.aliceSentToRedfox = other.aliceSentToRedfox;
-        this.primordialFuryTabUnlocked = other.primordialFuryTabUnlocked;
-        this.primordialFuryTrained = other.primordialFuryTrained;
-        this.primordialFuryCharge = other.primordialFuryCharge;
-        this.primordialFuryActive = false;
-        this.hasCourtGrimoire = other.hasCourtGrimoire;
-        this.grimoireSummoned = false;
-        this.grimoireRankCSpellClaimed = other.grimoireRankCSpellClaimed;
-        this.manaZoneUnlocked = other.manaZoneUnlocked;
-        this.manaZoneUntilTick = 0L;
-        this.manaZoneRadius = other.manaZoneRadius;
-        this.unlockedGrimoireSpells.clear();
-        this.unlockedGrimoireSpells.putAll(other.unlockedGrimoireSpells);
-        this.bounty = other.bounty;
-        this.lastLeoHuntTick = other.lastLeoHuntTick;
-        this.tencsBalance = other.tencsBalance;
-        this.lastPatrolTick = other.lastPatrolTick;
     }
 
     @Override
@@ -1796,6 +1992,9 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         tag.putBoolean("DivineBlessingUnlocked", divineBlessingUnlocked);
         tag.putString("PatronGodId", getPatronGodId());
         tag.putInt("DivineAffinity", getDivineAffinity());
+        tag.putInt("DivineTrialStage", this.divineTrialStage);
+        tag.putLong("DivinePrayerDay", this.divinePrayerDay);
+        tag.put("DivineOffering", this.divineOffering == null ? new net.minecraft.nbt.CompoundTag() : this.divineOffering.copy());
         tag.putInt("GuildFactionStanding", getFactionStanding(FactionType.ADVENTURERS_GUILD));
         tag.putInt("ReaperFactionStanding", getFactionStanding(FactionType.SPIRITUAL_REAPERS));
         tag.putInt("CourtFactionStanding", getFactionStanding(FactionType.COURT_MAGES));
@@ -1803,6 +2002,13 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         tag.putBoolean("HasMetWorldTraveler", hasMetWorldTraveler);
         tag.putInt("RpgLevel", rpgLevel);
         tag.putInt("RpgXp", rpgXp);
+        tag.putInt("MasteryXp", masteryXp);
+        tag.putLong("DominionXp", dominionXp);
+        tag.putInt("Dominion", getDominion());
+        tag.putInt("MasteryPoints", masteryPoints);
+        CompoundTag masteryTag = new CompoundTag();
+        masteryRanks.forEach((perk, rank) -> masteryTag.putInt(perk.getId(), rank));
+        tag.put("MasteryRanks", masteryTag);
         tag.putInt("ChannelMagicUses", channelMagicUses);
         tag.putLong("AuraVisibleUntilTick", auraVisibleUntilTick);
         tag.putLong("AuraSenseUntilTick", auraSenseUntilTick);
@@ -1828,7 +2034,15 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         tag.putInt("BonusPendingPoints", bonusPendingPoints);
         tag.putBoolean("HasKilledFirstMonster", hasKilledFirstMonster);
         tag.putBoolean("WarTrialCompleted", warTrialCompleted);
-        tag.putInt("PhysicalSkillPoints", physicalSkillPoints);
+        tag.putBoolean("AliceCombatTrialCompleted", aliceCombatTrialCompleted);
+        tag.putBoolean("RedfoxCombatTrialCompleted", redfoxCombatTrialCompleted);
+        tag.putBoolean("ReaperEmblemUnlocked", reaperEmblemUnlocked);
+        tag.putBoolean("MiraiRecruited", miraiRecruited);
+        tag.putBoolean("MiraiSubLieutenant", miraiSubLieutenant);
+        tag.putBoolean("CourtMantleAwarded", courtMantleAwarded);
+        tag.putInt("VoidInvasionsCleared", voidInvasionsCleared);
+        tag.putInt("PendingInvasionReports", pendingInvasionReports);
+        tag.putInt("PendingInvasionLevelSum", pendingInvasionLevelSum);
         tag.putBoolean("AliceQuestActive", aliceQuestActive);
         tag.putInt("AliceDMonstersKilled", aliceDMonstersKilled);
         tag.putBoolean("AliceQuestCompleted", aliceQuestCompleted);
@@ -1840,17 +2054,12 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         tag.putString("SoulBladeRelease", soulBladeRelease);
         tag.putString("SoulBladeResonance", soulBladeResonance);
         tag.putInt("SoulBladeVariant", soulBladeVariant);
-        tag.putInt("SpiritualTierLevel", spiritualTierLevel);
-        tag.putBoolean("SpiritualEngineer", spiritualEngineer);
         tag.putInt("BanditsKilledToday", banditsKilledToday);
         tag.putInt("BanditsKilledYesterday", banditsKilledYesterday);
         tag.putLong("LastAmbushCheckDay", lastAmbushCheckDay);
         tag.putBoolean("PendingAmbushToday", pendingAmbushToday);
         tag.putBoolean("CelestialMantleActive", this.celestialMantleActive);
         tag.putLong("CelestialMantleUntilTick", this.celestialMantleUntilTick);
-        // Compatibilidad hacia atrás
-        tag.putBoolean("DivineSmokeActive", this.celestialMantleActive);
-        tag.putLong("DivineSmokeUntilTick", this.celestialMantleUntilTick);
         tag.putInt("MeguReforgeCount", this.meguReforgeCount);
         tag.putBoolean("MeguAnvilUnlocked", this.meguAnvilUnlocked);
         tag.putBoolean("SoulDensityRolled", this.soulDensityRolled);
@@ -1866,7 +2075,13 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         tag.putBoolean("HasCourtGrimoire", this.hasCourtGrimoire);
         tag.putBoolean("GrimoireSummoned", this.grimoireSummoned);
         tag.putBoolean("GrimoireRankCSpellClaimed", this.grimoireRankCSpellClaimed);
+        tag.putInt("GuildExamClearedRank", this.guildExamClearedRank);
+        tag.putInt("GrimoireAffinity", this.grimoireAffinity);
+        tag.putBoolean("GrimoireAffinityMigrated", this.grimoireAffinityMigrated);
+        tag.putInt("GrimoireAffinityAnnouncedTier", this.grimoireAffinityAnnouncedTier);
+        tag.putString("CourtMagePath", this.courtPath.getId());
         tag.putBoolean("ManaZoneUnlocked", this.manaZoneUnlocked);
+        tag.putBoolean("CultistBossDefeated", this.cultistBossDefeated);
         tag.putLong("ManaZoneUntilTick", this.manaZoneUntilTick);
         tag.putFloat("ManaZoneRadius", this.manaZoneRadius);
 
@@ -1878,15 +2093,6 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
             grimoireList.add(gTag);
         }
         tag.put("UnlockedGrimoireSpells", grimoireList);
-
-        ListTag list = new ListTag();
-        for (Map.Entry<Integer, StatType> entry : chosenMilestones.entrySet()) {
-            CompoundTag entryTag = new CompoundTag();
-            entryTag.putInt("Milestone", entry.getKey());
-            entryTag.putString("Stat", entry.getValue().getId());
-            list.add(entryTag);
-        }
-        tag.put("Milestones", list);
 
         ListTag skillList = new ListTag();
         for (String skill : unlockedSkills) {
@@ -1912,7 +2118,6 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
 
     @Override
     public void deserializeNBT(HolderLookup.Provider provider, CompoundTag tag) {
-        chosenMilestones.clear();
         unlockedSkills.clear();
         skillCooldownUntilTick.clear();
         skillCooldownTotalTicks.clear();
@@ -2005,8 +2210,32 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         if (tag.contains("WarTrialCompleted", Tag.TAG_BYTE)) {
             this.warTrialCompleted = tag.getBoolean("WarTrialCompleted");
         }
-        if (tag.contains("PhysicalSkillPoints", Tag.TAG_INT)) {
-            this.physicalSkillPoints = tag.getInt("PhysicalSkillPoints");
+        if (tag.contains("AliceCombatTrialCompleted", Tag.TAG_BYTE)) {
+            this.aliceCombatTrialCompleted = tag.getBoolean("AliceCombatTrialCompleted");
+        }
+        if (tag.contains("RedfoxCombatTrialCompleted", Tag.TAG_BYTE)) {
+            this.redfoxCombatTrialCompleted = tag.getBoolean("RedfoxCombatTrialCompleted");
+        }
+        if (tag.contains("ReaperEmblemUnlocked", Tag.TAG_BYTE)) {
+            this.reaperEmblemUnlocked = tag.getBoolean("ReaperEmblemUnlocked");
+        }
+        if (tag.contains("MiraiRecruited", Tag.TAG_BYTE)) {
+            this.miraiRecruited = tag.getBoolean("MiraiRecruited");
+        }
+        if (tag.contains("MiraiSubLieutenant", Tag.TAG_BYTE)) {
+            this.miraiSubLieutenant = tag.getBoolean("MiraiSubLieutenant");
+        }
+        if (tag.contains("CourtMantleAwarded", Tag.TAG_BYTE)) {
+            this.courtMantleAwarded = tag.getBoolean("CourtMantleAwarded");
+        }
+        if (tag.contains("VoidInvasionsCleared", Tag.TAG_INT)) {
+            this.voidInvasionsCleared = tag.getInt("VoidInvasionsCleared");
+        }
+        if (tag.contains("PendingInvasionReports", Tag.TAG_INT)) {
+            this.pendingInvasionReports = tag.getInt("PendingInvasionReports");
+        }
+        if (tag.contains("PendingInvasionLevelSum", Tag.TAG_INT)) {
+            this.pendingInvasionLevelSum = tag.getInt("PendingInvasionLevelSum");
         }
         if (tag.contains("AliceQuestActive", Tag.TAG_BYTE)) {
             this.aliceQuestActive = tag.getBoolean("AliceQuestActive");
@@ -2040,12 +2269,6 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         }
         if (tag.contains("SoulBladeVariant", Tag.TAG_INT)) {
             this.soulBladeVariant = tag.getInt("SoulBladeVariant");
-        }
-        if (tag.contains("SpiritualTierLevel", Tag.TAG_INT)) {
-            this.spiritualTierLevel = tag.getInt("SpiritualTierLevel");
-        }
-        if (tag.contains("SpiritualEngineer", Tag.TAG_BYTE)) {
-            this.spiritualEngineer = tag.getBoolean("SpiritualEngineer");
         }
         if (tag.contains("BanditsKilledToday", Tag.TAG_INT)) {
             this.banditsKilledToday = tag.getInt("BanditsKilledToday");
@@ -2138,6 +2361,9 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         } else {
             this.divineAffinity = 0;
         }
+        this.divineTrialStage = tag.contains("DivineTrialStage", Tag.TAG_INT) ? Math.max(0, Math.min(2, tag.getInt("DivineTrialStage"))) : 0;
+        this.divinePrayerDay = tag.contains("DivinePrayerDay", Tag.TAG_LONG) ? tag.getLong("DivinePrayerDay") : -1L;
+        this.divineOffering = tag.contains("DivineOffering", Tag.TAG_COMPOUND) ? tag.getCompound("DivineOffering").copy() : new net.minecraft.nbt.CompoundTag();
         this.guildFactionStanding = tag.contains("GuildFactionStanding", Tag.TAG_INT)
                 ? Math.max(0, Math.min(MAX_FACTION_STANDING, tag.getInt("GuildFactionStanding"))) : 0;
         this.reaperFactionStanding = tag.contains("ReaperFactionStanding", Tag.TAG_INT)
@@ -2149,29 +2375,31 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         if (tag.contains("RpgLevel", Tag.TAG_INT)) {
             this.rpgLevel = Math.max(1, tag.getInt("RpgLevel"));
         }
+        this.masteryXp = Math.max(0, tag.getInt("MasteryXp"));
+        this.dominionXp = Math.max(0L, tag.getLong("DominionXp"));
+        this.dominion = tag.contains("Dominion") ? Math.max(DOMINION_BASE, tag.getInt("Dominion")) : DOMINION_BASE;
+        this.masteryPoints = Math.max(0, tag.getInt("MasteryPoints"));
+        this.masteryRanks.clear();
+        CompoundTag masteryTag = tag.getCompound("MasteryRanks");
+        for (MasteryPerk perk : MasteryPerk.values()) {
+            int rank = Math.min(MasteryPerk.MAX_RANK, Math.max(0, masteryTag.getInt(perk.getId())));
+            if (rank > 0) {
+                this.masteryRanks.put(perk, rank);
+            }
+        }
         if (tag.contains("RpgXp", Tag.TAG_INT)) {
             this.rpgXp = Math.max(0, tag.getInt("RpgXp"));
         }
 
-        if (tag.contains("Milestones", Tag.TAG_LIST)) {
+        // Migración de partidas antiguas: el viejo sistema de "hitos" asignaba 3 puntos por hito elegido.
+        // Solo aplica a guardados previos a los puntos de vida (sin "CurrentLifeFortitude"). Ya no se vuelve a escribir.
+        if (tag.contains("Milestones", Tag.TAG_LIST) && !tag.contains("CurrentLifeFortitude")) {
             ListTag list = tag.getList("Milestones", Tag.TAG_COMPOUND);
             for (int i = 0; i < list.size(); i++) {
                 CompoundTag entryTag = list.getCompound(i);
-                int milestone = entryTag.getInt("Milestone");
-                String statId = entryTag.getString("Stat");
-                StatType statType = StatType.fromString(statId);
-                if (statType != null && milestone > 0) {
-                    chosenMilestones.put(milestone, statType);
-                }
-            }
-            if (!tag.contains("CurrentLifeFortitude") && !chosenMilestones.isEmpty()) {
-                for (StatType type : chosenMilestones.values()) {
-                    switch (type) {
-                        case FORTITUDE -> this.currentLifeFortitude += POINTS_PER_MILESTONE;
-                        case DEXTERITY -> this.currentLifeDexterity += POINTS_PER_MILESTONE;
-                        case SPIRIT -> this.currentLifeSpirit += POINTS_PER_MILESTONE;
-                        case LUCK -> this.currentLifeLuck += POINTS_PER_MILESTONE;
-                    }
+                StatType statType = StatType.fromString(entryTag.getString("Stat"));
+                if (statType != null && entryTag.getInt("Milestone") > 0) {
+                    setLifePoints(statType, getLifePoints(statType) + LEGACY_POINTS_PER_MILESTONE);
                 }
             }
         }
@@ -2211,8 +2439,23 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         if (tag.contains("GrimoireRankCSpellClaimed", Tag.TAG_BYTE)) {
             this.grimoireRankCSpellClaimed = tag.getBoolean("GrimoireRankCSpellClaimed");
         }
+        this.guildExamClearedRank = tag.contains("GuildExamClearedRank", Tag.TAG_INT)
+                ? tag.getInt("GuildExamClearedRank") : 0;
         if (tag.contains("ManaZoneUnlocked", Tag.TAG_BYTE)) {
             this.manaZoneUnlocked = tag.getBoolean("ManaZoneUnlocked");
+        }
+        if (tag.contains("GrimoireAffinity", Tag.TAG_INT)) {
+            this.grimoireAffinity = Math.max(0, Math.min(GRIMOIRE_AFFINITY_MAX, tag.getInt("GrimoireAffinity")));
+        }
+        if (tag.contains("GrimoireAffinityMigrated", Tag.TAG_BYTE)) {
+            this.grimoireAffinityMigrated = tag.getBoolean("GrimoireAffinityMigrated");
+        }
+        if (tag.contains("GrimoireAffinityAnnouncedTier", Tag.TAG_INT)) {
+            this.grimoireAffinityAnnouncedTier = tag.getInt("GrimoireAffinityAnnouncedTier");
+        }
+        this.courtPath = CourtMagePath.byId(tag.getString("CourtMagePath"));
+        if (tag.contains("CultistBossDefeated", Tag.TAG_BYTE)) {
+            this.cultistBossDefeated = tag.getBoolean("CultistBossDefeated");
         }
         if (tag.contains("ManaZoneUntilTick", Tag.TAG_LONG)) {
             this.manaZoneUntilTick = tag.getLong("ManaZoneUntilTick");
@@ -2250,12 +2493,89 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         this.grimoireSummoned = grimoireSummoned;
     }
 
+    /** Índice del rango más alto cuyo Examen de Ascenso del Gremio ya fue aprobado. */
+    public int getGuildExamClearedRank() {
+        return guildExamClearedRank;
+    }
+
+    public void setGuildExamClearedRank(int rankIdx) {
+        this.guildExamClearedRank = Math.max(0, Math.min(AdventurerRank.A.getIndex(), rankIdx));
+    }
+
+    /** ¿Ya aprobó el examen que certifica el siguiente rango? */
+    public boolean hasPassedRankExam() {
+        if (getRank().isMaxRank()) return true;
+        return guildExamClearedRank >= getRank().getIndex() + 1;
+    }
+
+    /** Llegó al tope de su rango pero el Gremio todavía no lo certificó: debe rendir el examen. */
+    public boolean needsGuildExam() {
+        return isAtMilestoneCap() && !hasPassedRankExam();
+    }
+
     public boolean isGrimoireRankCSpellClaimed() {
         return grimoireRankCSpellClaimed;
     }
 
     public void setGrimoireRankCSpellClaimed(boolean grimoireRankCSpellClaimed) {
         this.grimoireRankCSpellClaimed = grimoireRankCSpellClaimed;
+    }
+
+    public CourtMagePath getCourtPath() {
+        return courtPath != null ? courtPath : CourtMagePath.NONE;
+    }
+
+    public void setCourtPath(CourtMagePath path) {
+        this.courtPath = path != null ? path : CourtMagePath.NONE;
+    }
+
+    public boolean isAntiMagicMage() {
+        return getCourtPath() == CourtMagePath.ANTIMAGIC;
+    }
+
+    public boolean isNobleMage() {
+        return getCourtPath() == CourtMagePath.NOBLE;
+    }
+
+    /**
+     * Alivio de la penalización de densidad para el Linaje Noble: 0 sin alivio, 1 alivio total.
+     * Crece con la Afinidad del Grimorio y es completo a 500.
+     */
+    public float getNobleDensityRelief() {
+        if (!isNobleMage() || !hasCourtGrimoire) return 0.0f;
+        return Math.min(1.0f, getGrimoireAffinity() / 500.0f);
+    }
+
+    public int getGrimoireAffinity() {
+        return grimoireAffinity;
+    }
+
+    public void setGrimoireAffinity(int affinity) {
+        this.grimoireAffinity = Math.max(0, Math.min(GRIMOIRE_AFFINITY_MAX, affinity));
+    }
+
+    /** Suma afinidad (acotada a 0..1000) y devuelve cuánto subió realmente. */
+    public int addGrimoireAffinity(int amount) {
+        int before = this.grimoireAffinity;
+        setGrimoireAffinity(before + amount);
+        return this.grimoireAffinity - before;
+    }
+
+    public boolean isGrimoireAffinityMigrated() {
+        return grimoireAffinityMigrated;
+    }
+
+    public void setGrimoireAffinityMigrated(boolean migrated) {
+        this.grimoireAffinityMigrated = migrated;
+    }
+
+    /** Último hito de afinidad (en centenas, 0..10) ya anunciado al jugador. */
+    public int getGrimoireAffinityAnnouncedTier() {
+        return grimoireAffinityAnnouncedTier;
+    }
+
+    public void setGrimoireAffinityAnnouncedTier(int tier) {
+        this.grimoireAffinityAnnouncedTier = Math.max(0, Math.min(10, tier));
     }
 
     public Map<String, Integer> getUnlockedGrimoireSpells() {

@@ -1,11 +1,12 @@
 package com.pablo.tenseicraft.entities;
 
-import com.pablo.tenseicraft.data.ThreatLevel;
+import com.pablo.tenseicraft.advancements.ModAdvancements;
 import com.pablo.tenseicraft.data.ModAttachments;
+import com.pablo.tenseicraft.data.ThreatLevel;
 import com.pablo.tenseicraft.entities.ai.RpgCombatDuelist;
 import com.pablo.tenseicraft.entities.ai.RpgDuelCombatGoal;
 import com.pablo.tenseicraft.entities.ai.RpgTacticalBowGoal;
-import net.minecraft.ChatFormatting;
+import com.pablo.tenseicraft.items.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
@@ -51,13 +52,10 @@ import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.BowItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
-
-import java.util.List;
 
 /**
  * Second Major Boss: "Undead Adventurer"
@@ -98,7 +96,6 @@ public class UndeadAdventurerBossEntity extends Monster implements RpgCombatDuel
     private int parryTicks = 0;
     private int eatTicks = 0;
     private int eatCooldown = 500; // ~25 seconds between eating windows in Phase 2
-    private float eatInterruptionDamage = 0.0F;
     private int dashTimer = 100; // Cooldown to dash towards player in melee phases
 
     // Phase 3 Guard & Posture
@@ -614,9 +611,10 @@ public class UndeadAdventurerBossEntity extends Monster implements RpgCombatDuel
     protected void dropCustomDeathLoot(ServerLevel level, DamageSource damageSource, boolean recentlyHit) {
         super.dropCustomDeathLoot(level, damageSource, recentlyHit);
 
-        // Generous Boss Loot
+        // Generous Boss Loot + Cinturón del No Muerto
+        this.spawnAtLocation(new ItemStack(ModItems.UNDEAD_BELT.get(), 1));
         this.spawnAtLocation(new ItemStack(Items.DIAMOND, 4 + level.getRandom().nextInt(4)));
-        this.spawnAtLocation(new ItemStack(com.pablo.tenseicraft.items.ModItems.TENC.get(), 8 + level.getRandom().nextInt(6)));
+        this.spawnAtLocation(new ItemStack(ModItems.TENC.get(), 8 + level.getRandom().nextInt(6)));
         this.spawnAtLocation(new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 1));
         this.spawnAtLocation(new ItemStack(Items.BOW, 1));
         this.spawnAtLocation(new ItemStack(Items.DIAMOND_SWORD, 1));
@@ -625,7 +623,7 @@ public class UndeadAdventurerBossEntity extends Monster implements RpgCombatDuel
         for (Player player : level.getEntitiesOfClass(Player.class, this.getBoundingBox().inflate(32.0))) {
             player.getPersistentData().putBoolean("DefeatedUndeadBossOnce", true);
             if (player instanceof ServerPlayer sp) {
-                com.pablo.tenseicraft.advancements.ModAdvancements.award(sp, com.pablo.tenseicraft.advancements.ModAdvancements.DEFEAT_UNDEAD_ADVENTURER);
+                ModAdvancements.award(sp, ModAdvancements.DEFEAT_UNDEAD_ADVENTURER);
             }
             player.sendSystemMessage(Component.translatable("tenseicraft.boss.undead_adventurer.victory"));
             level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0F, 1.0F);

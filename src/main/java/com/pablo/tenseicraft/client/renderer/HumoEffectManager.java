@@ -19,18 +19,6 @@ public class HumoEffectManager {
     private static final Map<Integer, Boolean> ACTIVE_SMOKE_TOGGLE = new ConcurrentHashMap<>();
 
     public static void setMantleActive(int entityId, boolean active) {
-        setSmokeActive(entityId, active);
-    }
-
-    public static void setMantleDuration(int entityId, long expireTick) {
-        setSmokeDuration(entityId, expireTick);
-    }
-
-    public static boolean isMantleActive(LivingEntity entity) {
-        return isSmokeActive(entity);
-    }
-
-    public static void setSmokeActive(int entityId, boolean active) {
         if (active) {
             ACTIVE_SMOKE_TOGGLE.put(entityId, true);
         } else {
@@ -39,11 +27,11 @@ public class HumoEffectManager {
         }
     }
 
-    public static void setSmokeDuration(int entityId, long expireTick) {
+    public static void setMantleDuration(int entityId, long expireTick) {
         ACTIVE_SMOKE_EXPIRE.put(entityId, expireTick);
     }
 
-    public static boolean isSmokeActive(LivingEntity entity) {
+    public static boolean isMantleActive(LivingEntity entity) {
         if (entity == null || !entity.isAlive()) return false;
 
         // 1. Verificar estado dinámico en cliente (sync por red)
@@ -65,7 +53,7 @@ public class HumoEffectManager {
             PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
             if (data != null) {
                 long currentTick = entity.level().getGameTime();
-                return data.isDivineSmokeActive(currentTick);
+                return data.isCelestialMantleActive(currentTick);
             }
         }
 

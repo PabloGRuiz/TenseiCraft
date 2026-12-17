@@ -2,6 +2,7 @@ package com.pablo.tenseicraft.magic.spiritual.spells;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
 import com.pablo.tenseicraft.magic.spiritual.SpiritualSchool;
+import com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload;
 import io.redspace.ironsspellbooks.api.config.DefaultConfig;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.spells.*;
@@ -97,8 +98,8 @@ public class LowPurificationSpell extends AbstractSpell {
         if (level instanceof ServerLevel serverLevel) {
             serverLevel.sendParticles(ParticleTypes.ENCHANTED_HIT, target.getX(), target.getY() + 1.0, target.getZ(), 30, 0.4, 0.6, 0.4, 0.1);
             serverLevel.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, target.getX(), target.getY() + 0.5, target.getZ(), 10, 0.3, 0.4, 0.3, 0.05);
-            com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.send(
-                    serverLevel, com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_PILLAR_SURGE,
+            SpawnLodestoneVfxPayload.send(
+                    serverLevel, SpawnLodestoneVfxPayload.TYPE_PILLAR_SURGE,
                     target.getX(), target.getY() + 0.2, target.getZ(), 0, 0, 0, 0xFFF2AA, 1.2f, 22);
         }
 

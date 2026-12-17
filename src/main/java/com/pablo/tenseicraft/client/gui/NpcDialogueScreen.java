@@ -1,9 +1,15 @@
 package com.pablo.tenseicraft.client.gui;
 
 import com.pablo.tenseicraft.data.AdventurerRank;
+import com.pablo.tenseicraft.data.ModAttachments;
+import com.pablo.tenseicraft.data.PlayerRpgData;
+import com.pablo.tenseicraft.entities.MiraiCaptainNpcEntity;
+import com.pablo.tenseicraft.items.ModItems;
+import com.pablo.tenseicraft.items.SpiritualSwordItem;
 import com.pablo.tenseicraft.network.ModNetworking;
 import com.pablo.tenseicraft.network.NpcDialogueActionPayload;
 import com.pablo.tenseicraft.network.OpenNpcDialoguePayload;
+import com.pablo.tenseicraft.quests.PlayerQuestData;
 import com.pablo.tenseicraft.social.NpcSocialManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -113,8 +119,8 @@ public class NpcDialogueScreen extends Screen {
         boolean hasAliceRejectionEvent = false;
         boolean hasRedfoxTrainEvent = false;
         Player localPlayerCheck = Minecraft.getInstance().player;
-        com.pablo.tenseicraft.data.PlayerRpgData checkData = localPlayerCheck != null
-                ? localPlayerCheck.getData(com.pablo.tenseicraft.data.ModAttachments.PLAYER_RPG_DATA)
+        PlayerRpgData checkData = localPlayerCheck != null
+                ? localPlayerCheck.getData(ModAttachments.PLAYER_RPG_DATA)
                 : null;
 
         if ("alice".equals(npcType) && localPlayerCheck != null) {
@@ -122,8 +128,8 @@ public class NpcDialogueScreen extends Screen {
                 hasAliceRejectionEvent = true;
             } else {
                 ItemStack sword = findSpiritualSword(localPlayerCheck);
-                if (sword != null && com.pablo.tenseicraft.items.SpiritualSwordItem.getAffinity(sword) >= 100
-                        && !com.pablo.tenseicraft.items.SpiritualSwordItem.isFirstReleaseUnlocked(sword)
+                if (sword != null && SpiritualSwordItem.getAffinity(sword) >= 100
+                        && !SpiritualSwordItem.isFirstReleaseUnlocked(sword)
                         && (checkData == null || !checkData.isAliceSentToRedfox())) {
                     hasAliceTrialEvent = true;
                 }
@@ -303,7 +309,7 @@ public class NpcDialogueScreen extends Screen {
         // 5. Guild Master specific: Register in Guild / View Quests
         if ("guild_master".equals(npcType)) {
             Player localPlayer = Minecraft.getInstance().player;
-            com.pablo.tenseicraft.data.PlayerRpgData clientData = localPlayer != null ? localPlayer.getData(com.pablo.tenseicraft.data.ModAttachments.PLAYER_RPG_DATA) : null;
+            PlayerRpgData clientData = localPlayer != null ? localPlayer.getData(ModAttachments.PLAYER_RPG_DATA) : null;
             boolean isRegistered = clientData != null && clientData.isGuildRegistered();
             boolean isCriminal = clientData != null && clientData.getReputationScore() < 0;
 
@@ -323,22 +329,44 @@ public class NpcDialogueScreen extends Screen {
                 .build());
 
                 if (!clientData.getRank().isMaxRank()) {
-                    com.pablo.tenseicraft.data.AdventurerRank nextRank = clientData.getRank().getNextRank();
+                    AdventurerRank nextRank = clientData.getRank().getNextRank();
                     int reqLvl = clientData.getCurrentMilestoneCap();
                     boolean ready = clientData.isAtMilestoneCap();
-                    Component btnLabel = ready
+                    boolean needsExam = clientData.needsGuildExam();
+                    Component btnLabel = needsExam
+                            ? Component.translatable("tenseicraft.social.guild.take_exam")
+                            : ready
                             ? Component.translatable("tenseicraft.social.guild.milestone_reached")
                             : Component.translatable("tenseicraft.social.guild.milestone_level", reqLvl);
+                    Tooltip ascendTooltip = needsExam
+                            ? Tooltip.create(Component.translatable("tenseicraft.social.guild.take_exam.tooltip", nextRank.getBadge()))
+                            : Tooltip.create(Component.translatable("tenseicraft.social.guild.ascend.tooltip",
+                                    nextRank.getBadge(), reqLvl, clientData.getRpgLevel()));
                     this.addRenderableWidget(Button.builder(btnLabel, b -> {
                         ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_GUILD_ASCEND);
+                        if (needsExam) {
+                            this.onClose();
+                        }
                     }).bounds(rightColumnX + 114, secondRowY, 100, btnHeight)
-                    .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.guild.ascend.tooltip",
-                            nextRank.getBadge(), reqLvl, clientData.getRpgLevel())))
+                    .tooltip(ascendTooltip)
                     .build());
                 }
 
+                // Ranking de Aventureros e Intendencia del Gremio
+                int guildRowY = actionY + 48;
+                this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.guild.ranking"), b -> {
+                    ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_GUILD_RANKING);
+                }).bounds(rightColumnX, guildRowY, 104, btnHeight)
+                .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.guild.ranking.tooltip")))
+                .build());
+                this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.guild.shop"), b -> {
+                    ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_GUILD_SHOP);
+                }).bounds(rightColumnX + 110, guildRowY, 104, btnHeight)
+                .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.guild.shop.tooltip")))
+                .build());
+
                 if (companionReadyToAscend) {
-                    int thirdRowY = actionY + 48;
+                    int thirdRowY = actionY + 72;
                     this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.guild.ascend_companion"), b -> {
                         ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_GUILD_ASCEND_COMPANION);
                     }).bounds(rightColumnX, thirdRowY, 150, btnHeight)
@@ -351,7 +379,10 @@ public class NpcDialogueScreen extends Screen {
         // 6. Alice specific: Start Quest / Show Progress / Claim Reward
         if ("alice".equals(npcType)) {
             Player localPlayer = Minecraft.getInstance().player;
-            com.pablo.tenseicraft.data.PlayerRpgData clientData = localPlayer != null ? localPlayer.getData(com.pablo.tenseicraft.data.ModAttachments.PLAYER_RPG_DATA) : null;
+            PlayerRpgData clientData = localPlayer != null ? localPlayer.getData(ModAttachments.PLAYER_RPG_DATA) : null;
+            boolean combatTrialDone = clientData != null && clientData.isAliceCombatTrialCompleted();
+            boolean redfoxTrialDone = clientData != null && clientData.isRedfoxCombatTrialCompleted();
+            boolean isRankD = clientData != null && clientData.getRank().getIndex() >= AdventurerRank.D.getIndex();
             boolean questActive = clientData != null && clientData.isAliceQuestActive();
             boolean questCompleted = clientData != null && clientData.isAliceQuestCompleted();
             boolean receivedSword = clientData != null && clientData.hasReceivedSpiritualSword();
@@ -359,10 +390,31 @@ public class NpcDialogueScreen extends Screen {
 
             int secondRowY = actionY + 24;
 
-            if (!questActive && !questCompleted) {
+            if (!receivedSword && !isRankD) {
+                Button lockedBtn = Button.builder(Component.translatable("tenseicraft.social.alice.rank_d_locked"), b -> {})
+                        .bounds(rightColumnX, secondRowY, 175, btnHeight)
+                        .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.alice.rank_d_locked.tooltip")))
+                        .build();
+                lockedBtn.active = false;
+                this.addRenderableWidget(lockedBtn);
+            } else if (!receivedSword && !combatTrialDone) {
+                this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.alice.trial1_duel"), b -> {
+                    ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ALICE_START_COMBAT_TRIAL);
+                    this.onClose();
+                }).bounds(rightColumnX, secondRowY, 175, btnHeight)
+                .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.alice.trial1_duel.tooltip")))
+                .build());
+            } else if (!receivedSword && !redfoxTrialDone) {
+                this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.alice.trial2_duel"), b -> {
+                    ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ALICE_START_REDFOX_TRIAL);
+                    this.onClose();
+                }).bounds(rightColumnX, secondRowY, 175, btnHeight)
+                .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.alice.trial2_duel.tooltip")))
+                .build());
+            } else if (!questActive && !questCompleted) {
                 this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.alice.accept_quest"), b -> {
                     ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ALICE_START_QUEST);
-                }).bounds(rightColumnX, secondRowY, 150, btnHeight)
+                }).bounds(rightColumnX, secondRowY, 175, btnHeight)
                 .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.alice.accept_quest.tooltip")))
                 .build());
             } else if (questActive && !questCompleted) {
@@ -379,12 +431,12 @@ public class NpcDialogueScreen extends Screen {
             } else if (receivedSword) {
                 boolean hasSwordInInventory = false;
                 if (localPlayer != null) {
-                    if (localPlayer.getMainHandItem().getItem() instanceof com.pablo.tenseicraft.items.SpiritualSwordItem
-                            || localPlayer.getOffhandItem().getItem() instanceof com.pablo.tenseicraft.items.SpiritualSwordItem) {
+                    if (localPlayer.getMainHandItem().getItem() instanceof SpiritualSwordItem
+                            || localPlayer.getOffhandItem().getItem() instanceof SpiritualSwordItem) {
                         hasSwordInInventory = true;
                     } else {
                         for (ItemStack item : localPlayer.getInventory().items) {
-                            if (!item.isEmpty() && item.getItem() instanceof com.pablo.tenseicraft.items.SpiritualSwordItem) {
+                            if (!item.isEmpty() && item.getItem() instanceof SpiritualSwordItem) {
                                 hasSwordInInventory = true;
                                 break;
                             }
@@ -466,7 +518,7 @@ public class NpcDialogueScreen extends Screen {
 
             // Misión de la Orden: El Segador Corrupto (Desbloqueado tras recibir la Espada Espiritual)
             if (receivedSword) {
-                com.pablo.tenseicraft.quests.PlayerQuestData clientQuestData = localPlayer != null ? localPlayer.getData(com.pablo.tenseicraft.data.ModAttachments.PLAYER_QUEST_DATA) : null;
+                PlayerQuestData clientQuestData = localPlayer != null ? localPlayer.getData(ModAttachments.PLAYER_QUEST_DATA) : null;
                 boolean isCultistActive = clientQuestData != null && clientQuestData.isQuestActive("alice_cultist_hunt");
                 boolean isCultistClaimed = clientQuestData != null && clientQuestData.isQuestClaimed("alice_cultist_hunt");
                 boolean isCultistKilled = (localPlayer != null && localPlayer.getPersistentData().getBoolean("RpgKilledCultistBoss"))
@@ -521,39 +573,99 @@ public class NpcDialogueScreen extends Screen {
                     this.addRenderableWidget(lockedAbyssBtn);
                 }
 
-                // Botón para Reroll Completo de la Espada Espiritual (25 esmeraldas)
+                // Botón para Reroll Completo de la Espada Espiritual (25 Tencs) en la columna inferior izquierda
                 this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.alice.reroll"), b -> {
                     ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ALICE_REROLL_SOUL_BLADE);
-                }).bounds(rightColumnX, topPos + GUI_HEIGHT - 24, 132, 18)
+                }).bounds(leftPos + 12, topPos + GUI_HEIGHT - 24, 104, 18)
                 .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.alice.reroll.tooltip")))
                 .build());
+
+                // Progresión de Escuadrón & Emblema de los Segadores (Mirai)
+                boolean emblemUnlocked = clientData != null && clientData.isReaperEmblemUnlocked();
+                boolean squadActive = clientQuestData != null && clientQuestData.isQuestActive("reaper_squad_voidborns");
+                boolean squadDone = clientQuestData != null && (clientQuestData.isCompleted("reaper_squad_voidborns") || clientQuestData.isQuestClaimed("reaper_squad_voidborns"));
+                int squadProg = clientQuestData != null ? clientQuestData.getProgress("reaper_squad_voidborns") : 0;
+
+                boolean hasEmblemInInv = false;
+                if (localPlayer != null) {
+                    if (localPlayer.getOffhandItem().is(ModItems.REAPER_EMBLEM.get())) {
+                        hasEmblemInInv = true;
+                    } else {
+                        for (ItemStack it : localPlayer.getInventory().items) {
+                            if (!it.isEmpty() && it.is(ModItems.REAPER_EMBLEM.get())) {
+                                hasEmblemInInv = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                if (!emblemUnlocked && !squadActive && !squadDone) {
+                    this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.alice.squad_start"), b -> {
+                        ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ALICE_START_SQUAD_QUEST);
+                    }).bounds(rightColumnX, topPos + GUI_HEIGHT - 24, 132, 18)
+                    .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.alice.squad_start.tooltip")))
+                    .build());
+                } else if (!emblemUnlocked && squadActive && !squadDone) {
+                    Button progBtn = Button.builder(Component.translatable("tenseicraft.social.alice.squad_progress", squadProg), b -> {})
+                            .bounds(rightColumnX, topPos + GUI_HEIGHT - 24, 132, 18)
+                            .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.alice.squad_progress.tooltip")))
+                            .build();
+                    progBtn.active = false;
+                    this.addRenderableWidget(progBtn);
+                } else if (!emblemUnlocked && squadDone) {
+                    this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.alice.claim_emblem"), b -> {
+                        ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ALICE_CLAIM_EMBLEM);
+                    }).bounds(rightColumnX, topPos + GUI_HEIGHT - 24, 132, 18)
+                    .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.alice.claim_emblem.tooltip")))
+                    .build());
+                } else if (emblemUnlocked && !hasEmblemInInv) {
+                    this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.alice.buy_emblem"), b -> {
+                        ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ALICE_BUY_EMBLEM);
+                    }).bounds(rightColumnX, topPos + GUI_HEIGHT - 24, 132, 18)
+                    .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.alice.buy_emblem.tooltip")))
+                    .build());
+                } else {
+                    Button hasEmblemBtn = Button.builder(Component.translatable("tenseicraft.social.alice.emblem_owned"), b -> {})
+                            .bounds(rightColumnX, topPos + GUI_HEIGHT - 24, 132, 18)
+                            .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.alice.emblem_owned.tooltip")))
+                            .build();
+                    hasEmblemBtn.active = false;
+                    this.addRenderableWidget(hasEmblemBtn);
+                }
             }
         }
 
-        // 7. Megu specific: Reforge & Buy Magic Anvil
+        // 7. Megu specific: Reforge, Blacksmith Shop & Buy Magic Anvil (unlocked only at Catastrophe max reforge)
         if ("megu".equals(npcType)) {
             Player localPlayer = Minecraft.getInstance().player;
-            com.pablo.tenseicraft.data.PlayerRpgData clientData = localPlayer != null ? localPlayer.getData(com.pablo.tenseicraft.data.ModAttachments.PLAYER_RPG_DATA) : null;
+            PlayerRpgData clientData = localPlayer != null ? localPlayer.getData(ModAttachments.PLAYER_RPG_DATA) : null;
             boolean anvilUnlocked = isDevoted || (clientData != null && clientData.isMeguAnvilUnlocked());
-            int reforgeCount = Math.max(workerStatus, clientData != null ? clientData.getMeguReforgeCount() : 0);
             int secondRowY = actionY + 24;
+            int thirdRowY = actionY + 48;
 
             this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.megu.reforge"), b -> {
                 ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_MEGU_REFORGE);
-            }).bounds(rightColumnX, secondRowY, 106, btnHeight)
+            }).bounds(rightColumnX, secondRowY, 102, btnHeight)
             .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.megu.reforge.tooltip")))
+            .build());
+
+            this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.megu.shop"), b -> {
+                ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_MEGU_OPEN_SHOP);
+            }).bounds(rightColumnX + 106, secondRowY, 104, btnHeight)
+            .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.megu.shop.tooltip")))
             .build());
 
             if (anvilUnlocked) {
                 this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.megu.buy_anvil"), b -> {
                     ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_MEGU_BUY_MAGIC_ANVIL);
-                }).bounds(rightColumnX + 110, secondRowY, 100, btnHeight)
+                }).bounds(rightColumnX, thirdRowY, 210, btnHeight)
                 .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.megu.buy_anvil.tooltip")))
                 .build());
             } else {
                 Button lockedBtn = Button.builder(Component.translatable("tenseicraft.social.megu.anvil_locked"), b -> {})
-                        .bounds(rightColumnX + 110, secondRowY, 100, btnHeight)
-                        .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.megu.anvil_locked.tooltip", Math.min(3, reforgeCount))))
+                        .bounds(rightColumnX, thirdRowY, 210, btnHeight)
+                        .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.megu.anvil_locked.tooltip_max")))
                         .build();
                 lockedBtn.active = false;
                 this.addRenderableWidget(lockedBtn);
@@ -596,19 +708,44 @@ public class NpcDialogueScreen extends Screen {
             boolean alreadyHasGrimoire = isDevoted || (checkData != null && checkData.hasCourtGrimoire());
             boolean meetsRankD = rankIndex >= AdventurerRank.D.getIndex()
                     || (checkData != null && checkData.getRank().getIndex() >= AdventurerRank.D.getIndex());
-            com.pablo.tenseicraft.quests.PlayerQuestData qData = localPlayerCheck != null
-                    ? localPlayerCheck.getData(com.pablo.tenseicraft.data.ModAttachments.PLAYER_QUEST_DATA)
+            PlayerQuestData qData = localPlayerCheck != null
+                    ? localPlayerCheck.getData(ModAttachments.PLAYER_QUEST_DATA)
                     : null;
             boolean trialActive = qData != null && qData.isQuestActive("court_magic_initiation");
             boolean trialPassed = qData != null && (qData.isCompleted("court_magic_initiation") || qData.isQuestClaimed("court_magic_initiation"));
 
             if (alreadyHasGrimoire) {
-                Button doneBtn = Button.builder(Component.translatable("tenseicraft.social.elder_wizard.grimoire_done"), b -> {})
-                        .bounds(rightColumnX, secondRowY, 185, btnHeight)
-                        .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.elder_wizard.grimoire_done.tooltip")))
-                        .build();
-                doneBtn.active = false;
-                this.addRenderableWidget(doneBtn);
+                boolean mantleAwarded = checkData != null && checkData.isCourtMantleAwarded();
+                boolean rogueActive = qData != null && qData.isQuestActive("court_rogue_mage_hunt");
+                boolean rogueDone = qData != null && (qData.isCompleted("court_rogue_mage_hunt") || qData.isQuestClaimed("court_rogue_mage_hunt"));
+
+                if (mantleAwarded) {
+                    Button doneBtn = Button.builder(Component.translatable("tenseicraft.social.elder_wizard.knight_official"), b -> {})
+                            .bounds(rightColumnX, secondRowY, 210, btnHeight)
+                            .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.elder_wizard.knight_official.tooltip")))
+                            .build();
+                    doneBtn.active = false;
+                    this.addRenderableWidget(doneBtn);
+                } else if (rogueDone) {
+                    this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.elder_wizard.claim_mantle"), b -> {
+                        ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ELDER_WIZARD_CLAIM_MANTLE);
+                    }).bounds(rightColumnX, secondRowY, 210, btnHeight)
+                    .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.elder_wizard.claim_mantle.tooltip")))
+                    .build());
+                } else if (rogueActive) {
+                    Button huntingBtn = Button.builder(Component.translatable("tenseicraft.social.elder_wizard.rogue_in_progress"), b -> {})
+                            .bounds(rightColumnX, secondRowY, 210, btnHeight)
+                            .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.elder_wizard.rogue_in_progress.tooltip")))
+                            .build();
+                    huntingBtn.active = false;
+                    this.addRenderableWidget(huntingBtn);
+                } else {
+                    this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.elder_wizard.start_rogue_hunt"), b -> {
+                        ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ELDER_WIZARD_START_ROGUE_HUNT);
+                    }).bounds(rightColumnX, secondRowY, 210, btnHeight)
+                    .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.elder_wizard.start_rogue_hunt.tooltip")))
+                    .build());
+                }
             } else if (meetsRankD) {
                 if (trialPassed) {
                     this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.elder_wizard.receive_grimoire"), b -> {
@@ -656,6 +793,66 @@ public class NpcDialogueScreen extends Screen {
                         .build();
                 fugitiveLocked.active = false;
                 this.addRenderableWidget(fugitiveLocked);
+            }
+        }
+
+        // 11. Captain Mirai specific: Recruit into Squad, Sub-Lieutenant promotion, Void Invasion Rewards, Return
+        if ("mirai".equals(npcType)) {
+            int secondRowY = actionY + 24;
+            int thirdRowY = actionY + 48;
+            boolean recruited = checkData != null && checkData.isMiraiRecruited();
+            boolean subLt = checkData != null && checkData.isMiraiSubLieutenant();
+            boolean awakened = isDevoted || (checkData != null && MiraiCaptainNpcEntity.hasAwakenedSwordOrPrimordial(localPlayerCheck, checkData));
+            int pendingInv = Math.max(vassalRank, checkData != null ? checkData.getPendingInvasionReports() : 0);
+
+            if (!recruited) {
+                this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.mirai.recruit"), b -> {
+                    ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_MIRAI_RECRUIT);
+                }).bounds(rightColumnX, secondRowY, 206, btnHeight)
+                .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.mirai.recruit.tooltip")))
+                .build());
+            } else if (!subLt && awakened) {
+                this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.mirai.promote_sub_lt"), b -> {
+                    ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_MIRAI_PROMOTE_SUB_LT);
+                }).bounds(rightColumnX, secondRowY, 206, btnHeight)
+                .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.mirai.promote_sub_lt.tooltip")))
+                .build());
+            } else if (!subLt) {
+                Button waitBtn = Button.builder(Component.translatable("tenseicraft.social.mirai.sub_lt_locked"), b -> {})
+                        .bounds(rightColumnX, secondRowY, 206, btnHeight)
+                        .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.mirai.sub_lt_locked.tooltip")))
+                        .build();
+                waitBtn.active = false;
+                this.addRenderableWidget(waitBtn);
+            } else {
+                Button maxBtn = Button.builder(Component.translatable("tenseicraft.social.mirai.sub_lt_done"), b -> {})
+                        .bounds(rightColumnX, secondRowY, 206, btnHeight)
+                        .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.mirai.sub_lt_done.tooltip")))
+                        .build();
+                maxBtn.active = false;
+                this.addRenderableWidget(maxBtn);
+            }
+
+            if (pendingInv > 0) {
+                this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.mirai.claim_invasions", pendingInv), b -> {
+                    ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_MIRAI_CLAIM_INVASIONS);
+                }).bounds(rightColumnX, thirdRowY, 126, btnHeight)
+                .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.mirai.claim_invasions.tooltip", pendingInv)))
+                .build());
+
+                this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.mirai.return_short"), b -> {
+                    ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_MIRAI_RETURN_WORLD);
+                    this.onClose();
+                }).bounds(rightColumnX + 130, thirdRowY, 76, btnHeight)
+                .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.mirai.return.tooltip")))
+                .build());
+            } else {
+                this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.mirai.return"), b -> {
+                    ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_MIRAI_RETURN_WORLD);
+                    this.onClose();
+                }).bounds(rightColumnX, thirdRowY, 206, btnHeight)
+                .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.mirai.return.tooltip")))
+                .build());
             }
         }
 
@@ -758,6 +955,8 @@ public class NpcDialogueScreen extends Screen {
             guiGraphics.drawString(this.font, Component.translatable("tenseicraft.social.npc_title.elder_wizard"), textX, textY + 11, 0xFFCC66FF, false);
         } else if ("world_traveler".equals(npcType)) {
             guiGraphics.drawString(this.font, Component.translatable("tenseicraft.social.npc_title.world_traveler"), textX, textY + 11, 0xFF55DDFF, false);
+        } else if ("mirai".equals(npcType)) {
+            guiGraphics.drawString(this.font, Component.translatable("tenseicraft.social.npc_title.mirai"), textX, textY + 11, 0xFF55FFFF, false);
         } else if ("villager".equals(npcType)) {
             guiGraphics.drawString(this.font, Component.literal("§e").append(Component.translatable("tenseicraft.social.npc_type_villager")), textX, textY + 11, 0xFFAAAAAA, false);
         } else {
@@ -900,14 +1099,14 @@ public class NpcDialogueScreen extends Screen {
 
     private ItemStack findSpiritualSword(Player player) {
         if (player == null) return null;
-        if (player.getMainHandItem().getItem() instanceof com.pablo.tenseicraft.items.SpiritualSwordItem) {
+        if (player.getMainHandItem().getItem() instanceof SpiritualSwordItem) {
             return player.getMainHandItem();
         }
-        if (player.getOffhandItem().getItem() instanceof com.pablo.tenseicraft.items.SpiritualSwordItem) {
+        if (player.getOffhandItem().getItem() instanceof SpiritualSwordItem) {
             return player.getOffhandItem();
         }
         for (ItemStack item : player.getInventory().items) {
-            if (item.getItem() instanceof com.pablo.tenseicraft.items.SpiritualSwordItem) {
+            if (item.getItem() instanceof SpiritualSwordItem) {
                 return item;
             }
         }

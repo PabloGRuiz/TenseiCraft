@@ -5,7 +5,6 @@ import com.pablo.tenseicraft.data.GreekGod;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.network.OpenNpcDialoguePayload;
-import java.util.List;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -33,6 +32,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
+
+import java.util.List;
 
 public class GuildMasterNpcEntity extends PathfinderMob {
 
@@ -118,6 +119,9 @@ public class GuildMasterNpcEntity extends PathfinderMob {
                 AdventurerRank rank = data.getRank();
                 if (!data.hasDivineBlessingUnlocked()) {
                     dialogue = Component.translatable("tenseicraft.npc.guild_master.dialogue.registered_unblessed", player.getName(), rank.getName()).getString();
+                } else if (data.needsGuildExam()) {
+                    dialogue = Component.translatable("tenseicraft.npc.guild_master.dialogue.exam_needed",
+                            player.getName(), data.getCurrentMilestoneCap(), rank.getNextRank().getBadge()).getString();
                 } else if (data.isAtMilestoneCap()) {
                     dialogue = Component.translatable("tenseicraft.npc.guild_master.dialogue.registered_milestone", player.getName(), data.getCurrentMilestoneCap(), rank.getName(), godNameComp).getString();
                 } else {

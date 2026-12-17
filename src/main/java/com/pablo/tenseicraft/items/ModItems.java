@@ -2,8 +2,14 @@ package com.pablo.tenseicraft.items;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
 import com.pablo.tenseicraft.entities.ModEntities;
+import com.pablo.tenseicraft.init.ModBlocks;
+import com.pablo.tenseicraft.magic.spiritual.SpiritualAttributes;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Rarity;
+import net.minecraft.world.item.SwordItem;
+import net.minecraft.world.item.Tiers;
+import net.minecraft.world.item.component.Unbreakable;
 import net.neoforged.neoforge.common.DeferredSpawnEggItem;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -83,6 +89,10 @@ public class ModItems {
     public static final DeferredItem<Item> SPIRITUAL_SWORD = ITEMS.register("spiritual_sword",
             () -> new SpiritualSwordItem(new Item.Properties()));
 
+    // Hiddenedge: Espada Espiritual Liberada única de Alice (Ingeniera Espiritual)
+    public static final DeferredItem<Item> HIDDENEDGE = ITEMS.register("hiddenedge",
+            () -> new HiddenedgeSwordItem(new Item.Properties()));
+
     // Pergamino de Escape del Abismo
     public static final DeferredItem<Item> ESCAPE_SCROLL = ITEMS.register("escape_scroll",
             EscapeScrollItem::new);
@@ -97,11 +107,11 @@ public class ModItems {
 
     // Espada Espiritual Despertada del Cultista (Shadowblade)
     public static final DeferredItem<Item> CULTIST_SPIRITUAL_SWORD = ITEMS.register("cultist_spiritual_sword",
-            () -> new net.minecraft.world.item.SwordItem(net.minecraft.world.item.Tiers.NETHERITE,
+            () -> new SwordItem(Tiers.NETHERITE,
                     new Item.Properties().attributes(
-                            net.minecraft.world.item.SwordItem.createAttributes(net.minecraft.world.item.Tiers.NETHERITE, 8, -2.4f)
-                    ).component(net.minecraft.core.component.DataComponents.UNBREAKABLE,
-                            new net.minecraft.world.item.component.Unbreakable(true))
+                            SwordItem.createAttributes(Tiers.NETHERITE, 8, -2.4f)
+                    ).component(DataComponents.UNBREAKABLE,
+                            new Unbreakable(true))
                     .rarity(Rarity.EPIC)));
 
     // Huevo generador de Cultista (Jefe Hazard)
@@ -219,7 +229,7 @@ public class ModItems {
     // Grimorio del Segador Espiritual (Libro de Hechizos Oficial de Iron's Spells - 3 ranuras rápidas)
     public static final DeferredItem<Item> SPIRITUAL_SPELLBOOK = ITEMS.register("spiritual_spellbook",
             () -> new io.redspace.ironsspellbooks.item.SpellBook(3, new Item.Properties().rarity(Rarity.RARE).stacksTo(1))
-                    .withAttribute(com.pablo.tenseicraft.magic.spiritual.SpiritualAttributes.SPIRITUAL_SPELL_POWER, 0.15)
+                    .withAttribute(SpiritualAttributes.SPIRITUAL_SPELL_POWER, 0.15)
                     .withAttribute(io.redspace.ironsspellbooks.api.registry.AttributeRegistry.MAX_MANA, 100.0)
                     .withAttribute(io.redspace.ironsspellbooks.api.registry.AttributeRegistry.COOLDOWN_REDUCTION, 0.10));
 
@@ -249,7 +259,7 @@ public class ModItems {
 
     // Semillas de Vida (Dropeadas por Espíritus Protectores al reunir Energía Vital)
     public static final DeferredItem<Item> LIFE_SEEDS = ITEMS.register("life_seeds",
-            () -> new LifeSeedsItem(com.pablo.tenseicraft.init.ModBlocks.LIFE_FLOWER_CROP.get(),
+            () -> new LifeSeedsItem(ModBlocks.LIFE_FLOWER_CROP.get(),
                     new Item.Properties().rarity(Rarity.RARE)));
 
     // Pétalos Arcoíris (Cosechados al cultivar la Flor de la Vida madura)
@@ -300,6 +310,14 @@ public class ModItems {
     // Manto de Caballero Mágico (estilo Toros Negros)
     public static final DeferredItem<Item> MAGIC_KNIGHT_MANTLE = ITEMS.register("magic_knight_mantle",
             MagicKnightMantleItem::new);
+
+    // Manto Noble (Linaje Noble: almas de densidad Alta, o Irregular con 10+ de Espíritu)
+    public static final DeferredItem<Item> NOBLE_MAGIC_KNIGHT_MANTLE = ITEMS.register("noble_magic_knight_mantle",
+            NobleMagicKnightMantleItem::new);
+
+    // Espada Antimagia (camino Antimagia: alma Irregular con menos de 10 de Espíritu)
+    public static final DeferredItem<Item> ANTIMAGIC_SWORD = ITEMS.register("antimagic_sword",
+            AntiMagicSwordItem::new);
 
     public static final DeferredItem<Item> COURT_MAGE_SPAWN_EGG = ITEMS.register("court_mage_spawn_egg",
             () -> new DeferredSpawnEggItem(
@@ -380,4 +398,149 @@ public class ModItems {
                     0x182538,
                     0x55DDFF,
                     new Item.Properties()));
+
+    // Emblema de los Segadores Espirituales (permite solicitar audiencia con la Capitana Mirai en Between Worlds)
+    public static final DeferredItem<Item> REAPER_EMBLEM = ITEMS.register("reaper_emblem",
+            () -> new ReaperEmblemItem(new Item.Properties()));
+
+    // Accesorios y reliquias dropeados por Jefes (v1.0.3)
+    public static final DeferredItem<Item> WIND_BELT = ITEMS.register("wind_belt",
+            () -> new WindBeltItem(new Item.Properties()));
+    public static final DeferredItem<Item> UNDEAD_BELT = ITEMS.register("undead_belt",
+            () -> new UndeadBeltItem(new Item.Properties()));
+    public static final DeferredItem<Item> NIGHT_STALKER_RING = ITEMS.register("night_stalker_ring",
+            () -> new NightStalkerRingItem(new Item.Properties()));
+    public static final DeferredItem<Item> CULTIST_BLADE_SCROLL = ITEMS.register("cultist_blade_scroll",
+            () -> new CultistBladeScrollItem(new Item.Properties()));
+
+    public static final DeferredItem<Item> ROGUE_MAGE_SPAWN_EGG = ITEMS.register("rogue_mage_spawn_egg",
+            () -> new DeferredSpawnEggItem(
+                    ModEntities.ROGUE_MAGE,
+                    0x2A0F2E,
+                    0xDC2626,
+                    new Item.Properties()));
+
+    // Set de Armadura de Voidsteel (Endgame Abisal - v1.4)
+    public static final DeferredItem<Item> VOIDSTEEL_HELMET = ITEMS.register("voidsteel_helmet",
+            () -> new net.minecraft.world.item.ArmorItem(ModArmorMaterials.VOIDSTEEL,
+                    net.minecraft.world.item.ArmorItem.Type.HELMET,
+                    new Item.Properties().rarity(Rarity.EPIC).fireResistant()
+                            .durability(net.minecraft.world.item.ArmorItem.Type.HELMET.getDurability(45))));
+    public static final DeferredItem<Item> VOIDSTEEL_CHESTPLATE = ITEMS.register("voidsteel_chestplate",
+            () -> new net.minecraft.world.item.ArmorItem(ModArmorMaterials.VOIDSTEEL,
+                    net.minecraft.world.item.ArmorItem.Type.CHESTPLATE,
+                    new Item.Properties().rarity(Rarity.EPIC).fireResistant()
+                            .durability(net.minecraft.world.item.ArmorItem.Type.CHESTPLATE.getDurability(45))));
+    public static final DeferredItem<Item> VOIDSTEEL_LEGGINGS = ITEMS.register("voidsteel_leggings",
+            () -> new net.minecraft.world.item.ArmorItem(ModArmorMaterials.VOIDSTEEL,
+                    net.minecraft.world.item.ArmorItem.Type.LEGGINGS,
+                    new Item.Properties().rarity(Rarity.EPIC).fireResistant()
+                            .durability(net.minecraft.world.item.ArmorItem.Type.LEGGINGS.getDurability(45))));
+    public static final DeferredItem<Item> VOIDSTEEL_BOOTS = ITEMS.register("voidsteel_boots",
+            () -> new net.minecraft.world.item.ArmorItem(ModArmorMaterials.VOIDSTEEL,
+                    net.minecraft.world.item.ArmorItem.Type.BOOTS,
+                    new Item.Properties().rarity(Rarity.EPIC).fireResistant()
+                            .durability(net.minecraft.world.item.ArmorItem.Type.BOOTS.getDurability(45))));
+
+    // Manzana del Vacío (Void Apple - Manzana Dorada rodeada de Voidsteel)
+    public static final DeferredItem<Item> VOID_APPLE = ITEMS.register("void_apple",
+            () -> new VoidAppleItem(new Item.Properties().fireResistant()));
+
+    // Butter Cookie (Galleta de Mantequilla Encantada: +1 nivel; 0.005% NPCs, 100% Leo)
+    public static final DeferredItem<Item> BUTTER_COOKIE = ITEMS.register("butter_cookie",
+            () -> new ButterCookieItem(new Item.Properties()));
+
+    // =========================================================================
+    // SPRINT A: 4 ESPADAS ÚNICAS DE ESPÍRITUS (Drop exclusivo Jefe de Gate Rango B+)
+    // =========================================================================
+    public static final DeferredItem<Item> SYLPHS_FANG = ITEMS.register("sylphs_fang",
+            () -> new com.pablo.tenseicraft.items.spirit.SylphsFangItem(new Item.Properties()));
+    public static final DeferredItem<Item> IFRITS_EDGE = ITEMS.register("ifrits_edge",
+            () -> new com.pablo.tenseicraft.items.spirit.IfritsEdgeItem(new Item.Properties()));
+    public static final DeferredItem<Item> UNDINES_GRACE = ITEMS.register("undines_grace",
+            () -> new com.pablo.tenseicraft.items.spirit.UndinesGraceItem(new Item.Properties()));
+    public static final DeferredItem<Item> GNOMES_BASTION = ITEMS.register("gnomes_bastion",
+            () -> new com.pablo.tenseicraft.items.spirit.GnomesBastionItem(new Item.Properties()));
+
+    // =========================================================================
+    // SPRINT A: SET DE METAL ANTIGUO (Loot de cofres de Mazmorras + Forja de Megu)
+    // =========================================================================
+    public static final DeferredItem<Item> ANCIENT_METAL_NUGGET = ITEMS.register("ancient_metal_nugget",
+            () -> new Item(new Item.Properties().rarity(Rarity.UNCOMMON)));
+    public static final DeferredItem<Item> ANCIENT_METAL_INGOT = ITEMS.register("ancient_metal_ingot",
+            () -> new Item(new Item.Properties().rarity(Rarity.RARE)));
+    public static final DeferredItem<Item> ANCIENT_METAL_BLUEPRINT = ITEMS.register("ancient_metal_blueprint",
+            () -> new com.pablo.tenseicraft.items.spirit.AncientMetalBlueprintItem(new Item.Properties()));
+
+    public static final net.minecraft.world.item.Tier ANCIENT_METAL_TIER = new net.neoforged.neoforge.common.SimpleTier(
+            net.minecraft.tags.BlockTags.INCORRECT_FOR_DIAMOND_TOOL,
+            950,
+            7.5F,
+            2.5F,
+            14,
+            () -> net.minecraft.world.item.crafting.Ingredient.of(ANCIENT_METAL_INGOT.get())
+    );
+
+    public static final DeferredItem<Item> ANCIENT_METAL_HELMET = ITEMS.register("ancient_metal_helmet",
+            () -> new net.minecraft.world.item.ArmorItem(ModArmorMaterials.ANCIENT_METAL,
+                    net.minecraft.world.item.ArmorItem.Type.HELMET,
+                    new Item.Properties().rarity(Rarity.RARE)
+                            .durability(net.minecraft.world.item.ArmorItem.Type.HELMET.getDurability(28))));
+    public static final DeferredItem<Item> ANCIENT_METAL_CHESTPLATE = ITEMS.register("ancient_metal_chestplate",
+            () -> new net.minecraft.world.item.ArmorItem(ModArmorMaterials.ANCIENT_METAL,
+                    net.minecraft.world.item.ArmorItem.Type.CHESTPLATE,
+                    new Item.Properties().rarity(Rarity.RARE)
+                            .durability(net.minecraft.world.item.ArmorItem.Type.CHESTPLATE.getDurability(28))));
+    public static final DeferredItem<Item> ANCIENT_METAL_LEGGINGS = ITEMS.register("ancient_metal_leggings",
+            () -> new net.minecraft.world.item.ArmorItem(ModArmorMaterials.ANCIENT_METAL,
+                    net.minecraft.world.item.ArmorItem.Type.LEGGINGS,
+                    new Item.Properties().rarity(Rarity.RARE)
+                            .durability(net.minecraft.world.item.ArmorItem.Type.LEGGINGS.getDurability(28))));
+    public static final DeferredItem<Item> ANCIENT_METAL_BOOTS = ITEMS.register("ancient_metal_boots",
+            () -> new net.minecraft.world.item.ArmorItem(ModArmorMaterials.ANCIENT_METAL,
+                    net.minecraft.world.item.ArmorItem.Type.BOOTS,
+                    new Item.Properties().rarity(Rarity.RARE)
+                            .durability(net.minecraft.world.item.ArmorItem.Type.BOOTS.getDurability(28))));
+
+    public static final DeferredItem<Item> ANCIENT_METAL_SWORD = ITEMS.register("ancient_metal_sword",
+            () -> new net.minecraft.world.item.SwordItem(ANCIENT_METAL_TIER,
+                    new Item.Properties().rarity(Rarity.RARE)
+                            .attributes(net.minecraft.world.item.SwordItem.createAttributes(ANCIENT_METAL_TIER, 3, -2.4F))));
+    public static final DeferredItem<Item> ANCIENT_METAL_PICKAXE = ITEMS.register("ancient_metal_pickaxe",
+            () -> new net.minecraft.world.item.PickaxeItem(ANCIENT_METAL_TIER,
+                    new Item.Properties().rarity(Rarity.RARE)
+                            .attributes(net.minecraft.world.item.PickaxeItem.createAttributes(ANCIENT_METAL_TIER, 1.0F, -2.8F))));
+    public static final DeferredItem<Item> ANCIENT_METAL_AXE = ITEMS.register("ancient_metal_axe",
+            () -> new net.minecraft.world.item.AxeItem(ANCIENT_METAL_TIER,
+                    new Item.Properties().rarity(Rarity.RARE)
+                            .attributes(net.minecraft.world.item.AxeItem.createAttributes(ANCIENT_METAL_TIER, 5.5F, -3.0F))));
+    public static final DeferredItem<Item> ANCIENT_METAL_SHOVEL = ITEMS.register("ancient_metal_shovel",
+            () -> new net.minecraft.world.item.ShovelItem(ANCIENT_METAL_TIER,
+                    new Item.Properties().rarity(Rarity.RARE)
+                            .attributes(net.minecraft.world.item.ShovelItem.createAttributes(ANCIENT_METAL_TIER, 1.5F, -3.0F))));
+    public static final DeferredItem<Item> ANCIENT_METAL_HOE = ITEMS.register("ancient_metal_hoe",
+            () -> new net.minecraft.world.item.HoeItem(ANCIENT_METAL_TIER,
+                    new Item.Properties().rarity(Rarity.RARE)
+                            .attributes(net.minecraft.world.item.HoeItem.createAttributes(ANCIENT_METAL_TIER, -2.5F, -1.0F))));
+
+    // Piedra Mágica: núcleo que sueltan los Portales; el Gremio la compra según su rango
+    public static final DeferredItem<Item> MAGIC_STONE = ITEMS.register("magic_stone",
+            () -> new com.pablo.tenseicraft.gate.MagicStoneItem(new Item.Properties().stacksTo(64)));
+
+    // Reliquias Divinas (una por dios, se ganan en la Prueba de la Reliquia)
+    public static final java.util.Map<com.pablo.tenseicraft.data.GreekGod, DeferredItem<Item>> DIVINE_RELICS = registerRelics();
+
+    private static java.util.Map<com.pablo.tenseicraft.data.GreekGod, DeferredItem<Item>> registerRelics() {
+        java.util.Map<com.pablo.tenseicraft.data.GreekGod, DeferredItem<Item>> map =
+                new java.util.EnumMap<>(com.pablo.tenseicraft.data.GreekGod.class);
+        for (com.pablo.tenseicraft.data.GreekGod god : com.pablo.tenseicraft.data.GreekGod.values()) {
+            map.put(god, ITEMS.register("relic_" + god.getId(), () -> new DivineRelicItem(god)));
+        }
+        return java.util.Collections.unmodifiableMap(map);
+    }
+
+    public static net.minecraft.world.item.ItemStack relicFor(com.pablo.tenseicraft.data.GreekGod god) {
+        DeferredItem<Item> item = god == null ? null : DIVINE_RELICS.get(god);
+        return item == null ? net.minecraft.world.item.ItemStack.EMPTY : new net.minecraft.world.item.ItemStack(item.get());
+    }
 }

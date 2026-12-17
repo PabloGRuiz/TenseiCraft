@@ -2,6 +2,7 @@ package com.pablo.tenseicraft.entities;
 
 import com.pablo.tenseicraft.data.ThreatLevel;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
+import com.pablo.tenseicraft.world.dimension.ModDimensions;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -98,7 +99,7 @@ public class VoidbornEntity extends Monster {
         if (level.getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL) {
             return false;
         }
-        if (!com.pablo.tenseicraft.world.dimension.ModDimensions.isAbyssRift(level.getLevel())) {
+        if (!ModDimensions.isAbyssRift(level.getLevel())) {
             return false;
         }
         return checkAnyLightMonsterSpawnRules(type, level, spawnType, pos, random);

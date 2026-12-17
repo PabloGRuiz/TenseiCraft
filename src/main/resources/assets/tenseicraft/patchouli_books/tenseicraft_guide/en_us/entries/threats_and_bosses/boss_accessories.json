@@ -1,0 +1,28 @@
+{
+  "name": "Boss Trophies",
+  "category": "tenseicraft:threats_and_bosses",
+  "icon": "tenseicraft:wind_belt",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:spotlight",
+      "item": "tenseicraft:wind_belt",
+      "text": "Won from $(l)Kaelen, Wind Master$(0) in his empowered rematch.$(br)$(b)-20% Dash cooldown$(0) while equipped (belt slot)."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "tenseicraft:undead_belt",
+      "text": "Relic of the $(l)Undead Adventurer$(0).$(br)Eating $(l)Rotten Flesh$(0) removes Hunger and grants Golden Apple effects (Regeneration II + Absorption)."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "tenseicraft:night_stalker_ring",
+      "text": "Dropped by the optional boss $(l)Colossal Voidborn$(0).$(br)Grants permanent $(b)Night Vision$(0) while equipped (ring slot)."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "tenseicraft:cultist_blade_scroll",
+      "text": "Trophy dropped by the $(l)Cultist$(0).$(br)Right-click while carrying your Spiritual Sword to permanently change its base appearance to the Cultist's Awakened Blade."
+    }
+  ]
+}

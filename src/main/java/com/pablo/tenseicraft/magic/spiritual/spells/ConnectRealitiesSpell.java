@@ -1,7 +1,9 @@
 package com.pablo.tenseicraft.magic.spiritual.spells;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.events.GensokyoDimensionEvents;
 import com.pablo.tenseicraft.magic.spiritual.SpiritualSchool;
+import com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload;
 import com.pablo.tenseicraft.world.dimension.AbyssPortalBlock;
 import io.redspace.ironsspellbooks.api.config.DefaultConfig;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
@@ -87,8 +89,8 @@ public class ConnectRealitiesSpell extends AbstractSpell {
         serverLevel.sendParticles(ParticleTypes.REVERSE_PORTAL, pos.x, pos.y + 1.0, pos.z, 80, 2.5, 1.2, 2.5, 0.2);
         serverLevel.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, pos.x, pos.y + 0.8, pos.z, 40, 2.0, 0.5, 2.0, 0.1);
         serverLevel.sendParticles(ParticleTypes.DRAGON_BREATH, pos.x, pos.y + 0.5, pos.z, 50, 3.0, 0.8, 3.0, 0.05);
-        com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.send(
-                serverLevel, com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_EXPLOSION_BLAST,
+        SpawnLodestoneVfxPayload.send(
+                serverLevel, SpawnLodestoneVfxPayload.TYPE_EXPLOSION_BLAST,
                 pos.x, pos.y + 0.5, pos.z, 0, 0, 0, 0xA833FF, 4.5f, 34);
 
         serverLevel.playSound(null, pos.x, pos.y, pos.z, SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 1.2F, 1.6F);
@@ -115,7 +117,7 @@ public class ConnectRealitiesSpell extends AbstractSpell {
                 player.sendSystemMessage(Component.translatable("tenseicraft.spell.connect_realities.portal_desc"));
                 player.displayClientMessage(Component.translatable("tenseicraft.spell.connect_realities.portal_actionbar"), true);
             } else if (entity instanceof net.minecraft.server.level.ServerPlayer sp
-                    && com.pablo.tenseicraft.events.GensokyoDimensionEvents.tryHandleConnectRealitiesTeleport(sp)) {
+                    && GensokyoDimensionEvents.tryHandleConnectRealitiesTeleport(sp)) {
                 serverLevel.playSound(null, pos.x, pos.y, pos.z, SoundEvents.PORTAL_TRIGGER, SoundSource.PLAYERS, 1.4F, 1.1F);
             } else {
                 player.displayClientMessage(Component.translatable("tenseicraft.spell.connect_realities.shockwave_actionbar"), true);

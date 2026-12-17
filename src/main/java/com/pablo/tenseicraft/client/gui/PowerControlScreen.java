@@ -13,6 +13,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.util.function.Consumer;
+
 /**
  * Pantalla de Regulación y Control de Poder (Power Control & Supresión).
  */
@@ -168,11 +170,11 @@ public class PowerControlScreen extends Screen {
         private final float min;
         private final float max;
         private final String unit;
-        private final java.util.function.Consumer<Float> onChange;
+        private final Consumer<Float> onChange;
 
         public PowerSlider(int x, int y, int width, int height, String prefix,
                            float initialValue, float min, float max, String unit,
-                           java.util.function.Consumer<Float> onChange) {
+                           Consumer<Float> onChange) {
             super(x, y, width, height, Component.empty(), (initialValue - min) / (max - min));
             this.prefix = prefix;
             this.min = min;

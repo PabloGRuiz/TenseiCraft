@@ -2,14 +2,24 @@ package com.pablo.tenseicraft.events;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
 import com.pablo.tenseicraft.entities.AdventurerNpcEntity;
+import com.pablo.tenseicraft.entities.ElderWizardNpcEntity;
+import com.pablo.tenseicraft.entities.GuildMasterNpcEntity;
+import com.pablo.tenseicraft.entities.MeguNpcEntity;
 import com.pablo.tenseicraft.entities.ModEntities;
+import com.pablo.tenseicraft.entities.RedfoxEntity;
 import com.pablo.tenseicraft.entities.TownswomanNpcEntity;
+import com.pablo.tenseicraft.world.city.CapitalCityManager;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.npc.Villager;
@@ -65,7 +75,9 @@ public class VillageNpcSpawner {
                 ServerLevel level = player.serverLevel();
                 BlockPos playerPos = player.blockPosition();
                 if (!level.hasChunkAt(playerPos)) continue;
-                if (com.pablo.tenseicraft.world.city.CapitalCityManager.isInsideInitialCapital(playerPos)) continue;
+                // Ciudad Vega tiene su propio repoblador con registro: este spawner de aldeas no debe
+                // actuar en ella ni en sus afueras (busca aldeanos a 40 bloques y puebla a 48 de ellos).
+                if (CapitalCityManager.isNearInitialCapital(playerPos, 28 + 96)) continue;
 
                 ChunkPos chunkPos = new ChunkPos(playerPos);
 
@@ -85,12 +97,12 @@ public class VillageNpcSpawner {
                 boolean inGuildHouse = false;
                 BlockPos guildCenter = null;
                 try {
-                    var structReg = level.registryAccess().registry(net.minecraft.core.registries.Registries.STRUCTURE);
+                    var structReg = level.registryAccess().registry(Registries.STRUCTURE);
                     if (structReg.isPresent()) {
                         var guildStructure = structReg.get().get(
-                                net.minecraft.resources.ResourceKey.create(
-                                        net.minecraft.core.registries.Registries.STRUCTURE,
-                                        net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "guild_house")
+                                ResourceKey.create(
+                                        Registries.STRUCTURE,
+                                        ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "guild_house")
                                 )
                         );
                         if (guildStructure != null) {
@@ -111,6 +123,7 @@ public class VillageNpcSpawner {
 
                 BlockPos anchorPos = !nearbyVillagers.isEmpty() ? nearbyVillagers.get(0).blockPosition() : (guildCenter != null ? guildCenter : playerPos);
                 if (!level.hasChunkAt(anchorPos)) continue;
+                if (CapitalCityManager.isNearInitialCapital(anchorPos, 28 + 48)) continue;
 
                 // Inspect full settlement / guild area (radius 48 blocks)
                 AABB settlementBounds = new AABB(anchorPos).inflate(48, 18, 48);
@@ -127,20 +140,20 @@ public class VillageNpcSpawner {
                         settlementBounds,
                         adv -> !adv.isHired()
                 );
-                List<com.pablo.tenseicraft.entities.RedfoxEntity> existingRedfoxes = level.getEntitiesOfClass(
-                        com.pablo.tenseicraft.entities.RedfoxEntity.class,
+                List<RedfoxEntity> existingRedfoxes = level.getEntitiesOfClass(
+                        RedfoxEntity.class,
                         settlementBounds
                 );
-                List<com.pablo.tenseicraft.entities.GuildMasterNpcEntity> existingGuildMasters = level.getEntitiesOfClass(
-                        com.pablo.tenseicraft.entities.GuildMasterNpcEntity.class,
+                List<GuildMasterNpcEntity> existingGuildMasters = level.getEntitiesOfClass(
+                        GuildMasterNpcEntity.class,
                         settlementBounds
                 );
-                List<com.pablo.tenseicraft.entities.MeguNpcEntity> existingMegus = level.getEntitiesOfClass(
-                        com.pablo.tenseicraft.entities.MeguNpcEntity.class,
+                List<MeguNpcEntity> existingMegus = level.getEntitiesOfClass(
+                        MeguNpcEntity.class,
                         settlementBounds
                 );
-                List<com.pablo.tenseicraft.entities.ElderWizardNpcEntity> existingElderWizards = level.getEntitiesOfClass(
-                        com.pablo.tenseicraft.entities.ElderWizardNpcEntity.class,
+                List<ElderWizardNpcEntity> existingElderWizards = level.getEntitiesOfClass(
+                        ElderWizardNpcEntity.class,
                         settlementBounds
                 );
 
@@ -157,7 +170,7 @@ public class VillageNpcSpawner {
                     BlockPos spawnPos = findSafeSpawnPos(level, anchor);
 
                     if (spawnPos != null && level.hasChunkAt(spawnPos)) {
-                        com.pablo.tenseicraft.entities.GuildMasterNpcEntity master = ModEntities.GUILD_MASTER.get().create(level);
+                        GuildMasterNpcEntity master = ModEntities.GUILD_MASTER.get().create(level);
                         if (master != null) {
                             master.moveTo(spawnPos.getX() + 0.5, spawnPos.getY(), spawnPos.getZ() + 0.5,
                                     level.getRandom().nextFloat() * 360f, 0.0f);
@@ -260,10 +273,10 @@ public class VillageNpcSpawner {
                 BlockState feetState = level.getBlockState(candidate);
                 BlockState headState = level.getBlockState(candidate.above());
 
-                boolean isWalkableGround = groundState.isFaceSturdy(level, ground, net.minecraft.core.Direction.UP)
+                boolean isWalkableGround = groundState.isFaceSturdy(level, ground, Direction.UP)
                         || groundState.is(Blocks.DIRT_PATH)
                         || groundState.is(Blocks.FARMLAND)
-                        || groundState.is(net.minecraft.tags.BlockTags.DIRT)
+                        || groundState.is(BlockTags.DIRT)
                         || groundState.blocksMotion();
 
                 boolean isClearSpace = (feetState.isAir() || feetState.canBeReplaced() || feetState.getCollisionShape(level, candidate).isEmpty())

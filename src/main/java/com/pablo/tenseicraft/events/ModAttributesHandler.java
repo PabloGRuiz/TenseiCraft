@@ -1,10 +1,15 @@
 package com.pablo.tenseicraft.events;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.compat.irons.IronsSpellsCompat;
+import com.pablo.tenseicraft.data.GreekGod;
+import com.pablo.tenseicraft.data.MasteryPerk;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.data.StatType;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
+import com.pablo.tenseicraft.magic.spiritual.SpiritualAttributes;
+import com.pablo.tenseicraft.reforge.ReforgeManager;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.ai.attributes.Attribute;
@@ -12,9 +17,11 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 
 public class ModAttributesHandler {
 
+    private static final ResourceLocation MOD_GLOBAL_HP_3X = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "global_health_3x");
     private static final ResourceLocation MOD_FORT_HP = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "stat_fortitude_hp");
     private static final ResourceLocation MOD_FORT_ARMOR = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "stat_fortitude_armor");
     private static final ResourceLocation MOD_FORT_TOUGHNESS = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "stat_fortitude_toughness");
@@ -27,9 +34,11 @@ public class ModAttributesHandler {
     private static final ResourceLocation MOD_DEX_JUMP = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "stat_dexterity_jump");
     private static final ResourceLocation MOD_DEX_FALL = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "stat_dexterity_safe_fall");
     private static final ResourceLocation MOD_LUCK = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "stat_luck_bonus");
-    private static final ResourceLocation MOD_SKILL_PHYSICAL_DAMAGE = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "stat_skill_physical_damage");
     private static final ResourceLocation MOD_SPIRIT_SPELL_POWER = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "stat_spirit_spell_power");
     private static final ResourceLocation MOD_SOUL_DENSITY_SPELL_PENALTY = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "soul_density_spell_power_penalty");
+    private static final ResourceLocation MOD_DOMINION_HP = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "dominion_max_health");
+    private static final ResourceLocation MOD_DOMINION_DAMAGE = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "dominion_attack_damage");
+    private static final ResourceLocation MOD_DOMINION_SPIRITUAL_POWER = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "dominion_spiritual_power");
     private static final ResourceLocation MOD_MANA_ZONE_SPIRITUAL_POWER = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "mana_zone_spiritual_power");
 
     // God Blessing Passive Modifiers
@@ -51,6 +60,8 @@ public class ModAttributesHandler {
     private static final ResourceLocation OLD_MOD_STR = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "stat_buff_strength");
     private static final ResourceLocation OLD_MOD_HP = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "stat_buff_health");
     private static final ResourceLocation OLD_MOD_AGI = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "stat_buff_agility");
+    // Antiguo árbol de habilidades físicas (strength_*/fortitude_*), eliminado
+    private static final ResourceLocation OLD_MOD_SKILL_PHYSICAL_DAMAGE = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "stat_skill_physical_damage");
 
     public static void updatePlayerAttributes(Player player) {
         if (player == null || player.level().isClientSide()) {
@@ -88,16 +99,26 @@ public class ModAttributesHandler {
         removeModifier(player, Attributes.ATTACK_DAMAGE, OLD_MOD_STR);
         removeModifier(player, Attributes.MAX_HEALTH, OLD_MOD_HP);
         removeModifier(player, Attributes.MOVEMENT_SPEED, OLD_MOD_AGI);
+        removeModifier(player, Attributes.ATTACK_DAMAGE, OLD_MOD_SKILL_PHYSICAL_DAMAGE);
 
         // 1. FORTITUDE (Max Health, Armor, Toughness, Knockback Resistance - ya NO da daño por sí sola)
-        // En Fortitud = 5 -> +0 HP (20 de vida total). Por encima de 5: +2.0 HP/pt. Por debajo de 5: -1.5 HP/pt.
+        // En Fortitud = 5 -> +0 HP base (20 -> 60 HP total con multiplicador global x3). Por encima de 5: +2.0 HP/pt (x3 = +6).
         double hpBonus = (fortDelta >= 0.0) ? (fortDelta * 2.0) : (fortDelta * 1.5);
+        AttributeInstance maxHpAttr = player.getAttribute(Attributes.MAX_HEALTH);
+        boolean hadGlobal3x = maxHpAttr != null && maxHpAttr.hasModifier(MOD_GLOBAL_HP_3X);
+        float prevMaxHp = player.getMaxHealth();
+        float prevHpRatio = (prevMaxHp > 0.0f) ? (player.getHealth() / prevMaxHp) : 1.0f;
+
         applyModifier(player, Attributes.MAX_HEALTH, MOD_FORT_HP, hpBonus, AttributeModifier.Operation.ADD_VALUE);
-        if (player.getHealth() > player.getMaxHealth()) {
+        applyModifier(player, Attributes.MAX_HEALTH, MOD_GLOBAL_HP_3X, 2.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+
+        if (!hadGlobal3x && player.getMaxHealth() > prevMaxHp) {
+            player.setHealth(Math.min(player.getMaxHealth(), Math.max(player.getHealth(), player.getMaxHealth() * prevHpRatio)));
+        } else if (player.getHealth() > player.getMaxHealth()) {
             player.setHealth(player.getMaxHealth());
         }
-        applyModifier(player, Attributes.ARMOR, MOD_FORT_ARMOR, Math.max(0.0, fortDelta * 0.35), AttributeModifier.Operation.ADD_VALUE);
-        applyModifier(player, Attributes.ARMOR_TOUGHNESS, MOD_FORT_TOUGHNESS, Math.max(0.0, fortDelta * 0.15), AttributeModifier.Operation.ADD_VALUE);
+        applyModifier(player, Attributes.ARMOR, MOD_FORT_ARMOR, Math.min(6.0, Math.max(0.0, fortDelta * 0.08)), AttributeModifier.Operation.ADD_VALUE);
+        applyModifier(player, Attributes.ARMOR_TOUGHNESS, MOD_FORT_TOUGHNESS, Math.min(3.0, Math.max(0.0, fortDelta * 0.03)), AttributeModifier.Operation.ADD_VALUE);
         applyModifier(player, Attributes.KNOCKBACK_RESISTANCE, MOD_FORT_KNOCKBACK, Math.max(0.0, fortDelta * 0.015), AttributeModifier.Operation.ADD_VALUE);
 
         // 1b. DAÑO FÍSICO (Determinado por la relación entre Fortitud y Destreza; 0.0 cuando ambas son 5 -> 1.0 daño base)
@@ -119,25 +140,21 @@ public class ModAttributesHandler {
         // 3. LUCK (Native Minecraft Luck: 0.0 en Suerte 5, +/-0.2 por punto)
         applyModifier(player, Attributes.LUCK, MOD_LUCK, luckDelta * 0.2, AttributeModifier.Operation.ADD_VALUE);
 
-        // 4. Physical Skill Tree Damage Bonuses (+1 damage per Strength / Fortitude node)
-        int bonusDmg = data.getBonusPhysicalAttackDamage();
-        applyModifier(player, Attributes.ATTACK_DAMAGE, MOD_SKILL_PHYSICAL_DAMAGE, (double) bonusDmg * powerRatio, AttributeModifier.Operation.ADD_VALUE);
-
-        // 5. SPIRIT + DEXTERITY (Poder Mágico Espiritual e ISB escalados por Espíritu y Destreza)
+        // 4. SPIRIT + DEXTERITY (Poder Mágico Espiritual e ISB escalados por Espíritu y Destreza)
         double magicRelationSpellPower = data.getMagicRelationSpellPowerBonus(player);
-        applyModifier(player, com.pablo.tenseicraft.magic.spiritual.SpiritualAttributes.SPIRITUAL_SPELL_POWER,
+        applyModifier(player, SpiritualAttributes.SPIRITUAL_SPELL_POWER,
                 MOD_SPIRIT_SPELL_POWER, magicRelationSpellPower, AttributeModifier.Operation.ADD_VALUE);
         double soulSpellPenalty = data.getTechniqueEffectivenessMultiplier() - 1.0;
-        applyModifier(player, com.pablo.tenseicraft.magic.spiritual.SpiritualAttributes.SPIRITUAL_SPELL_POWER,
+        applyModifier(player, SpiritualAttributes.SPIRITUAL_SPELL_POWER,
                 MOD_SOUL_DENSITY_SPELL_PENALTY, soulSpellPenalty, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 
         boolean manaZoneActive = player.level() != null && data.isManaZoneActive(player.level().getGameTime());
-        applyModifier(player, com.pablo.tenseicraft.magic.spiritual.SpiritualAttributes.SPIRITUAL_SPELL_POWER,
+        applyModifier(player, SpiritualAttributes.SPIRITUAL_SPELL_POWER,
                 MOD_MANA_ZONE_SPIRITUAL_POWER, manaZoneActive ? 0.50 : 0.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 
-        if (com.pablo.tenseicraft.compat.irons.IronsSpellsCompat.isLoaded()) {
+        if (IronsSpellsCompat.isLoaded()) {
             boolean surge = data.isSpiritSurgeActive(player.level().getGameTime());
-            com.pablo.tenseicraft.compat.irons.IronsSpellsCompat.applySpiritModifiers(
+            IronsSpellsCompat.applySpiritModifiers(
                     player,
                     (int) Math.round(spirit),
                     data.getChannelMagicTier(),
@@ -146,26 +163,36 @@ public class ModAttributesHandler {
                     data.getDexterityCastTimeReduction(player),
                     data.getDexterityCooldownReduction(player)
             );
+            // Maestría: +1 % maná máximo / +1 % regeneración de maná por rango
+            IronsSpellsCompat.applyMasteryModifiers(player,
+                    data.getMasteryBonus(MasteryPerk.MANA), data.getMasteryBonus(MasteryPerk.REGEN));
+            IronsSpellsCompat.applyDominionModifiers(player, data.getDominionBonus());
         }
 
-        // 6. BONIFICACIONES PASIVAS DE BENDICIÓN DIVINA (Dios Olímpico, requiere 200 de Afinidad Divina)
-        com.pablo.tenseicraft.data.GreekGod activeGod = data.hasDivineGodBlessingUnlocked() ? data.getPatronGod() : null;
-        int godTier = com.pablo.tenseicraft.data.GreekGod.getBlessingTier(data.getRank());
+        // 4b. DOMINIO (post nivel 90): +1 % de vida máxima, daño físico y poder espiritual por punto sobre 100
+        double dominionBonus = data.getDominionBonus();
+        applyModifier(player, Attributes.MAX_HEALTH, MOD_DOMINION_HP, dominionBonus, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+        applyModifier(player, Attributes.ATTACK_DAMAGE, MOD_DOMINION_DAMAGE, dominionBonus, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+        applyModifier(player, SpiritualAttributes.SPIRITUAL_SPELL_POWER, MOD_DOMINION_SPIRITUAL_POWER, dominionBonus, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 
-        double hermesSpeed = (activeGod == com.pablo.tenseicraft.data.GreekGod.HERMES)
+        // 5. BONIFICACIONES PASIVAS DE BENDICIÓN DIVINA (Dios Olímpico, requiere 200 de Afinidad Divina)
+        GreekGod activeGod = data.hasDivineGodBlessingUnlocked() ? data.getPatronGod() : null;
+        int godTier = GreekGod.getBlessingTier(data.getRank());
+
+        double hermesSpeed = (activeGod == GreekGod.HERMES)
                 ? (godTier == 1 ? 0.10 : (godTier == 2 ? 0.15 : 0.20)) : 0.0;
-        double hermesLuck = (activeGod == com.pablo.tenseicraft.data.GreekGod.HERMES)
+        double hermesLuck = (activeGod == GreekGod.HERMES)
                 ? (godTier == 1 ? 1.5 : (godTier == 2 ? 2.5 : 3.5)) : 0.0;
-        double hephaestusArmor = (activeGod == com.pablo.tenseicraft.data.GreekGod.HEPHAESTUS)
-                ? (godTier * 2.0) : 0.0;
-        double apolloAtkSpd = (activeGod == com.pablo.tenseicraft.data.GreekGod.APOLLO
+        double hephaestusArmor = (activeGod == GreekGod.HEPHAESTUS)
+                ? (godTier * 0.75) : 0.0;
+        double apolloAtkSpd = (activeGod == GreekGod.APOLLO
                 && GodBlessingEvents.isInSunlight(player, player.level()))
                 ? (godTier == 1 ? 0.05 : (godTier == 2 ? 0.08 : 0.12)) : 0.0;
 
         boolean isNightTime = player.level().dimensionType().natural()
                 && (player.level().getDayTime() % 24000L) >= 12500L
                 && (player.level().getDayTime() % 24000L) <= 23500L;
-        double artemisNightSpeed = (activeGod == com.pablo.tenseicraft.data.GreekGod.ARTEMIS && isNightTime)
+        double artemisNightSpeed = (activeGod == GreekGod.ARTEMIS && isNightTime)
                 ? (godTier == 1 ? 0.08 : (godTier == 2 ? 0.12 : 0.16)) : 0.0;
 
         applyModifier(player, Attributes.MOVEMENT_SPEED, MOD_GOD_HERMES_SPEED, hermesSpeed, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
@@ -174,20 +201,20 @@ public class ModAttributesHandler {
         applyModifier(player, Attributes.ATTACK_SPEED, MOD_GOD_APOLLO_ATK_SPEED, apolloAtkSpd, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
         applyModifier(player, Attributes.MOVEMENT_SPEED, MOD_GOD_ARTEMIS_NIGHT_SPEED, artemisNightSpeed, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
 
-        // 7. BONIFICACIONES DE EQUIPAMIENTO REFORJADO (Yunque Mágico / Megu)
+        // 6. BONIFICACIONES DE EQUIPAMIENTO REFORJADO (Yunque Mágico / Megu)
         double refDmg = 0.0;
         double refAtkSpd = 0.0;
         double refHp = 0.0;
         double refArmor = 0.0;
         double refSpeed = 0.0;
         double refLuck = 0.0;
-        for (net.minecraft.world.item.ItemStack eq : com.pablo.tenseicraft.reforge.ReforgeManager.getActiveEquippedStacks(player)) {
-            refDmg += com.pablo.tenseicraft.reforge.ReforgeManager.getStat(eq, com.pablo.tenseicraft.reforge.ReforgeManager.TAG_DMG);
-            refAtkSpd += com.pablo.tenseicraft.reforge.ReforgeManager.getStat(eq, com.pablo.tenseicraft.reforge.ReforgeManager.TAG_ATK_SPD);
-            refHp += com.pablo.tenseicraft.reforge.ReforgeManager.getStat(eq, com.pablo.tenseicraft.reforge.ReforgeManager.TAG_HP);
-            refArmor += com.pablo.tenseicraft.reforge.ReforgeManager.getStat(eq, com.pablo.tenseicraft.reforge.ReforgeManager.TAG_ARMOR);
-            refSpeed += com.pablo.tenseicraft.reforge.ReforgeManager.getStat(eq, com.pablo.tenseicraft.reforge.ReforgeManager.TAG_SPEED);
-            refLuck += com.pablo.tenseicraft.reforge.ReforgeManager.getStat(eq, com.pablo.tenseicraft.reforge.ReforgeManager.TAG_LUCK);
+        for (ItemStack eq : ReforgeManager.getActiveEquippedStacks(player)) {
+            refDmg += ReforgeManager.getStat(eq, ReforgeManager.TAG_DMG);
+            refAtkSpd += ReforgeManager.getStat(eq, ReforgeManager.TAG_ATK_SPD);
+            refHp += ReforgeManager.getStat(eq, ReforgeManager.TAG_HP);
+            refArmor += ReforgeManager.getStat(eq, ReforgeManager.TAG_ARMOR);
+            refSpeed += ReforgeManager.getStat(eq, ReforgeManager.TAG_SPEED);
+            refLuck += ReforgeManager.getStat(eq, ReforgeManager.TAG_LUCK);
         }
         applyModifier(player, Attributes.ATTACK_DAMAGE, MOD_REFORGE_DAMAGE, refDmg, AttributeModifier.Operation.ADD_VALUE);
         applyModifier(player, Attributes.ATTACK_SPEED, MOD_REFORGE_ATK_SPEED, refAtkSpd, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
@@ -195,7 +222,7 @@ public class ModAttributesHandler {
         if (player.getHealth() > player.getMaxHealth()) {
             player.setHealth(player.getMaxHealth());
         }
-        applyModifier(player, Attributes.ARMOR, MOD_REFORGE_ARMOR, refArmor, AttributeModifier.Operation.ADD_VALUE);
+        applyModifier(player, Attributes.ARMOR, MOD_REFORGE_ARMOR, refArmor * 0.40, AttributeModifier.Operation.ADD_VALUE);
         applyModifier(player, Attributes.MOVEMENT_SPEED, MOD_REFORGE_SPEED, refSpeed, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
         applyModifier(player, Attributes.LUCK, MOD_REFORGE_LUCK, refLuck, AttributeModifier.Operation.ADD_VALUE);
     }

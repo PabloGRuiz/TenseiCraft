@@ -1,27 +1,41 @@
 package com.pablo.tenseicraft.entities;
 
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
+import com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload;
+import com.pablo.tenseicraft.party.PartyManager;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.entity.animal.horse.AbstractHorse;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ItemSupplier;
 import net.minecraft.world.entity.projectile.ThrowableProjectile;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+
+import java.util.List;
+import java.util.Locale;
 
 public class MagicSpellProjectileEntity extends ThrowableProjectile implements ItemSupplier {
 
@@ -177,7 +191,7 @@ public class MagicSpellProjectileEntity extends ThrowableProjectile implements I
             SpellType type = getSpellType();
 
             // No Friendly Fire: No dañar ni paralizar a miembros de la party ni compañeros aliados
-            if (type != SpellType.LOW_HEALING && com.pablo.tenseicraft.party.PartyManager.isAllied(this.getOwner(), target)) {
+            if (type != SpellType.LOW_HEALING && PartyManager.isAllied(this.getOwner(), target)) {
                 return;
             }
 
@@ -203,9 +217,9 @@ public class MagicSpellProjectileEntity extends ThrowableProjectile implements I
                     serverLevel.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.PLAYER_LEVELUP,
                             SoundSource.PLAYERS, 0.7f, 1.8f);
 
-                    if (this.getOwner() instanceof net.minecraft.server.level.ServerPlayer shooter) {
+                    if (this.getOwner() instanceof ServerPlayer shooter) {
                         shooter.displayClientMessage(
-                                net.minecraft.network.chat.Component.translatable("tenseicraft.spell.low_healing.notify",
+                                Component.translatable("tenseicraft.spell.low_healing.notify",
                                         target.getName(), (int) this.spellPower),
                                 true);
                     }
@@ -228,25 +242,25 @@ public class MagicSpellProjectileEntity extends ThrowableProjectile implements I
                     serverLevel.playSound(null, target.getX(), target.getY(), target.getZ(), SoundEvents.CHAIN_STEP,
                             SoundSource.PLAYERS, 1.2f, 0.8f);
 
-                    if (this.getOwner() instanceof net.minecraft.server.level.ServerPlayer shooter) {
+                    if (this.getOwner() instanceof ServerPlayer shooter) {
                         float sec = durationTicks / 20.0f;
                         shooter.displayClientMessage(
-                                net.minecraft.network.chat.Component.translatable(
+                                Component.translatable(
                                         "tenseicraft.spell.low_paralize.notify",
                                         target.getName(),
-                                        String.format(java.util.Locale.ROOT, "%.1f", sec)),
+                                        String.format(Locale.ROOT, "%.1f", sec)),
                                 true);
                     }
                 }
                 case BASIC_ARCANE_BOLT -> {
-                    net.minecraft.world.entity.Entity owner = this.getOwner();
+                    Entity owner = this.getOwner();
                     target.hurt(serverLevel.damageSources().indirectMagic(this, owner), Math.max(5.0F, this.spellPower));
                     serverLevel.sendParticles(ParticleTypes.ENCHANTED_HIT, target.getX(), target.getY() + 1.0, target.getZ(),
                             18, 0.35, 0.45, 0.35, 0.15);
                     serverLevel.sendParticles(ParticleTypes.END_ROD, target.getX(), target.getY() + 1.0, target.getZ(),
                             10, 0.25, 0.35, 0.25, 0.08);
-                    com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.send(
-                            serverLevel, com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_RING_BURST,
+                    SpawnLodestoneVfxPayload.send(
+                            serverLevel, SpawnLodestoneVfxPayload.TYPE_RING_BURST,
                             target.getX(), target.getY() + 1.0, target.getZ(),
                             0.0D, 0.0D, 0.0D,
                             0x4CC9F0, 0.85F, 12);
@@ -271,8 +285,8 @@ public class MagicSpellProjectileEntity extends ThrowableProjectile implements I
             } else if (getSpellType() == SpellType.BASIC_ARCANE_BOLT) {
                 Vec3 hit = result.getLocation();
                 serverLevel.sendParticles(ParticleTypes.END_ROD, hit.x, hit.y, hit.z, 10, 0.2, 0.2, 0.2, 0.06);
-                com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.send(
-                        serverLevel, com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_RING_BURST,
+                SpawnLodestoneVfxPayload.send(
+                        serverLevel, SpawnLodestoneVfxPayload.TYPE_RING_BURST,
                         hit.x, hit.y, hit.z,
                         0.0D, 0.0D, 0.0D,
                         0x4CC9F0, 0.65F, 10);
@@ -330,11 +344,11 @@ public class MagicSpellProjectileEntity extends ThrowableProjectile implements I
         }
 
         // 3. Daño residual en área (radio 3.5 bloques)
-        net.minecraft.world.phys.AABB blastArea = new net.minecraft.world.phys.AABB(
+        AABB blastArea = new AABB(
                 hitPos.x - 3.5, hitPos.y - 2.5, hitPos.z - 3.5,
                 hitPos.x + 3.5, hitPos.y + 2.5, hitPos.z + 3.5
         );
-        java.util.List<LivingEntity> nearby = serverLevel.getEntitiesOfClass(LivingEntity.class, blastArea,
+        List<LivingEntity> nearby = serverLevel.getEntitiesOfClass(LivingEntity.class, blastArea,
                 e -> e != this.getOwner() && e != directTarget && SpiritualSwordItem.isValidCombatTarget(this.getOwner(), e));
 
         for (LivingEntity splashTarget : nearby) {
@@ -384,32 +398,32 @@ public class MagicSpellProjectileEntity extends ThrowableProjectile implements I
         }
     }
 
-    public static boolean isValidHealingTarget(net.minecraft.world.entity.Entity shooter, LivingEntity target) {
+    public static boolean isValidHealingTarget(Entity shooter, LivingEntity target) {
         if (target == null || !target.isAlive()) return false;
         if (shooter != null && target.is(shooter)) return false; // Jamás nos cura a nosotros mismos
 
         // Jamás cura a enemigos o criaturas hostiles
-        if (target instanceof net.minecraft.world.entity.monster.Enemy
-                || target instanceof net.minecraft.world.entity.monster.Monster
-                || target.getType().getCategory() == net.minecraft.world.entity.MobCategory.MONSTER
-                || target instanceof com.pablo.tenseicraft.entities.BanditEntity) {
+        if (target instanceof Enemy
+                || target instanceof Monster
+                || target.getType().getCategory() == MobCategory.MONSTER
+                || target instanceof BanditEntity) {
             return false;
         }
 
         // Objetivos válidos:
         // 1. Otros jugadores
-        if (target instanceof net.minecraft.world.entity.player.Player) return true;
+        if (target instanceof Player) return true;
 
         // 2. NPCs contratados (Aventureros y Aldeanas/Ciudadanas)
         if (target instanceof AdventurerNpcEntity) return true;
         if (target instanceof TownswomanNpcEntity) return true;
 
         // 3. Mascotas domesticadas (lobos, gatos, caballos, etc.)
-        if (target instanceof net.minecraft.world.entity.TamableAnimal tamed && tamed.isTame()) return true;
-        if (target instanceof net.minecraft.world.entity.animal.horse.AbstractHorse horse && horse.isTamed()) return true;
+        if (target instanceof TamableAnimal tamed && tamed.isTame()) return true;
+        if (target instanceof AbstractHorse horse && horse.isTamed()) return true;
 
         // 4. Aliados de la party
-        if (shooter != null && com.pablo.tenseicraft.party.PartyManager.isAllied(shooter, target)) return true;
+        if (shooter != null && PartyManager.isAllied(shooter, target)) return true;
 
         return false;
     }

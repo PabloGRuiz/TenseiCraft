@@ -1,6 +1,7 @@
 package com.pablo.tenseicraft.network;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.client.gui.FactionShopScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -34,7 +35,7 @@ public record OpenFactionShopPayload(int entityId, String shopId, String npcName
         context.enqueueWork(() -> {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player != null) {
-                mc.setScreen(new com.pablo.tenseicraft.client.gui.FactionShopScreen(
+                mc.setScreen(new FactionShopScreen(
                         payload.entityId(), payload.shopId(), payload.npcName()));
             }
         });

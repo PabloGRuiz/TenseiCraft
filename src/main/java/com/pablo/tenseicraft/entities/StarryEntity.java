@@ -537,10 +537,10 @@ public class StarryEntity extends TamableAnimal {
 
     @Override
     public boolean wantsToAttack(LivingEntity target, LivingEntity owner) {
-        if (com.pablo.tenseicraft.party.PartyManager.isAllied(this, target)) {
+        if (PartyManager.isAllied(this, target)) {
             return false;
         }
-        if (owner != null && com.pablo.tenseicraft.party.PartyManager.isAllied(owner, target)) {
+        if (owner != null && PartyManager.isAllied(owner, target)) {
             return false;
         }
         if (target instanceof TamableAnimal tamable && tamable.isTame()) {
@@ -551,7 +551,7 @@ public class StarryEntity extends TamableAnimal {
 
     @Override
     public boolean canAttack(LivingEntity target) {
-        if (com.pablo.tenseicraft.party.PartyManager.isAllied(this, target)) {
+        if (PartyManager.isAllied(this, target)) {
             return false;
         }
         if (target instanceof TamableAnimal tamable && tamable.isTame()) {

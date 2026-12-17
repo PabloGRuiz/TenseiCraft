@@ -17,11 +17,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Container;
@@ -31,6 +29,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.PathfinderMob;
@@ -44,6 +43,7 @@ import net.minecraft.world.entity.ai.goal.OpenDoorGoal;
 import net.minecraft.world.entity.ai.goal.PanicGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
+import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
 import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.raid.Raider;
@@ -52,11 +52,12 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SaplingBlock;
+import net.minecraft.world.level.pathfinder.PathType;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
@@ -119,12 +120,12 @@ public class TownswomanNpcEntity extends PathfinderMob {
 
     public TownswomanNpcEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
-        if (this.getNavigation() instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation groundNav) {
+        if (this.getNavigation() instanceof GroundPathNavigation groundNav) {
             groundNav.setCanOpenDoors(true);
             groundNav.setCanPassDoors(true);
         }
-        this.setPathfindingMalus(net.minecraft.world.level.pathfinder.PathType.DOOR_OPEN, 0.0F);
-        this.setPathfindingMalus(net.minecraft.world.level.pathfinder.PathType.DOOR_WOOD_CLOSED, 0.0F);
+        this.setPathfindingMalus(PathType.DOOR_OPEN, 0.0F);
+        this.setPathfindingMalus(PathType.DOOR_WOOD_CLOSED, 0.0F);
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -134,7 +135,7 @@ public class TownswomanNpcEntity extends PathfinderMob {
                 .add(Attributes.ARMOR, 0.0);
     }
 
-    public static boolean checkTownswomanSpawnRules(EntityType<? extends PathfinderMob> type, net.minecraft.world.level.LevelAccessor level, MobSpawnType spawnType, net.minecraft.core.BlockPos pos, RandomSource random) {
+    public static boolean checkTownswomanSpawnRules(EntityType<? extends PathfinderMob> type, LevelAccessor level, MobSpawnType spawnType, BlockPos pos, RandomSource random) {
         return level.getRawBrightness(pos, 0) > 8 && level.getBlockState(pos.below()).isValidSpawn(level, pos.below(), type);
     }
 
@@ -412,25 +413,25 @@ public class TownswomanNpcEntity extends PathfinderMob {
     public void arrivedAtBase(Player player) {
         this.workerStatus = WorkerStatus.WAITING_SETUP;
         this.baseCenterPos = this.blockPosition();
-        this.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+        this.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
     }
 
     public void setHeldAxeVisible(boolean visible) {
         if (visible) {
             ItemStack tool = this.workerInventory.getItem(0);
             if (!tool.isEmpty() && tool.getItem() instanceof AxeItem) {
-                this.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, tool);
+                this.setItemSlot(EquipmentSlot.MAINHAND, tool);
             }
         } else {
-            this.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+            this.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
         }
     }
 
     public void setHeldFood(ItemStack food) {
         if (!food.isEmpty()) {
-            this.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, food.copy());
+            this.setItemSlot(EquipmentSlot.MAINHAND, food.copy());
         } else {
-            this.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+            this.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
         }
     }
 
@@ -517,7 +518,7 @@ public class TownswomanNpcEntity extends PathfinderMob {
         this.depositChestPos = null;
         this.foodChestPos = null;
         this.bedPos = null;
-        this.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+        this.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
 
         if (player instanceof ServerPlayer serverPlayer) {
             serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.worker.contract_dismissed", this.getName(), reason).withStyle(ChatFormatting.RED));

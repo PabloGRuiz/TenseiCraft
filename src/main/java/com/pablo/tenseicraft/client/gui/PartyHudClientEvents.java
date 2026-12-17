@@ -1,6 +1,9 @@
 package com.pablo.tenseicraft.client.gui;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.data.AdventurerRank;
+import com.pablo.tenseicraft.data.ModAttachments;
+import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.party.ClientPartyData;
 import com.pablo.tenseicraft.party.PartyMemberInfo;
 import net.minecraft.client.Minecraft;
@@ -63,7 +66,7 @@ public class PartyHudClientEvents {
         int startY = 44;
 
         // Título del grupo con rango promedio
-        com.pablo.tenseicraft.data.AdventurerRank pRank = ClientPartyData.getPartyRank();
+        AdventurerRank pRank = ClientPartyData.getPartyRank();
         String leaderTitle = "§6✦ " + ClientPartyData.getLeaderName() + " " + pRank.getBadge().getString() + " §8(" + members.size() + "/4)";
         int textW = font.width(leaderTitle);
         int frameWidth = Math.max(145, textW + 8);
@@ -83,7 +86,7 @@ public class PartyHudClientEvents {
             float curMana;
             float maxMana;
             if (isSelf) {
-                com.pablo.tenseicraft.data.PlayerRpgData myData = mc.player.getData(com.pablo.tenseicraft.data.ModAttachments.PLAYER_RPG_DATA);
+                PlayerRpgData myData = mc.player.getData(ModAttachments.PLAYER_RPG_DATA);
                 curMana = (myData != null) ? myData.getCurrentMana(mc.player) : 0.0f;
                 maxMana = (myData != null) ? myData.getMaxMana(mc.player) : 0.0f;
             } else {

@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "VVV",
+    "VAV",
+    "VVV"
+  ],
+  "key": {
+    "V": { "item": "tenseicraft:voidsteel_ingot" },
+    "A": { "item": "minecraft:golden_apple" }
+  },
+  "result": {
+    "id": "tenseicraft:void_apple",
+    "count": 1
+  }
+}

@@ -1,16 +1,17 @@
 package com.pablo.tenseicraft.network;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.advancements.ModAdvancements;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.entities.ModEntities;
 import com.pablo.tenseicraft.entities.SwordSpiritEntity;
 import com.pablo.tenseicraft.events.ModAttributesHandler;
+import com.pablo.tenseicraft.events.PrimordialFuryEvents;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
@@ -20,19 +21,17 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-public record ToggleSwordReleasePayload(boolean unused) implements CustomPacketPayload {
+/** Paquete sin datos: su sola llegada es la señal. */
+public record ToggleSwordReleasePayload() implements CustomPacketPayload {
 
     public static final Type<ToggleSwordReleasePayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "toggle_sword_release"));
 
     public static final StreamCodec<RegistryFriendlyByteBuf, ToggleSwordReleasePayload> STREAM_CODEC =
-            StreamCodec.composite(
-                    ByteBufCodecs.BOOL,
-                    ToggleSwordReleasePayload::unused,
-                    ToggleSwordReleasePayload::new
-            );
+            StreamCodec.unit(new ToggleSwordReleasePayload());
 
     @Override
     public Type<? extends CustomPacketPayload> type() {
@@ -56,9 +55,9 @@ public record ToggleSwordReleasePayload(boolean unused) implements CustomPacketP
 
             if (!SpiritualSwordItem.isSoulBound(stack)) {
                 if (SpiritualSwordItem.isReadyToName(stack)) {
-                    net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(
+                    PacketDistributor.sendToPlayer(
                             player,
-                            new OpenSwordNamingScreenPayload(true)
+                            new OpenSwordNamingScreenPayload()
                     );
                     return;
                 }
@@ -84,7 +83,7 @@ public record ToggleSwordReleasePayload(boolean unused) implements CustomPacketP
             // 0. Camino de Furia Primordial (Destino Celestial: la espada no se libera; [Z] desata el Manto Celestial)
             if (rpgData != null && rpgData.hasPrimordialDestiny()) {
                 if (rpgData.isPrimordialFuryTrained()) {
-                    com.pablo.tenseicraft.events.PrimordialFuryEvents.tryActivateFury(player);
+                    PrimordialFuryEvents.tryActivateFury(player);
                     return;
                 }
 
@@ -159,7 +158,7 @@ public record ToggleSwordReleasePayload(boolean unused) implements CustomPacketP
 
                 SpiritualSwordItem.setFirstRelease(stack, next);
                 SpiritualSwordItem.syncAwakenedSpell(stack);
-                net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(
+                PacketDistributor.sendToPlayer(
                         player,
                         new io.redspace.ironsspellbooks.network.EquipmentChangedPacket()
                 );
@@ -179,19 +178,24 @@ public record ToggleSwordReleasePayload(boolean unused) implements CustomPacketP
                 ServerLevel sl = player.serverLevel();
                 if (next) {
                     if (SpiritualSwordItem.isSenbonzakura(stack)) {
+                        SpawnVfx3dPayload.sendPillar(sl, player.getX(), player.getY() + 0.05D, player.getZ(), 0xFF88CC, 2.2F, 34);
+                        SpawnVfx3dPayload.sendShockwave(sl, player.getX(), player.getY() + 0.15D, player.getZ(), 0xFF88CC, 5.5F, 20);
                         sl.sendParticles(ParticleTypes.CHERRY_LEAVES, player.getX(), player.getY() + 1.0, player.getZ(), 80, 0.6, 0.8, 0.6, 0.15);
                         sl.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.CHERRY_WOOD_BREAK, SoundSource.PLAYERS, 1.3f, 1.0f);
                         sl.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.PLAYERS, 1.4f, 1.2f);
                         player.displayClientMessage(Component.translatable("tenseicraft.sword_release.senbonzakura.activated"), true);
                     } else {
                         SpiritualSwordItem.BladeElement elem = SpiritualSwordItem.getBladeElement(stack);
+                        int elemRgb = com.pablo.tenseicraft.init.ModParticles.getElementColorRgb(elem);
+                        SpawnVfx3dPayload.sendPillar(sl, player.getX(), player.getY() + 0.05D, player.getZ(), elemRgb, 2.2F, 34);
+                        SpawnVfx3dPayload.sendShockwave(sl, player.getX(), player.getY() + 0.15D, player.getZ(), elemRgb, 5.5F, 20);
                         SpiritualSwordItem.spawnHeldElementalAura(sl, player, elem);
                         sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, player.getX(), player.getY() + 1.0, player.getZ(), 35, 0.4, 0.5, 0.4, 0.15);
                         sl.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.TRIDENT_RIPTIDE_3.value(), SoundSource.PLAYERS, 1.0f, 1.2f);
                         sl.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.8f, 1.4f);
                         player.displayClientMessage(Component.translatable("tenseicraft.sword_release.activated"), true);
                     }
-                    com.pablo.tenseicraft.advancements.ModAdvancements.award(player, com.pablo.tenseicraft.advancements.ModAdvancements.FIRST_RELEASE);
+                    ModAdvancements.award(player, ModAdvancements.FIRST_RELEASE);
                 } else {
                     if (SpiritualSwordItem.isSenbonzakura(stack)) {
                         sl.sendParticles(ParticleTypes.CHERRY_LEAVES, player.getX(), player.getY() + 1.0, player.getZ(), 20, 0.3, 0.4, 0.3, 0.05);

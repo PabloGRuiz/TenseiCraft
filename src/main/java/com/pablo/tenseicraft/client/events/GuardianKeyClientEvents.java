@@ -2,6 +2,7 @@ package com.pablo.tenseicraft.client.events;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
 import com.pablo.tenseicraft.client.ModKeyMappings;
+import com.pablo.tenseicraft.network.SummonGrimoirePayload;
 import com.pablo.tenseicraft.network.SummonGuardianPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -27,7 +28,7 @@ public class GuardianKeyClientEvents {
         }
 
         while (ModKeyMappings.SUMMON_GRIMOIRE_KEY.get().consumeClick()) {
-            PacketDistributor.sendToServer(new com.pablo.tenseicraft.network.SummonGrimoirePayload());
+            PacketDistributor.sendToServer(new SummonGrimoirePayload());
         }
     }
 }

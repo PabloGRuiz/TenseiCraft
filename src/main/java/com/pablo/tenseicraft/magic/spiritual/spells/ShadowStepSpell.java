@@ -6,6 +6,7 @@ import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.data.StatType;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
 import com.pablo.tenseicraft.magic.spiritual.SpiritualSchool;
+import com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload;
 import io.redspace.ironsspellbooks.api.config.DefaultConfig;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.spells.*;
@@ -116,7 +117,11 @@ public class ShadowStepSpell extends AbstractSpell {
                 .min(Comparator.comparingDouble(entity::distanceToSqr))
                 .orElse(null);
 
-        // Estela elemental en el punto de partida (señuelo)
+        // Estela elemental en el punto de partida (señuelo) + Dash Burst 3D
+        int stepRgb = SpiritualSwordItem.getElementColorRgb(element, false);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendDashBurst(
+                serverLevel, originPos.x, originPos.y + 1.05D, originPos.z,
+                entity.getYRot(), entity.getXRot() * 0.35F, stepRgb, 1.5F, 12);
         serverLevel.sendParticles(ParticleTypes.POOF, originPos.x, originPos.y + 1.0, originPos.z, 15, 0.3, 0.5, 0.3, 0.05);
         if (element == SpiritualSwordItem.BladeElement.IGNIS) {
             serverLevel.sendParticles(ParticleTypes.FLAME, originPos.x, originPos.y + 1.0, originPos.z, 25, 0.5, 0.5, 0.5, 0.08);
@@ -147,6 +152,12 @@ public class ShadowStepSpell extends AbstractSpell {
             }
 
             bestTarget.hurt(getDamageSource(entity), damage);
+            com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendSlash(
+                    serverLevel, entity.getX(), entity.getY() + entity.getBbHeight() * 0.62D, entity.getZ(),
+                    entity.getYRot(), 0.0F, 26.0F, stepRgb, 2.5F, 12);
+            com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendImpactCross(
+                    serverLevel, bestTarget.getX(), bestTarget.getY() + bestTarget.getBbHeight() * 0.55D, bestTarget.getZ(),
+                    entity.getYRot(), 26.0F, stepRgb, 1.85F, 12);
             serverLevel.sendParticles(ParticleTypes.CRIT, bestTarget.getX(), bestTarget.getY() + 1.0, bestTarget.getZ(), 20, 0.3, 0.4, 0.3, 0.15);
 
             if (element == SpiritualSwordItem.BladeElement.FULGUR) {
@@ -162,13 +173,6 @@ public class ShadowStepSpell extends AbstractSpell {
 
         serverLevel.playSound(null, entity.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.0f, 1.4f);
         serverLevel.playSound(null, entity.blockPosition(), SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 1.1f, 1.2f);
-        int stepRgb = SpiritualSwordItem.getElementColorRgb(element, false);
-        com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.send(
-                serverLevel, com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_RING_BURST,
-                originPos.x, originPos.y + 0.5, originPos.z, 0, 0, 0, stepRgb, 1.4f, 18);
-        com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.send(
-                serverLevel, com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_SLASH_ARC,
-                entity.getX(), entity.getEyeY() - 0.3, entity.getZ(), look.x, look.y, look.z, stepRgb, 2.0f, 22);
 
         super.onCast(level, spellLevel, entity, castSource, playerMagicData);
     }

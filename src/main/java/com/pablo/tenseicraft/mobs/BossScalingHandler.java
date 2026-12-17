@@ -1,15 +1,29 @@
 package com.pablo.tenseicraft.mobs;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.compat.irons.IronsSpellsCompat;
 import com.pablo.tenseicraft.data.ThreatLevel;
+import com.pablo.tenseicraft.entities.AliceBossEntity;
+import com.pablo.tenseicraft.entities.ColossalVoidbornEntity;
+import com.pablo.tenseicraft.entities.CultistBossEntity;
+import com.pablo.tenseicraft.entities.RedfoxBossEntity;
+import com.pablo.tenseicraft.entities.ReimuBossEntity;
+import com.pablo.tenseicraft.entities.ShadowCloneEntity;
+import com.pablo.tenseicraft.entities.SwordSpiritEntity;
+import com.pablo.tenseicraft.entities.TrueHeroLeoEntity;
+import com.pablo.tenseicraft.entities.UndeadAdventurerBossEntity;
+import com.pablo.tenseicraft.entities.VoidbornExecutorEntity;
+import com.pablo.tenseicraft.entities.WindMasterBossEntity;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
@@ -41,11 +55,11 @@ public class BossScalingHandler {
     public static final String NBT_BOSS_SCALED = "RpgBossScaled";
     public static final String NBT_ORIGINAL_HP = "RpgBossOriginalHp";
 
-    private static final TagKey<net.minecraft.world.entity.EntityType<?>> C_BOSSES =
+    private static final TagKey<EntityType<?>> C_BOSSES =
             TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath("c", "bosses"));
-    private static final TagKey<net.minecraft.world.entity.EntityType<?>> FORGE_BOSSES =
+    private static final TagKey<EntityType<?>> FORGE_BOSSES =
             TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath("forge", "bosses"));
-    private static final TagKey<net.minecraft.world.entity.EntityType<?>> NEOFORGE_BOSSES =
+    private static final TagKey<EntityType<?>> NEOFORGE_BOSSES =
             TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath("neoforge", "bosses"));
 
     /**
@@ -54,11 +68,13 @@ public class BossScalingHandler {
      */
     public static boolean isFixedStatsModBoss(LivingEntity entity) {
         if (entity == null) return false;
-        return entity instanceof com.pablo.tenseicraft.entities.WindMasterBossEntity
-                || entity instanceof com.pablo.tenseicraft.entities.UndeadAdventurerBossEntity
-                || entity instanceof com.pablo.tenseicraft.entities.CultistBossEntity
-                || entity instanceof com.pablo.tenseicraft.entities.ReimuBossEntity
-                || entity instanceof com.pablo.tenseicraft.entities.TrueHeroLeoEntity;
+        return entity instanceof WindMasterBossEntity
+                || entity instanceof UndeadAdventurerBossEntity
+                || entity instanceof CultistBossEntity
+                || entity instanceof ReimuBossEntity
+                || entity instanceof TrueHeroLeoEntity
+                || entity instanceof AliceBossEntity
+                || entity instanceof RedfoxBossEntity;
     }
 
     /**
@@ -66,6 +82,8 @@ public class BossScalingHandler {
      */
     public static boolean isBoss(LivingEntity entity) {
         if (entity == null || entity instanceof Player) return false;
+        if (entity instanceof SwordSpiritEntity
+                || entity instanceof ShadowCloneEntity) return false;
 
         // No escalar mascotas domesticadas del jugador
         if (entity instanceof TamableAnimal tamable && tamable.isTame()) return false;
@@ -101,13 +119,15 @@ public class BossScalingHandler {
         }
 
         // 3. Jefes del mod TenseiCraft
-        if (entity instanceof com.pablo.tenseicraft.entities.WindMasterBossEntity
-                || entity instanceof com.pablo.tenseicraft.entities.UndeadAdventurerBossEntity
-                || entity instanceof com.pablo.tenseicraft.entities.CultistBossEntity
-                || entity instanceof com.pablo.tenseicraft.entities.ReimuBossEntity
-                || entity instanceof com.pablo.tenseicraft.entities.ColossalVoidbornEntity
-                || entity instanceof com.pablo.tenseicraft.entities.VoidbornExecutorEntity
-                || entity instanceof com.pablo.tenseicraft.entities.TrueHeroLeoEntity) {
+        if (entity instanceof WindMasterBossEntity
+                || entity instanceof UndeadAdventurerBossEntity
+                || entity instanceof CultistBossEntity
+                || entity instanceof ReimuBossEntity
+                || entity instanceof ColossalVoidbornEntity
+                || entity instanceof VoidbornExecutorEntity
+                || entity instanceof TrueHeroLeoEntity
+                || entity instanceof AliceBossEntity
+                || entity instanceof RedfoxBossEntity) {
             return true;
         }
 
@@ -205,24 +225,20 @@ public class BossScalingHandler {
         return loc != null && "irons_spellbooks".equals(loc.getNamespace()) && isIronsSpellbooksBossPath(loc.getPath());
     }
 
-    public static net.minecraft.network.chat.Component getIronsBossNameComponent(String path) {
-        if (path == null) return net.minecraft.network.chat.Component.translatable("tenseicraft.boss.irons.default");
+    public static Component getIronsBossNameComponent(String path) {
+        if (path == null) return Component.translatable("tenseicraft.boss.irons.default");
         return switch (path) {
-            case "dead_king" -> net.minecraft.network.chat.Component.translatable("tenseicraft.boss.irons.dead_king");
-            case "fire_boss" -> net.minecraft.network.chat.Component.translatable("tenseicraft.boss.irons.fire_boss");
-            case "pyromancer" -> net.minecraft.network.chat.Component.translatable("tenseicraft.boss.irons.pyromancer");
-            case "cryomancer" -> net.minecraft.network.chat.Component.translatable("tenseicraft.boss.irons.cryomancer");
-            case "archevoker" -> net.minecraft.network.chat.Component.translatable("tenseicraft.boss.irons.archevoker");
-            case "apothecarist" -> net.minecraft.network.chat.Component.translatable("tenseicraft.boss.irons.apothecarist");
-            case "necromancer" -> net.minecraft.network.chat.Component.translatable("tenseicraft.boss.irons.necromancer");
-            case "cultist" -> net.minecraft.network.chat.Component.translatable("tenseicraft.boss.irons.cultist");
-            case "citadel_keeper" -> net.minecraft.network.chat.Component.translatable("tenseicraft.boss.irons.citadel_keeper");
-            default -> net.minecraft.network.chat.Component.translatable("tenseicraft.boss.irons.default");
+            case "dead_king" -> Component.translatable("tenseicraft.boss.irons.dead_king");
+            case "fire_boss" -> Component.translatable("tenseicraft.boss.irons.fire_boss");
+            case "pyromancer" -> Component.translatable("tenseicraft.boss.irons.pyromancer");
+            case "cryomancer" -> Component.translatable("tenseicraft.boss.irons.cryomancer");
+            case "archevoker" -> Component.translatable("tenseicraft.boss.irons.archevoker");
+            case "apothecarist" -> Component.translatable("tenseicraft.boss.irons.apothecarist");
+            case "necromancer" -> Component.translatable("tenseicraft.boss.irons.necromancer");
+            case "cultist" -> Component.translatable("tenseicraft.boss.irons.cultist");
+            case "citadel_keeper" -> Component.translatable("tenseicraft.boss.irons.citadel_keeper");
+            default -> Component.translatable("tenseicraft.boss.irons.default");
         };
-    }
-
-    public static String getIronsBossSpanishName(String path) {
-        return getIronsBossNameComponent(path).getString();
     }
 
     /**
@@ -260,15 +276,17 @@ public class BossScalingHandler {
         if (entity instanceof ElderGuardian) return 1200;
 
         // 1. Jefes propios del Mod (ordenados según su rango fijo: E -> D -> B -> Hazard)
-        if (entity instanceof com.pablo.tenseicraft.entities.WindMasterBossEntity boss) {
+        if (entity instanceof WindMasterBossEntity boss) {
             return boss.isEmpowered() ? 700 : 400;
         }
-        if (entity instanceof com.pablo.tenseicraft.entities.UndeadAdventurerBossEntity) return 1100;
-        if (entity instanceof com.pablo.tenseicraft.entities.CultistBossEntity) return 1800;
-        if (entity instanceof com.pablo.tenseicraft.entities.ReimuBossEntity) return 3500;
-        if (entity instanceof com.pablo.tenseicraft.entities.TrueHeroLeoEntity) return 6000;
-        if (entity instanceof com.pablo.tenseicraft.entities.VoidbornExecutorEntity) return 1600;
-        if (entity instanceof com.pablo.tenseicraft.entities.ColossalVoidbornEntity) return 2200;
+        if (entity instanceof UndeadAdventurerBossEntity) return 1100;
+        if (entity instanceof CultistBossEntity) return 1800;
+        if (entity instanceof ReimuBossEntity) return 3500;
+        if (entity instanceof TrueHeroLeoEntity) return 6000;
+        if (entity instanceof AliceBossEntity) return 1500;
+        if (entity instanceof RedfoxBossEntity) return 1650;
+        if (entity instanceof VoidbornExecutorEntity) return 1600;
+        if (entity instanceof ColossalVoidbornEntity) return 2200;
 
         return 2000;
     }
@@ -376,7 +394,7 @@ public class BossScalingHandler {
             kbAttr.setBaseValue(Math.max(kbAttr.getBaseValue(), isMajorBoss ? 0.85 : 0.65));
         }
 
-        com.pablo.tenseicraft.compat.irons.IronsSpellsCompat.boostBossSpellPower(entity, isMajorBoss ? 0.65 : 0.50);
+        IronsSpellsCompat.boostBossSpellPower(entity, isMajorBoss ? 0.65 : 0.50);
 
         if (entity.level() instanceof ServerLevel sl) {
             sl.sendParticles(ParticleTypes.ENCHANT, entity.getX(), entity.getY() + 1.0, entity.getZ(), 18, 0.5, 0.7, 0.5, 0.08);

@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    "V V",
+    "VVV",
+    "VVV"
+  ],
+  "key": {
+    "V": { "item": "tenseicraft:voidsteel_ingot" }
+  },
+  "result": {
+    "id": "tenseicraft:voidsteel_chestplate",
+    "count": 1
+  }
+}

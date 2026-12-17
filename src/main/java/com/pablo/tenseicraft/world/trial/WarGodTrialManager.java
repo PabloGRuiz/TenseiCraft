@@ -1,15 +1,18 @@
 package com.pablo.tenseicraft.world.trial;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.advancements.ModAdvancements;
 import com.pablo.tenseicraft.blocks.StatueBlock;
 import com.pablo.tenseicraft.data.AdventurerRank;
 import com.pablo.tenseicraft.data.GreekGod;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.events.ModAttributesHandler;
+import com.pablo.tenseicraft.events.QuestEvents;
 import com.pablo.tenseicraft.init.ModBlocks;
 import com.pablo.tenseicraft.network.ModNetworking;
 import com.pablo.tenseicraft.network.StartAstralCinematicPayload;
+import com.pablo.tenseicraft.party.PartyManager;
 import com.pablo.tenseicraft.world.dimension.ModDimensions;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -33,11 +36,8 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.decoration.ArmorStand;
-import net.minecraft.world.entity.monster.Enemy;
-import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Blocks;
@@ -123,7 +123,7 @@ public class WarGodTrialManager {
         if (player == null || victim == player)
             return;
 
-        for (ServerPlayer member : com.pablo.tenseicraft.party.PartyManager.getOnlinePartyMembers(player)) {
+        for (ServerPlayer member : PartyManager.getOnlinePartyMembers(player)) {
             PlayerRpgData data = member.getData(ModAttachments.PLAYER_RPG_DATA);
             if (data != null && !data.hasKilledFirstMonster()) {
                 data.setHasKilledFirstMonster(true);
@@ -132,7 +132,7 @@ public class WarGodTrialManager {
                     data.setPatronGodId(chosenGod.getId());
                 }
                 ModNetworking.syncToPlayer(member);
-                com.pablo.tenseicraft.events.QuestEvents.syncMainQuests(member, true);
+                QuestEvents.syncMainQuests(member, true);
 
                 member.sendSystemMessage(Component.empty());
                 member.sendSystemMessage(Component.translatable("tenseicraft.trial.olympus_gaze.header"));
@@ -176,7 +176,12 @@ public class WarGodTrialManager {
                 return;
 
             boolean needsFirstBlessing = data.hasKilledFirstMonster() && !data.hasDivineBlessingUnlocked();
-            boolean needsAscension = data.hasDivineBlessingUnlocked() && data.isAtMilestoneCap();
+            boolean needsAscension = data.hasDivineBlessingUnlocked() && data.isAtMilestoneCap() && data.hasPassedRankExam();
+
+            if (data.hasDivineBlessingUnlocked() && data.needsGuildExam()) {
+                // El dios no asciende a quien el Gremio todavía no certificó
+                player.displayClientMessage(Component.translatable("tenseicraft.guild_exam.bed_blocked"), true);
+            }
 
             if ((needsFirstBlessing || needsAscension) && !isInTrial(player.getUUID())) {
                 // Save bed position as spawn/return point and transport to Astral Dream
@@ -196,7 +201,7 @@ public class WarGodTrialManager {
             return;
 
         boolean needsFirstBlessing = data.hasKilledFirstMonster() && !data.hasDivineBlessingUnlocked();
-        boolean needsAscension = data.hasDivineBlessingUnlocked() && data.isAtMilestoneCap();
+        boolean needsAscension = data.hasDivineBlessingUnlocked() && data.isAtMilestoneCap() && data.hasPassedRankExam();
 
         if (needsFirstBlessing || needsAscension) {
             PENDING_ENCOUNTERS.put(player.getUUID(), Math.max(5, delayTicks));
@@ -647,11 +652,11 @@ public class WarGodTrialManager {
                 ModAttributesHandler.updatePlayerAttributes(player);
                 ModNetworking.syncToPlayer(player);
 
-                com.pablo.tenseicraft.advancements.ModAdvancements.award(player,
-                        com.pablo.tenseicraft.advancements.ModAdvancements.FIRST_ASCENSION);
+                ModAdvancements.award(player,
+                        ModAdvancements.FIRST_ASCENSION);
                 if (data.getRank().getIndex() >= AdventurerRank.B.getIndex()) {
-                    com.pablo.tenseicraft.advancements.ModAdvancements.award(player,
-                            com.pablo.tenseicraft.advancements.ModAdvancements.RANK_B);
+                    ModAdvancements.award(player,
+                            ModAdvancements.RANK_B);
                 }
 
                 Component rankBadge = data.getRank().getBadge();
@@ -675,7 +680,7 @@ public class WarGodTrialManager {
                 player.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0f, 1.0f);
             }
         }
-        com.pablo.tenseicraft.events.QuestEvents.syncMainQuests(player, true);
+        QuestEvents.syncMainQuests(player, true);
         ModNetworking.syncQuestsToPlayer(player);
     }
 

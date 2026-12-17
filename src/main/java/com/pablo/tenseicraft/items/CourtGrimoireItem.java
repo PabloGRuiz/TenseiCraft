@@ -1,5 +1,8 @@
 package com.pablo.tenseicraft.items;
 
+import com.pablo.tenseicraft.data.ModAttachments;
+import com.pablo.tenseicraft.data.PlayerRpgData;
+import com.pablo.tenseicraft.magic.GrimoireAffinity;
 import com.pablo.tenseicraft.magic.GrimoireElementHelper;
 import io.redspace.ironsspellbooks.item.SpellBook;
 import net.minecraft.ChatFormatting;
@@ -11,6 +14,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.CustomData;
+import net.neoforged.fml.loading.FMLEnvironment;
 import top.theillusivec4.curios.api.SlotContext;
 
 import java.util.List;
@@ -22,7 +26,7 @@ import java.util.List;
 public class CourtGrimoireItem extends SpellBook {
 
     public CourtGrimoireItem() {
-        super(10, new Item.Properties().rarity(Rarity.EPIC).stacksTo(1).fireResistant());
+        super(GrimoireElementHelper.GRIMOIRE_SLOTS, new Item.Properties().rarity(Rarity.EPIC).stacksTo(1).fireResistant());
     }
 
     @Override
@@ -65,7 +69,46 @@ public class CourtGrimoireItem extends SpellBook {
                         Component.translatable(elem.getTranslationKey()).withStyle(elem.getColor())));
             }
         }
+        appendAffinityLines(stack, tooltipComponents);
         tooltipComponents.add(Component.translatable("item.tenseicraft.court_grimoire.summon_hint"));
         super.appendHoverText(stack, context, tooltipComponents, tooltipFlag);
+    }
+
+    /** Afinidad del Grimorio (X / 1000) + próximo hito; solo en cliente (lee los datos sincronizados del jugador local). */
+    private static void appendAffinityLines(ItemStack stack, List<Component> tooltip) {
+        if (!FMLEnvironment.dist.isClient()) return;
+        PlayerRpgData data = ClientAccess.localData();
+        if (data == null || !data.hasCourtGrimoire()) return;
+
+        int affinity = data.getGrimoireAffinity();
+        int filled = Math.round(affinity / (float) GrimoireAffinity.MAX * 20);
+        String bar = "|".repeat(filled);
+        String rest = "|".repeat(20 - filled);
+        tooltip.add(Component.translatable("item.tenseicraft.court_grimoire.affinity", affinity, GrimoireAffinity.MAX)
+                .withStyle(ChatFormatting.LIGHT_PURPLE));
+        tooltip.add(Component.literal(" ").append(Component.literal(bar).withStyle(ChatFormatting.LIGHT_PURPLE))
+                .append(Component.literal(rest).withStyle(ChatFormatting.DARK_GRAY)));
+
+        SpiritualSwordItem.BladeElement elem = SpiritualSwordItem.BladeElement.byId(data.getSoulBladeElement());
+        int next = GrimoireAffinity.nextMilestone(affinity);
+        if (next < 0) {
+            tooltip.add(Component.translatable("item.tenseicraft.court_grimoire.affinity_maxed")
+                    .withStyle(ChatFormatting.GOLD));
+        } else {
+            tooltip.add(Component.translatable("item.tenseicraft.court_grimoire.next_milestone", next,
+                    GrimoireAffinity.describeMilestone(next, elem)).withStyle(ChatFormatting.GRAY));
+        }
+        if (GrimoireAffinity.isHighManaZone(data)) {
+            tooltip.add(Component.translatable("item.tenseicraft.court_grimoire.high_mana_zone")
+                    .withStyle(ChatFormatting.LIGHT_PURPLE));
+        }
+    }
+
+    /** Acceso aislado a clases de cliente (solo se carga si dist == CLIENT). */
+    private static final class ClientAccess {
+        private static PlayerRpgData localData() {
+            net.minecraft.client.player.LocalPlayer player = net.minecraft.client.Minecraft.getInstance().player;
+            return player != null ? player.getData(ModAttachments.PLAYER_RPG_DATA) : null;
+        }
     }
 }

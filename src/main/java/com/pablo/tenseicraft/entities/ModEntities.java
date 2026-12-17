@@ -283,4 +283,48 @@ public class ModEntities {
                     .eyeHeight(1.62f)
                     .clientTrackingRange(12)
                     .build("world_traveler"));
+
+    public static final Supplier<EntityType<ShadowCloneEntity>> SHADOW_CLONE =
+            ENTITIES.register("shadow_clone", () -> EntityType.Builder.of(ShadowCloneEntity::new, MobCategory.MONSTER)
+                    .sized(0.6f, 1.8f)
+                    .eyeHeight(1.62f)
+                    .clientTrackingRange(12)
+                    .build("shadow_clone"));
+
+    public static final Supplier<EntityType<AliceBossEntity>> ALICE_BOSS =
+            ENTITIES.register("alice_boss", () -> EntityType.Builder.of(AliceBossEntity::new, MobCategory.MONSTER)
+                    .sized(0.6f, 1.8f)
+                    .eyeHeight(1.62f)
+                    .clientTrackingRange(16)
+                    .build("alice_boss"));
+
+    public static final Supplier<EntityType<RedfoxBossEntity>> REDFOX_BOSS =
+            ENTITIES.register("redfox_boss", () -> EntityType.Builder.of(RedfoxBossEntity::new, MobCategory.MONSTER)
+                    .sized(0.6f, 1.8f)
+                    .eyeHeight(1.62f)
+                    .clientTrackingRange(16)
+                    .build("redfox_boss"));
+
+    public static final Supplier<EntityType<MiraiCaptainNpcEntity>> MIRAI_CAPTAIN =
+            ENTITIES.register("mirai_captain", () -> EntityType.Builder.of(MiraiCaptainNpcEntity::new, MobCategory.CREATURE)
+                    .sized(0.6f, 1.8f)
+                    .eyeHeight(1.62f)
+                    .clientTrackingRange(12)
+                    .build("mirai_captain"));
+
+    public static final Supplier<EntityType<RogueMageEntity>> ROGUE_MAGE =
+            ENTITIES.register("rogue_mage", () -> EntityType.Builder.of(RogueMageEntity::new, MobCategory.MONSTER)
+                    .sized(0.6f, 1.8f)
+                    .eyeHeight(1.62f)
+                    .clientTrackingRange(16)
+                    .build("rogue_mage"));
+
+    // Portal de mazmorra (entrada en el mundo / salida dentro de la instancia)
+    public static final Supplier<EntityType<com.pablo.tenseicraft.gate.GateEntity>> GATE =
+            ENTITIES.register("gate", () -> EntityType.Builder.<com.pablo.tenseicraft.gate.GateEntity>of(com.pablo.tenseicraft.gate.GateEntity::new, MobCategory.MISC)
+                    .sized(2.4f, 3.4f)
+                    .clientTrackingRange(10)
+                    .updateInterval(20)
+                    .fireImmune()
+                    .build("gate"));
 }

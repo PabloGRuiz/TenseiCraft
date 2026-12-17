@@ -2,8 +2,12 @@ package com.pablo.tenseicraft.events;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
 import com.pablo.tenseicraft.data.AdventurerRank;
+import com.pablo.tenseicraft.data.ModAttachments;
+import com.pablo.tenseicraft.data.PlayerRpgData;
+import com.pablo.tenseicraft.data.ReputationTier;
 import com.pablo.tenseicraft.network.OpenNpcDialoguePayload;
 import com.pablo.tenseicraft.social.NpcSocialManager;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -55,11 +59,11 @@ public class VillagerDialogueEvents {
         if (!isUnemployed && !isSneaking) {
             // Check if player is a PUBLIC ENEMY: Villager refuses to trade with enemies of the village!
             if (event.getEntity() instanceof ServerPlayer sp) {
-                com.pablo.tenseicraft.data.PlayerRpgData rpgData = sp.getData(com.pablo.tenseicraft.data.ModAttachments.PLAYER_RPG_DATA);
-                if (rpgData != null && rpgData.getReputationTier() == com.pablo.tenseicraft.data.ReputationTier.PUBLIC_ENEMY) {
+                PlayerRpgData rpgData = sp.getData(ModAttachments.PLAYER_RPG_DATA);
+                if (rpgData != null && rpgData.getReputationTier() == ReputationTier.PUBLIC_ENEMY) {
                     event.setCanceled(true);
                     event.setCancellationResult(InteractionResult.FAIL);
-                    sp.displayClientMessage(Component.translatable("tenseicraft.reputation.refusal_public_enemy").withStyle(net.minecraft.ChatFormatting.DARK_RED, net.minecraft.ChatFormatting.BOLD), true);
+                    sp.displayClientMessage(Component.translatable("tenseicraft.reputation.refusal_public_enemy").withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD), true);
                     sp.serverLevel().playSound(null, villager.getX(), villager.getY(), villager.getZ(),
                             SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 1.0F, 1.0F);
                     return;

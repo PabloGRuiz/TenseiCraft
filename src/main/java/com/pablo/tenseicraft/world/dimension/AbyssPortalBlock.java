@@ -1,7 +1,5 @@
 package com.pablo.tenseicraft.world.dimension;
 
-import com.pablo.tenseicraft.data.ModAttachments;
-import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.init.ModBlocks;
 import com.pablo.tenseicraft.init.ModMobEffects;
 import net.minecraft.core.BlockPos;
@@ -34,9 +32,6 @@ import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
-
-import java.util.HashSet;
-import java.util.Set;
 
 /**
  * Portal del Abismo con marco de Obsidiana Llorosa (Crying Obsidian).

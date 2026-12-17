@@ -1,0 +1,24 @@
+{
+  "name": "Vega City & the World Traveler",
+  "category": "tenseicraft:getting_started",
+  "icon": "minecraft:compass",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "You awaken in the Central Plaza of $(6)Vega City$(0), a circular star-city built around its Central Forest. Beside you stands a mysterious $(5)World Traveler (???)$(0): talk to him first to receive your starter supplies and awaken $(l)Enhanced Perception$(0), which marks key figures on your minimap."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Districts:$(0)$(br)$(6)North:$(0) Central Forest & Guild Hall.$(br)$(b)Northwest:$(0) Elder Wizard & Court Mages.$(br)$(e)Northeast:$(0) Megu the Artisan & empty plots.$(br)$(5)Southwest:$(0) Alice & the Spiritual Reapers.$(br2)Press $(k:key.tenseicraft.open_world_map)$(0) to open the $(l)World Map$(0)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Main Story:$(0)$(br)1. Summoned to Vega City$(br)2. The Adventurers' Guild$(br)3. Baptism of Combat$(br)4. Breaking the First Limit (Rank E)$(br)5. Path of the Factions (Rank D)$(br)6. Swearing an Oath$(br)7. Trial by Fire$(br)8. True Awakening (Rank B)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Chapter 6:$(0) join a faction: earn a Spiritual Sword (Reapers) or the Personal Grimoire (Court Mages).$(br2)$(l)Chapter 7:$(0) clear a Void Invasion, defeat the Cultist, or defeat the Rogue Mage.$(br2)$(l)Chapter 8:$(0) achieve a true awakening (First Release, Primordial Force or Mana Zone) and reach Power Rank B."
+    }
+  ]
+}

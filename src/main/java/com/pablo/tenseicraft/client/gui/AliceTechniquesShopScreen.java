@@ -3,9 +3,10 @@ package com.pablo.tenseicraft.client.gui;
 import com.pablo.tenseicraft.client.ModKeyMappings;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
+import com.pablo.tenseicraft.economy.TencEconomyHelper;
 import com.pablo.tenseicraft.magic.SpiritualTechnique;
 import com.pablo.tenseicraft.network.ModNetworking;
-import net.minecraft.ChatFormatting;
+import com.pablo.tenseicraft.network.NpcDialogueActionPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -13,8 +14,8 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
+
+import java.util.Locale;
 
 public class AliceTechniquesShopScreen extends Screen {
 
@@ -80,7 +81,7 @@ public class AliceTechniquesShopScreen extends Screen {
                     magicKey,
                     tech.getSequenceDisplay(),
                     (int) tech.getManaCost(),
-                    String.format(java.util.Locale.ROOT, "%.1f", tech.getCooldownSeconds()),
+                    String.format(Locale.ROOT, "%.1f", tech.getCooldownSeconds()),
                     tech.getEmeraldCost(),
                     tech.getDescriptionComponent()
             );
@@ -102,7 +103,7 @@ public class AliceTechniquesShopScreen extends Screen {
             int parentEntityId = (this.parentScreen instanceof NpcDialogueScreen npcScreen) ? npcScreen.getEntityId() : -1;
             if (parentEntityId != -1) {
                 this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.gui.alice_shop.reroll_btn"), b -> {
-                    ModNetworking.sendNpcDialogueAction(parentEntityId, com.pablo.tenseicraft.network.NpcDialogueActionPayload.ACTION_ALICE_REROLL_SOUL_BLADE);
+                    ModNetworking.sendNpcDialogueAction(parentEntityId, NpcDialogueActionPayload.ACTION_ALICE_REROLL_SOUL_BLADE);
                     Minecraft.getInstance().tell(this::rebuildWidgets);
                 })
                 .bounds(leftPos + 12, topPos + GUI_HEIGHT - 23, 140, 18)
@@ -128,7 +129,7 @@ public class AliceTechniquesShopScreen extends Screen {
 
     public static int getPlayerEmeralds(Player player) {
         if (player == null) return 0;
-        long total = com.pablo.tenseicraft.economy.TencEconomyHelper.getEffectiveBalance(player);
+        long total = TencEconomyHelper.getEffectiveBalance(player);
         return (int) Math.max(Integer.MIN_VALUE, Math.min(Integer.MAX_VALUE, total));
     }
 

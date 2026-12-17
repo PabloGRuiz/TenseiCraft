@@ -60,6 +60,34 @@ public class QuestRegistry {
             "main_04_ascend_e"
     ));
 
+    public static final Quest MAIN_06_JOIN_FACTION = register(Quest.mainQuest(
+            "main_06_join_faction",
+            "tenseicraft.quest.main_06_join_faction.title",
+            "tenseicraft.quest.main_06_join_faction.desc",
+            "tenseicraft.quest.main_06_join_faction.objective",
+            1,
+            "main_05_ascend_d"
+    ));
+
+    public static final Quest MAIN_07_VOID_OR_BOSS = register(Quest.mainQuest(
+            "main_07_void_or_boss",
+            "tenseicraft.quest.main_07_void_or_boss.title",
+            "tenseicraft.quest.main_07_void_or_boss.desc",
+            "tenseicraft.quest.main_07_void_or_boss.objective",
+            1,
+            "main_06_join_faction"
+    ));
+
+    // Two steps: 1) true awakening (First Release / Primordial Force / Mana Zone), 2) Power Rank B or higher.
+    public static final Quest MAIN_08_TRUE_AWAKENING = register(Quest.mainQuest(
+            "main_08_true_awakening",
+            "tenseicraft.quest.main_08_true_awakening.title",
+            "tenseicraft.quest.main_08_true_awakening.desc",
+            "tenseicraft.quest.main_08_true_awakening.objective",
+            2,
+            "main_07_void_or_boss"
+    ));
+
     public static int computeMainQuestRpgXp(AdventurerRank rank, int currentLevel) {
         AdventurerRank safeRank = (rank != null) ? rank : AdventurerRank.F;
         int baseByRank = switch (safeRank) {
@@ -226,7 +254,7 @@ public class QuestRegistry {
             FactionType.ADVENTURERS_GUILD,
             10,
             null,
-            true
+            false
     ));
 
     public static final Quest CAPITAL_ERRAND_TORCHES = register(new Quest(
@@ -249,7 +277,7 @@ public class QuestRegistry {
             FactionType.ADVENTURERS_GUILD,
             10,
             null,
-            true
+            false
     ));
 
     public static final Quest CAPITAL_ERRAND_PROVISIONS = register(new Quest(
@@ -272,7 +300,7 @@ public class QuestRegistry {
             FactionType.ADVENTURERS_GUILD,
             12,
             null,
-            true
+            false
     ));
 
     public static final Quest CAPITAL_ERRAND_MASONRY = register(new Quest(
@@ -295,7 +323,7 @@ public class QuestRegistry {
             FactionType.ADVENTURERS_GUILD,
             10,
             null,
-            true
+            false
     ));
 
     public static final Quest CAPITAL_ERRAND_PERIMETER = register(new Quest(
@@ -318,7 +346,7 @@ public class QuestRegistry {
             FactionType.ADVENTURERS_GUILD,
             15,
             null,
-            true
+            false
     ));
 
     public static final Quest CAPITAL_ERRAND_LETTER = register(new Quest(
@@ -341,7 +369,7 @@ public class QuestRegistry {
             FactionType.ADVENTURERS_GUILD,
             12,
             null,
-            true
+            false
     ));
 
     public static final Quest CAPITAL_ERRAND_ARCANE_SEAL = register(new Quest(
@@ -364,7 +392,7 @@ public class QuestRegistry {
             FactionType.ADVENTURERS_GUILD,
             14,
             null,
-            true
+            false
     ));
 
     public static final Quest CAPITAL_ERRAND_FORGE_ORDER = register(new Quest(
@@ -387,7 +415,7 @@ public class QuestRegistry {
             FactionType.ADVENTURERS_GUILD,
             14,
             null,
-            true
+            false
     ));
 
     public static final Quest CAPITAL_ERRAND_GUARD_DISPATCH = register(new Quest(
@@ -410,7 +438,7 @@ public class QuestRegistry {
             FactionType.ADVENTURERS_GUILD,
             13,
             null,
-            true
+            false
     ));
 
     public static final Quest CAPITAL_ERRAND_REMEDY_PARCEL = register(new Quest(
@@ -433,7 +461,7 @@ public class QuestRegistry {
             FactionType.ADVENTURERS_GUILD,
             13,
             null,
-            true
+            false
     ));
 
     public static final Quest CAPITAL_ERRAND_ROUTE_LEDGER = register(new Quest(
@@ -456,7 +484,7 @@ public class QuestRegistry {
             FactionType.ADVENTURERS_GUILD,
             16,
             null,
-            true
+            false
     ));
 
     // =========================================================================
@@ -523,7 +551,32 @@ public class QuestRegistry {
             "tenseicraft.quest.court_magic_initiation.title",
             "tenseicraft.quest.court_magic_initiation.desc",
             FactionType.COURT_MAGES, AdventurerRank.D, QuestType.CAST_BASIC_MAGIC_NEAR_EXAMINER,
-            1, null, 600, ModItems.TENC.get(), 100, 40, false
+            1, null, 600, ModItems.TENC.get(), 100, 0, false
+    ));
+
+    // Camino Antimagia (alma Irregular con menos de 10 de Espíritu): "Los Excluidos"
+    public static final Quest COURT_OUTCAST_TRIAL = register(Quest.factionQuest(
+            "court_outcast_trial",
+            "tenseicraft.quest.court_outcast_trial.title",
+            "tenseicraft.quest.court_outcast_trial.desc",
+            FactionType.COURT_MAGES, AdventurerRank.D, QuestType.KILL_SPECIFIC_MOB,
+            8, "voidborn_no_magic", 900, ModItems.TENC.get(), 100, 0, false
+    ));
+
+    public static final Quest COURT_OUTCAST_GRIMOIRE = register(Quest.factionQuest(
+            "court_outcast_grimoire",
+            "tenseicraft.quest.court_outcast_grimoire.title",
+            "tenseicraft.quest.court_outcast_grimoire.desc",
+            FactionType.COURT_MAGES, AdventurerRank.D, QuestType.KILL_SPECIFIC_MOB,
+            1, "void_invasion_cleared", 1400, ModItems.TENC.get(), 150, 0, false
+    ));
+
+    public static final Quest COURT_ROGUE_MAGE_HUNT = register(Quest.factionQuest(
+            "court_rogue_mage_hunt",
+            "tenseicraft.quest.court_rogue_mage_hunt.title",
+            "tenseicraft.quest.court_rogue_mage_hunt.desc",
+            FactionType.COURT_MAGES, AdventurerRank.D, QuestType.KILL_SPECIFIC_MOB,
+            1, "rogue_mage", 1000, ModItems.TENC.get(), 150, 0, false
     ));
 
     public static final Quest COURT_FUGITIVE_ANY = register(Quest.factionQuest(
@@ -606,13 +659,38 @@ public class QuestRegistry {
             1, "fire_boss", 4200, ModItems.TENC.get(), 16, 85, true
     ));
 
+    // =========================================================================
+    // MISIONES DE JERARQUÍA — SEGADORES ESPIRITUALES (ALICE & CAPITANA MIRAI)
+    // =========================================================================
+
+    public static final Quest REAPER_SQUAD_VOIDBORNS = register(Quest.factionQuest(
+            "reaper_squad_voidborns",
+            "tenseicraft.quest.reaper_squad_voidborns.title",
+            "tenseicraft.quest.reaper_squad_voidborns.desc",
+            FactionType.SPIRITUAL_REAPERS, AdventurerRank.D, QuestType.KILL_SPECIFIC_MOB,
+            5, "any_voidborn", 500, ModItems.TENC.get(), 60, 0, false
+    ));
+
+    public static final Quest REAPER_MIRAI_AWAKENING = register(Quest.factionQuest(
+            "reaper_mirai_awakening",
+            "tenseicraft.quest.reaper_mirai_awakening.title",
+            "tenseicraft.quest.reaper_mirai_awakening.desc",
+            FactionType.SPIRITUAL_REAPERS, AdventurerRank.D, QuestType.KILL_SPECIFIC_MOB,
+            1, "awaken_sword_or_primordial", 1200, ModItems.TENC.get(), 180, 0, false
+    ));
+
     public static Quest register(Quest quest) {
         QUESTS.put(quest.id(), quest);
         return quest;
     }
 
     public static Quest getQuest(String id) {
-        return QUESTS.get(id);
+        Quest q = QUESTS.get(id);
+        if (q == null && id != null && (AdventurerPath.isPathQuest(id) || AdventurerPath.isHeraldStatusQuest(id))) {
+            AdventurerPath.init();
+            q = QUESTS.get(id);
+        }
+        return q;
     }
 
     public static Collection<Quest> getAllQuests() {
@@ -632,9 +710,11 @@ public class QuestRegistry {
     public static List<Quest> getQuestsForRank(AdventurerRank rank) {
         List<Quest> result = new ArrayList<>();
         for (Quest q : QUESTS.values()) {
-            if (!q.isMain() && !q.isDaily()
+            if (!q.isMain() && !q.isBoardContract()
                     && q.faction() != FactionType.SPIRITUAL_REAPERS
                     && q.faction() != FactionType.COURT_MAGES
+                    && q.faction() != FactionType.HERALDS_OF_GODS
+                    && !AdventurerPath.isPathQuest(q.id())
                     && rank.getIndex() >= q.requiredRank().getIndex()) {
                 result.add(q);
             }
@@ -645,9 +725,13 @@ public class QuestRegistry {
     public static List<Quest> getQuestsForFaction(FactionType faction) {
         List<Quest> result = new ArrayList<>();
         for (Quest q : QUESTS.values()) {
-            if (!q.isMain() && !q.isDaily() && q.faction() == faction
+            if (!q.isMain() && !q.isBoardContract() && q.faction() == faction
                     && !"alice_spiritual_trial".equals(q.id())
-                    && !"alice_cultist_hunt".equals(q.id())) {
+                    && !"alice_cultist_hunt".equals(q.id())
+                    && !"reaper_squad_voidborns".equals(q.id())
+                    && !"reaper_mirai_awakening".equals(q.id())
+                    && !"court_magic_initiation".equals(q.id())
+                    && !"court_rogue_mage_hunt".equals(q.id())) {
                 result.add(q);
             }
         }

@@ -4,6 +4,8 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.math.Axis;
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.client.map.ClientVoidInvasions;
+import com.pablo.tenseicraft.client.map.ClientWaypointManager;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.entities.AliceNpcEntity;
@@ -16,7 +18,9 @@ import com.pablo.tenseicraft.entities.WindMasterNpcEntity;
 import com.pablo.tenseicraft.entities.WorldTravelerNpcEntity;
 import com.pablo.tenseicraft.mobs.BossScalingHandler;
 import com.pablo.tenseicraft.party.ClientPartyData;
+import com.pablo.tenseicraft.network.SyncVoidInvasionsPayload;
 import com.pablo.tenseicraft.party.PartyMemberInfo;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -149,6 +153,9 @@ public class TenseiMinimapHud {
         RenderSystem.defaultBlendFunc();
         gui.blit(mapTextureLocation, mapX, mapY, DISPLAY_SIZE, DISPLAY_SIZE, 0.0F, 0.0F, TEX_SIZE, TEX_SIZE, TEX_SIZE, TEX_SIZE);
         RenderSystem.disableBlend();
+
+        // 1b. Zonas de Invasión del Vacío (disco recortado al círculo, o indicador en el borde si están lejos)
+        renderVoidInvasionOverlay(gui, player, centerScreenX, centerScreenY);
 
         // 2. Puntos de entidades (recortados estrictamente al interior del círculo)
         renderEntityDots(gui, mc.level, player, rpgData, centerScreenX, centerScreenY);
@@ -550,8 +557,8 @@ public class TenseiMinimapHud {
         float clampRadius = (MAP_CONTENT_RADIUS - 2.0F) * scaleToScreen;
 
         // 1. Waypoints personalizados
-        for (com.pablo.tenseicraft.client.map.ClientWaypointManager.Waypoint wp :
-                com.pablo.tenseicraft.client.map.ClientWaypointManager.getWaypointsForCurrentDimension(mc)) {
+        for (ClientWaypointManager.Waypoint wp :
+                ClientWaypointManager.getWaypointsForCurrentDimension(mc)) {
             float sx = (float) (wp.x() - player.getX()) * scaleToScreen;
             float sz = (float) (wp.z() - player.getZ()) * scaleToScreen;
             float dist = (float) Math.sqrt(sx * sx + sz * sz);
@@ -565,8 +572,8 @@ public class TenseiMinimapHud {
         }
 
         // 2. Objetivos dorados de misiones de entrega / cartas (estrella/rombo dorado con núcleo blanco)
-        for (com.pablo.tenseicraft.client.map.ClientWaypointManager.QuestObjectiveMarker obj :
-                com.pablo.tenseicraft.client.map.ClientWaypointManager.getActiveQuestObjectives(player)) {
+        for (ClientWaypointManager.QuestObjectiveMarker obj :
+                ClientWaypointManager.getActiveQuestObjectives(player)) {
             float sx = (float) (obj.x() - player.getX()) * scaleToScreen;
             float sz = (float) (obj.z() - player.getZ()) * scaleToScreen;
             float dist = (float) Math.sqrt(sx * sx + sz * sz);
@@ -578,6 +585,120 @@ public class TenseiMinimapHud {
             int py = Math.round(centerScreenY + sz);
             drawDiamond(gui, px, py, 3, 0xFFFFD700, 0xFF4A2500);
             gui.fill(px, py, px + 1, py + 1, 0xFFFFFFFF);
+        }
+    }
+
+    /**
+     * Zonas de Invasión del Vacío en el minimapa: si la zona alcanza el área visible, se dibuja
+     * un disco translúcido recortado al círculo del mapa con su anillo; si el centro queda fuera
+     * del minimapa, aparece un indicador pulsante en el borde apuntando hacia la invasión.
+     */
+    private static void renderVoidInvasionOverlay(GuiGraphics gui, Player player,
+                                                  float centerScreenX, float centerScreenY) {
+        List<SyncVoidInvasionsPayload.Entry> invasions = ClientVoidInvasions.get();
+        if (invasions.isEmpty()) {
+            return;
+        }
+        float scaleToScreen = (float) DISPLAY_SIZE / (float) TEX_SIZE;
+        float mapRadius = (MAP_CONTENT_RADIUS - 1.0F) * scaleToScreen;
+        float clampRadius = (MAP_CONTENT_RADIUS - 3.0F) * scaleToScreen;
+        long now = Util.getMillis();
+
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        for (SyncVoidInvasionsPayload.Entry e : invasions) {
+            int rgb = ClientVoidInvasions.zoneColorRgb(e);
+            float pulse = 0.5F + 0.5F * Mth.sin((now % 1600L) / 1600.0F * Mth.TWO_PI);
+            float sx = (float) (e.centerX() + 0.5D - player.getX()) * scaleToScreen;
+            float sz = (float) (e.centerZ() + 0.5D - player.getZ()) * scaleToScreen;
+            float dist = (float) Math.sqrt(sx * sx + sz * sz);
+            float zoneR = Math.max(3.0F, e.radius() * scaleToScreen);
+
+            // Disco + anillo dentro del círculo del mapa (si se solapan)
+            if (dist - zoneR < mapRadius) {
+                int fillAlpha = (int) (0x30 + 0x30 * pulse);
+                int ringAlpha = (int) (0x90 + 0x6F * pulse);
+                fillClippedDisk(gui, centerScreenX, centerScreenY, mapRadius,
+                        centerScreenX + sx, centerScreenY + sz, zoneR, (fillAlpha << 24) | rgb);
+                drawClippedRing(gui, centerScreenX, centerScreenY, mapRadius,
+                        centerScreenX + sx, centerScreenY + sz, zoneR, (ringAlpha << 24) | rgb);
+            }
+
+            if (dist <= clampRadius) {
+                // Icono central de la zona
+                int px = Math.round(centerScreenX + sx);
+                int py = Math.round(centerScreenY + sz);
+                drawDiamond(gui, px, py, 3, 0xFF000000 | rgb, 0xFF14001E);
+                gui.fill(px, py - 1, px + 1, py + 1, 0xFFFFFFFF);
+            } else {
+                // Indicador direccional pulsante en el borde
+                float dx = sx / dist;
+                float dz = sz / dist;
+                int px = Math.round(centerScreenX + dx * clampRadius);
+                int py = Math.round(centerScreenY + dz * clampRadius);
+                int size = pulse > 0.5F ? 3 : 2;
+                int color = (0xFF << 24) | (pulse > 0.5F ? rgb : blendRgb(rgb, 0xFFFFFF, 0.35F));
+                drawDiamond(gui, px, py, size, color, 0xFF14001E);
+                // Punta de flecha hacia fuera
+                for (int i = 1; i <= 2; i++) {
+                    int tx = Math.round(centerScreenX + dx * (clampRadius + 3.0F + i));
+                    int ty = Math.round(centerScreenY + dz * (clampRadius + 3.0F + i));
+                    gui.fill(tx, ty, tx + 1, ty + 1, 0xFF000000 | rgb);
+                }
+                gui.fill(px, py, px + 1, py + 1, 0xFFFFFFFF);
+            }
+        }
+        RenderSystem.disableBlend();
+    }
+
+    /** Rellena por filas la intersección de un disco con el círculo del minimapa. */
+    private static void fillClippedDisk(GuiGraphics gui, float mcx, float mcy, float mr,
+                                        float zcx, float zcy, float zr, int argb) {
+        int y0 = (int) Math.floor(Math.max(zcy - zr, mcy - mr));
+        int y1 = (int) Math.ceil(Math.min(zcy + zr, mcy + mr));
+        for (int y = y0; y < y1; y++) {
+            float fy = y + 0.5F;
+            float dzy = fy - zcy;
+            float dmy = fy - mcy;
+            float zr2 = zr * zr - dzy * dzy;
+            float mr2 = mr * mr - dmy * dmy;
+            if (zr2 <= 0.0F || mr2 <= 0.0F) {
+                continue;
+            }
+            float zh = (float) Math.sqrt(zr2);
+            float mh = (float) Math.sqrt(mr2);
+            int x0 = Math.round(Math.max(zcx - zh, mcx - mh));
+            int x1 = Math.round(Math.min(zcx + zh, mcx + mh));
+            if (x1 > x0) {
+                gui.fill(x0, y, x1, y + 1, argb);
+            }
+        }
+    }
+
+    /** Dibuja un anillo de 1px muestreado por ángulo, omitiendo los puntos fuera del minimapa. */
+    private static void drawClippedRing(GuiGraphics gui, float mcx, float mcy, float mr,
+                                        float zcx, float zcy, float zr, int argb) {
+        int steps = Math.max(24, Math.min(160, (int) (zr * 6.0F)));
+        float mr2 = mr * mr;
+        int lastX = Integer.MIN_VALUE;
+        int lastY = Integer.MIN_VALUE;
+        for (int i = 0; i < steps; i++) {
+            float a = (float) i / steps * Mth.TWO_PI;
+            float x = zcx + Mth.cos(a) * zr;
+            float y = zcy + Mth.sin(a) * zr;
+            float ddx = x - mcx;
+            float ddy = y - mcy;
+            if (ddx * ddx + ddy * ddy > mr2) {
+                continue;
+            }
+            int ix = Math.round(x);
+            int iy = Math.round(y);
+            if (ix == lastX && iy == lastY) {
+                continue;
+            }
+            gui.fill(ix, iy, ix + 1, iy + 1, argb);
+            lastX = ix;
+            lastY = iy;
         }
     }
 

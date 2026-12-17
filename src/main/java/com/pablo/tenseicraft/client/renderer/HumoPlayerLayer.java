@@ -26,7 +26,7 @@ public class HumoPlayerLayer extends RenderLayer<AbstractClientPlayer, PlayerMod
                        float limbSwing, float limbSwingAmount, float partialTick, float ageInTicks, float netHeadYaw, float headPitch) {
         if (player.isInvisible() || player.isSpectator()) return;
         // Solo renderizar si la transformación / habilidad de humo está activa
-        if (!HumoEffectManager.isSmokeActive(player)) return;
+        if (!HumoEffectManager.isMantleActive(player)) return;
 
         poseStack.pushPose();
 

@@ -6,6 +6,7 @@ import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.data.StatType;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
 import com.pablo.tenseicraft.magic.spiritual.SpiritualSchool;
+import com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload;
 import io.redspace.ironsspellbooks.api.config.DefaultConfig;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.spells.*;
@@ -114,22 +115,16 @@ public class SpiritDominionSpell extends AbstractSpell {
                 SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 1.2f, 0.9f);
         serverLevel.playSound(null, entity.getX(), entity.getY(), entity.getZ(),
                 SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 0.9f, 0.5f);
-        com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.send(
-                serverLevel, com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_EXPLOSION_BLAST,
-                entity.getX(), entity.getY() + 0.3, entity.getZ(), 0, 0, 0,
-                SpiritualSwordItem.getElementColorRgb(element, false), (float) radius, 40);
+        int domRgb = SpiritualSwordItem.getElementColorRgb(element, false);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendDomainDome(
+                serverLevel, entity.getX(), entity.getY() + 0.05D, entity.getZ(), domRgb, (float) radius, 42);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendShockwave(
+                serverLevel, entity.getX(), entity.getY() + 0.15D, entity.getZ(), domRgb, (float) radius, 24);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendMagicCircle(
+                serverLevel, entity.getX(), entity.getY() + 0.08D, entity.getZ(), entity.getYRot(), 0.0F, domRgb, (float) radius * 0.85F, 36);
 
-        // Ondas concéntricas de choque gravitacional
-        for (double r = 1.0; r <= radius; r += 1.2) {
-            int points = (int) (r * 12);
-            for (int p = 0; p < points; p++) {
-                double angle = (2 * Math.PI / points) * p;
-                double px = entity.getX() + r * Math.cos(angle);
-                double pz = entity.getZ() + r * Math.sin(angle);
-                serverLevel.sendParticles(ParticleTypes.LARGE_SMOKE, px, entity.getY() + 0.1, pz, 1, 0, 0.05, 0, 0.02);
-                serverLevel.sendParticles(ParticleTypes.SCULK_SOUL, px, entity.getY() + 0.2, pz, 1, 0, 0.1, 0, 0.03);
-            }
-        }
+        // Polvo sutil de impacto gravitacional
+        serverLevel.sendParticles(ParticleTypes.SCULK_SOUL, entity.getX(), entity.getY() + 0.3, entity.getZ(), 14, radius * 0.4, 0.2, radius * 0.4, 0.03);
 
         // El usuario obtiene Barrera de Resistencia por su dominio espiritual
         entity.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 80 + spellLevel * 20, 1, false, true));

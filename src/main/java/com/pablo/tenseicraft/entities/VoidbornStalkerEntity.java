@@ -3,8 +3,6 @@ package com.pablo.tenseicraft.entities;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.ThreatLevel;
 import com.pablo.tenseicraft.events.VoidbornStalkerHorrorEvents;
-import com.pablo.tenseicraft.world.city.CapitalCityManager;
-import com.pablo.tenseicraft.world.dimension.ModDimensions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -18,8 +16,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.RandomSource;
-import net.minecraft.world.Difficulty;
 import net.minecraft.world.DifficultyInstance;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -109,14 +105,6 @@ public class VoidbornStalkerEntity extends Monster {
         this.entityData.set(DATA_KILL_COUNT, Math.max(0, kills));
     }
 
-    public boolean isScareOnlyMode() {
-        return scareOnlyMode;
-    }
-
-    public void setScareOnlyMode(boolean scareOnlyMode) {
-        this.scareOnlyMode = scareOnlyMode;
-    }
-
     public static AttributeSupplier.Builder createAttributes() {
         return Monster.createMonsterAttributes()
                 .add(Attributes.MAX_HEALTH, 52.0D)
@@ -127,21 +115,6 @@ public class VoidbornStalkerEntity extends Monster {
                 .add(Attributes.FOLLOW_RANGE, 32.0D)
                 .add(Attributes.STEP_HEIGHT, 1.0D)
                 .add(Attributes.SCALE, 1.0D);
-    }
-
-    public static boolean checkStalkerSpawnRules(
-            EntityType<? extends Monster> type,
-            ServerLevelAccessor level,
-            MobSpawnType spawnType,
-            BlockPos pos,
-            RandomSource random
-    ) {
-        if (level.getDifficulty() == Difficulty.PEACEFUL) return false;
-        if (ModDimensions.isAbyssRift(level.getLevel())) {
-            return checkAnyLightMonsterSpawnRules(type, level, spawnType, pos, random);
-        }
-        if (CapitalCityManager.isInsideInitialCapital(pos)) return false;
-        return checkMonsterSpawnRules(type, level, spawnType, pos, random);
     }
 
     @Override
@@ -293,6 +266,16 @@ public class VoidbornStalkerEntity extends Monster {
         return result;
     }
 
+    /**
+     * Stalker de una Invasión del Vacío: nunca entra en modo "solo susto" ni se queda acechando;
+     * caza desde el primer momento. Si se desvaneciera, la invasión quedaría sin poder despejarse.
+     */
+    public void makeInvasionHunter() {
+        this.scareOnlyMode = false;
+        this.vanishCountdownTicks = -1;
+        this.setLurking(false);
+    }
+
     @Override
     public boolean hurt(DamageSource source, float amount) {
         // Si lo golpean mientras acecha o en modo susto, despierta agresivo
@@ -323,6 +306,12 @@ public class VoidbornStalkerEntity extends Monster {
                 this.getLookControl().setLookAt(near, 40.0F, 40.0F);
             }
             if (this.vanishCountdownTicks == 0) {
+                if (com.pablo.tenseicraft.mobs.VoidInvasionManager.isTrackedInvader(this)) {
+                    // Un invasor no puede esfumarse: vuelve a la caza en lugar de desaparecer
+                    makeInvasionHunter();
+                    if (near != null) this.setTarget(near);
+                    return;
+                }
                 spawnApparitionParticles(sl, this.position());
                 sl.playSound(null, this.getX(), this.getY(), this.getZ(),
                         SoundEvents.ENDERMAN_TELEPORT, SoundSource.HOSTILE, 1.0F, 0.45F);

@@ -3,6 +3,7 @@ package com.pablo.tenseicraft.client.events;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.pablo.tenseicraft.TenseiCraftMod;
 import com.pablo.tenseicraft.client.ModKeyMappings;
+import com.pablo.tenseicraft.client.cinematics.ReimuIntroCinematicClient;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.magic.SpiritualTechnique;
@@ -20,6 +21,7 @@ import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 @EventBusSubscriber(modid = TenseiCraftMod.MOD_ID, value = Dist.CLIENT)
 public class MagicTechniqueClientEvents {
@@ -49,7 +51,7 @@ public class MagicTechniqueClientEvents {
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null
-                || com.pablo.tenseicraft.client.cinematics.ReimuIntroCinematicClient.isActive()) {
+                || ReimuIntroCinematicClient.isActive()) {
             currentSeals.clear();
             wasAltDown = false;
             lockedHotbarSlot = -1;
@@ -110,7 +112,7 @@ public class MagicTechniqueClientEvents {
     public static void onKeyInput(InputEvent.Key event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null || mc.screen != null
-                || com.pablo.tenseicraft.client.cinematics.ReimuIntroCinematicClient.isActive()) {
+                || ReimuIntroCinematicClient.isActive()) {
             return;
         }
 
@@ -337,7 +339,7 @@ public class MagicTechniqueClientEvents {
                 : tech.getDisplayNameComponent().getString();
 
         mc.player.displayClientMessage(
-                Component.translatable("tenseicraft.chant.cast", name.toUpperCase(java.util.Locale.ROOT), (int) tech.getManaCost()),
+                Component.translatable("tenseicraft.chant.cast", name.toUpperCase(Locale.ROOT), (int) tech.getManaCost()),
                 true
         );
         ModNetworking.sendCastSpell(tech.getId());

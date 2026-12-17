@@ -1,6 +1,7 @@
 package com.pablo.tenseicraft.network;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.client.events.BeamClashCameraClientEvents;
 import com.pablo.tenseicraft.magic.beam.BeamClashManager;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -57,7 +58,7 @@ public record EndBeamClashPayload(
     public static void handle(EndBeamClashPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
             if (FMLEnvironment.dist.isClient()) {
-                com.pablo.tenseicraft.client.events.BeamClashCameraClientEvents.triggerAftermath(payload);
+                BeamClashCameraClientEvents.triggerAftermath(payload);
             }
             BeamClashManager.handleClientEnd(payload);
         });

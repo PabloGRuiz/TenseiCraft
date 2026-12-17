@@ -4,9 +4,8 @@ import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.core.Vec3i;
 import net.minecraft.util.ExtraCodecs;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
-import net.minecraft.world.level.levelgen.LegacyRandomSource;
-import net.minecraft.world.level.levelgen.WorldgenRandom;
 import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement;
 import net.minecraft.world.level.levelgen.structure.placement.StructurePlacementType;
 
@@ -61,16 +60,12 @@ public class CapitalCityPlacement extends StructurePlacement {
         return false;
     }
 
-    public static boolean isOuterCityChunk(long seed, int chunkX, int chunkZ, int spacing, int separation, int salt) {
-        return false;
-    }
-
     /**
      * Determina si un chunk pertenece a la zona protegida de Ciudad Vega,
      * para impedir que otras estructuras (por ejemplo ISB, aldeas o mazmorras) se generen encima y la destruyan.
      */
     public static boolean isProtectedCityChunk(long seed, int chunkX, int chunkZ) {
-        net.minecraft.world.level.ChunkPos vegaChunk = CapitalCityStructure.getCachedUniqueVegaChunk(seed);
+        ChunkPos vegaChunk = CapitalCityStructure.getCachedUniqueVegaChunk(seed);
         if (vegaChunk != null) {
             return Math.abs(chunkX - vegaChunk.x) <= PROTECTION_RADIUS_CHUNKS
                     && Math.abs(chunkZ - vegaChunk.z) <= PROTECTION_RADIUS_CHUNKS;

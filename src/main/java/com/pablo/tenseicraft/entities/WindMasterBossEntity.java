@@ -1,9 +1,11 @@
 package com.pablo.tenseicraft.entities;
 
+import com.pablo.tenseicraft.advancements.ModAdvancements;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.ThreatLevel;
 import com.pablo.tenseicraft.entities.ai.RpgCombatDuelist;
 import com.pablo.tenseicraft.entities.ai.RpgTacticalBowGoal;
+import com.pablo.tenseicraft.items.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
@@ -19,6 +21,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.DifficultyInstance;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -476,7 +479,7 @@ public class WindMasterBossEntity extends Monster implements RangedAttackMob, Rp
         } else if (patternTicks <= 50) {
             // Strike with backstab bonus (strictly check melee reach so dodging with Dash works!)
             if (patternTicks == 40) {
-                this.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                this.swing(InteractionHand.MAIN_HAND);
                 if (this.isWithinMeleeReach(target)) {
                     this.doHurtTarget(target);
                     if (this.level() instanceof ServerLevel sl) {
@@ -532,7 +535,7 @@ public class WindMasterBossEntity extends Monster implements RangedAttackMob, Rp
 
             // Rapid-Fire Volley: fires rapid arrows every 7 ticks! (ticks 18, 25, 32, 39, 46, 53)
             if (patternTicks == 18 || patternTicks == 25 || patternTicks == 32 || patternTicks == 39 || patternTicks == 46 || patternTicks == 53) {
-                this.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                this.swing(InteractionHand.MAIN_HAND);
                 performRangedAttack(target, 1.25F);
                 this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
                         SoundEvents.WIND_CHARGE_BURST.value(), SoundSource.HOSTILE, 0.9F, 1.8F);
@@ -572,14 +575,14 @@ public class WindMasterBossEntity extends Monster implements RangedAttackMob, Rp
             this.getLookControl().setLookAt(target, 35.0F, 35.0F);
             if (!this.hasHitDuringDash && this.isWithinMeleeReach(target)) {
                 this.hasHitDuringDash = true;
-                this.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                this.swing(InteractionHand.MAIN_HAND);
                 this.doHurtTarget(target);
             }
         } else if (patternTicks == 15) {
             // End of dash forward: if within reach hit, else whiff into empty air!
             if (!this.hasHitDuringDash) {
                 this.getLookControl().setLookAt(target, 35.0F, 35.0F);
-                this.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                this.swing(InteractionHand.MAIN_HAND);
                 if (this.isWithinMeleeReach(target)) {
                     this.hasHitDuringDash = true;
                     this.doHurtTarget(target);
@@ -783,9 +786,10 @@ public class WindMasterBossEntity extends Monster implements RangedAttackMob, Rp
             sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, this.getX(), this.getY() + 1.2, this.getZ(), 40, 0.5, 0.6, 0.5, 0.2);
         }
 
-        // 3. Drop loot if empowered rematch
+        // 3. Drop loot if empowered rematch (2da versión -> Cinturón de los Vientos)
         if (isEmpowered) {
-            this.spawnAtLocation(new ItemStack(com.pablo.tenseicraft.items.ModItems.TENC.get(), 8));
+            this.spawnAtLocation(new ItemStack(ModItems.WIND_BELT.get(), 1));
+            this.spawnAtLocation(new ItemStack(ModItems.TENC.get(), 8));
             this.spawnAtLocation(new ItemStack(Items.DIAMOND, 2));
             this.spawnAtLocation(new ItemStack(Items.GOLDEN_APPLE, 3));
         }
@@ -803,7 +807,7 @@ public class WindMasterBossEntity extends Monster implements RangedAttackMob, Rp
         // 5. Broadcast message & register victory
         for (ServerPlayer player : this.level().getEntitiesOfClass(ServerPlayer.class, this.getBoundingBox().inflate(32.0))) {
             player.getPersistentData().putBoolean("DefeatedKaelenDuel", true);
-            com.pablo.tenseicraft.advancements.ModAdvancements.award(player, com.pablo.tenseicraft.advancements.ModAdvancements.DEFEAT_WIND_MASTER);
+            ModAdvancements.award(player, ModAdvancements.DEFEAT_WIND_MASTER);
             if (isEmpowered) {
                 player.sendSystemMessage(Component.translatable("tenseicraft.boss.wind_master.victory_empowered").withStyle(ChatFormatting.GOLD));
             } else {

@@ -1,39 +1,52 @@
 package com.pablo.tenseicraft.events;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.data.AdventurerRank;
+import com.pablo.tenseicraft.data.GreekGod;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.data.StatType;
+import com.pablo.tenseicraft.data.ThreatLevel;
+import com.pablo.tenseicraft.entities.AdventurerNpcEntity;
+import com.pablo.tenseicraft.entities.BrambiEntity;
 import com.pablo.tenseicraft.items.AncientRingItem;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
+import com.pablo.tenseicraft.mobs.BossScalingHandler;
+import com.pablo.tenseicraft.mobs.IrregularMobHandler;
 import com.pablo.tenseicraft.network.ModNetworking;
+import com.pablo.tenseicraft.party.PartyManager;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.ChatFormatting;
-import net.minecraft.network.chat.Component;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
-import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
-import com.pablo.tenseicraft.entities.AdventurerNpcEntity;
-import com.pablo.tenseicraft.data.AdventurerRank;
-import com.pablo.tenseicraft.data.ThreatLevel;
-import java.util.List;
+import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import top.theillusivec4.curios.api.CuriosApi;
+
+import java.util.List;
 
 @EventBusSubscriber(modid = TenseiCraftMod.MOD_ID)
 public class CombatEvents {
@@ -53,12 +66,12 @@ public class CombatEvents {
         // --- NO FUEGO AMIGO PARA MIEMBROS DE LA PARTY Y COMPAÑEROS ---
         DamageSource damageSource = event.getSource();
         Entity attackerEntity = damageSource.getEntity();
-        if (attackerEntity != null && com.pablo.tenseicraft.party.PartyManager.isAllied(attackerEntity, target)) {
+        if (attackerEntity != null && PartyManager.isAllied(attackerEntity, target)) {
             event.setCanceled(true);
             return;
         }
         Entity directEntity = damageSource.getDirectEntity();
-        if (directEntity != null && com.pablo.tenseicraft.party.PartyManager.isAllied(directEntity, target)) {
+        if (directEntity != null && PartyManager.isAllied(directEntity, target)) {
             event.setCanceled(true);
             return;
         }
@@ -107,7 +120,7 @@ public class CombatEvents {
 
         // --- PERFECT PARRY CHECK (Shield Parry or Sword Block Parry ONLY; weapon clash removed) ---
         // Shield or Sword block parry: player raised shield or sword within the last 8 ticks (0.4s)
-        boolean isUsingShield = player.isBlocking() || (player.isUsingItem() && (player.getUseItem().is(net.minecraft.world.item.Items.SHIELD) || player.getUseItem().getItem() instanceof SpiritualSwordItem));
+        boolean isUsingShield = player.isBlocking() || (player.isUsingItem() && (player.getUseItem().is(Items.SHIELD) || player.getUseItem().getItem() instanceof SpiritualSwordItem));
         boolean shieldParry = isUsingShield && player.getTicksUsingItem() <= 8;
 
         Entity attacker = event.getSource().getEntity();
@@ -123,8 +136,8 @@ public class CombatEvents {
             // Base 15% + 1.2% por punto de Destreza (+ bono de Atenea), tope máximo del 80% (95% con Atenea)
             int dex = (data != null) ? data.getTotalStatPoints(player, StatType.DEXTERITY) : 0;
             boolean hasAthena = data != null && data.hasDivineGodBlessingUnlocked()
-                    && data.getPatronGod() == com.pablo.tenseicraft.data.GreekGod.ATHENA;
-            int athenaTier = hasAthena ? com.pablo.tenseicraft.data.GreekGod.getBlessingTier(data.getRank()) : 0;
+                    && data.getPatronGod() == GreekGod.ATHENA;
+            int athenaTier = hasAthena ? GreekGod.getBlessingTier(data.getRank()) : 0;
             float athenaParryBonus = hasAthena ? (athenaTier == 1 ? 0.10f : (athenaTier == 2 ? 0.15f : 0.20f)) : 0.0f;
             float parryChance = Math.min(hasAthena ? 0.95f : 0.80f, 0.15f + (dex * 0.012f) + athenaParryBonus);
             boolean parrySuccess = player.getRandom().nextFloat() < parryChance;
@@ -135,8 +148,8 @@ public class CombatEvents {
                 if (hasAthena) {
                     float manaGain = athenaTier == 1 ? 10.0f : (athenaTier == 2 ? 15.0f : 20.0f);
                     data.regenerateMana(player, manaGain);
-                    player.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                            net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE, 80, 0, false, false, true));
+                    player.addEffect(new MobEffectInstance(
+                            MobEffects.DAMAGE_RESISTANCE, 80, 0, false, false, true));
                     if (player instanceof ServerPlayer sp) {
                         ModNetworking.syncMana(sp);
                     }
@@ -174,10 +187,10 @@ public class CombatEvents {
                     livingAttacker.getPersistentData().putLong("RpgStaggerUntilTick", currentTick + 40);
                     livingAttacker.setDeltaMovement(0, 0, 0);
                     livingAttacker.hurtMarked = true;
-                    livingAttacker.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                            net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, 40, 9, false, false, false));
-                    livingAttacker.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                            net.minecraft.world.effect.MobEffects.WEAKNESS, 40, 9, false, false, false));
+                    livingAttacker.addEffect(new MobEffectInstance(
+                            MobEffects.MOVEMENT_SLOWDOWN, 40, 9, false, false, false));
+                    livingAttacker.addEffect(new MobEffectInstance(
+                            MobEffects.WEAKNESS, 40, 9, false, false, false));
                 }
                 return;
             }
@@ -240,8 +253,8 @@ public class CombatEvents {
             if (currentTick - lastBarrier >= 160 && data.consumeMana(player, 4.0f)) {
                 player.getPersistentData().putLong("RpgBulwarkBarrierCooldown", currentTick);
                 event.setAmount(event.getAmount() * 0.55f);
-                player.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                        net.minecraft.world.effect.MobEffects.ABSORPTION, 100, 0, false, false, true));
+                player.addEffect(new MobEffectInstance(
+                        MobEffects.ABSORPTION, 100, 0, false, false, true));
                 if (player instanceof ServerPlayer sp) {
                     ModNetworking.syncMana(sp);
                     sp.serverLevel().sendParticles(ParticleTypes.ENCHANTED_HIT, sp.getX(), sp.getY() + 1.0, sp.getZ(), 20, 0.4, 0.5, 0.4, 0.1);
@@ -282,10 +295,10 @@ public class CombatEvents {
     }
 
     @SubscribeEvent
-    public static void onPlayerAttackEntity(net.neoforged.neoforge.event.entity.player.AttackEntityEvent event) {
+    public static void onPlayerAttackEntity(AttackEntityEvent event) {
         Player player = event.getEntity();
         Entity target = event.getTarget();
-        if (target != null && com.pablo.tenseicraft.party.PartyManager.isAllied(player, target)) {
+        if (target != null && PartyManager.isAllied(player, target)) {
             event.setCanceled(true);
         }
     }
@@ -295,7 +308,7 @@ public class CombatEvents {
         LivingEntity newTarget = event.getNewAboutToBeSetTarget();
         if (newTarget != null) {
             LivingEntity entity = event.getEntity();
-            if (com.pablo.tenseicraft.party.PartyManager.isAllied(entity, newTarget)) {
+            if (PartyManager.isAllied(entity, newTarget)) {
                 event.setNewAboutToBeSetTarget(null);
                 event.setCanceled(true);
             }
@@ -315,18 +328,18 @@ public class CombatEvents {
         LivingEntity victim = event.getEntity();
 
         // Bloquear daño de barrido/ataques si son aliados en la party
-        if (attacker != null && com.pablo.tenseicraft.party.PartyManager.isAllied(attacker, victim)) {
+        if (attacker != null && PartyManager.isAllied(attacker, victim)) {
             event.setNewDamage(0.0f);
             return;
         }
-        if (direct != null && com.pablo.tenseicraft.party.PartyManager.isAllied(direct, victim)) {
+        if (direct != null && PartyManager.isAllied(direct, victim)) {
             event.setNewDamage(0.0f);
             return;
         }
 
         // Invulnerabilidad total durante la cinemática de Resonancia Espiritual o Forma Primordial
-        if (victim instanceof net.minecraft.world.entity.player.Player victimPlayer) {
-            com.pablo.tenseicraft.data.PlayerRpgData victimData = victimPlayer.getData(com.pablo.tenseicraft.data.ModAttachments.PLAYER_RPG_DATA);
+        if (victim instanceof Player victimPlayer) {
+            PlayerRpgData victimData = victimPlayer.getData(ModAttachments.PLAYER_RPG_DATA);
             long gTime = victim.level().getGameTime();
             if (victimData != null && (victimData.isSpiritualResonanceCinematicActive(gTime)
                     || victimData.isPrimordialCinematicActive(gTime))) {
@@ -338,10 +351,10 @@ public class CombatEvents {
         // --- DEFENSA DE BRASAS DE BRAMBI ---
         // Si un enemigo golpea a su dueño o a un aliado, Brambi contraataca con un cabezazo ardiente
         if (attacker instanceof LivingEntity livingAttacker && !victim.level().isClientSide()) {
-            List<com.pablo.tenseicraft.entities.BrambiEntity> brambis = victim.level().getEntitiesOfClass(
-                    com.pablo.tenseicraft.entities.BrambiEntity.class,
+            List<BrambiEntity> brambis = victim.level().getEntitiesOfClass(
+                    BrambiEntity.class,
                     victim.getBoundingBox().inflate(8.0D),
-                    b -> b.isAlive() && !b.isOrderedToSit() && com.pablo.tenseicraft.party.PartyManager.isAllied(b, victim)
+                    b -> b.isAlive() && !b.isOrderedToSit() && PartyManager.isAllied(b, victim)
             );
             for (var b : brambis) {
                 if (b.triggerEmberDefense(livingAttacker)) {
@@ -360,8 +373,8 @@ public class CombatEvents {
                 isRiposte = true;
                 // Consume Stagger state
                 victim.getPersistentData().remove("RpgStaggerUntilTick");
-                victim.removeEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN);
-                victim.removeEffect(net.minecraft.world.effect.MobEffects.WEAKNESS);
+                victim.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
+                victim.removeEffect(MobEffects.WEAKNESS);
 
                 PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
                 int dex = (data != null) ? data.getTotalStatPoints(player, StatType.DEXTERITY) : 0;
@@ -445,8 +458,8 @@ public class CombatEvents {
                                 player.getPersistentData().putInt("RpgFrenzyStacks", stacks);
 
                                 event.setNewDamage(event.getNewDamage() * (1.0f + stacks * 0.05f));
-                                player.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                                        net.minecraft.world.effect.MobEffects.DIG_SPEED, 65, Math.min(2, stacks - 1), false, false, false));
+                                player.addEffect(new MobEffectInstance(
+                                        MobEffects.DIG_SPEED, 65, Math.min(2, stacks - 1), false, false, false));
                             }
                             default -> {}
                         }
@@ -566,23 +579,47 @@ public class CombatEvents {
         }
 
         // --- VICTIM IS IRREGULAR MOB: ANTI-ONESHOT BURST CAP (MAX 40% HP PER HIT) ---
-        if (victim instanceof net.minecraft.world.entity.Mob irregularMob
-                && com.pablo.tenseicraft.mobs.IrregularMobHandler.isIrregular(irregularMob)) {
+        if (victim instanceof Mob irregularMob
+                && IrregularMobHandler.isIrregular(irregularMob)) {
             float maxBurst = Math.max(25.0f, irregularMob.getMaxHealth() * 0.40f);
             if (event.getNewDamage() > maxBurst) {
                 event.setNewDamage(maxBurst);
             }
         }
 
-        // --- VICTIM IS PLAYER: FORTITUDE REDUCTION & ONE-SHOT PROTECTION ---
+        // --- VICTIM IS PLAYER: REDUCED FORTITUDE MITIGATION, HIGH-RANK ARMOR PIERCE & ONE-SHOT PROTECTION ---
         if (victim instanceof ServerPlayer player) {
             PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
             if (data != null) {
-                // 1. Passive Fortitude Damage Reduction: 0.45% per point (capped at 35%)
+                // 1. Passive Fortitude Damage Reduction fuertemente reducida: 0.12% por punto (tope 10%)
                 int fort = data.getTotalStatPoints(player, StatType.FORTITUDE);
                 if (fort > 0) {
-                    float reduction = Math.min(0.35f, fort * 0.0045f);
+                    float reduction = Math.min(0.10f, fort * 0.0012f);
                     event.setNewDamage(event.getNewDamage() * (1.0f - reduction));
+                }
+
+                // 1b. Penetración de defensa de monstruos/jefes de alto rango (C+) para que Hazard+ sigan doliendo
+                //     incluso contra jugadores con armadura de Netherita encantada y bonificaciones
+                if (attacker instanceof LivingEntity mobAttacker && !(attacker instanceof Player)) {
+                    ThreatLevel threat =
+                            ThreatLevel.determineThreatLevel(mobAttacker);
+                    float pierceFloorRatio = switch (threat) {
+                        case C -> 0.22f;
+                        case B -> 0.28f;
+                        case A -> 0.36f;
+                        case HAZARD -> 0.46f;
+                        case CALAMITY -> 0.54f;
+                        case DISASTER -> 0.60f;
+                        case GRAND_DISASTER, CATASTROPHE, GENESIS -> 0.68f;
+                        default -> 0.0f;
+                    };
+                    if (pierceFloorRatio > 0.0f) {
+                        float rawOrig = event.getOriginalDamage();
+                        float minPiercingDamage = rawOrig * pierceFloorRatio;
+                        if (event.getNewDamage() < minPiercingDamage) {
+                            event.setNewDamage(minPiercingDamage);
+                        }
+                    }
                 }
 
                 // 2. One-Shot Protection (Anti-Muerte Súbita)
@@ -600,8 +637,8 @@ public class CombatEvents {
                         player.getPersistentData().putLong("RpgOneShotProtectionCooldown", currentTick + 1200);
 
                         // Brief Resistance buff to allow dodging out of harm's way
-                        player.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                                net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE, 40, 2, false, false, true));
+                        player.addEffect(new MobEffectInstance(
+                                MobEffects.DAMAGE_RESISTANCE, 40, 2, false, false, true));
 
                         ServerLevel serverLevel = player.serverLevel();
                         serverLevel.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, player.getX(), player.getY() + 1.0, player.getZ(), 30, 0.4, 0.4, 0.4, 0.15);
@@ -644,7 +681,7 @@ public class CombatEvents {
         }
 
         // Ruta del Bien o del Mal: TODA entidad viva (monstruos, neutrales, aldeanos, NPCs, guardias, animales) otorga XP RPG
-        boolean validVictim = !(victim instanceof net.minecraft.world.entity.decoration.ArmorStand)
+        boolean validVictim = !(victim instanceof ArmorStand)
                 && victim != responsiblePlayer;
 
         if (responsiblePlayer instanceof ServerPlayer serverPlayer && validVictim) {
@@ -710,17 +747,19 @@ public class CombatEvents {
             int baseReward = getBaseXpForEntity(victim, threat);
 
             // Detección y recompensa aumentada para Jefes de Cataclysm, Jefes Mundiales y Jefes del Mod
-            boolean isBoss = com.pablo.tenseicraft.mobs.BossScalingHandler.isBoss(victim);
+            boolean isBoss = BossScalingHandler.isBoss(victim);
             if (isBoss) {
-                baseReward = Math.max(baseReward, com.pablo.tenseicraft.mobs.BossScalingHandler.getBossBaseXp(victim));
+                baseReward = Math.max(baseReward, BossScalingHandler.getBossBaseXp(victim));
             }
 
-            // Las kills del grupo cuentan para TODOS los miembros conectados del grupo como si las hubieran hecho ellos
-            List<ServerPlayer> partyMembers = com.pablo.tenseicraft.party.PartyManager.getOnlinePartyMembers(serverPlayer);
+            // La XP de la kill se reparte entre los miembros conectados del grupo, con un bono por cada miembro extra
+            // (2 jugadores: 60 % cada uno; 4 jugadores: 40 % cada uno). Así ir en grupo compensa sin multiplicar la XP.
+            List<ServerPlayer> partyMembers = PartyManager.getOnlinePartyMembers(serverPlayer);
+            int memberShare = getPartyXpShare(baseReward, partyMembers.size());
             for (ServerPlayer member : partyMembers) {
                 PlayerRpgData memberData = member.getData(ModAttachments.PLAYER_RPG_DATA);
                 if (memberData == null) continue;
-                int memberXp = calculateRankScaledXp(baseReward, memberData.getRank(), threat);
+                int memberXp = calculateRankScaledXp(memberShare, memberData.getRank(), threat);
                 if (memberData.hasDivineBlessingUnlocked()) {
                     memberData.addRpgXp(member, memberXp);
                 }
@@ -738,7 +777,7 @@ public class CombatEvents {
             }
 
             // Repartir experiencia a los aventureros NPC contratados cercanos
-            List<LivingEntity> recipients = com.pablo.tenseicraft.party.PartyManager.getPartyXpRecipients(serverPlayer, 48.0);
+            List<LivingEntity> recipients = PartyManager.getPartyXpRecipients(serverPlayer, 48.0);
             if (!recipients.isEmpty()) {
                 for (LivingEntity recipient : recipients) {
                     if (recipient instanceof AdventurerNpcEntity adv) {
@@ -762,7 +801,7 @@ public class CombatEvents {
         double maxHp = Math.max(1.0D, victim.getMaxHealth());
         double armor = Math.max(0.0D, victim.getArmorValue());
         double attack = 0.0D;
-        var atkAttr = victim.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE);
+        var atkAttr = victim.getAttribute(Attributes.ATTACK_DAMAGE);
         if (atkAttr != null) {
             attack = Math.max(0.0D, atkAttr.getValue());
         }
@@ -794,11 +833,27 @@ public class CombatEvents {
         };
     }
 
+    /** Bono lineal por cada rango de amenaza por encima del cazador, y techo del multiplicador. */
+    private static final double XP_BONUS_PER_RANK_ABOVE = 0.5;
+    private static final double MAX_RANK_XP_MULTIPLIER = 3.0;
+    /** XP extra que genera cada miembro adicional del grupo antes de repartirla. */
+    private static final double PARTY_XP_BONUS_PER_EXTRA_MEMBER = 0.2;
+
     /**
-     * Calculates exponential RPG XP based on the difference between the monster's threat level
-     * and the adventurer's rank. If a low-rank adventurer takes down a high-threat monster,
-     * they are rewarded exponentially (e.g. Rank F defeating a Rank B monster grants ~13x XP).
+     * Escala la XP según la diferencia entre la amenaza del monstruo y el rango del aventurero.
+     * Por encima del rango: +50 % por rango de diferencia, con tope ×3 (antes era 1.9^diff, hasta ×89,
+     * lo que permitía saltar un rango entero de una sola muerte y perder el resto de la XP).
+     * Por debajo del rango: -15 % por rango, con un mínimo del 25 %.
      */
+    /** Parte de XP de cada miembro: total × (1 + 20 % por miembro extra) ÷ miembros. */
+    public static int getPartyXpShare(int baseReward, int memberCount) {
+        if (memberCount <= 1) {
+            return baseReward;
+        }
+        double pool = baseReward * (1.0 + PARTY_XP_BONUS_PER_EXTRA_MEMBER * (memberCount - 1));
+        return Math.max(1, (int) Math.round(pool / memberCount));
+    }
+
     public static int calculateRankScaledXp(int baseReward, AdventurerRank playerRank, ThreatLevel threat) {
         if (playerRank == null || threat == null || baseReward <= 0) {
             return baseReward;
@@ -809,11 +864,8 @@ public class CombatEvents {
         int rankDiff = mobThreatIndex - playerRankIndex;
 
         if (rankDiff > 0) {
-            // Escalamiento exponencial cuando el enemigo supera el rango del cazador:
-            // Cada rango de diferencia superior multiplica exponencialmente por 1.9^rankDiff (tope de exponente 7)
-            double exponent = Math.min(7.0, (double) rankDiff);
-            double exponentialMultiplier = Math.pow(1.9, exponent);
-            return Math.max(baseReward, (int) Math.round(baseReward * exponentialMultiplier));
+            double multiplier = Math.min(MAX_RANK_XP_MULTIPLIER, 1.0 + rankDiff * XP_BONUS_PER_RANK_ABOVE);
+            return Math.max(baseReward, (int) Math.round(baseReward * multiplier));
         } else if (rankDiff < 0) {
             // Penalización suave cuando un cazador de rango alto elimina criaturas muy débiles
             double underlevelMult = Math.max(0.25, 1.0 - (Math.abs(rankDiff) * 0.15));

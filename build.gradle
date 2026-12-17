@@ -109,3 +109,15 @@ sourceSets.main.resources { srcDir 'src/generated/resources' }
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
+
+// Las variantes regionales de español comparten exactamente el mismo texto: se mantiene una única
+// fuente (es_es.json) y se generan las copias al procesar recursos, en lugar de versionar 7 archivos idénticos.
+def spanishLocaleVariants = ['es_ar', 'es_cl', 'es_ec', 'es_mx', 'es_uy', 'es_ve']
+tasks.named('processResources', ProcessResources) {
+    spanishLocaleVariants.each { locale ->
+        from("src/main/resources/assets/${mod_id}/lang/es_es.json") {
+            into "assets/${mod_id}/lang"
+            rename { "${locale}.json" }
+        }
+    }
+}

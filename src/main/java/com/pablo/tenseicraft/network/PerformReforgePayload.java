@@ -5,10 +5,13 @@ import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.data.StatType;
 import com.pablo.tenseicraft.data.ThreatLevel;
+import com.pablo.tenseicraft.economy.TencEconomyHelper;
 import com.pablo.tenseicraft.entities.MeguNpcEntity;
 import com.pablo.tenseicraft.events.ModAttributesHandler;
+import com.pablo.tenseicraft.events.QuestEvents;
 import com.pablo.tenseicraft.init.ModBlocks;
 import com.pablo.tenseicraft.items.ModItems;
+import com.pablo.tenseicraft.items.WantedPosterItem;
 import com.pablo.tenseicraft.reforge.ReforgeManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -117,12 +120,23 @@ public record PerformReforgePayload(
                 return;
             }
 
-            // 3. Si es con Megu y el siguiente rango supera Rango B, reconocer límite y desbloquear venta de Yunque Mágico
-            if (!payload.isMagicAnvil() && nextRank.ordinal() > ReforgeManager.MEGU_MAX_RANK.ordinal()) {
-                rpgData.setMeguAnvilUnlocked(true);
-                ModNetworking.syncToPlayer(player);
-                player.sendSystemMessage(Component.translatable("tenseicraft.reforge.megu_rank_b_limit"));
+            // 3. Verificar límite máximo (Catástrofe — Génesis es imposible mediante reforja)
+            if (nextRank.ordinal() > ReforgeManager.MAX_REFORGE_RANK.ordinal()) {
+                player.sendSystemMessage(Component.translatable("tenseicraft.reforge.max_rank_reached"));
                 return;
+            }
+
+            // 3.5. Validar y cobrar costo en Tencs (5× para las 4 Espadas Únicas de Espíritus)
+            long tencCost = ReforgeManager.getReforgeTencCost(target, nextRank);
+            if (!player.isCreative() && tencCost > 0L) {
+                long balance = TencEconomyHelper.getEffectiveBalance(player);
+                if (balance < tencCost) {
+                    player.sendSystemMessage(Component.translatable(
+                            "tenseicraft.reforge.not_enough_tencs",
+                            WantedPosterItem.formatTencs(tencCost),
+                            WalletActionPayload.formatSignedBalance(balance)));
+                    return;
+                }
             }
 
             // 4. Validar y consumir Cristales de Alma del inventario
@@ -140,6 +154,12 @@ public record PerformReforgePayload(
                     || countItem(player, ModItems.PRIMORDIAL_SOUL_CORE.get()) < primordial) {
                 player.sendSystemMessage(Component.translatable("tenseicraft.reforge.not_enough_crystals"));
                 return;
+            }
+
+            if (!player.isCreative() && tencCost > 0L) {
+                if (!TencEconomyHelper.spend(player, tencCost)) {
+                    return;
+                }
             }
 
             consumeItem(player, ModItems.LESSER_SOUL_FRAGMENT.get(), lesser);
@@ -162,10 +182,15 @@ public record PerformReforgePayload(
                 finalAngle = 2.0f + player.getRandom().nextFloat() * Math.max(1.0f, winArcDeg - 4.0f);
                 summary = OpenNpcDialoguePayload.encodeText("tenseicraft.reforge.result.success", perksSummary);
 
+                if (target.getItem() instanceof top.theillusivec4.curios.api.type.capability.ICurioItem) {
+                    QuestEvents.onAccessoryEvolved(player);
+                }
+
                 if (!payload.isMagicAnvil()) {
                     int count = rpgData.getMeguReforgeCount() + 1;
                     rpgData.setMeguReforgeCount(count);
-                    if (ReforgeManager.getReforgeRankOrdinal(target) >= ThreatLevel.B.ordinal() || count >= 3) {
+                    // El Yunque Mágico solo se desbloquea al reforjar un objeto hasta nivel máximo (Catástrofe) con Megu
+                    if (ReforgeManager.getReforgeRankOrdinal(target) >= ReforgeManager.MAX_REFORGE_RANK.ordinal()) {
                         boolean newlyUnlocked = !rpgData.isMeguAnvilUnlocked();
                         rpgData.setMeguAnvilUnlocked(true);
                         if (newlyUnlocked) {
@@ -182,9 +207,6 @@ public record PerformReforgePayload(
                 if (!payload.isMagicAnvil()) {
                     int count = rpgData.getMeguReforgeCount() + 1;
                     rpgData.setMeguReforgeCount(count);
-                    if (count >= 3) {
-                        rpgData.setMeguAnvilUnlocked(true);
-                    }
                 }
             }
 

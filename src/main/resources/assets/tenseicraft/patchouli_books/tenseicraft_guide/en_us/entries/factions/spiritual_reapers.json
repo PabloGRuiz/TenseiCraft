@@ -1,0 +1,21 @@
+{
+  "name": "The Spiritual Reapers",
+  "category": "tenseicraft:factions",
+  "icon": "tenseicraft:reaper_emblem",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "The $(5)Spiritual Reapers$(0) hunt the agents of the Void. Once you reach $(l)Power Rank D$(0), visit $(5)Alice$(0) in the Shadow District to begin their initiation.$(br2)You will be taken to $(d)Between Worlds$(0), where you must pass two trials: a duel against $(5)Alice, Spiritual Engineer$(0), and another against $(c)Redfox, Combat Specialist$(0)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Pass both trials to receive your $(l)Spiritual Sword$(0) and join the faction as an $(8)Unranked Reaper$(0).$(br2)$(l)Hierarchy:$(0)$(br)$(8)Unranked$(0): hunt 5 Voidborns of any kind for Alice to be assigned to a squad.$(br)$(b)Officer$(0): Captain Mirai recruits you as an Official Reaper.$(br)$(6)Sub-Lieutenant$(0): awaken your sword (First Release) or unlock Primordial Force."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "tenseicraft:reaper_emblem",
+      "text": "Proof of your place in the squad. Every Void Invasion you repel is logged as a pending report: use the Emblem to claim the Tenc and RPG XP bounty from $(l)Captain Mirai$(0)."
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 package com.pablo.tenseicraft.network;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.client.gui.ManaHudClientEvents;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -27,7 +28,7 @@ public record SyncManaPayload(float currentMana, float maxMana) implements Custo
 
     public static void handle(SyncManaPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            com.pablo.tenseicraft.client.gui.ManaHudClientEvents.updateMana(payload.currentMana(), payload.maxMana());
+            ManaHudClientEvents.updateMana(payload.currentMana(), payload.maxMana());
         });
     }
 }

@@ -11,6 +11,7 @@ import com.pablo.tenseicraft.entities.AliceNpcEntity;
 import com.pablo.tenseicraft.entities.ElderWizardNpcEntity;
 import com.pablo.tenseicraft.entities.GuildMasterNpcEntity;
 import com.pablo.tenseicraft.entities.MeguNpcEntity;
+import com.pablo.tenseicraft.entities.MiraiCaptainNpcEntity;
 import com.pablo.tenseicraft.entities.RedfoxEntity;
 import com.pablo.tenseicraft.entities.WorldTravelerNpcEntity;
 import com.pablo.tenseicraft.quests.PlayerQuestData;
@@ -51,6 +52,7 @@ public class NpcExclamationRenderer {
 
         // Fast-path: solo NPCs interactivos relevantes
         if (!(entity instanceof AliceNpcEntity
+                || entity instanceof MiraiCaptainNpcEntity
                 || entity instanceof GuildMasterNpcEntity
                 || entity instanceof ElderWizardNpcEntity
                 || entity instanceof MeguNpcEntity
@@ -69,7 +71,7 @@ public class NpcExclamationRenderer {
         }
         PlayerQuestData questData = localPlayer.getData(ModAttachments.PLAYER_QUEST_DATA);
 
-        int markerState = getMarkerState(entity, rpgData, questData);
+        int markerState = getMarkerState(entity, localPlayer, rpgData, questData);
         if (markerState == 0) {
             return;
         }
@@ -115,7 +117,7 @@ public class NpcExclamationRenderer {
     /**
      * @return 0 = sin indicador, 1 = misiones disponibles, 2 = evento / recompensa importante lista
      */
-    private static int getMarkerState(LivingEntity entity, PlayerRpgData rpgData, PlayerQuestData questData) {
+    private static int getMarkerState(LivingEntity entity, Player localPlayer, PlayerRpgData rpgData, PlayerQuestData questData) {
         int rankIdx = rpgData.getRank().getIndex();
 
         if (entity instanceof AliceNpcEntity) {
@@ -126,6 +128,14 @@ public class NpcExclamationRenderer {
             if (rankIdx >= AdventurerRank.D.getIndex() && !rpgData.hasReceivedSpiritualSword() && !rpgData.isAliceQuestActive()) {
                 return 2;
             }
+            // 1.5. Misión de escuadrón para obtener el Emblema de los Segadores
+            if (rpgData.hasReceivedSpiritualSword() && !rpgData.isReaperEmblemUnlocked()) {
+                boolean active = questData != null && questData.isQuestActive("reaper_squad_voidborns");
+                boolean done = questData != null && questData.isCompleted("reaper_squad_voidborns");
+                if (!active || done) {
+                    return 2;
+                }
+            }
             // 2. Evento de Caza del Cultista en Rango B+
             if (rankIdx >= AdventurerRank.B.getIndex() && rpgData.hasReceivedSpiritualSword()
                     && (questData == null || !questData.isQuestClaimed("alice_cultist_hunt"))) {
@@ -133,6 +143,17 @@ public class NpcExclamationRenderer {
             }
             // 3. Misiones de los Segadores Espirituales disponibles o listas para cobrar
             return hasFactionQuestActivity(FactionType.SPIRITUAL_REAPERS, rankIdx, questData);
+        }
+
+        if (entity instanceof MiraiCaptainNpcEntity) {
+            if (!rpgData.isMiraiRecruited() || rpgData.getPendingInvasionReports() > 0) {
+                return 2;
+            }
+            if (!rpgData.isMiraiSubLieutenant()
+                    && MiraiCaptainNpcEntity.hasAwakenedSwordOrPrimordial(localPlayer, rpgData)) {
+                return 2;
+            }
+            return 0;
         }
 
         if (entity instanceof GuildMasterNpcEntity) {
@@ -145,6 +166,13 @@ public class NpcExclamationRenderer {
         if (entity instanceof ElderWizardNpcEntity) {
             if (rankIdx >= AdventurerRank.D.getIndex() && !rpgData.hasCourtGrimoire()) {
                 return 2;
+            }
+            if (rpgData.hasCourtGrimoire() && !rpgData.isCourtMantleAwarded()) {
+                boolean active = questData != null && questData.isQuestActive("court_rogue_mage_hunt");
+                boolean done = questData != null && questData.isCompleted("court_rogue_mage_hunt");
+                if (!active || done) {
+                    return 2;
+                }
             }
             return hasFactionQuestActivity(FactionType.COURT_MAGES, rankIdx, questData);
         }

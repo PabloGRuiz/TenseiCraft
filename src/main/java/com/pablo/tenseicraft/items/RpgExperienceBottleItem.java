@@ -78,7 +78,8 @@ public class RpgExperienceBottleItem extends Item {
             return stack;
         }
 
-        if (data.isAtMilestoneCap()) {
+        // En el tope de nivel la XP se convierte en Maestría; solo se rechaza si ya no queda nada que ganar.
+        if (data.isLevelCapped() && data.isMasteryComplete()) {
             if (player instanceof ServerPlayer serverPlayer) {
                 serverPlayer.displayClientMessage(
                         Component.translatable("item.tenseicraft.rpg_experience_bottle.at_milestone_cap", data.getCurrentMilestoneCap()),

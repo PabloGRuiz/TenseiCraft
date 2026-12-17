@@ -1,10 +1,13 @@
 package com.pablo.tenseicraft.client.renderer;
 
+import com.pablo.tenseicraft.entities.UndeadAdventurerBossEntity;
+import com.pablo.tenseicraft.entities.WindMasterBossEntity;
 import com.pablo.tenseicraft.entities.ai.RpgCombatDuelist;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.BowItem;
 
 /**
  * Dynamic combat model extending PlayerModel to render realistic, fluid
@@ -18,9 +21,9 @@ public class RpgCombatPlayerModel<T extends LivingEntity & RpgCombatDuelist> ext
 
     @Override
     public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
-        if (entity.isUsingItem() && entity.isHolding(item -> item.getItem() instanceof net.minecraft.world.item.BowItem)) {
+        if (entity.isUsingItem() && entity.isHolding(item -> item.getItem() instanceof BowItem)) {
             this.rightArmPose = ArmPose.BOW_AND_ARROW;
-        } else if (entity.isHolding(item -> item.getItem() instanceof net.minecraft.world.item.BowItem)) {
+        } else if (entity.isHolding(item -> item.getItem() instanceof BowItem)) {
             this.rightArmPose = ArmPose.ITEM;
         } else {
             this.rightArmPose = ArmPose.EMPTY;
@@ -29,7 +32,7 @@ public class RpgCombatPlayerModel<T extends LivingEntity & RpgCombatDuelist> ext
         super.setupAnim(entity, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch);
 
         // Boss Special Poses (Eating / Stunned Guard Break)
-        if (entity instanceof com.pablo.tenseicraft.entities.WindMasterBossEntity windMaster) {
+        if (entity instanceof WindMasterBossEntity windMaster) {
             if (windMaster.isEating()) {
                 this.rightArm.xRot = -1.35F;
                 this.rightArm.yRot = -0.30F;
@@ -38,7 +41,7 @@ public class RpgCombatPlayerModel<T extends LivingEntity & RpgCombatDuelist> ext
                 return;
             }
         }
-        if (entity instanceof com.pablo.tenseicraft.entities.UndeadAdventurerBossEntity boss) {
+        if (entity instanceof UndeadAdventurerBossEntity boss) {
             if (boss.isStunned()) {
                 this.head.xRot = 0.55F;
                 this.body.xRot = 0.22F;

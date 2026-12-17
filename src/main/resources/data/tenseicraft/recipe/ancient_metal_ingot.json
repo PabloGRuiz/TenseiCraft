@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "NNN",
+    "NNN",
+    "NNN"
+  ],
+  "key": {
+    "N": { "item": "tenseicraft:ancient_metal_nugget" }
+  },
+  "result": {
+    "id": "tenseicraft:ancient_metal_ingot",
+    "count": 1
+  }
+}

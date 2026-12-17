@@ -15,6 +15,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -97,7 +98,7 @@ public class FactionShopScreen extends Screen {
                     int btnH = 20;
                     if (mouseX >= btnX && mouseX <= btnX + btnW && mouseY >= btnY && mouseY <= btnY + btnH) {
                         FactionShopCatalog.ShopOffer offer = offers.get(i);
-                        if (TencEconomyHelper.canAfford(player, offer.tencCost())) {
+                        if (TencEconomyHelper.canAfford(player, FactionShopCatalog.getEffectivePrice(this.shopId, offer, player))) {
                             PacketDistributor.sendToServer(new BuyFactionItemPayload(this.entityId, this.shopId, offer.offerId()));
                         }
                         return true;
@@ -125,6 +126,11 @@ public class FactionShopScreen extends Screen {
         // Header
         guiGraphics.drawString(font, Component.translatable(FactionShopCatalog.getTitleKey(this.shopId)), leftPos + 12, topPos + 10, 0xFFFFFFFF, true);
         guiGraphics.drawString(font, Component.translatable(FactionShopCatalog.getSubtitleKey(this.shopId)), leftPos + 12, topPos + 23, 0xFFAAAAAA, false);
+        int medalDiscount = FactionShopCatalog.getDiscountPercent(this.shopId, Minecraft.getInstance().player);
+        if (medalDiscount > 0) {
+            Component dc = Component.translatable("tenseicraft.faction_shop.medal_discount", medalDiscount);
+            guiGraphics.drawString(font, dc, leftPos + GUI_WIDTH - 12 - font.width(dc), topPos + 10, 0xFF55FF55, false);
+        }
 
         Player player = Minecraft.getInstance().player;
         long balance = TencEconomyHelper.getEffectiveBalance(player);
@@ -145,6 +151,7 @@ public class FactionShopScreen extends Screen {
         List<FactionShopCatalog.ShopOffer> offers = FactionShopCatalog.getOffers(this.shopId);
 
         ItemStack hoveredStack = ItemStack.EMPTY;
+        List<Component> hoveredLines = null;
 
         guiGraphics.enableScissor(leftPos + 8, vpTop, leftPos + GUI_WIDTH - 8, vpBottom);
         for (int i = 0; i < offers.size(); i++) {
@@ -169,23 +176,50 @@ public class FactionShopScreen extends Screen {
                 hoveredStack = stack;
             }
 
-            guiGraphics.drawString(font, stack.getHoverName(), leftPos + 38, rowY + 5, 0xFFFFFFFF, false);
-            guiGraphics.drawString(font, Component.translatable(offer.subtitleKey()), leftPos + 38, rowY + 17, 0xFF9AA8BC, false);
-
-            boolean canAfford = TencEconomyHelper.canAfford(player, offer.tencCost());
             int btnX = leftPos + GUI_WIDTH - 96;
             int btnY = rowY + 6;
             int btnW = 78;
             int btnH = 20;
+            boolean inViewport = mouseY >= vpTop && mouseY <= vpBottom;
+
+            // Materiales requeridos (forja): iconos con cantidad, en rojo si faltan
+            boolean hasMaterials = FactionShopCatalog.hasIngredients(player, offer);
+            int textRight = btnX - 6;
+            List<FactionShopCatalog.ShopIngredient> ings = offer.ingredients();
+            for (int j = 0; j < ings.size(); j++) {
+                FactionShopCatalog.ShopIngredient ing = ings.get(j);
+                int ix = btnX - 6 - (ings.size() - j) * 22;
+                int iy = rowY + 8;
+                int have = FactionShopCatalog.countIngredient(player, ing.asItem());
+                boolean enough = have >= ing.count();
+                guiGraphics.fill(ix - 2, iy - 2, ix + 18, iy + 18, enough ? 0x3055FF88 : 0x50FF4444);
+                ItemStack ingStack = ing.displayStack();
+                guiGraphics.renderItem(ingStack, ix, iy);
+                guiGraphics.renderItemDecorations(font, ingStack, ix, iy, String.valueOf(ing.count()));
+                textRight = Math.min(textRight, ix - 6);
+                if (inViewport && mouseX >= ix && mouseX <= ix + 16 && mouseY >= iy && mouseY <= iy + 16) {
+                    hoveredLines = ingredientTooltip(offer, player);
+                }
+            }
+
+            int textW = Math.max(20, textRight - (leftPos + 38));
+            guiGraphics.drawString(font, trim(stack.getHoverName(), textW), leftPos + 38, rowY + 5, 0xFFFFFFFF, false);
+            guiGraphics.drawString(font, trim(Component.translatable(offer.subtitleKey()), textW), leftPos + 38, rowY + 17, 0xFF9AA8BC, false);
+
+            long price = FactionShopCatalog.getEffectivePrice(this.shopId, offer, player);
+            boolean canAfford = TencEconomyHelper.canAfford(player, price) && hasMaterials;
             boolean hoveredBtn = mouseX >= btnX && mouseX <= btnX + btnW && mouseY >= btnY && mouseY <= btnY + btnH
-                    && mouseY >= vpTop && mouseY <= vpBottom;
+                    && inViewport;
+            if (hoveredBtn && offer.hasIngredients()) {
+                hoveredLines = ingredientTooltip(offer, player);
+            }
 
             int btnBg = !canAfford ? 0xAA2A1820 : (hoveredBtn ? 0xE0255E8A : 0xCC1A3D5C);
             int btnBorder = !canAfford ? 0xFF6E3540 : (hoveredBtn ? 0xFF77DDFF : accent);
             guiGraphics.fill(btnX, btnY, btnX + btnW, btnY + btnH, btnBg);
             guiGraphics.renderOutline(btnX, btnY, btnW, btnH, btnBorder);
 
-            String priceLabel = WantedPosterItem.formatTencs(offer.tencCost()) + " T";
+            String priceLabel = WantedPosterItem.formatTencs(price) + " T";
             guiGraphics.drawCenteredString(font, priceLabel, btnX + btnW / 2, btnY + 6, canAfford ? 0xFF55FFAA : 0xFFFF6666);
         }
         guiGraphics.disableScissor();
@@ -197,9 +231,31 @@ public class FactionShopScreen extends Screen {
 
         super.render(guiGraphics, mouseX, mouseY, partialTick);
 
-        if (!hoveredStack.isEmpty()) {
+        if (hoveredLines != null) {
+            guiGraphics.renderComponentTooltip(font, hoveredLines, mouseX, mouseY);
+        } else if (!hoveredStack.isEmpty()) {
             guiGraphics.renderTooltip(font, hoveredStack, mouseX, mouseY);
         }
+    }
+
+    private String trim(Component text, int width) {
+        String s = text.getString();
+        if (font.width(s) <= width) return s;
+        return font.plainSubstrByWidth(s, Math.max(0, width - font.width("…"))) + "…";
+    }
+
+    private static List<Component> ingredientTooltip(FactionShopCatalog.ShopOffer offer, Player player) {
+        List<Component> lines = new ArrayList<>();
+        lines.add(Component.translatable("tenseicraft.faction_shop.requires").withStyle(net.minecraft.ChatFormatting.GOLD));
+        for (FactionShopCatalog.ShopIngredient ing : offer.ingredients()) {
+            int have = FactionShopCatalog.countIngredient(player, ing.asItem());
+            boolean enough = have >= ing.count();
+            lines.add(Component.translatable("tenseicraft.faction_shop.requires_line", ing.count(),
+                            ing.displayStack().getHoverName(), have)
+                    .withStyle(enough ? net.minecraft.ChatFormatting.GREEN : net.minecraft.ChatFormatting.RED));
+        }
+        lines.add(Component.translatable("tenseicraft.faction_shop.requires_tencs").withStyle(net.minecraft.ChatFormatting.GRAY));
+        return lines;
     }
 
     @Override

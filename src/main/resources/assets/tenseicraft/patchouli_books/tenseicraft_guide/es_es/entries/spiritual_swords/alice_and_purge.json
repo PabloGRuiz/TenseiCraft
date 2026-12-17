@@ -1,16 +1,25 @@
 {
-  "name": "Alice y la Purga",
+  "name": "Alice y las Pruebas del Segador",
   "category": "tenseicraft:spiritual_swords",
   "icon": "minecraft:amethyst_shard",
   "sortnum": 0,
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "En las aldeas podrás toparte con $(5)Alice$(0), la ingeniera de los antiguos Segadores Espirituales.$(br2)Para demostrar que eres digno de portar una de sus armas sagradas, te encomendará la misión de $(l)Purificar 5 monstruos de Rango D$(0) (Brujas, Hoglins o Ahogados con tridente).$(br2)Al completar la purga, habla con ella para reclamar tu premio."
+      "text": "$(5)Alice$(0), ingeniera de los Segadores Espirituales, espera en el Distrito de las Sombras de Ciudad Vega. Al alcanzar el $(l)Rango de Poder D$(0), te enviará a $(d)Entre Mundos$(0) para enfrentar las dos pruebas de iniciación de la facción."
     },
     {
       "type": "patchouli:text",
-      "text": "$(5)$(l)Recompensas de Alice:$(0)$(br)$(e)1. Espada Espiritual virgen:$(0) Un arma dormida lista para sincronizarse con tu alma.$(br2)$(b)2. Despertar Espiritual:$(0) Capacidad de acumular maná y entonar técnicas.$(br2)$(d)3. Tienda de Técnicas:$(0) Acceso al aprendizaje de hechizos a cambio de 5 esmeraldas cada uno."
+      "text": "$(l)Prueba 1:$(0) un duelo contra $(5)Alice, Ingeniera Espiritual$(0).$(br2)$(l)Prueba 2:$(0) un duelo contra $(c)Redfox, Especialista en Combate$(0).$(br2)Gana ambas para volver, reclamar tu $(l)Espada Espiritual$(0) virgen, despertar tu alma y unirte como $(8)Segador Sin Rango$(0)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(5)$(l)Servicios de Alice:$(0)$(br)$(b)Tienda de Técnicas:$(0) aprende cánticos espirituales a cambio de $(l)Tencs$(0).$(br)$(d)Reroll de Espada:$(0) vuelve a sortear estilo, elemento, liberación y resonancia (25 Tencs).$(br)$(6)Espada de Reemplazo:$(0) una nueva hoja virgen si pierdes la tuya (20 Tencs)."
+    },
+    {
+      "type": "patchouli:spotlight",
+      "item": "tenseicraft:reaper_emblem",
+      "text": "Caza 5 Voidborns para Alice y únete a un escuadrón: ella te entregará el $(l)Emblema de los Segadores$(0) (puedes volver a comprárselo si lo pierdes). Luego la $(l)Capitana Mirai$(0) te recluta como Oficial; muéstrale el Emblema para cobrar la recompensa en Tencs y XP RPG de cada Invasión del Vacío que repeles."
     }
   ]
 }

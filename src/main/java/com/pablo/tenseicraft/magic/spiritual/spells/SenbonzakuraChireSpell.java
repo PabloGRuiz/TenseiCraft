@@ -6,6 +6,7 @@ import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.data.StatType;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
 import com.pablo.tenseicraft.magic.spiritual.SpiritualSchool;
+import com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload;
 import io.redspace.ironsspellbooks.api.config.DefaultConfig;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.spells.*;
@@ -108,24 +109,22 @@ public class SenbonzakuraChireSpell extends AbstractSpell {
                 SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.4f, 1.4f);
         serverLevel.playSound(null, entity.getX(), entity.getY(), entity.getZ(),
                 SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.6f, 1.3f);
-        com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.send(
-                serverLevel, com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_SLASH_ARC,
-                start.x, start.y - 0.2, start.z, look.x, look.y, look.z, 0xFFA6D9, 3.2f, 36);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendSlash(
+                serverLevel, entity.getX(), entity.getY() + entity.getBbHeight() * 0.62D, entity.getZ(),
+                entity.getYRot(), entity.getXRot() * 0.45F, -28.0F, 0xFFA6D9, 3.6F, 15);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendSlash(
+                serverLevel, entity.getX(), entity.getY() + entity.getBbHeight() * 0.62D, entity.getZ(),
+                entity.getYRot(), entity.getXRot() * 0.45F, 28.0F, 0xFFA6D9, 3.6F, 15);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendSlash(
+                serverLevel, entity.getX() + look.x * 2.8D, entity.getY() + entity.getBbHeight() * 0.62D, entity.getZ() + look.z * 2.8D,
+                entity.getYRot(), entity.getXRot() * 0.45F, 0.0F, 0xFFD0EB, 4.0F, 18);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendShockwave(
+                serverLevel, entity.getX(), entity.getY() + 0.15D, entity.getZ(), 0xFFA6D9, 5.2F, 20);
 
-        // Despliegue masivo del enjambre de pétalos cortantes en cono frontal
-        for (double d = 1.5; d <= maxDist; d += 0.7) {
+        // Pétalos sutiles de acento (los tajos 3D llevan el protagonismo visual)
+        for (double d = 2.0; d <= maxDist; d += 2.2) {
             Vec3 center = start.add(look.scale(d));
-            double spread = d * 0.45; // Amplio arco frontal de pétalos
-
-            for (int p = 0; p < 12; p++) {
-                double rx = (serverLevel.random.nextDouble() - 0.5) * spread * 2;
-                double ry = (serverLevel.random.nextDouble() - 0.5) * spread * 1.6;
-                double rz = (serverLevel.random.nextDouble() - 0.5) * spread * 2;
-                Vec3 pPos = center.add(rx, ry, rz);
-
-                serverLevel.sendParticles(ParticleTypes.CHERRY_LEAVES, pPos.x, pPos.y, pPos.z, 2, 0.08, 0.08, 0.08, 0.03);
-                serverLevel.sendParticles(ParticleTypes.CRIT, pPos.x, pPos.y, pPos.z, 1, 0.04, 0.04, 0.04, 0.06);
-            }
+            serverLevel.sendParticles(ParticleTypes.CHERRY_LEAVES, center.x, center.y, center.z, 3, 0.7, 0.45, 0.7, 0.04);
         }
 
         // Búsqueda y daño a todos los enemigos en el área cónica
@@ -148,8 +147,10 @@ public class SenbonzakuraChireSpell extends AbstractSpell {
                 Vec3 push = look.scale(0.40).add(0, 0.12, 0);
                 target.push(push.x, push.y, push.z);
 
-                serverLevel.sendParticles(ParticleTypes.CHERRY_LEAVES, target.getX(), target.getY() + target.getBbHeight() * 0.5, target.getZ(), 20, 0.4, 0.5, 0.4, 0.1);
-                serverLevel.sendParticles(ParticleTypes.SWEEP_ATTACK, target.getX(), target.getY() + target.getBbHeight() * 0.5, target.getZ(), 1, 0, 0, 0, 0);
+                serverLevel.sendParticles(ParticleTypes.CHERRY_LEAVES, target.getX(), target.getY() + target.getBbHeight() * 0.5, target.getZ(), 6, 0.3, 0.4, 0.3, 0.08);
+                com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendImpactCross(
+                        serverLevel, target.getX(), target.getY() + target.getBbHeight() * 0.55D, target.getZ(),
+                        entity.getYRot(), 28.0F, 0xFFA6D9, 1.9F, 12);
             }
         }
 

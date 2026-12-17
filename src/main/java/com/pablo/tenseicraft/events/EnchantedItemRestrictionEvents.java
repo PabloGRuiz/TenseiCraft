@@ -4,7 +4,6 @@ import com.pablo.tenseicraft.TenseiCraftMod;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -13,7 +12,6 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingEquipmentChangeEvent;
@@ -26,31 +24,8 @@ import net.neoforged.neoforge.event.level.BlockEvent;
 public class EnchantedItemRestrictionEvents {
 
     public static boolean isMagicallySealed(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) {
-            return false;
-        }
-
-        // Check vanilla enchantments component
-        ItemEnchantments enchants = stack.get(DataComponents.ENCHANTMENTS);
-        if (enchants != null && !enchants.isEmpty()) {
-            return true;
-        }
-
-        // Check stored enchantments (enchanted books)
-        ItemEnchantments stored = stack.get(DataComponents.STORED_ENCHANTMENTS);
-        if (stored != null && !stored.isEmpty()) {
-            return true;
-        }
-
-        // Check Iron's Spells scrolls, spellbooks or spell items
-        String creatorMod = stack.getItem().getCreatorModId(stack);
-        if ("irons_spellbooks".equals(creatorMod)) {
-            String path = stack.getItem().toString().toLowerCase();
-            if (path.contains("scroll") || path.contains("spell_book") || path.contains("staff") || path.contains("wand")) {
-                return true;
-            }
-        }
-
+        // Limitación de Afinidad Mágica eliminada: todo equipamiento encantado, libros y artefactos
+        // son legibles y utilizables desde el principio sin bloqueo ni runas incomprensibles.
         return false;
     }
 

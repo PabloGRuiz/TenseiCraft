@@ -1,6 +1,7 @@
 package com.pablo.tenseicraft.network;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.client.renderer.LodestoneAuraVfx;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
@@ -96,7 +97,7 @@ public record SpawnLodestoneVfxPayload(
 
     private static class ClientBridge {
         private static void dispatch(SpawnLodestoneVfxPayload payload) {
-            com.pablo.tenseicraft.client.renderer.LodestoneAuraVfx.handleNetworkVfx(payload);
+            LodestoneAuraVfx.handleNetworkVfx(payload);
         }
     }
 }

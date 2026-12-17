@@ -1,6 +1,7 @@
 package com.pablo.tenseicraft.world.city;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.data.AdventurerRank;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.entities.AdventurerNpcEntity;
@@ -13,27 +14,33 @@ import com.pablo.tenseicraft.entities.ModEntities;
 import com.pablo.tenseicraft.entities.RedfoxEntity;
 import com.pablo.tenseicraft.entities.SpiritualReaperEntity;
 import com.pablo.tenseicraft.entities.TownswomanNpcEntity;
+import com.pablo.tenseicraft.entities.WorldTravelerNpcEntity;
 import com.pablo.tenseicraft.network.ModNetworking;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.NbtUtils;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.TagKey;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
@@ -42,12 +49,21 @@ import net.minecraft.world.phys.AABB;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
+import net.neoforged.neoforge.event.entity.living.BabyEntitySpawnEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * Administra la Ciudad Capital Inicial centrada en (8, 8) y las Súper Ciudades raras del mundo:
@@ -63,12 +79,53 @@ public class CapitalCityManager {
     public static final int CAPITAL_CENTER_Z = 8;
     private static final String SAVED_DATA_KEY = "tenseicraft_capital_city";
 
+    /**
+     * Centro real de Ciudad Vega (resuelto en pradera). Las consultas estáticas sin nivel
+     * ({@link #isInsideInitialCapital}) lo usan; antes miraban la constante fija y fallaban
+     * cuando la ciudad se generaba en otro lugar.
+     */
+    private static volatile int cachedCenterX = CAPITAL_CENTER_X;
+    private static volatile int cachedCenterZ = CAPITAL_CENTER_Z;
+
+    // ---- Registro persistente de residentes de la ciudad ----
+    /** Etiqueta (persistentData) con el rol de residente asignado por la ciudad. */
+    public static final String TAG_CITY_ROLE = "TenseiCityRole";
+    public static final String ROLE_VILLAGER = "villager";
+    public static final String ROLE_YOUNG = "young";
+    public static final String ROLE_ADVENTURER = "adventurer";
+    public static final String ROLE_MAGE = "mage";
+    public static final String ROLE_REAPER = "reaper";
+    public static final String ROLE_GUILD_MASTER = "guild_master";
+    public static final String ROLE_ELDER_WIZARD = "elder_wizard";
+    public static final String ROLE_MEGU = "megu";
+    public static final String ROLE_ALICE = "alice";
+    public static final String ROLE_REDFOX = "redfox";
+    public static final String ROLE_WORLD_TRAVELER = "world_traveler";
+
+    private static final int TARGET_VILLAGERS = 28;
+    private static final int TARGET_YOUNG = 18;
+    private static final int TARGET_ADVENTURERS = 10;
+    private static final int TARGET_MAGES = 4;
+    private static final int TARGET_REAPERS = 4;
+
+    /** Tope de residentes por rol (los NPC únicos tienen tope 1). */
+    private static int roleCap(String role) {
+        return switch (role) {
+            case ROLE_VILLAGER -> TARGET_VILLAGERS;
+            case ROLE_YOUNG -> TARGET_YOUNG;
+            case ROLE_ADVENTURER -> TARGET_ADVENTURERS;
+            case ROLE_MAGE -> TARGET_MAGES;
+            case ROLE_REAPER -> TARGET_REAPERS;
+            default -> 1;
+        };
+    }
+
     public static final ResourceKey<Structure> CAPITAL_CITY_KEY = ResourceKey.create(
             Registries.STRUCTURE,
             ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "capital_city")
     );
 
-    public static final net.minecraft.tags.TagKey<Structure> VEGA_CITY_TAG = net.minecraft.tags.TagKey.create(
+    public static final TagKey<Structure> VEGA_CITY_TAG = TagKey.create(
             Registries.STRUCTURE,
             ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "vega_city")
     );
@@ -93,9 +150,41 @@ public class CapitalCityManager {
         private int vegaCenterX = CAPITAL_CENTER_X;
         private int vegaCenterZ = CAPITAL_CENTER_Z;
         private boolean vegaCenterResolved = false;
-        private final java.util.Map<String, java.util.UUID> assignedGateGuards = new java.util.HashMap<>();
+        private final Map<String, UUID> assignedGateGuards = new HashMap<>();
+        /** Residentes generados por la ciudad, por rol. La población se cuenta aquí y no con las
+         *  entidades cargadas, que solo cubren los chunks cercanos al jugador. */
+        private final Map<String, Set<UUID>> residents = new HashMap<>();
 
         public CapitalCityData() {}
+
+        public int residentCount(String role) {
+            Set<UUID> set = this.residents.get(role);
+            return set == null ? 0 : set.size();
+        }
+
+        public boolean isResident(String role, UUID uuid) {
+            Set<UUID> set = this.residents.get(role);
+            return set != null && set.contains(uuid);
+        }
+
+        public void registerResident(String role, UUID uuid) {
+            if (role == null || uuid == null) return;
+            if (this.residents.computeIfAbsent(role, k -> new HashSet<>()).add(uuid)) {
+                this.setDirty();
+            }
+        }
+
+        public boolean unregisterResident(UUID uuid) {
+            if (uuid == null) return false;
+            boolean removed = false;
+            for (Set<UUID> set : this.residents.values()) {
+                removed |= set.remove(uuid);
+            }
+            if (removed) {
+                this.setDirty();
+            }
+            return removed;
+        }
 
         public static CapitalCityData load(CompoundTag tag, HolderLookup.Provider provider) {
             CapitalCityData data = new CapitalCityData();
@@ -110,12 +199,23 @@ public class CapitalCityManager {
                 data.vegaCenterZ = tag.getInt("VegaCenterZ");
                 data.vegaCenterResolved = tag.getBoolean("VegaCenterResolved");
             }
-            if (tag.contains("AssignedGateGuards", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
+            if (tag.contains("AssignedGateGuards", Tag.TAG_COMPOUND)) {
                 CompoundTag guardsTag = tag.getCompound("AssignedGateGuards");
                 for (String key : guardsTag.getAllKeys()) {
                     if (guardsTag.hasUUID(key)) {
                         data.assignedGateGuards.put(key, guardsTag.getUUID(key));
                     }
+                }
+            }
+            if (tag.contains("Residents", Tag.TAG_COMPOUND)) {
+                CompoundTag resTag = tag.getCompound("Residents");
+                for (String role : resTag.getAllKeys()) {
+                    ListTag list = resTag.getList(role, Tag.TAG_INT_ARRAY);
+                    Set<UUID> set = new HashSet<>();
+                    for (Tag t : list) {
+                        set.add(NbtUtils.loadUUID(t));
+                    }
+                    data.residents.put(role, set);
                 }
             }
             return data;
@@ -136,6 +236,15 @@ public class CapitalCityManager {
                 }
             }
             tag.put("AssignedGateGuards", guardsTag);
+            CompoundTag resTag = new CompoundTag();
+            for (var entry : this.residents.entrySet()) {
+                ListTag list = new ListTag();
+                for (UUID id : entry.getValue()) {
+                    list.add(NbtUtils.createUUID(id));
+                }
+                resTag.put(entry.getKey(), list);
+            }
+            tag.put("Residents", resTag);
             return tag;
         }
 
@@ -158,11 +267,11 @@ public class CapitalCityManager {
             this.setDirty();
         }
 
-        public java.util.UUID getAssignedGateGuard(String slotKey) {
+        public UUID getAssignedGateGuard(String slotKey) {
             return this.assignedGateGuards.get(slotKey);
         }
 
-        public void setAssignedGateGuard(String slotKey, java.util.UUID uuid) {
+        public void setAssignedGateGuard(String slotKey, UUID uuid) {
             if (slotKey == null) return;
             if (uuid == null) {
                 if (this.assignedGateGuards.remove(slotKey) != null) {
@@ -174,7 +283,7 @@ public class CapitalCityManager {
             }
         }
 
-        public boolean clearDeadGateGuard(java.util.UUID deadUuid) {
+        public boolean clearDeadGateGuard(UUID deadUuid) {
             if (deadUuid == null) return false;
             boolean removed = this.assignedGateGuards.entrySet().removeIf(e -> deadUuid.equals(e.getValue()));
             if (removed) {
@@ -183,7 +292,7 @@ public class CapitalCityManager {
             return removed;
         }
 
-        public boolean isGuardAssigned(java.util.UUID uuid) {
+        public boolean isGuardAssigned(UUID uuid) {
             return uuid != null && this.assignedGateGuards.containsValue(uuid);
         }
 
@@ -231,7 +340,7 @@ public class CapitalCityManager {
      */
     public static BlockPos resolveVegaCenter(ServerLevel overworld) {
         CapitalCityData saved = getSavedData(overworld);
-        net.minecraft.world.level.ChunkPos uniqueChunk = CapitalCityStructure.resolveUniqueVegaChunk(overworld);
+        ChunkPos uniqueChunk = CapitalCityStructure.resolveUniqueVegaChunk(overworld);
         int expectedX = uniqueChunk.getMiddleBlockX();
         int expectedZ = uniqueChunk.getMiddleBlockZ();
 
@@ -243,6 +352,8 @@ public class CapitalCityManager {
             saved.setVegaCenter(expectedX, expectedZ);
             saved.resetBaseY();
         }
+        cachedCenterX = expectedX;
+        cachedCenterZ = expectedZ;
         return new BlockPos(expectedX, Math.max(overworld.getSeaLevel(), saved.getBaseY()), expectedZ);
     }
 
@@ -256,7 +367,13 @@ public class CapitalCityManager {
 
     public static boolean isInsideInitialCapital(BlockPos pos) {
         if (pos == null) return false;
-        return Math.hypot(pos.getX() - CAPITAL_CENTER_X, pos.getZ() - CAPITAL_CENTER_Z) <= CapitalCityPieces.CITY_HALF_EXTENT + 28;
+        return isNearInitialCapital(pos, 28);
+    }
+
+    /** ¿Está {@code pos} dentro de la ciudad más un margen extra (en bloques)? Usa el centro real resuelto. */
+    public static boolean isNearInitialCapital(BlockPos pos, double margin) {
+        if (pos == null) return false;
+        return Math.hypot(pos.getX() - cachedCenterX, pos.getZ() - cachedCenterZ) <= CapitalCityPieces.CITY_HALF_EXTENT + margin;
     }
 
     public static boolean isInsideVegaCity(ServerLevel overworld, BlockPos pos) {
@@ -444,80 +561,54 @@ public class CapitalCityManager {
 
         int spawned = 0;
 
+        // Los NPC únicos se rastrean en el registro persistente: solo se regeneran cuando el
+        // registrado murió o desapareció, nunca porque su chunk todavía no cargó sus entidades.
+
         // 1. Maestro del Gremio -> Avenida Norte frente a la Casa del Gremio (0, -2) mirando al Bosque Central
-        int guildX = centerX;
-        int guildZ = centerZ - 30;
-        if ((forceLoadLandmarks || overworld.isPositionEntityTicking(new BlockPos(guildX, baseY, guildZ)))
-                && overworld.getEntitiesOfClass(GuildMasterNpcEntity.class, cityBounds).isEmpty()) {
-            if (spawnOnAvenue(overworld, ModEntities.GUILD_MASTER.get(), guildX, baseY, guildZ, forceLoadLandmarks) != null) {
-                spawned++;
-            }
+        if (ensureLandmark(overworld, ROLE_GUILD_MASTER, GuildMasterNpcEntity.class, ModEntities.GUILD_MASTER.get(),
+                centerX, baseY, centerZ - 30, cityBounds, forceLoadLandmarks) != null) {
+            spawned++;
         }
 
         if (isInitialCapital) {
             // 2. Hechicero Anciano -> Calle del Distrito Arcano frente a la Torre del Mago (-2, -2)
-            int wizardX = centerX - 40;
-            int wizardZ = centerZ - 30;
-            if ((forceLoadLandmarks || overworld.isPositionEntityTicking(new BlockPos(wizardX, baseY, wizardZ)))
-                    && overworld.getEntitiesOfClass(ElderWizardNpcEntity.class, cityBounds).isEmpty()) {
-                if (spawnOnAvenue(overworld, ModEntities.ELDER_WIZARD.get(), wizardX, baseY, wizardZ, forceLoadLandmarks) != null) {
-                    spawned++;
-                }
+            if (ensureLandmark(overworld, ROLE_ELDER_WIZARD, ElderWizardNpcEntity.class, ModEntities.ELDER_WIZARD.get(),
+                    centerX - 40, baseY, centerZ - 30, cityBounds, forceLoadLandmarks) != null) {
+                spawned++;
             }
 
             // 3. Megu la Artesana -> Calle del Distrito Artesanal frente a la Herrería (+2, -2)
-            int meguX = centerX + 40;
-            int meguZ = centerZ - 30;
-            if ((forceLoadLandmarks || overworld.isPositionEntityTicking(new BlockPos(meguX, baseY, meguZ)))
-                    && overworld.getEntitiesOfClass(MeguNpcEntity.class, cityBounds).isEmpty()) {
-                if (spawnOnAvenue(overworld, ModEntities.MEGU.get(), meguX, baseY, meguZ, forceLoadLandmarks) != null) {
-                    spawned++;
-                }
+            if (ensureLandmark(overworld, ROLE_MEGU, MeguNpcEntity.class, ModEntities.MEGU.get(),
+                    centerX + 40, baseY, centerZ - 30, cityBounds, forceLoadLandmarks) != null) {
+                spawned++;
             }
 
             // 4. Alice -> Calle del Distrito de las Sombras frente al Santuario (-2, +2), permanente
-            int aliceX = centerX - 40;
-            int aliceZ = centerZ + 50;
-            if (forceLoadLandmarks || overworld.isPositionEntityTicking(new BlockPos(aliceX, baseY, aliceZ))) {
-                List<AliceNpcEntity> existingAlices = overworld.getEntitiesOfClass(AliceNpcEntity.class, cityBounds);
-                if (existingAlices.isEmpty()) {
-                    AliceNpcEntity alice = spawnOnAvenue(overworld, ModEntities.ALICE.get(), aliceX, baseY, aliceZ, forceLoadLandmarks);
-                    if (alice != null) {
-                        alice.setDespawnDelay(0);
-                        spawned++;
-                    }
-                } else {
-                    for (AliceNpcEntity alice : existingAlices) {
-                        if (alice.isVisiting()) {
-                            alice.setDespawnDelay(0);
-                        }
-                    }
+            AliceNpcEntity newAlice = ensureLandmark(overworld, ROLE_ALICE, AliceNpcEntity.class, ModEntities.ALICE.get(),
+                    centerX - 40, baseY, centerZ + 50, cityBounds, forceLoadLandmarks);
+            if (newAlice != null) {
+                spawned++;
+            }
+            for (AliceNpcEntity alice : overworld.getEntitiesOfClass(AliceNpcEntity.class, cityBounds)) {
+                if (alice.isVisiting() || alice == newAlice) {
+                    alice.setDespawnDelay(0);
                 }
             }
 
             // 5. Viajero de Tierras Lejanas -> Calle del Distrito de las Sombras frente a la Taberna (-1, +2)
-            int travelerX = centerX - 20;
-            int travelerZ = centerZ + 50;
-            if ((forceLoadLandmarks || overworld.isPositionEntityTicking(new BlockPos(travelerX, baseY, travelerZ)))
-                    && overworld.getEntitiesOfClass(RedfoxEntity.class, cityBounds).isEmpty()) {
-                if (spawnOnAvenue(overworld, ModEntities.REDFOX.get(), travelerX, baseY, travelerZ, forceLoadLandmarks) != null) {
-                    spawned++;
-                }
+            if (ensureLandmark(overworld, ROLE_REDFOX, RedfoxEntity.class, ModEntities.REDFOX.get(),
+                    centerX - 20, baseY, centerZ + 50, cityBounds, forceLoadLandmarks) != null) {
+                spawned++;
             }
 
             // 5b. Viajero de Mundos ("???") -> Recibiendo al jugador en la Plaza Central de Ciudad Vega
             BlockPos plazaSpawn = getCentralPlazaSpawnPos(overworld, baseY);
-            int wtX = plazaSpawn.getX() + 2;
-            int wtZ = plazaSpawn.getZ() - 1;
-            AABB entranceBounds = cityBounds.inflate(24.0D);
-            if ((forceLoadLandmarks || overworld.isPositionEntityTicking(new BlockPos(wtX, baseY, wtZ)))
-                    && overworld.getEntitiesOfClass(com.pablo.tenseicraft.entities.WorldTravelerNpcEntity.class, entranceBounds).isEmpty()) {
-                com.pablo.tenseicraft.entities.WorldTravelerNpcEntity wt =
-                        spawnOnAvenue(overworld, ModEntities.WORLD_TRAVELER.get(), wtX, baseY, wtZ, forceLoadLandmarks);
-                if (wt != null) {
-                    wt.setHomePos(wt.blockPosition());
-                    spawned++;
-                }
+            WorldTravelerNpcEntity wt = ensureLandmark(overworld, ROLE_WORLD_TRAVELER, WorldTravelerNpcEntity.class,
+                    ModEntities.WORLD_TRAVELER.get(), plazaSpawn.getX() + 2, baseY, plazaSpawn.getZ() - 1,
+                    cityBounds.inflate(24.0D), forceLoadLandmarks);
+            if (wt != null) {
+                wt.setHomePos(wt.blockPosition());
+                spawned++;
             }
         }
 
@@ -525,16 +616,19 @@ public class CapitalCityManager {
         //    - Aldeanos vanilla (adultos con profesión)
         //    - Young Villagers (7 variantes de aspecto de jugador)
         //    - Aventureros patrullando calles y puertas
-        int targetVillagers = isInitialCapital ? 28 : 16;
-        int targetYoungVillagers = isInitialCapital ? 18 : 12;
-        int targetAdventurers = isInitialCapital ? 10 : 6;
+        int targetVillagers = TARGET_VILLAGERS;
+        int targetYoungVillagers = TARGET_YOUNG;
+        int targetAdventurers = TARGET_ADVENTURERS;
         int maxSpawnsThisPulse = forceLoadLandmarks ? 12 : (isInitialCapital ? 5 : 4);
         int batchCount = 0;
 
-        int existingVillagers = overworld.getEntitiesOfClass(Villager.class, cityBounds).size();
-        int existingYoung = overworld.getEntitiesOfClass(TownswomanNpcEntity.class, cityBounds).size();
-        int existingAdvs = (int) overworld.getEntitiesOfClass(AdventurerNpcEntity.class, cityBounds)
-                .stream().filter(a -> !a.isGateGuard()).count();
+        CapitalCityData saved = getSavedData(overworld);
+        releaseDepartedResidents(overworld, saved, cityBounds);
+        // Conteo global desde el registro (antes: solo entidades cargadas -> cada barrio recién
+        // visitado parecía vacío y se volvía a llenar, multiplicando la población).
+        int existingVillagers = saved.residentCount(ROLE_VILLAGER);
+        int existingYoung = saved.residentCount(ROLE_YOUNG);
+        int existingAdvs = saved.residentCount(ROLE_ADVENTURER);
 
         RandomSource rand = overworld.getRandom();
         while (batchCount < maxSpawnsThisPulse) {
@@ -559,6 +653,7 @@ public class CapitalCityManager {
                     VillagerProfession prof = CAPITAL_PROFESSIONS.get(rand.nextInt(CAPITAL_PROFESSIONS.size()));
                     villager.setVillagerData(villager.getVillagerData().setProfession(prof));
                     villager.setPersistenceRequired();
+                    markResident(saved, villager, ROLE_VILLAGER);
                     overworld.addFreshEntity(villager);
                     existingVillagers++;
                     spawned++;
@@ -574,6 +669,7 @@ public class CapitalCityManager {
                             rand.nextFloat() * 360.0F, 0.0F);
                     young.finalizeSpawn(overworld, overworld.getCurrentDifficultyAt(streetSpot), MobSpawnType.EVENT, null);
                     young.setPersistenceRequired();
+                    markResident(saved, young, ROLE_YOUNG);
                     overworld.addFreshEntity(young);
                     existingYoung++;
                     spawned++;
@@ -589,6 +685,7 @@ public class CapitalCityManager {
                             rand.nextFloat() * 360.0F, 0.0F);
                     adv.finalizeSpawn(overworld, overworld.getCurrentDifficultyAt(streetSpot), MobSpawnType.EVENT, null);
                     adv.setPersistenceRequired();
+                    markResident(saved, adv, ROLE_ADVENTURER);
                     overworld.addFreshEntity(adv);
                     existingAdvs++;
                     spawned++;
@@ -610,7 +707,7 @@ public class CapitalCityManager {
     }
 
     @SubscribeEvent
-    public static void onGateGuardDeath(net.neoforged.neoforge.event.entity.living.LivingDeathEvent event) {
+    public static void onGateGuardDeath(LivingDeathEvent event) {
         if (event.getEntity().level().isClientSide()) return;
         if (event.getEntity() instanceof AdventurerNpcEntity adv && adv.isGateGuard()
                 && event.getEntity().level() instanceof ServerLevel sl) {
@@ -654,11 +751,11 @@ public class CapitalCityManager {
 
             for (int sideIdx = 0; sideIdx < sideOffsets.length; sideIdx++) {
                 String slotKey = centerX + "_" + centerZ + "_" + gateKeys[g] + "_" + sideIdx;
-                java.util.UUID assignedUuid = saved.getAssignedGateGuard(slotKey);
+                UUID assignedUuid = saved.getAssignedGateGuard(slotKey);
 
                 // Si ya hay un guardia asignado a este puesto, NO re-generarlo hasta que muera
                 if (assignedUuid != null) {
-                    net.minecraft.world.entity.Entity existing = overworld.getEntity(assignedUuid);
+                    Entity existing = overworld.getEntity(assignedUuid);
                     if (existing == null || existing.isAlive()) {
                         continue;
                     }
@@ -693,7 +790,7 @@ public class CapitalCityManager {
                     guard.moveTo(safePost.getX() + 0.5D, safePost.getY(), safePost.getZ() + 0.5D, gateYaws[g], 0.0F);
                     guard.finalizeSpawn(overworld, overworld.getCurrentDifficultyAt(safePost), MobSpawnType.EVENT, null);
                     guard.configureAsGateGuard(safePost, gateKeys[g],
-                            rand.nextBoolean() ? com.pablo.tenseicraft.data.AdventurerRank.B : com.pablo.tenseicraft.data.AdventurerRank.C);
+                            rand.nextBoolean() ? AdventurerRank.B : AdventurerRank.C);
                     overworld.addFreshEntity(guard);
                     saved.setAssignedGateGuard(slotKey, guard.getUUID());
                     spawned++;
@@ -710,8 +807,9 @@ public class CapitalCityManager {
         int targetMages = isInitialCapital ? 4 : 2;
         int targetReapers = isInitialCapital ? 4 : 2;
 
-        int existingMages = overworld.getEntitiesOfClass(CourtMageEntity.class, cityBounds).size();
-        int existingReapers = overworld.getEntitiesOfClass(SpiritualReaperEntity.class, cityBounds).size();
+        CapitalCityData saved = getSavedData(overworld);
+        int existingMages = saved.residentCount(ROLE_MAGE);
+        int existingReapers = saved.residentCount(ROLE_REAPER);
 
         int maxPerPulse = forceLoad ? 4 : 2;
         int count = 0;
@@ -722,7 +820,7 @@ public class CapitalCityManager {
             if (!forceLoad && !overworld.isPositionEntityTicking(new BlockPos(tx, baseY, tz))) {
                 break;
             }
-            CourtMageEntity mage = spawnOnAvenue(overworld, ModEntities.COURT_MAGE.get(), tx, baseY, tz, forceLoad);
+            CourtMageEntity mage = spawnOnAvenue(overworld, ModEntities.COURT_MAGE.get(), tx, baseY, tz, forceLoad, ROLE_MAGE);
             if (mage != null) {
                 existingMages++;
                 spawned++;
@@ -738,7 +836,7 @@ public class CapitalCityManager {
             if (!forceLoad && !overworld.isPositionEntityTicking(new BlockPos(tx, baseY, tz))) {
                 break;
             }
-            SpiritualReaperEntity reaper = spawnOnAvenue(overworld, ModEntities.SPIRITUAL_REAPER.get(), tx, baseY, tz, forceLoad);
+            SpiritualReaperEntity reaper = spawnOnAvenue(overworld, ModEntities.SPIRITUAL_REAPER.get(), tx, baseY, tz, forceLoad, ROLE_REAPER);
             if (reaper != null) {
                 existingReapers++;
                 spawned++;
@@ -785,8 +883,93 @@ public class CapitalCityManager {
         return null;
     }
 
+    // =========================================================================
+    // Registro de residentes (evita la sobrepoblación de la ciudad)
+    // =========================================================================
+
+    private static void markResident(CapitalCityData saved, Entity entity, String role) {
+        entity.getPersistentData().putString(TAG_CITY_ROLE, role);
+        saved.registerResident(role, entity.getUUID());
+    }
+
+    /**
+     * Garantiza un NPC único de la ciudad. Solo genera uno nuevo si no hay ninguno registrado
+     * y el chunk de su puesto ya tiene sus entidades cargadas (si no, el "no hay ninguno"
+     * podría ser solo que todavía no terminó de cargar).
+     */
+    private static <T extends Mob> T ensureLandmark(ServerLevel overworld, String role, Class<T> cls, EntityType<T> type,
+                                                    int x, int baseY, int z, AABB searchBounds, boolean forceLoad) {
+        CapitalCityData saved = getSavedData(overworld);
+        if (saved.residentCount(role) > 0) return null;
+        BlockPos post = new BlockPos(x, baseY, z);
+        if (!forceLoad && !(overworld.isPositionEntityTicking(post)
+                && overworld.areEntitiesLoaded(ChunkPos.asLong(post)))) {
+            return null;
+        }
+        // Adoptar uno ya existente sin registrar (mundos anteriores a este registro)
+        List<T> existing = overworld.getEntitiesOfClass(cls, searchBounds, Entity::isAlive);
+        if (!existing.isEmpty()) {
+            markResident(saved, existing.get(0), role);
+            return null;
+        }
+        return spawnOnAvenue(overworld, type, x, baseY, z, forceLoad, role);
+    }
+
+    /** Las aldeanas contratadas y los aventureros reclutados dejan de contar como población de la ciudad. */
+    private static void releaseDepartedResidents(ServerLevel overworld, CapitalCityData saved, AABB cityBounds) {
+        for (TownswomanNpcEntity tw : overworld.getEntitiesOfClass(TownswomanNpcEntity.class, cityBounds,
+                e -> e.getWorkerStatus() != TownswomanNpcEntity.WorkerStatus.CIVILIAN
+                        && e.getPersistentData().contains(TAG_CITY_ROLE))) {
+            saved.unregisterResident(tw.getUUID());
+            tw.getPersistentData().remove(TAG_CITY_ROLE);
+        }
+        for (AdventurerNpcEntity adv : overworld.getEntitiesOfClass(AdventurerNpcEntity.class, cityBounds,
+                e -> e.isHired() && e.getPersistentData().contains(TAG_CITY_ROLE))) {
+            saved.unregisterResident(adv.getUUID());
+            adv.getPersistentData().remove(TAG_CITY_ROLE);
+        }
+    }
+
+    /** Un residente marcado que entra al mundo sin estar registrado se adopta si hay cupo; si no, sobra. */
+    @SubscribeEvent
+    public static void onResidentJoin(EntityJoinLevelEvent event) {
+        if (!(event.getLevel() instanceof ServerLevel sl) || sl.dimension() != Level.OVERWORLD) return;
+        Entity entity = event.getEntity();
+        String role = entity.getPersistentData().getString(TAG_CITY_ROLE);
+        if (role.isEmpty()) return;
+        CapitalCityData saved = getSavedData(sl);
+        if (saved.isResident(role, entity.getUUID())) return;
+        if (saved.residentCount(role) < roleCap(role)) {
+            saved.registerResident(role, entity.getUUID());
+        } else {
+            event.setCanceled(true);
+        }
+    }
+
+    /** Libera el cupo cuando un residente muere, se descarta (p. ej. se convierte en zombi) o cambia de dimensión. */
+    @SubscribeEvent
+    public static void onResidentLeave(EntityLeaveLevelEvent event) {
+        if (!(event.getLevel() instanceof ServerLevel sl) || sl.dimension() != Level.OVERWORLD) return;
+        Entity entity = event.getEntity();
+        if (!entity.getPersistentData().contains(TAG_CITY_ROLE)) return;
+        Entity.RemovalReason reason = entity.getRemovalReason();
+        if (reason != null && (reason.shouldDestroy() || reason == Entity.RemovalReason.CHANGED_DIMENSION)) {
+            getSavedData(sl).unregisterResident(entity.getUUID());
+        }
+    }
+
+    /** Los aldeanos de la ciudad no se reproducen: la población la controla el registro. */
+    @SubscribeEvent
+    public static void onResidentBreed(BabyEntitySpawnEvent event) {
+        if ((event.getParentA() != null && event.getParentA().getPersistentData().contains(TAG_CITY_ROLE))
+                || (event.getParentB() != null && event.getParentB().getPersistentData().contains(TAG_CITY_ROLE))) {
+            event.setCanceled(true);
+        }
+    }
+
     private static <T extends Mob> T spawnOnAvenue(ServerLevel level, EntityType<T> type,
-                                                   int targetX, int baseY, int targetZ, boolean forceLoad) {
+                                                   int targetX, int baseY, int targetZ, boolean forceLoad,
+                                                   String role) {
         if (forceLoad) {
             level.getChunk(targetX >> 4, targetZ >> 4);
         } else if (!level.hasChunk(targetX >> 4, targetZ >> 4)) {
@@ -805,6 +988,9 @@ public class CapitalCityManager {
                 level.getRandom().nextFloat() * 360.0F, 0.0F);
         entity.finalizeSpawn(level, level.getCurrentDifficultyAt(safePos), MobSpawnType.EVENT, null);
         entity.setPersistenceRequired();
+        if (role != null) {
+            markResident(getSavedData(level), entity, role);
+        }
         level.addFreshEntity(entity);
         return entity;
     }
@@ -870,7 +1056,7 @@ public class CapitalCityManager {
         int cx = center.getX();
         int cz = center.getZ();
         int baseY = resolveCapitalBaseY(overworld);
-        BlockPos dest = switch (target.toLowerCase(java.util.Locale.ROOT)) {
+        BlockPos dest = switch (target.toLowerCase(Locale.ROOT)) {
             case "gate", "puerta" -> getSouthGateSpawnPos(overworld, baseY);
             case "center", "centro" -> new BlockPos(cx, baseY, cz + 10);
             case "guild", "gremio" -> new BlockPos(cx, baseY, cz - 30);

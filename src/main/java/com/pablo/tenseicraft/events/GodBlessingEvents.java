@@ -29,7 +29,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
-import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.AbstractIllager;
 import net.minecraft.world.entity.monster.Enemy;
@@ -48,6 +47,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.PotionItem;
 import net.minecraft.world.item.TridentItem;
 import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
@@ -67,6 +67,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -99,7 +100,7 @@ public class GodBlessingEvents {
             if ("irons_spellbooks".equals(loc.getNamespace())) {
                 return true;
             }
-            String path = loc.getPath().toLowerCase(java.util.Locale.ROOT);
+            String path = loc.getPath().toLowerCase(Locale.ROOT);
             return path.contains("magic") || path.contains("spell") || path.contains("spiritual");
         }
         return false;
@@ -186,7 +187,7 @@ public class GodBlessingEvents {
         return dayTime >= 12500L && dayTime <= 23500L;
     }
 
-    public static boolean isInSunlight(Player player, net.minecraft.world.level.Level level) {
+    public static boolean isInSunlight(Player player, Level level) {
         if (!level.dimensionType().hasSkyLight() || level.isRaining() || level.isThundering()) return false;
         long dayTime = level.getDayTime() % 24000L;
         if (dayTime >= 12500L) return false;

@@ -1,11 +1,13 @@
 package com.pablo.tenseicraft.blocks;
 
+import com.pablo.tenseicraft.network.OpenReforgeScreenPayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
@@ -29,6 +31,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.List;
 
@@ -107,10 +110,10 @@ public class MagicAnvilBlock extends Block {
             sl.sendParticles(ParticleTypes.SOUL_FIRE_FLAME,
                     pos.getX() + 0.5D, pos.getY() + 1.05D, pos.getZ() + 0.5D,
                     6, 0.2D, 0.08D, 0.2D, 0.02D);
-            if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
-                net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(
+            if (player instanceof ServerPlayer sp) {
+                PacketDistributor.sendToPlayer(
                         sp,
-                        new com.pablo.tenseicraft.network.OpenReforgeScreenPayload(true, -1, pos)
+                        new OpenReforgeScreenPayload(true, -1, pos)
                 );
             }
         }

@@ -1,20 +1,29 @@
 package com.pablo.tenseicraft.items;
 
+import com.pablo.tenseicraft.advancements.ModAdvancements;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.data.StatType;
+import com.pablo.tenseicraft.events.ModAttributesHandler;
+import com.pablo.tenseicraft.init.ModParticles;
+import com.pablo.tenseicraft.magic.spiritual.SpiritualSpells;
 import com.pablo.tenseicraft.network.ModNetworking;
+import com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload;
+import com.pablo.tenseicraft.party.PartyManager;
+import io.redspace.ironsspellbooks.api.spells.IPresetSpellContainer;
+import io.redspace.ironsspellbooks.api.spells.ISpellContainer;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
@@ -32,20 +41,20 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.CustomModelData;
+import net.minecraft.world.item.component.Unbreakable;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.ItemAbilities;
+import net.neoforged.neoforge.common.ItemAbility;
+import net.neoforged.neoforge.network.PacketDistributor;
 
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
-import com.pablo.tenseicraft.party.PartyManager;
-import io.redspace.ironsspellbooks.api.spells.IPresetSpellContainer;
-import io.redspace.ironsspellbooks.api.spells.ISpellContainer;
 
 public class SpiritualSwordItem extends SwordItem implements IPresetSpellContainer {
 
@@ -185,7 +194,12 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
         JUDGEMENT("judgement", 40.0f, 80, ChatFormatting.DARK_PURPLE, "tenseicraft.spiritual_sword.release.judgement", "tenseicraft.spiritual_sword.release_desc.judgement"),
         BARRAGE("barrage", 30.0f, 60, ChatFormatting.LIGHT_PURPLE, "tenseicraft.spiritual_sword.release.barrage", "tenseicraft.spiritual_sword.release_desc.barrage"),
         DOMINION("dominion", 45.0f, 120, ChatFormatting.BLUE, "tenseicraft.spiritual_sword.release.dominion", "tenseicraft.spiritual_sword.release_desc.dominion"),
-        PIERCE("pierce", 35.0f, 80, ChatFormatting.YELLOW, "tenseicraft.spiritual_sword.release.pierce", "tenseicraft.spiritual_sword.release_desc.pierce");
+        PIERCE("pierce", 35.0f, 80, ChatFormatting.YELLOW, "tenseicraft.spiritual_sword.release.pierce", "tenseicraft.spiritual_sword.release_desc.pierce"),
+        CRIMSON_BREATH("crimson_breath", 45.0f, 200, ChatFormatting.DARK_RED, "tenseicraft.spiritual_sword.release.crimson_breath", "tenseicraft.spiritual_sword.release_desc.crimson_breath"),
+        MIRROR_STANCE("mirror_stance", 35.0f, 140, ChatFormatting.AQUA, "tenseicraft.spiritual_sword.release.mirror_stance", "tenseicraft.spiritual_sword.release_desc.mirror_stance"),
+        BLADE_SANCTUARY("blade_sanctuary", 50.0f, 180, ChatFormatting.GREEN, "tenseicraft.spiritual_sword.release.blade_sanctuary", "tenseicraft.spiritual_sword.release_desc.blade_sanctuary"),
+        FLASH_IAIDO("flash_iaido", 35.0f, 100, ChatFormatting.YELLOW, "tenseicraft.spiritual_sword.release.flash_iaido", "tenseicraft.spiritual_sword.release_desc.flash_iaido"),
+        BLADE_TEMPEST("blade_tempest", 45.0f, 160, ChatFormatting.LIGHT_PURPLE, "tenseicraft.spiritual_sword.release.blade_tempest", "tenseicraft.spiritual_sword.release_desc.blade_tempest");
 
         private final String id;
         private final float manaCost;
@@ -225,6 +239,11 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
                 case "danza", "barrage", "senbonzakura", "rafaga", "ráfaga" -> BARRAGE;
                 case "dominio", "dominion", "gravedad" -> DOMINION;
                 case "lanza", "pierce", "perforar", "cero" -> PIERCE;
+                case "aliento", "respiracion", "crimson_breath", "carmesi" -> CRIMSON_BREATH;
+                case "espejo", "contraataque", "mirror_stance", "guardia" -> MIRROR_STANCE;
+                case "santuario", "plegaria", "blade_sanctuary", "curacion" -> BLADE_SANCTUARY;
+                case "iaido", "iaijutsu", "flash_iaido", "relampago" -> FLASH_IAIDO;
+                case "tempestad", "torbellino", "blade_tempest" -> BLADE_TEMPEST;
                 default -> null;
             };
         }
@@ -278,7 +297,7 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
     public SpiritualSwordItem(Properties properties) {
         super(Tiers.IRON, properties
                 .attributes(SwordItem.createAttributes(Tiers.IRON, 3.5F, -2.4F))
-                .component(DataComponents.UNBREAKABLE, new net.minecraft.world.item.component.Unbreakable(true))
+                .component(DataComponents.UNBREAKABLE, new Unbreakable(true))
                 .rarity(Rarity.RARE));
     }
 
@@ -331,9 +350,9 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
         }
         CompoundTag tag = getReadOnlyTag(stack);
         if (tag != null) {
-            if (tag.contains("display", net.minecraft.nbt.Tag.TAG_COMPOUND)) {
+            if (tag.contains("display", Tag.TAG_COMPOUND)) {
                 CompoundTag disp = tag.getCompound("display");
-                if (disp.contains("Name", net.minecraft.nbt.Tag.TAG_STRING)) {
+                if (disp.contains("Name", Tag.TAG_STRING)) {
                     String nameStr = disp.getString("Name");
                     String clean = nameStr.replaceAll("§[0-9a-fk-orA-FK-OR]", "").trim();
                     String norm = clean.toLowerCase(Locale.ROOT);
@@ -344,6 +363,34 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
             }
         }
         return false;
+    }
+
+    public static final String TAG_CULTIST_BASE_SKIN = "CultistBaseSkin";
+    public static final int CUSTOM_MODEL_DATA_CULTIST_BASE = 99;
+
+    public static boolean hasCultistBaseSkin(ItemStack stack) {
+        CompoundTag tag = getReadOnlyTag(stack);
+        return tag != null && tag.getBoolean(TAG_CULTIST_BASE_SKIN);
+    }
+
+    public static void setCultistBaseSkin(ItemStack stack, boolean active) {
+        CustomData customData = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
+        CompoundTag tag = customData.copyTag();
+        tag.putBoolean(TAG_CULTIST_BASE_SKIN, active);
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+        if (!isFirstRelease(stack)) {
+            applyBaseSkinModelData(stack);
+        }
+    }
+
+    public static void applyBaseSkinModelData(ItemStack stack) {
+        if (hasCultistBaseSkin(stack)) {
+            stack.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(CUSTOM_MODEL_DATA_CULTIST_BASE));
+        } else if (isSenbonzakura(stack)) {
+            stack.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(BladeStyle.PHANTOM.getCustomModelData()));
+        } else {
+            stack.remove(DataComponents.CUSTOM_MODEL_DATA);
+        }
     }
 
     public static boolean isFirstRelease(ItemStack stack) {
@@ -363,11 +410,7 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
             int cmd = style.getCustomModelData() + (variant == 1 ? 10 : 0);
             stack.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(cmd));
         } else {
-            if (isSenbonzakura(stack)) {
-                stack.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(BladeStyle.PHANTOM.getCustomModelData()));
-            } else {
-                stack.remove(DataComponents.CUSTOM_MODEL_DATA);
-            }
+            applyBaseSkinModelData(stack);
         }
     }
 
@@ -477,17 +520,17 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
             // Almas de densidad Alta o Irregular: la espada permanece permanentemente sellada (sin despertar ni habilidades)
             setFirstReleaseUnlocked(stack, false);
             setFirstRelease(stack, false);
-            stack.remove(DataComponents.CUSTOM_MODEL_DATA);
+            applyBaseSkinModelData(stack);
             syncAwakenedSpell(stack, false);
         } else {
-            // En estado base recién enlazado se mantiene la textura base spiritual_sword00 (sin CustomModelData)
-            stack.remove(DataComponents.CUSTOM_MODEL_DATA);
+            // En estado base recién enlazado se mantiene la textura base (o diseño del Cultista si fue aplicado)
+            applyBaseSkinModelData(stack);
             syncAwakenedSpell(stack, true);
         }
 
-        if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
-            com.pablo.tenseicraft.advancements.ModAdvancements.award(sp, com.pablo.tenseicraft.advancements.ModAdvancements.FORGE_SOUL_BOND);
-            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(
+        if (player instanceof ServerPlayer sp) {
+            ModAdvancements.award(sp, ModAdvancements.FORGE_SOUL_BOND);
+            PacketDistributor.sendToPlayer(
                     sp,
                     new io.redspace.ironsspellbooks.network.EquipmentChangedPacket()
             );
@@ -589,7 +632,7 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
         syncAwakenedSpell(stack);
     }
 
-    public static ItemStack createRandomExecutorSword(net.minecraft.util.RandomSource random, String ownerName) {
+    public static ItemStack createRandomExecutorSword(RandomSource random, String ownerName) {
         ItemStack stack = new ItemStack(ModItems.SPIRITUAL_SWORD.get());
         BladeStyle style = BladeStyle.values()[random.nextInt(BladeStyle.values().length)];
         BladeElement element = BladeElement.ACTIVE_ELEMENTS[random.nextInt(BladeElement.ACTIVE_ELEMENTS.length)];
@@ -800,42 +843,45 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
     }
 
     public static io.redspace.ironsspellbooks.api.spells.AbstractSpell getPrimaryAwakenedSpell(BladeRelease release) {
-        if (release == null) return com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.SPIRITUAL_SLASH.get();
+        if (release == null) return SpiritualSpells.SPIRITUAL_SLASH.get();
         return switch (release) {
-            case SLASH -> com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.SPIRITUAL_SLASH.get();
-            case VORTEX -> com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.SOUL_VORTEX.get();
-            case STEP -> com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.SHADOW_STEP.get();
-            case OVERDRIVE -> com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.SPIRITUAL_OVERDRIVE.get();
-            case JUDGEMENT -> com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.DIMENSIONAL_JUDGEMENT.get();
-            case BARRAGE -> com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.THOUSAND_BLADES.get();
-            case DOMINION -> com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.SPIRIT_DOMINION.get();
-            case PIERCE -> com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.CELESTIAL_PIERCER.get();
+            case SLASH -> SpiritualSpells.SPIRITUAL_SLASH.get();
+            case VORTEX -> SpiritualSpells.SOUL_VORTEX.get();
+            case STEP -> SpiritualSpells.SHADOW_STEP.get();
+            case OVERDRIVE -> SpiritualSpells.SPIRITUAL_OVERDRIVE.get();
+            case JUDGEMENT -> SpiritualSpells.DIMENSIONAL_JUDGEMENT.get();
+            case BARRAGE -> SpiritualSpells.THOUSAND_BLADES.get();
+            case DOMINION -> SpiritualSpells.SPIRIT_DOMINION.get();
+            case PIERCE -> SpiritualSpells.CELESTIAL_PIERCER.get();
+            case CRIMSON_BREATH -> SpiritualSpells.CRIMSON_BREATH_DANCE.get();
+            case MIRROR_STANCE -> SpiritualSpells.MIRROR_STANCE.get();
+            case BLADE_SANCTUARY -> SpiritualSpells.BLADE_SANCTUARY.get();
+            case FLASH_IAIDO -> SpiritualSpells.FLASH_IAIDO.get();
+            case BLADE_TEMPEST -> SpiritualSpells.BLADE_TEMPEST.get();
         };
     }
 
     public static io.redspace.ironsspellbooks.api.spells.AbstractSpell getSecondaryAwakenedSpell(BladeRelease release) {
-        if (release == null) return com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.DIMENSIONAL_JUDGEMENT.get();
+        if (release == null) return SpiritualSpells.DIMENSIONAL_JUDGEMENT.get();
         return switch (release) {
-            case SLASH -> com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.DIMENSIONAL_JUDGEMENT.get();
-            case VORTEX -> com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.SPIRIT_DOMINION.get();
-            case STEP -> com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.CELESTIAL_PIERCER.get();
-            case OVERDRIVE -> com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.THOUSAND_BLADES.get();
-            case JUDGEMENT -> com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.SPIRITUAL_SLASH.get();
-            case BARRAGE -> com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.SPIRITUAL_OVERDRIVE.get();
-            case DOMINION -> com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.SOUL_VORTEX.get();
-            case PIERCE -> com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.SHADOW_STEP.get();
+            case SLASH -> SpiritualSpells.DIMENSIONAL_JUDGEMENT.get();
+            case VORTEX -> SpiritualSpells.SPIRIT_DOMINION.get();
+            case STEP -> SpiritualSpells.CELESTIAL_PIERCER.get();
+            case OVERDRIVE -> SpiritualSpells.THOUSAND_BLADES.get();
+            case JUDGEMENT -> SpiritualSpells.SPIRITUAL_SLASH.get();
+            case BARRAGE -> SpiritualSpells.SPIRITUAL_OVERDRIVE.get();
+            case DOMINION -> SpiritualSpells.SOUL_VORTEX.get();
+            case PIERCE -> SpiritualSpells.SHADOW_STEP.get();
+            case CRIMSON_BREATH -> SpiritualSpells.FLASH_IAIDO.get();
+            case MIRROR_STANCE -> SpiritualSpells.BLADE_SANCTUARY.get();
+            case BLADE_SANCTUARY -> SpiritualSpells.MIRROR_STANCE.get();
+            case FLASH_IAIDO -> SpiritualSpells.CRIMSON_BREATH_DANCE.get();
+            case BLADE_TEMPEST -> SpiritualSpells.SPIRITUAL_SLASH.get();
         };
     }
 
-    public static io.redspace.ironsspellbooks.api.spells.AbstractSpell getAwakenedSpell(BladeRelease release) {
-        return getPrimaryAwakenedSpell(release);
-    }
-
     private static void spawnElementalWavePoint(ServerLevel level, double x, double y, double z, BladeElement element) {
-        int rgb = com.pablo.tenseicraft.init.ModParticles.getElementColorRgb(element);
-        com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.send(
-                level, com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_VORTEX_SWIRL,
-                x, y, z, 0.0, 1.0, 0.0, rgb, 0.75F, 6);
+        level.sendParticles(ParticleTypes.ENCHANTED_HIT, x, y, z, 2, 0.12, 0.12, 0.12, 0.02);
     }
 
     public static void applyElementalStatusEffect(ServerLevel level, @org.jetbrains.annotations.Nullable LivingEntity attacker, LivingEntity target, BladeElement element, float hitDamage) {
@@ -964,7 +1010,7 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
         boolean senbon = isSenbonzakura(stack);
         BladeRelease release = getBladeRelease(stack);
         io.redspace.ironsspellbooks.api.spells.AbstractSpell primarySpell = senbon
-                ? com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.SENBONZAKURA_CHIRE.get()
+                ? SpiritualSpells.SENBONZAKURA_CHIRE.get()
                 : getPrimaryAwakenedSpell(release);
         if (primarySpell == null) return false;
 
@@ -974,10 +1020,10 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
         boolean hasTertiary = affinity >= 200;
         boolean hasQuaternary = allowResonance && (affinity >= 200);
         io.redspace.ironsspellbooks.api.spells.AbstractSpell secondarySpell = hasSecondary
-                ? (senbon ? com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.SENBONZAKURA_VORTEX.get() : getSecondaryAwakenedSpell(release))
+                ? (senbon ? SpiritualSpells.SENBONZAKURA_VORTEX.get() : getSecondaryAwakenedSpell(release))
                 : null;
-        io.redspace.ironsspellbooks.api.spells.AbstractSpell tertiarySpell = hasTertiary ? com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.SPIRITUAL_BEAM.get() : null;
-        io.redspace.ironsspellbooks.api.spells.AbstractSpell quaternarySpell = hasQuaternary ? com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.SPIRITUAL_RESONANCE.get() : null;
+        io.redspace.ironsspellbooks.api.spells.AbstractSpell tertiarySpell = hasTertiary ? SpiritualSpells.SPIRITUAL_BEAM.get() : null;
+        io.redspace.ironsspellbooks.api.spells.AbstractSpell quaternarySpell = hasQuaternary ? SpiritualSpells.SPIRITUAL_RESONANCE.get() : null;
 
         ISpellContainer container = ISpellContainer.get(stack);
         boolean needsUpdate = true;
@@ -1059,7 +1105,7 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
         if (denseFlagChanged || ISpellContainer.get(stack) == null || entity.tickCount % 20 == 0) {
             boolean updated = syncAwakenedSpell(stack, allowResonance);
             if ((updated || denseFlagChanged) && entity instanceof ServerPlayer serverPlayer) {
-                net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(
+                PacketDistributor.sendToPlayer(
                         serverPlayer,
                         new io.redspace.ironsspellbooks.network.EquipmentChangedPacket()
                 );
@@ -1090,7 +1136,7 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
                             setBladeRelease(stack, soulRelease);
                             setBladeResonance(stack, soulResonance);
                             syncAwakenedSpell(stack, allowResonance);
-                            net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(
+                            PacketDistributor.sendToPlayer(
                                     serverPlayer,
                                     new io.redspace.ironsspellbooks.network.EquipmentChangedPacket()
                             );
@@ -1117,7 +1163,13 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
                     setFirstReleaseUnlocked(stack, false);
                     changed = true;
                 }
-                if (stack.has(DataComponents.CUSTOM_MODEL_DATA)) {
+                if (hasCultistBaseSkin(stack)) {
+                    CustomModelData cmd = stack.get(DataComponents.CUSTOM_MODEL_DATA);
+                    if (cmd == null || cmd.value() != CUSTOM_MODEL_DATA_CULTIST_BASE) {
+                        stack.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(CUSTOM_MODEL_DATA_CULTIST_BASE));
+                        changed = true;
+                    }
+                } else if (stack.has(DataComponents.CUSTOM_MODEL_DATA)) {
                     stack.remove(DataComponents.CUSTOM_MODEL_DATA);
                     changed = true;
                 }
@@ -1125,8 +1177,8 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
                     changed = true;
                 }
                 if (changed) {
-                    com.pablo.tenseicraft.events.ModAttributesHandler.updatePlayerAttributes(sp);
-                    net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(
+                    ModAttributesHandler.updatePlayerAttributes(sp);
+                    PacketDistributor.sendToPlayer(
                             sp,
                             new io.redspace.ironsspellbooks.network.EquipmentChangedPacket()
                     );
@@ -1142,9 +1194,9 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
                 setFirstRelease(stack, false);
                 syncAwakenedSpell(stack);
                 if (living instanceof ServerPlayer sp) {
-                    com.pablo.tenseicraft.events.ModAttributesHandler.updatePlayerAttributes(sp);
+                    ModAttributesHandler.updatePlayerAttributes(sp);
                     ModNetworking.syncToPlayer(sp);
-                    net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(
+                    PacketDistributor.sendToPlayer(
                             sp,
                             new io.redspace.ironsspellbooks.network.EquipmentChangedPacket()
                     );
@@ -1156,7 +1208,12 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
 
         // Si la hoja aún no ha despertado su Primera Liberación, solo emite destellos sutiles si está vinculada
         if (!isFirstRelease(stack)) {
-            if (isSenbonzakura(stack)) {
+            if (hasCultistBaseSkin(stack)) {
+                CustomModelData cmd = stack.get(DataComponents.CUSTOM_MODEL_DATA);
+                if (cmd == null || cmd.value() != CUSTOM_MODEL_DATA_CULTIST_BASE) {
+                    stack.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(CUSTOM_MODEL_DATA_CULTIST_BASE));
+                }
+            } else if (isSenbonzakura(stack)) {
                 if (entity.tickCount % 20 == 0 && living instanceof ServerPlayer serverPlayer) {
                     serverLevel.sendParticles(ParticleTypes.CHERRY_LEAVES, serverPlayer.getX(), serverPlayer.getY() + 1.0, serverPlayer.getZ(), 1, 0.2, 0.3, 0.2, 0.02);
                 }
@@ -1205,10 +1262,10 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
                         setFirstRelease(stack, false);
                         syncAwakenedSpell(stack);
                         data.setLastReleasedManaCap(-1.0f);
-                        com.pablo.tenseicraft.events.ModAttributesHandler.updatePlayerAttributes(serverPlayer);
+                        ModAttributesHandler.updatePlayerAttributes(serverPlayer);
                         ModNetworking.syncToPlayer(serverPlayer);
                         ModNetworking.syncMana(serverPlayer);
-                        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(
+                        PacketDistributor.sendToPlayer(
                                 serverPlayer,
                                 new io.redspace.ironsspellbooks.network.EquipmentChangedPacket()
                         );
@@ -1324,6 +1381,21 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
             boolean released = isFirstRelease(stack);
             int affinity = getAffinity(stack);
 
+            // Arco de corte 3D emisivo diagonal + destello de impacto en cruz 3D
+            int slashRgb = com.pablo.tenseicraft.init.ModParticles.getElementColorRgb(element);
+            float roll = (attacker.tickCount % 2 == 0) ? -38.0F : 38.0F;
+            float slashScale = released ? 2.45F : (soulBound ? 1.85F : 1.5F);
+            com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendSlash(
+                    serverLevel,
+                    attacker.getX(), attacker.getY() + attacker.getBbHeight() * 0.66D, attacker.getZ(),
+                    attacker.getYRot(), attacker.getXRot() * 0.55F, roll,
+                    slashRgb, slashScale, released ? 12 : 10);
+            com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendImpactCross(
+                    serverLevel,
+                    target.getX(), target.getY() + target.getBbHeight() * 0.55D, target.getZ(),
+                    attacker.getYRot(), roll,
+                    slashRgb, released ? 1.65F : 1.05F, 10);
+
             // Progresión de Afinidad con 10% de probabilidad por golpe a mobs vivos (hasta 100 base, o hasta 200 si la liberación fue desbloqueada)
             int maxAff = getMaxAffinity(stack);
             if (soulBound && affinity < maxAff && attacker instanceof ServerPlayer serverPlayer) {
@@ -1363,7 +1435,7 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
                         serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.spiritual_sword.affinity_200.line2"));
                         serverPlayer.sendSystemMessage(Component.empty());
 
-                        com.pablo.tenseicraft.advancements.ModAdvancements.award(serverPlayer, com.pablo.tenseicraft.advancements.ModAdvancements.MASTER_SWORD);
+                        ModAdvancements.award(serverPlayer, ModAdvancements.MASTER_SWORD);
 
                         serverLevel.playSound(null, serverPlayer.getX(), serverPlayer.getY(), serverPlayer.getZ(),
                                 SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0f, 1.0f);
@@ -1372,7 +1444,7 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
                     }
 
                     syncAwakenedSpell(stack);
-                    net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(
+                    PacketDistributor.sendToPlayer(
                             serverPlayer,
                             new io.redspace.ironsspellbooks.network.EquipmentChangedPacket()
                     );
@@ -1413,19 +1485,6 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
         return result;
     }
 
-    public static void spawnSenbonzakuraHeldAura(ServerLevel level, LivingEntity wielder) {
-        Vec3 look = wielder.getLookAngle();
-        Vec3 right = new Vec3(-look.z, 0, look.x).normalize();
-        double bx = wielder.getX() + look.x * 0.65 + right.x * 0.38;
-        double by = wielder.getY() + wielder.getEyeHeight() - 0.35 + look.y * 0.45;
-        double bz = wielder.getZ() + look.z * 0.65 + right.z * 0.38;
-
-        level.sendParticles(ParticleTypes.CHERRY_LEAVES, bx, by, bz, 2, 0.12, 0.18, 0.12, 0.02);
-        if (wielder.getRandom().nextFloat() < 0.25f) {
-            level.sendParticles(ParticleTypes.CRIT, bx, by, bz, 1, 0.05, 0.05, 0.05, 0.02);
-        }
-    }
-
     public static void spawnSenbonzakuraSlashArc(ServerLevel level, LivingEntity wielder) {
         Vec3 look = wielder.getLookAngle().normalize();
         Vec3 right = new Vec3(-look.z, 0, look.x);
@@ -1451,20 +1510,17 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
     }
 
     public static void spawnHeldElementalAura(ServerLevel level, LivingEntity wielder, BladeElement element) {
-        int rgb = com.pablo.tenseicraft.init.ModParticles.getElementColorRgb(element);
-        com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.send(
-                level, com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_PILLAR_SURGE,
-                wielder.getX(), wielder.getY() + 0.15, wielder.getZ(),
-                0.0, 1.0, 0.0, rgb, 0.85F, 12);
+        int rgb = ModParticles.getElementColorRgb(element);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendPillar(
+                level, wielder.getX(), wielder.getY() + 0.05D, wielder.getZ(), rgb, 1.35F, 18);
     }
 
     public static void spawnElementalSlashArc(ServerLevel level, LivingEntity wielder, BladeElement element) {
-        Vec3 look = wielder.getLookAngle().normalize();
-        int rgb = com.pablo.tenseicraft.init.ModParticles.getElementColorRgb(element);
-        com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.send(
-                level, com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_SLASH_ARC,
-                wielder.getX(), wielder.getY() + wielder.getEyeHeight() - 0.25, wielder.getZ(),
-                look.x, look.y, look.z, rgb, 1.55F, 14);
+        int rgb = ModParticles.getElementColorRgb(element);
+        float roll = (wielder.tickCount % 2 == 0) ? -36.0F : 36.0F;
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendSlash(
+                level, wielder.getX(), wielder.getY() + wielder.getBbHeight() * 0.66D, wielder.getZ(),
+                wielder.getYRot(), wielder.getXRot() * 0.55F, roll, rgb, 2.2F, 12);
     }
 
     public static void spawnElementalImpactBurst(ServerLevel level, LivingEntity target, BladeElement element) {
@@ -1472,10 +1528,9 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
         double ty = target.getY() + target.getBbHeight() * 0.55;
         double tz = target.getZ();
 
-        int rgb = com.pablo.tenseicraft.init.ModParticles.getElementColorRgb(element);
-        com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.send(
-                level, com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_RING_BURST,
-                tx, ty, tz, 0.0, 1.0, 0.0, rgb, 1.15F, 14);
+        int rgb = ModParticles.getElementColorRgb(element);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendImpactCross(
+                level, tx, ty, tz, target.getYRot(), 24.0F, rgb, 1.35F, 10);
 
         switch (element) {
             case IGNIS -> {
@@ -1503,8 +1558,8 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
     }
 
     @Override
-    public boolean canPerformAction(ItemStack stack, net.neoforged.neoforge.common.ItemAbility itemAbility) {
-        return itemAbility == net.neoforged.neoforge.common.ItemAbilities.SHIELD_BLOCK
+    public boolean canPerformAction(ItemStack stack, ItemAbility itemAbility) {
+        return itemAbility == ItemAbilities.SHIELD_BLOCK
                 || super.canPerformAction(stack, itemAbility);
     }
 
@@ -1581,13 +1636,13 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
             if (firstRelease) {
                 tooltipComponents.add(Component.translatable("tenseicraft.spiritual_sword.release.active"));
                 tooltipComponents.add(Component.translatable("tenseicraft.spiritual_sword.release.power_bonus").withStyle(ChatFormatting.GOLD));
-                tooltipComponents.add(Component.translatable("tenseicraft.spiritual_sword.release.drain_active", String.format(java.util.Locale.ROOT, "%.1f", drainRate)).withStyle(ChatFormatting.GRAY));
+                tooltipComponents.add(Component.translatable("tenseicraft.spiritual_sword.release.drain_active", String.format(Locale.ROOT, "%.1f", drainRate)).withStyle(ChatFormatting.GRAY));
                 tooltipComponents.add(Component.translatable("tenseicraft.spiritual_sword.release.saturation").withStyle(ChatFormatting.GRAY));
                 tooltipComponents.add(Component.translatable("tenseicraft.spiritual_sword.release.free_spells").withStyle(ChatFormatting.GRAY));
             } else {
                 tooltipComponents.add(Component.translatable("tenseicraft.spiritual_sword.release.inactive"));
                 tooltipComponents.add(Component.translatable("tenseicraft.spiritual_sword.release.activation_cost", (int) Math.ceil(activationCost)).withStyle(ChatFormatting.DARK_GRAY));
-                tooltipComponents.add(Component.translatable("tenseicraft.spiritual_sword.release.projected_drain", String.format(java.util.Locale.ROOT, "%.1f", drainRate)).withStyle(ChatFormatting.DARK_GRAY));
+                tooltipComponents.add(Component.translatable("tenseicraft.spiritual_sword.release.projected_drain", String.format(Locale.ROOT, "%.1f", drainRate)).withStyle(ChatFormatting.DARK_GRAY));
             }
         }
 
@@ -1640,13 +1695,13 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
         // 4. Técnicas de la Hoja Liberada (ISB HUD)
         if (isSenbonzakura(stack)) {
             tooltipComponents.add(Component.translatable("tenseicraft.spiritual_sword.tech.shikai_1",
-                    com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.SENBONZAKURA_CHIRE.get().getDisplayName(null).copy().withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)));
+                    SpiritualSpells.SENBONZAKURA_CHIRE.get().getDisplayName(null).copy().withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)));
 
             tooltipComponents.add(Component.translatable("tenseicraft.spiritual_sword.tech.shikai_2",
-                    com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.SENBONZAKURA_VORTEX.get().getDisplayName(null).copy().withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)));
+                    SpiritualSpells.SENBONZAKURA_VORTEX.get().getDisplayName(null).copy().withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)));
 
             if (affinity >= 200) {
-                io.redspace.ironsspellbooks.api.spells.AbstractSpell tertSpell = com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.SPIRITUAL_BEAM.get();
+                io.redspace.ironsspellbooks.api.spells.AbstractSpell tertSpell = SpiritualSpells.SPIRITUAL_BEAM.get();
                 tooltipComponents.add(Component.translatable("tenseicraft.spiritual_sword.tech.ultimate",
                         tertSpell.getDisplayName(null).copy().withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)));
                 tooltipComponents.add(Component.translatable("tenseicraft.spiritual_sword.tech.ultimate_desc"));
@@ -1654,7 +1709,7 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
                 if (denseSoulBlade) {
                     tooltipComponents.add(Component.translatable("tenseicraft.spiritual_sword.tech.primordial_blocked"));
                 } else {
-                    io.redspace.ironsspellbooks.api.spells.AbstractSpell quatSpell = com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.SPIRITUAL_RESONANCE.get();
+                    io.redspace.ironsspellbooks.api.spells.AbstractSpell quatSpell = SpiritualSpells.SPIRITUAL_RESONANCE.get();
                     tooltipComponents.add(Component.translatable("tenseicraft.spiritual_sword.tech.supreme",
                             quatSpell.getDisplayName(null).copy().withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)));
                     tooltipComponents.add(Component.translatable("tenseicraft.spiritual_sword.tech.supreme_desc"));
@@ -1681,7 +1736,7 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
             }
 
             if (affinity >= 200) {
-                io.redspace.ironsspellbooks.api.spells.AbstractSpell tertSpell = com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.SPIRITUAL_BEAM.get();
+                io.redspace.ironsspellbooks.api.spells.AbstractSpell tertSpell = SpiritualSpells.SPIRITUAL_BEAM.get();
                 tooltipComponents.add(Component.translatable("tenseicraft.spiritual_sword.tech.ultimate",
                         tertSpell.getDisplayName(null).copy().withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)));
                 tooltipComponents.add(Component.translatable("tenseicraft.spiritual_sword.tech.ultimate_desc"));
@@ -1689,7 +1744,7 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
                 if (denseSoulBlade) {
                     tooltipComponents.add(Component.translatable("tenseicraft.spiritual_sword.tech.primordial_blocked"));
                 } else {
-                    io.redspace.ironsspellbooks.api.spells.AbstractSpell quatSpell = com.pablo.tenseicraft.magic.spiritual.SpiritualSpells.SPIRITUAL_RESONANCE.get();
+                    io.redspace.ironsspellbooks.api.spells.AbstractSpell quatSpell = SpiritualSpells.SPIRITUAL_RESONANCE.get();
                     tooltipComponents.add(Component.translatable("tenseicraft.spiritual_sword.tech.supreme",
                             quatSpell.getDisplayName(null).copy().withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD)));
                     tooltipComponents.add(Component.translatable("tenseicraft.spiritual_sword.tech.supreme_desc"));

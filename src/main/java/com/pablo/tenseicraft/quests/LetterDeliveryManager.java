@@ -22,6 +22,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
@@ -56,7 +57,7 @@ public final class LetterDeliveryManager {
         return customData != null && customData.copyTag().contains(TAG_QUEST_ID);
     }
 
-    private static net.minecraft.world.item.Item resolveDeliveryItem(String questId) {
+    private static Item resolveDeliveryItem(String questId) {
         if (questId == null) return Items.PAPER;
         return switch (questId) {
             case "capital_errand_arcane_seal" -> Items.AMETHYST_SHARD;

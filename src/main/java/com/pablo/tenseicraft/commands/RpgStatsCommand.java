@@ -8,14 +8,39 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.pablo.tenseicraft.TenseiCraftMod;
 import com.pablo.tenseicraft.data.AdventurerRank;
+import com.pablo.tenseicraft.data.AuraStatHelper;
+import com.pablo.tenseicraft.data.FactionType;
+import com.pablo.tenseicraft.data.GreekGod;
+import com.pablo.tenseicraft.data.MasteryPerk;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
+import com.pablo.tenseicraft.data.ReputationTier;
+import com.pablo.tenseicraft.data.SoulDensity;
 import com.pablo.tenseicraft.data.StatType;
 import com.pablo.tenseicraft.data.ThreatLevel;
-import com.pablo.tenseicraft.events.LevelCheckEvents;
+import com.pablo.tenseicraft.events.AliceVisitingSpawner;
+import com.pablo.tenseicraft.events.DivineHeraldManager;
 import com.pablo.tenseicraft.events.ModAttributesHandler;
+import com.pablo.tenseicraft.events.QuestEvents;
+import com.pablo.tenseicraft.events.ReputationEvents;
+import com.pablo.tenseicraft.events.TrueHeroLeoHuntEvents;
+import com.pablo.tenseicraft.items.RoyalTencItem;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
+import com.pablo.tenseicraft.items.WantedPosterItem;
+import com.pablo.tenseicraft.magic.SpiritualTechnique;
+import com.pablo.tenseicraft.mobs.BanditAmbushManager;
+import com.pablo.tenseicraft.mobs.IrregularMobHandler;
+import com.pablo.tenseicraft.mobs.VoidInvasionManager;
 import com.pablo.tenseicraft.network.ModNetworking;
+import com.pablo.tenseicraft.network.OpenSwordNamingScreenPayload;
+import com.pablo.tenseicraft.network.SyncEntitySmokePayload;
+import com.pablo.tenseicraft.network.SyncRpgDataPayload;
+import com.pablo.tenseicraft.network.WalletActionPayload;
+import com.pablo.tenseicraft.world.city.CapitalCityManager;
+import com.pablo.tenseicraft.world.city.WantedPosterManager;
+import com.pablo.tenseicraft.world.dimension.AbyssTeleportHelper;
+import com.pablo.tenseicraft.world.dimension.ModDimensions;
+import com.pablo.tenseicraft.world.trial.WarGodTrialManager;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -24,6 +49,8 @@ import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -36,21 +63,25 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
-import com.pablo.tenseicraft.data.AuraStatHelper;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.RegisterCommandsEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
+import java.util.Locale;
 
 @EventBusSubscriber(modid = TenseiCraftMod.MOD_ID)
 public class RpgStatsCommand {
@@ -116,6 +147,17 @@ public class RpgStatsCommand {
                     return executeInfo(player);
                 }));
 
+        // /<root> balance -> Informe en vivo de números de combate (balance Magos vs Segadores)
+        cmd.then(Commands.literal("balance")
+                .requires(src -> src.hasPermission(2))
+                .executes(context -> BalanceReport.report(context.getSource().getPlayerOrException())));
+
+        // /<root> test ... -> Atajos de prueba en solitario (refresh, density, stat, court, dummy)
+        cmd.then(TestCommands.build());
+        // Atajos directos de los comandos de prueba más usados: /<root> dummy [clear] y /<root> refresh
+        cmd.then(TestCommands.dummyNode());
+        cmd.then(TestCommands.refreshNode());
+
         // /<root> furia max -> Llena la barra de Furia Primordial al 100% para pruebas
         cmd.then(Commands.literal("furia")
                 .requires(source -> source.hasPermission(2))
@@ -132,7 +174,16 @@ public class RpgStatsCommand {
                             return 1;
                         })));
 
-        // /<root> choose <stat> [milestone] -> Allocate milestone attribute point
+        // /<root> voidinvasion [level 1..10] -> Desencadena una Invasión del Vacío de prueba
+        cmd.then(Commands.literal("voidinvasion")
+                .requires(source -> source.hasPermission(2))
+                .executes(context -> executeVoidInvasion(context.getSource().getPlayerOrException(), 1))
+                .then(Commands.argument("level", IntegerArgumentType.integer(1, 10))
+                        .executes(context -> executeVoidInvasion(
+                                context.getSource().getPlayerOrException(),
+                                IntegerArgumentType.getInteger(context, "level")))));
+
+        // /<root> choose <stat> -> Allocate one attribute point
         cmd.then(Commands.literal("choose")
                 .then(Commands.argument("stat", StringArgumentType.word())
                         .suggests((c, b) -> SharedSuggestionProvider.suggest(new String[]{"fortaleza", "destreza", "espiritu", "suerte"}, b))
@@ -140,13 +191,27 @@ public class RpgStatsCommand {
                             ServerPlayer player = context.getSource().getPlayerOrException();
                             String statName = StringArgumentType.getString(context, "stat");
                             return executeChoose(player, statName);
-                        })
-                        .then(Commands.argument("milestone", IntegerArgumentType.integer(0))
-                                .executes(context -> {
-                                    ServerPlayer player = context.getSource().getPlayerOrException();
-                                    String statName = StringArgumentType.getString(context, "stat");
-                                    return executeChoose(player, statName);
-                                }))));
+                        })));
+
+        // /<root> mastery [mana|crit|regen] -> Ver o invertir puntos de Maestría
+        // /<root> mastery add <puntos> [jugadores] -> (Admin) Otorgar puntos de Maestría
+        cmd.then(Commands.literal("mastery")
+                .executes(context -> executeMasteryInfo(context.getSource().getPlayerOrException()))
+                .then(Commands.literal("add")
+                        .requires(source -> source.hasPermission(2))
+                        .then(Commands.argument("points", IntegerArgumentType.integer(1, MasteryPerk.maxTotalPoints()))
+                                .executes(context -> executeMasteryAdd(context.getSource(),
+                                        List.of(context.getSource().getPlayerOrException()),
+                                        IntegerArgumentType.getInteger(context, "points")))
+                                .then(Commands.argument("targets", EntityArgument.players())
+                                        .executes(context -> executeMasteryAdd(context.getSource(),
+                                                EntityArgument.getPlayers(context, "targets"),
+                                                IntegerArgumentType.getInteger(context, "points"))))))
+                .then(Commands.argument("perk", StringArgumentType.word())
+                        .suggests((c, b) -> SharedSuggestionProvider.suggest(
+                                Arrays.stream(MasteryPerk.values()).map(MasteryPerk::getId), b))
+                        .executes(context -> executeMasterySpend(context.getSource().getPlayerOrException(),
+                                StringArgumentType.getString(context, "perk")))));
 
         // /<root> ascend -> Perform rank ascension check & promotion
         cmd.then(Commands.literal("ascend")
@@ -158,8 +223,36 @@ public class RpgStatsCommand {
         // /<root> level <set|xp> <amount> -> Admin RPG Level & XP control
         cmd.then(Commands.literal("level")
                 .requires(source -> source.hasPermission(2))
+                .then(Commands.literal("dominion")
+                        .then(Commands.argument("value", IntegerArgumentType.integer(PlayerRpgData.DOMINION_BASE))
+                                .executes(context -> {
+                                    ServerPlayer player = context.getSource().getPlayerOrException();
+                                    int value = IntegerArgumentType.getInteger(context, "value");
+                                    PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
+                                    if (data != null) {
+                                        data.setDominion(value);
+                                        ModAttributesHandler.updatePlayerAttributes(player);
+                                        ModNetworking.syncToPlayer(player);
+                                        player.sendSystemMessage(Component.translatable("tenseicraft.cmd.dominion.set", data.getDominion()));
+                                    }
+                                    return 1;
+                                })))
+                .then(Commands.literal("affinity")
+                        .then(Commands.argument("value", IntegerArgumentType.integer(0, PlayerRpgData.GRIMOIRE_AFFINITY_MAX))
+                                .executes(context -> {
+                                    ServerPlayer player = context.getSource().getPlayerOrException();
+                                    int value = IntegerArgumentType.getInteger(context, "value");
+                                    PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
+                                    if (data != null) {
+                                        data.setGrimoireAffinity(value);
+                                        com.pablo.tenseicraft.magic.GrimoireAffinity.processMilestones(player, data);
+                                        ModNetworking.syncToPlayer(player);
+                                        player.sendSystemMessage(Component.translatable("tenseicraft.cmd.affinity.set", data.getGrimoireAffinity()));
+                                    }
+                                    return 1;
+                                })))
                 .then(Commands.literal("set")
-                        .then(Commands.argument("level", IntegerArgumentType.integer(1, 125))
+                        .then(Commands.argument("level", IntegerArgumentType.integer(1, PlayerRpgData.MAX_RPG_LEVEL))
                                 .executes(context -> {
                                     ServerPlayer player = context.getSource().getPlayerOrException();
                                     int lvl = IntegerArgumentType.getInteger(context, "level");
@@ -167,7 +260,7 @@ public class RpgStatsCommand {
                                     if (data != null) {
                                         data.setDivineBlessingUnlocked(true);
                                         if (data.getPatronGod() == null) {
-                                            data.setPatronGodId(com.pablo.tenseicraft.data.GreekGod.pickRandom(player.getRandom()).getId());
+                                            data.setPatronGodId(GreekGod.pickRandom(player.getRandom()).getId());
                                         }
                                         data.setRpgLevel(lvl);
                                         data.setRpgXp(0);
@@ -199,37 +292,41 @@ public class RpgStatsCommand {
                 .then(Commands.literal("accept")
                         .executes(context -> {
                             ServerPlayer player = context.getSource().getPlayerOrException();
-                            return com.pablo.tenseicraft.events.DivineHeraldManager.acceptCall(player) ? 1 : 0;
+                            return DivineHeraldManager.acceptCall(player) ? 1 : 0;
                         }))
                 .then(Commands.literal("decline")
                         .executes(context -> {
                             ServerPlayer player = context.getSource().getPlayerOrException();
-                            return com.pablo.tenseicraft.events.DivineHeraldManager.declineCall(player) ? 1 : 0;
+                            return DivineHeraldManager.declineCall(player) ? 1 : 0;
                         }))
                 .then(Commands.literal("return")
                         .executes(context -> {
                             ServerPlayer player = context.getSource().getPlayerOrException();
-                            return com.pablo.tenseicraft.events.DivineHeraldManager.returnFromCompletedErrand(player) ? 1 : 0;
+                            return DivineHeraldManager.returnFromCompletedErrand(player) ? 1 : 0;
                         }))
                 .then(Commands.literal("abandon")
                         .executes(context -> {
                             ServerPlayer player = context.getSource().getPlayerOrException();
-                            return com.pablo.tenseicraft.events.DivineHeraldManager.abandonErrand(player) ? 1 : 0;
+                            return DivineHeraldManager.abandonErrand(player) ? 1 : 0;
                         }))
                 .then(Commands.literal("status")
                         .executes(context -> {
                             ServerPlayer player = context.getSource().getPlayerOrException();
-                            String heraldSummary = com.pablo.tenseicraft.events.DivineHeraldManager.getStatusSummary(player);
-                            player.sendSystemMessage(heraldSummary.startsWith("tenseicraft.")
-                                    ? Component.translatable(heraldSummary)
-                                    : Component.literal(heraldSummary));
+                            player.sendSystemMessage(DivineHeraldManager.getStatusSummaryComponent(player));
+                            Component offering = com.pablo.tenseicraft.divine.DivineErrandManager.offeringStatus(player);
+                            if (offering != null) player.sendSystemMessage(offering);
                             return 1;
                         }))
+                .then(Commands.literal("duel")
+                        .then(Commands.literal("accept").executes(context ->
+                                com.pablo.tenseicraft.divine.DivineRivalryManager.accept(context.getSource().getPlayerOrException()) ? 1 : 0))
+                        .then(Commands.literal("decline").executes(context ->
+                                com.pablo.tenseicraft.divine.DivineRivalryManager.decline(context.getSource().getPlayerOrException()) ? 1 : 0)))
                 .then(Commands.literal("call")
                         .requires(source -> source.hasPermission(2))
                         .executes(context -> {
                             ServerPlayer player = context.getSource().getPlayerOrException();
-                            return com.pablo.tenseicraft.events.DivineHeraldManager.triggerDivineCall(player, true) ? 1 : 0;
+                            return DivineHeraldManager.triggerDivineCall(player, true) ? 1 : 0;
                         }))
                 .then(Commands.literal("affinity")
                         .requires(source -> source.hasPermission(2))
@@ -243,11 +340,11 @@ public class RpgStatsCommand {
                                             int prev = data.getDivineAffinity();
                                             data.setDivineAffinity(val);
                                             int next = data.getDivineAffinity();
-                                            com.pablo.tenseicraft.data.GreekGod god = data.getPatronGod();
+                                            GreekGod god = data.getPatronGod();
                                             ModAttributesHandler.updatePlayerAttributes(player);
                                             ModNetworking.syncToPlayer(player);
                                             player.sendSystemMessage(Component.translatable("tenseicraft.cmd.god.affinity.set", next, PlayerRpgData.MAX_DIVINE_AFFINITY, data.getPendingPointsCount()));
-                                            com.pablo.tenseicraft.events.DivineHeraldManager.notifyAffinityMilestones(player, god, prev, next);
+                                            DivineHeraldManager.notifyAffinityMilestones(player, god, prev, next);
                                             return 1;
                                         })))
                         .then(Commands.literal("add")
@@ -259,18 +356,18 @@ public class RpgStatsCommand {
                                             if (data == null) return 0;
                                             int prev = data.getDivineAffinity();
                                             int next = data.addDivineAffinity(delta);
-                                            com.pablo.tenseicraft.data.GreekGod god = data.getPatronGod();
+                                            GreekGod god = data.getPatronGod();
                                             ModAttributesHandler.updatePlayerAttributes(player);
                                             ModNetworking.syncToPlayer(player);
                                             player.sendSystemMessage(Component.translatable("tenseicraft.cmd.god.affinity.add", prev, next, PlayerRpgData.MAX_DIVINE_AFFINITY, data.getPendingPointsCount()));
-                                            com.pablo.tenseicraft.events.DivineHeraldManager.notifyAffinityMilestones(player, god, prev, next);
+                                            DivineHeraldManager.notifyAffinityMilestones(player, god, prev, next);
                                             return 1;
                                         }))))
                 .then(Commands.literal("astral")
                         .requires(source -> source.hasPermission(2))
                         .executes(context -> {
                             ServerPlayer player = context.getSource().getPlayerOrException();
-                            com.pablo.tenseicraft.world.trial.WarGodTrialManager.startTrial(player);
+                            WarGodTrialManager.startTrial(player);
                             return 1;
                         }))
                 .then(Commands.literal("reroll_birth")
@@ -303,7 +400,7 @@ public class RpgStatsCommand {
                                 .executes(context -> {
                                     ServerPlayer player = context.getSource().getPlayerOrException();
                                     String name = StringArgumentType.getString(context, "god_name");
-                                    com.pablo.tenseicraft.data.GreekGod god = com.pablo.tenseicraft.data.GreekGod.fromId(name);
+                                    GreekGod god = GreekGod.fromId(name);
                                     if (god == null) {
                                         player.sendSystemMessage(Component.translatable("tenseicraft.cmd.god.unknown"));
                                         return 0;
@@ -339,7 +436,7 @@ public class RpgStatsCommand {
                                             ServerPlayer player = context.getSource().getPlayerOrException();
                                             String fId = StringArgumentType.getString(context, "faction");
                                             int val = IntegerArgumentType.getInteger(context, "amount");
-                                            com.pablo.tenseicraft.data.FactionType f = com.pablo.tenseicraft.data.FactionType.fromId(fId);
+                                            FactionType f = FactionType.fromId(fId);
                                             if (f == null) {
                                                 player.sendSystemMessage(Component.translatable("tenseicraft.cmd.faction.invalid"));
                                                 return 0;
@@ -363,7 +460,7 @@ public class RpgStatsCommand {
                                             ServerPlayer player = context.getSource().getPlayerOrException();
                                             String fId = StringArgumentType.getString(context, "faction");
                                             int delta = IntegerArgumentType.getInteger(context, "amount");
-                                            com.pablo.tenseicraft.data.FactionType f = com.pablo.tenseicraft.data.FactionType.fromId(fId);
+                                            FactionType f = FactionType.fromId(fId);
                                             if (f == null) {
                                                 player.sendSystemMessage(Component.translatable("tenseicraft.cmd.faction.invalid"));
                                                 return 0;
@@ -385,8 +482,8 @@ public class RpgStatsCommand {
                         .executes(context -> {
                             ServerPlayer player = context.getSource().getPlayerOrException();
                             ServerLevel ow = player.getServer().overworld();
-                            int baseY = com.pablo.tenseicraft.world.city.CapitalCityManager.resolveCapitalBaseY(ow);
-                            BlockPos gate = com.pablo.tenseicraft.world.city.CapitalCityManager.getSouthGateSpawnPos(ow, baseY);
+                            int baseY = CapitalCityManager.resolveCapitalBaseY(ow);
+                            BlockPos gate = CapitalCityManager.getSouthGateSpawnPos(ow, baseY);
                             player.sendSystemMessage(Component.translatable("tenseicraft.cmd.city.info",
                                     baseY, gate.getX(), gate.getY(), gate.getZ()));
                             return 1;
@@ -394,7 +491,7 @@ public class RpgStatsCommand {
                 .then(Commands.literal("spawn_npcs")
                         .executes(context -> {
                             ServerPlayer player = context.getSource().getPlayerOrException();
-                            int spawned = com.pablo.tenseicraft.world.city.CapitalCityManager.ensureCapitalNpcs(player.getServer().overworld(), true);
+                            int spawned = CapitalCityManager.ensureCapitalNpcs(player.getServer().overworld(), true);
                             player.sendSystemMessage(Component.translatable("tenseicraft.cmd.city.spawn_npcs", spawned));
                             return 1;
                         }))
@@ -405,7 +502,7 @@ public class RpgStatsCommand {
                                 .executes(context -> {
                                     ServerPlayer player = context.getSource().getPlayerOrException();
                                     String target = StringArgumentType.getString(context, "district");
-                                    if (!com.pablo.tenseicraft.world.city.CapitalCityManager.teleportToDistrict(player, target)) {
+                                    if (!CapitalCityManager.teleportToDistrict(player, target)) {
                                         player.sendSystemMessage(Component.translatable("tenseicraft.cmd.city.tp.invalid"));
                                         return 0;
                                     }
@@ -526,63 +623,10 @@ public class RpgStatsCommand {
         cmd.then(pointsNode);
 
         // ==========================================
-        // 4. SKILLS CATEGORY: /<root> skills <add|reset>
+        // 4. SKILLS CATEGORY: /<root> skills <unlock|...>
         // ==========================================
         LiteralArgumentBuilder<CommandSourceStack> skillsNode = Commands.literal("skills")
                 .requires(source -> source.hasPermission(2))
-                .then(Commands.literal("add")
-                        .then(Commands.argument("amount", IntegerArgumentType.integer(1))
-                                .executes(context -> {
-                                    ServerPlayer player = context.getSource().getPlayerOrException();
-                                    int amt = IntegerArgumentType.getInteger(context, "amount");
-                                    PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
-                                    if (data != null) {
-                                        data.addPhysicalSkillPoints(amt);
-                                        ModNetworking.syncToPlayer(player);
-                                        player.sendSystemMessage(Component.translatable("tenseicraft.cmd.skills.add", amt, data.getPhysicalSkillPoints()));
-                                    }
-                                    return 1;
-                                })
-                                .then(Commands.argument("targets", EntityArgument.players())
-                                        .executes(context -> {
-                                            int amt = IntegerArgumentType.getInteger(context, "amount");
-                                            Collection<ServerPlayer> players = EntityArgument.getPlayers(context, "targets");
-                                            for (ServerPlayer target : players) {
-                                                PlayerRpgData data = target.getData(ModAttachments.PLAYER_RPG_DATA);
-                                                if (data != null) {
-                                                    data.addPhysicalSkillPoints(amt);
-                                                    ModNetworking.syncToPlayer(target);
-                                                    target.sendSystemMessage(Component.translatable("tenseicraft.cmd.skills.add", amt, data.getPhysicalSkillPoints()));
-                                                }
-                                            }
-                                            return players.size();
-                                        }))))
-                .then(Commands.literal("reset")
-                        .executes(context -> {
-                            ServerPlayer player = context.getSource().getPlayerOrException();
-                            PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
-                            if (data != null) {
-                                data.resetPhysicalSkills();
-                                ModAttributesHandler.updatePlayerAttributes(player);
-                                ModNetworking.syncToPlayer(player);
-                                player.sendSystemMessage(Component.translatable("tenseicraft.cmd.skills.reset", data.getPhysicalSkillPoints()));
-                            }
-                            return 1;
-                        })
-                        .then(Commands.argument("targets", EntityArgument.players())
-                                .executes(context -> {
-                                    Collection<ServerPlayer> players = EntityArgument.getPlayers(context, "targets");
-                                    for (ServerPlayer target : players) {
-                                        PlayerRpgData data = target.getData(ModAttachments.PLAYER_RPG_DATA);
-                                        if (data != null) {
-                                            data.resetPhysicalSkills();
-                                            ModAttributesHandler.updatePlayerAttributes(target);
-                                            ModNetworking.syncToPlayer(target);
-                                            target.sendSystemMessage(Component.translatable("tenseicraft.cmd.skills.reset", data.getPhysicalSkillPoints()));
-                                        }
-                                    }
-                                    return players.size();
-                                })))
                 .then(Commands.literal("unlock")
                         .then(Commands.argument("skill", StringArgumentType.word())
                                 .suggests((c, b) -> SharedSuggestionProvider.suggest(new String[]{"physical_boost", "low_healing", "low_paralize", "low_purification", "elemental_ball", "channel_magic", "fast_healing", "all"}, b))
@@ -592,7 +636,7 @@ public class RpgStatsCommand {
                                     PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
                                     if (data != null) {
                                         if ("all".equalsIgnoreCase(skill)) {
-                                            for (com.pablo.tenseicraft.magic.SpiritualTechnique tech : com.pablo.tenseicraft.magic.SpiritualTechnique.values()) {
+                                            for (SpiritualTechnique tech : SpiritualTechnique.values()) {
                                                 data.unlockSkill(tech.getId());
                                             }
                                             data.unlockSkill("magic_affinity");
@@ -708,8 +752,8 @@ public class RpgStatsCommand {
                             PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
                             if (data != null) {
                                 context.getSource().sendSuccess(() -> Component.translatable("tenseicraft.cmd.bounty.get_self",
-                                        com.pablo.tenseicraft.items.WantedPosterItem.formatTencs(data.getBounty()),
-                                        com.pablo.tenseicraft.items.WantedPosterItem.formatTencs(data.getBounty() / com.pablo.tenseicraft.items.RoyalTencItem.TENC_VALUE)), false);
+                                        WantedPosterItem.formatTencs(data.getBounty()),
+                                        WantedPosterItem.formatTencs(data.getBounty() / RoyalTencItem.TENC_VALUE)), false);
                             }
                             return 1;
                         })
@@ -721,8 +765,8 @@ public class RpgStatsCommand {
                                     if (data != null) {
                                         context.getSource().sendSuccess(() -> Component.translatable("tenseicraft.cmd.bounty.get_other",
                                                 target.getName(),
-                                                com.pablo.tenseicraft.items.WantedPosterItem.formatTencs(data.getBounty()),
-                                                com.pablo.tenseicraft.items.WantedPosterItem.formatTencs(data.getBounty() / com.pablo.tenseicraft.items.RoyalTencItem.TENC_VALUE)), false);
+                                                WantedPosterItem.formatTencs(data.getBounty()),
+                                                WantedPosterItem.formatTencs(data.getBounty() / RoyalTencItem.TENC_VALUE)), false);
                                     }
                                     return 1;
                                 })))
@@ -766,7 +810,7 @@ public class RpgStatsCommand {
                     PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
                     if (data != null) {
                         context.getSource().sendSuccess(() -> Component.translatable("tenseicraft.cmd.tencs.get_self",
-                                com.pablo.tenseicraft.network.WalletActionPayload.formatSignedBalance(data.getTencsBalance())), false);
+                                WalletActionPayload.formatSignedBalance(data.getTencsBalance())), false);
                     }
                     return 1;
                 })
@@ -776,7 +820,7 @@ public class RpgStatsCommand {
                             PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
                             if (data != null) {
                                 context.getSource().sendSuccess(() -> Component.translatable("tenseicraft.cmd.tencs.get_self",
-                                        com.pablo.tenseicraft.network.WalletActionPayload.formatSignedBalance(data.getTencsBalance())), false);
+                                        WalletActionPayload.formatSignedBalance(data.getTencsBalance())), false);
                             }
                             return 1;
                         })
@@ -788,7 +832,7 @@ public class RpgStatsCommand {
                                     if (data != null) {
                                         context.getSource().sendSuccess(() -> Component.translatable("tenseicraft.cmd.tencs.get_other",
                                                 target.getName(),
-                                                com.pablo.tenseicraft.network.WalletActionPayload.formatSignedBalance(data.getTencsBalance())), false);
+                                                WalletActionPayload.formatSignedBalance(data.getTencsBalance())), false);
                                     }
                                     return 1;
                                 })))
@@ -827,11 +871,11 @@ public class RpgStatsCommand {
                 .then(Commands.literal("rift")
                         .executes(context -> executeToggleRift(context.getSource().getPlayerOrException()))
                         .then(Commands.literal("enter").executes(context -> {
-                            com.pablo.tenseicraft.world.dimension.AbyssTeleportHelper.enterAbyssRift(context.getSource().getPlayerOrException());
+                            AbyssTeleportHelper.enterAbyssRift(context.getSource().getPlayerOrException());
                             return 1;
                         }))
                         .then(Commands.literal("exit").executes(context -> {
-                            com.pablo.tenseicraft.world.dimension.AbyssTeleportHelper.exitAbyssRift(context.getSource().getPlayerOrException());
+                            AbyssTeleportHelper.exitAbyssRift(context.getSource().getPlayerOrException());
                             return 1;
                         })))
                 .then(Commands.literal("alice")
@@ -845,14 +889,14 @@ public class RpgStatsCommand {
                         .executes(context -> executeIrregular(context.getSource(), context.getSource().getPlayerOrException())))
                 .then(Commands.literal("kit")
                         .executes(context -> {
-                            RpgKitCommand.giveTestKit(context.getSource().getPlayerOrException());
+                            RpgKitCommand.giveRegularKit(context.getSource().getPlayerOrException());
                             return 1;
                         }))
                 .then(Commands.literal("trial")
                         .then(Commands.literal("war")
                                 .executes(context -> {
                                     ServerPlayer player = context.getSource().getPlayerOrException();
-                                    com.pablo.tenseicraft.world.trial.WarGodTrialManager.startTrial(player);
+                                    WarGodTrialManager.startTrial(player);
                                     return 1;
                                 })))
                 .then(Commands.literal("guild")
@@ -865,7 +909,7 @@ public class RpgStatsCommand {
         cmd.then(Commands.literal("kit")
                 .requires(source -> source.hasPermission(2))
                 .executes(context -> {
-                    RpgKitCommand.giveTestKit(context.getSource().getPlayerOrException());
+                    RpgKitCommand.giveRegularKit(context.getSource().getPlayerOrException());
                     return 1;
                 }));
 
@@ -1110,16 +1154,16 @@ public class RpgStatsCommand {
     }
 
     private static int executeToggleRift(ServerPlayer player) {
-        if (com.pablo.tenseicraft.world.dimension.ModDimensions.isAbyssRift(player.level())) {
-            com.pablo.tenseicraft.world.dimension.AbyssTeleportHelper.exitAbyssRift(player);
+        if (ModDimensions.isAbyssRift(player.level())) {
+            AbyssTeleportHelper.exitAbyssRift(player);
         } else {
-            com.pablo.tenseicraft.world.dimension.AbyssTeleportHelper.enterAbyssRift(player);
+            AbyssTeleportHelper.enterAbyssRift(player);
         }
         return 1;
     }
 
     private static int executeAliceSpawn(CommandSourceStack source, ServerPlayer player) {
-        boolean spawned = com.pablo.tenseicraft.events.AliceVisitingSpawner.trySpawnAliceNearPlayer(player, true);
+        boolean spawned = AliceVisitingSpawner.trySpawnAliceNearPlayer(player, true);
         if (spawned) {
             source.sendSuccess(() -> Component.translatable("tenseicraft.cmd.alice.spawn_success"), true);
             return 1;
@@ -1130,7 +1174,7 @@ public class RpgStatsCommand {
     }
 
     private static int executeAmbush(CommandSourceStack source, ServerPlayer player, boolean isRevenge) {
-        boolean started = com.pablo.tenseicraft.mobs.BanditAmbushManager.triggerAmbush(player, isRevenge, isRevenge ? 5 : 0);
+        boolean started = BanditAmbushManager.triggerAmbush(player, isRevenge, isRevenge ? 5 : 0);
         if (started) {
             source.sendSuccess(() -> Component.translatable(isRevenge ? "tenseicraft.cmd.ambush.revenge_success" : "tenseicraft.cmd.ambush.normal_success"), true);
         }
@@ -1385,7 +1429,7 @@ public class RpgStatsCommand {
 
         if (unboundSword.isEmpty()) {
             player.sendSystemMessage(Component.translatable("tenseicraft.spiritual_sword.name_cmd.no_sword")
-                    .withStyle(net.minecraft.ChatFormatting.RED));
+                    .withStyle(ChatFormatting.RED));
             return 0;
         }
 
@@ -1394,12 +1438,12 @@ public class RpgStatsCommand {
             player.sendSystemMessage(Component.translatable(
                     "tenseicraft.spiritual_sword.name_cmd.not_ready",
                     stored, SpiritualSwordItem.XP_REQUIRED_TO_NAME)
-                    .withStyle(net.minecraft.ChatFormatting.YELLOW));
+                    .withStyle(ChatFormatting.YELLOW));
             return 0;
         }
 
-        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(
-                player, new com.pablo.tenseicraft.network.OpenSwordNamingScreenPayload(true));
+        PacketDistributor.sendToPlayer(
+                player, new OpenSwordNamingScreenPayload());
         return 1;
     }
 
@@ -1421,7 +1465,7 @@ public class RpgStatsCommand {
         int newAffinity = isAdd ? Math.min(maxAffinity, Math.max(0, current + amount)) : Math.min(maxAffinity, Math.max(0, amount));
         SpiritualSwordItem.setAffinity(sword, newAffinity);
         SpiritualSwordItem.syncAwakenedSpell(sword);
-        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(
+        PacketDistributor.sendToPlayer(
                 player,
                 new io.redspace.ironsspellbooks.network.EquipmentChangedPacket()
         );
@@ -1440,7 +1484,7 @@ public class RpgStatsCommand {
 
             player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0f, 1.2f);
             player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.0f, 1.5f);
-            player.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.TOTEM_OF_UNDYING, player.getX(), player.getY() + 1.0, player.getZ(), 40, 0.4, 0.6, 0.4, 0.15);
+            player.serverLevel().sendParticles(ParticleTypes.TOTEM_OF_UNDYING, player.getX(), player.getY() + 1.0, player.getZ(), 40, 0.4, 0.6, 0.4, 0.15);
         } else {
             player.sendSystemMessage(Component.translatable("tenseicraft.cmd.sword.affinity.set", newAffinity, maxAffinity));
             player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.8f, 1.2f);
@@ -1487,6 +1531,64 @@ public class RpgStatsCommand {
         return 1;
     }
 
+    private static int executeMasteryInfo(ServerPlayer player) {
+        PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
+        player.sendSystemMessage(Component.translatable("tenseicraft.mastery.info.header"));
+        player.sendSystemMessage(Component.translatable("tenseicraft.mastery.info.progress",
+                data.getMasteryXp(), MasteryPerk.XP_PER_POINT, data.getMasteryPoints()));
+        for (MasteryPerk perk : MasteryPerk.values()) {
+            player.sendSystemMessage(Component.translatable("tenseicraft.mastery.info.perk",
+                    perk.getDisplayName(), data.getMasteryRank(perk), MasteryPerk.MAX_RANK, perk.getDescription()));
+        }
+        if (data.getMasteryPoints() > 0) {
+            player.sendSystemMessage(data.buildMasteryChoiceLine());
+        } else if (!data.isLevelCapped()) {
+            player.sendSystemMessage(Component.translatable("tenseicraft.mastery.info.how_to_earn"));
+        }
+        return 1;
+    }
+
+    private static int executeMasterySpend(ServerPlayer player, String perkName) {
+        MasteryPerk perk = MasteryPerk.fromString(perkName);
+        if (perk == null) {
+            player.sendSystemMessage(Component.translatable("tenseicraft.mastery.invalid_perk"));
+            return 0;
+        }
+        PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
+        if (data.getMasteryPoints() < 1) {
+            player.sendSystemMessage(Component.translatable("tenseicraft.mastery.no_points"));
+            return 0;
+        }
+        if (!data.spendMasteryPoint(perk)) {
+            player.sendSystemMessage(Component.translatable("tenseicraft.mastery.perk_maxed", perk.getDisplayName()));
+            return 0;
+        }
+        ModAttributesHandler.updatePlayerAttributes(player);
+        ModNetworking.syncToPlayer(player);
+        ModNetworking.syncMana(player);
+        player.sendSystemMessage(Component.translatable("tenseicraft.mastery.spent",
+                perk.getDisplayName(), data.getMasteryRank(perk), MasteryPerk.MAX_RANK, data.getMasteryPoints()));
+        player.playNotifySound(SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.PLAYERS, 0.85f, 1.4f);
+        if (data.getMasteryPoints() > 0) {
+            player.sendSystemMessage(data.buildMasteryChoiceLine());
+        }
+        return 1;
+    }
+
+    private static int executeMasteryAdd(CommandSourceStack source, Collection<ServerPlayer> targets, int points) {
+        for (ServerPlayer target : targets) {
+            PlayerRpgData data = target.getData(ModAttachments.PLAYER_RPG_DATA);
+            int granted = data.grantMasteryPoints(points);
+            ModNetworking.syncToPlayer(target);
+            target.sendSystemMessage(Component.translatable("tenseicraft.mastery.admin_granted", granted, data.getMasteryPoints()));
+            if (granted > 0) {
+                target.sendSystemMessage(data.buildMasteryChoiceLine());
+            }
+        }
+        source.sendSuccess(() -> Component.translatable("tenseicraft.mastery.admin_granted_source", points, targets.size()), true);
+        return targets.size();
+    }
+
     private static int executeInfo(ServerPlayer player) {
         PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
         if (data == null) {
@@ -1495,7 +1597,7 @@ public class RpgStatsCommand {
 
         int currentLvl = data.getRpgLevel();
         player.sendSystemMessage(Component.translatable("tenseicraft.cmd.info.header"));
-        com.pablo.tenseicraft.data.GreekGod patronGod = data.hasDivineBlessingUnlocked() ? data.getPatronGod() : null;
+        GreekGod patronGod = data.hasDivineBlessingUnlocked() ? data.getPatronGod() : null;
         Component godComp = (patronGod != null)
                 ? Component.translatable("tenseicraft.cmd.info.patron", patronGod.getBadge(), data.getDivineAffinity(), PlayerRpgData.MAX_DIVINE_AFFINITY)
                 : Component.translatable("tenseicraft.cmd.info.no_blessing");
@@ -1522,22 +1624,22 @@ public class RpgStatsCommand {
         for (StatType stat : StatType.values()) {
             int totalPoints = data.getTotalStatPoints(player, stat);
             int permPoints = data.getPermanentPoints(stat);
-            int activeLifePoints = data.getActiveMilestonePoints(stat, currentLvl);
+            int activeLifePoints = data.getLifePoints(stat);
             int curiosBonus = data.getCuriosBonus(player, stat);
             Component statName = Component.translatable(stat.getTranslationKey());
 
             Component bonusDesc = switch (stat) {
                 case FORTITUDE -> Component.translatable("tenseicraft.cmd.info.stat.fortitude_desc",
-                        String.format(java.util.Locale.ROOT, "%.2f", data.getPhysicalRelationDamageBonus(player)));
+                        String.format(Locale.ROOT, "%.2f", data.getPhysicalRelationDamageBonus(player)));
                 case DEXTERITY -> Component.translatable("tenseicraft.cmd.info.stat.dexterity_desc",
-                        String.format(java.util.Locale.ROOT, "%.2f", data.getPhysicalRelationDamageBonus(player)),
-                        String.format(java.util.Locale.ROOT, "%.0f", data.getMagicRelationSpellPowerBonus(player) * 100.0));
+                        String.format(Locale.ROOT, "%.2f", data.getPhysicalRelationDamageBonus(player)),
+                        String.format(Locale.ROOT, "%.0f", data.getMagicRelationSpellPowerBonus(player) * 100.0));
                 case SPIRIT -> Component.translatable("tenseicraft.cmd.info.stat.spirit_desc",
                         (int) data.getMaxMana(player),
-                        String.format(java.util.Locale.ROOT, "%.2f", data.getSpiritualSwordSpiritBonus(player)),
-                        String.format(java.util.Locale.ROOT, "%.0f", data.getMagicRelationSpellPowerBonus(player) * 100.0));
+                        String.format(Locale.ROOT, "%.2f", data.getSpiritualSwordSpiritBonus(player)),
+                        String.format(Locale.ROOT, "%.0f", data.getMagicRelationSpellPowerBonus(player) * 100.0));
                 case LUCK -> Component.translatable("tenseicraft.cmd.info.stat.luck_desc",
-                        String.format(java.util.Locale.ROOT, "%.1f", data.getCritChance(player)),
+                        String.format(Locale.ROOT, "%.1f", data.getCritChance(player)),
                         (totalPoints * 3));
             };
 
@@ -1553,17 +1655,17 @@ public class RpgStatsCommand {
         int maxEarned = data.getTotalEarnedPoints();
         int pending = data.getPendingPointsCount();
         player.sendSystemMessage(Component.translatable("tenseicraft.cmd.info.points", allocated, maxEarned, pending));
-        player.sendSystemMessage(Component.translatable("tenseicraft.cmd.info.skills", data.getPhysicalSkillPoints(), data.getUnlockedSkills().size()));
+        player.sendSystemMessage(Component.translatable("tenseicraft.cmd.info.skills", data.getUnlockedSkills().size()));
 
-        com.pablo.tenseicraft.data.ReputationTier repTier = data.getReputationTier();
+        ReputationTier repTier = data.getReputationTier();
         String repScoreStr = (data.getReputationScore() > 0 ? "+" : "") + data.getReputationScore();
         player.sendSystemMessage(Component.translatable("tenseicraft.cmd.info.reputation", repTier.getDisplayName(), repScoreStr));
         if (data.getBounty() > 0L) {
             player.sendSystemMessage(Component.translatable("tenseicraft.cmd.info.bounty",
-                    com.pablo.tenseicraft.items.WantedPosterItem.formatTencs(data.getBounty()),
-                    com.pablo.tenseicraft.items.WantedPosterItem.formatTencs(data.getBounty() / com.pablo.tenseicraft.items.RoyalTencItem.TENC_VALUE)));
+                    WantedPosterItem.formatTencs(data.getBounty()),
+                    WantedPosterItem.formatTencs(data.getBounty() / RoyalTencItem.TENC_VALUE)));
         }
-        String heraldSummary = com.pablo.tenseicraft.events.DivineHeraldManager.getStatusSummary(player);
+        String heraldSummary = DivineHeraldManager.getStatusSummary(player);
         player.sendSystemMessage(heraldSummary.startsWith("tenseicraft.") ? Component.translatable(heraldSummary) : Component.literal(heraldSummary));
 
         return 1;
@@ -1573,7 +1675,7 @@ public class RpgStatsCommand {
         PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
         if (data == null) return 0;
         player.sendSystemMessage(Component.translatable("tenseicraft.cmd.faction.header"));
-        for (com.pablo.tenseicraft.data.FactionType f : com.pablo.tenseicraft.data.FactionType.values()) {
+        for (FactionType f : FactionType.values()) {
             int val = data.getFactionStanding(f);
             player.sendSystemMessage(Component.translatable("tenseicraft.cmd.faction.line",
                     f.getBadge(), val, f.getMaxStanding(), f.getRelationTitleComponent(val)));
@@ -1603,7 +1705,7 @@ public class RpgStatsCommand {
             return 0;
         }
 
-        com.pablo.tenseicraft.data.GreekGod god = data.getPatronGod();
+        GreekGod god = data.getPatronGod();
         Component godComp = (god != null) ? god.getDisplayNameComponent() : Component.translatable("tenseicraft.cmd.ascend.your_god");
         player.sendSystemMessage(Component.translatable("tenseicraft.cmd.ascend.ready", reqLevel, godComp));
         return 1;
@@ -1704,7 +1806,7 @@ public class RpgStatsCommand {
             if (data != null) {
                 data.addBonusPendingPoints(amount);
                 ModNetworking.syncToPlayer(player);
-                int pending = data.getPendingPointsCount(player.experienceLevel);
+                int pending = data.getPendingPointsCount();
                 player.sendSystemMessage(Component.translatable("tenseicraft.cmd.points.add_target", amount, pending));
                 player.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.9f, 1.3f);
             }
@@ -1719,7 +1821,7 @@ public class RpgStatsCommand {
             if (data != null) {
                 data.setBonusPendingPoints(amount);
                 ModNetworking.syncToPlayer(player);
-                int pending = data.getPendingPointsCount(player.experienceLevel);
+                int pending = data.getPendingPointsCount();
                 player.sendSystemMessage(Component.translatable("tenseicraft.cmd.points.set_target", pending));
             }
         }
@@ -1743,7 +1845,7 @@ public class RpgStatsCommand {
 
     private static int executeAddReputation(CommandSourceStack source, Collection<ServerPlayer> targets, int amount) {
         for (ServerPlayer player : targets) {
-            com.pablo.tenseicraft.events.ReputationEvents.modifyReputation(player, amount, "tenseicraft.reputation.reason.admin_grant");
+            ReputationEvents.modifyReputation(player, amount, "tenseicraft.reputation.reason.admin_grant");
         }
         source.sendSuccess(() -> Component.translatable("tenseicraft.cmd.reputation.add_source", amount, targets.size()), true);
         return targets.size();
@@ -1759,17 +1861,17 @@ public class RpgStatsCommand {
                 data.setBounty(amount);
                 ModNetworking.syncToPlayer(player);
                 if (player.getServer() != null && player.getServer().overworld() != null) {
-                    com.pablo.tenseicraft.world.city.WantedPosterManager.syncCapitalPostersForPlayer(
+                    WantedPosterManager.syncCapitalPostersForPlayer(
                             player.getServer().overworld(), player, amount);
                 }
                 player.sendSystemMessage(Component.translatable("tenseicraft.cmd.bounty.set_target",
-                        com.pablo.tenseicraft.items.WantedPosterItem.formatTencs(amount),
-                        com.pablo.tenseicraft.items.WantedPosterItem.formatTencs(amount / com.pablo.tenseicraft.items.RoyalTencItem.TENC_VALUE)));
-                com.pablo.tenseicraft.events.TrueHeroLeoHuntEvents.tryTriggerHunt(player);
+                        WantedPosterItem.formatTencs(amount),
+                        WantedPosterItem.formatTencs(amount / RoyalTencItem.TENC_VALUE)));
+                TrueHeroLeoHuntEvents.tryTriggerHunt(player);
             }
         }
         source.sendSuccess(() -> Component.translatable("tenseicraft.cmd.bounty.set_source",
-                com.pablo.tenseicraft.items.WantedPosterItem.formatTencs(amount), targets.size()), true);
+                WantedPosterItem.formatTencs(amount), targets.size()), true);
         return targets.size();
     }
 
@@ -1780,25 +1882,25 @@ public class RpgStatsCommand {
                 if (data.getReputationScore() > -100) {
                     data.setReputationScore(-100);
                 }
-                com.pablo.tenseicraft.events.ReputationEvents.increaseBounty(player, amount);
+                ReputationEvents.increaseBounty(player, amount);
             }
         }
         source.sendSuccess(() -> Component.translatable("tenseicraft.cmd.bounty.add_source",
-                com.pablo.tenseicraft.items.WantedPosterItem.formatTencs(amount), targets.size()), true);
+                WantedPosterItem.formatTencs(amount), targets.size()), true);
         return targets.size();
     }
 
     private static int executeGiveWantedPoster(ServerPlayer receiver, ServerPlayer target) {
         PlayerRpgData data = target.getData(ModAttachments.PLAYER_RPG_DATA);
         long bounty = (data != null && data.getBounty() > 0L) ? data.getBounty() : 1000L;
-        ItemStack stack = com.pablo.tenseicraft.items.WantedPosterItem.createForPlayer(
+        ItemStack stack = WantedPosterItem.createForPlayer(
                 target.getUUID(), target.getScoreboardName(), bounty);
         if (!receiver.getInventory().add(stack)) {
             receiver.drop(stack, false);
         }
         receiver.sendSystemMessage(Component.translatable("tenseicraft.cmd.wanted_poster.given",
                 target.getScoreboardName(),
-                com.pablo.tenseicraft.items.WantedPosterItem.formatTencs(bounty)));
+                WantedPosterItem.formatTencs(bounty)));
         return 1;
     }
 
@@ -1809,11 +1911,11 @@ public class RpgStatsCommand {
                 data.setTencsBalance(amount);
                 ModNetworking.syncReputationAndBounty(player);
                 player.sendSystemMessage(Component.translatable("tenseicraft.cmd.tencs.set_target",
-                        com.pablo.tenseicraft.network.WalletActionPayload.formatSignedBalance(amount)));
+                        WalletActionPayload.formatSignedBalance(amount)));
             }
         }
         source.sendSuccess(() -> Component.translatable("tenseicraft.cmd.tencs.set_source",
-                com.pablo.tenseicraft.network.WalletActionPayload.formatSignedBalance(amount), targets.size()), true);
+                WalletActionPayload.formatSignedBalance(amount), targets.size()), true);
         return targets.size();
     }
 
@@ -1824,24 +1926,24 @@ public class RpgStatsCommand {
                 long newBal = data.addTencsBalance(amount);
                 ModNetworking.syncReputationAndBounty(player);
                 player.sendSystemMessage(Component.translatable("tenseicraft.cmd.tencs.add_target",
-                        com.pablo.tenseicraft.network.WalletActionPayload.formatSignedBalance(amount),
-                        com.pablo.tenseicraft.network.WalletActionPayload.formatSignedBalance(newBal)));
+                        WalletActionPayload.formatSignedBalance(amount),
+                        WalletActionPayload.formatSignedBalance(newBal)));
             }
         }
         source.sendSuccess(() -> Component.translatable("tenseicraft.cmd.tencs.add_source",
-                com.pablo.tenseicraft.network.WalletActionPayload.formatSignedBalance(amount), targets.size()), true);
+                WalletActionPayload.formatSignedBalance(amount), targets.size()), true);
         return targets.size();
     }
 
     private static int executeIrregular(CommandSourceStack source, ServerPlayer player) {
-        net.minecraft.world.phys.Vec3 eyePos = player.getEyePosition();
-        net.minecraft.world.phys.Vec3 viewVec = player.getViewVector(1.0f);
-        net.minecraft.world.phys.AABB box = player.getBoundingBox().inflate(8.0);
-        List<net.minecraft.world.entity.Mob> nearbyMobs = player.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, box, net.minecraft.world.entity.LivingEntity::isAlive);
-        net.minecraft.world.entity.Mob targetMob = null;
+        Vec3 eyePos = player.getEyePosition();
+        Vec3 viewVec = player.getViewVector(1.0f);
+        AABB box = player.getBoundingBox().inflate(8.0);
+        List<Mob> nearbyMobs = player.level().getEntitiesOfClass(Mob.class, box, LivingEntity::isAlive);
+        Mob targetMob = null;
         double bestDot = 0.5;
-        for (net.minecraft.world.entity.Mob mob : nearbyMobs) {
-            net.minecraft.world.phys.Vec3 toMob = mob.position().subtract(eyePos).normalize();
+        for (Mob mob : nearbyMobs) {
+            Vec3 toMob = mob.position().subtract(eyePos).normalize();
             double dot = viewVec.dot(toMob);
             if (dot > bestDot) {
                 bestDot = dot;
@@ -1850,18 +1952,18 @@ public class RpgStatsCommand {
         }
 
         if (targetMob != null) {
-            com.pablo.tenseicraft.mobs.IrregularMobHandler.makeIrregular(targetMob);
-            net.minecraft.world.entity.Mob finalMob = targetMob;
+            IrregularMobHandler.makeIrregular(targetMob);
+            Mob finalMob = targetMob;
             source.sendSuccess(() -> Component.translatable("tenseicraft.cmd.irregular.transformed", finalMob.getName()), true);
             return 1;
         }
 
         // Otherwise spawn an Irregular Zombie directly in front of the player
-        net.minecraft.server.level.ServerLevel level = player.serverLevel();
-        net.minecraft.world.entity.monster.Zombie zombie = new net.minecraft.world.entity.monster.Zombie(level);
-        net.minecraft.world.phys.Vec3 spawnPos = eyePos.add(viewVec.scale(3.0));
+        ServerLevel level = player.serverLevel();
+        Zombie zombie = new Zombie(level);
+        Vec3 spawnPos = eyePos.add(viewVec.scale(3.0));
         zombie.moveTo(spawnPos.x, spawnPos.y, spawnPos.z, player.getYRot(), 0.0f);
-        com.pablo.tenseicraft.mobs.IrregularMobHandler.makeIrregular(zombie);
+        IrregularMobHandler.makeIrregular(zombie);
         level.addFreshEntity(zombie);
 
         source.sendSuccess(() -> Component.translatable("tenseicraft.cmd.irregular.spawned"), true);
@@ -1925,7 +2027,7 @@ public class RpgStatsCommand {
             var qData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
             if (qData != null) {
                 qData.resetAllQuests();
-                com.pablo.tenseicraft.events.QuestEvents.syncMainQuests(player, true);
+                QuestEvents.syncMainQuests(player, true);
                 ModNetworking.syncQuestsToPlayer(player);
                 player.sendSystemMessage(Component.translatable("tenseicraft.cmd.quests.reset_target"));
             }
@@ -1958,32 +2060,32 @@ public class RpgStatsCommand {
 
         AuraStatHelper.AuraBreakdown b = AuraStatHelper.getAuraBreakdown(target);
         Component nameComp = target.getDisplayName();
-        String typeId = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(target.getType()).toString();
+        String typeId = BuiltInRegistries.ENTITY_TYPE.getKey(target.getType()).toString();
 
         LivingEntity finalTarget = target;
         source.sendSuccess(() -> Component.literal("§5========================================"), false);
         source.sendSuccess(() -> Component.translatable("tenseicraft.cmd.aura.header").withStyle(ChatFormatting.BOLD), false);
         source.sendSuccess(() -> Component.translatable("tenseicraft.cmd.aura.entity", nameComp, typeId), false);
         source.sendSuccess(() -> Component.translatable("tenseicraft.cmd.aura.fortitude",
-                String.format(java.util.Locale.ROOT, "%.1f", b.fortitude()),
-                String.format(java.util.Locale.ROOT, "%.0f", finalTarget.getHealth()),
-                String.format(java.util.Locale.ROOT, "%.0f", finalTarget.getMaxHealth()),
-                String.format(java.util.Locale.ROOT, "%.2f", finalTarget.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE))), false);
+                String.format(Locale.ROOT, "%.1f", b.fortitude()),
+                String.format(Locale.ROOT, "%.0f", finalTarget.getHealth()),
+                String.format(Locale.ROOT, "%.0f", finalTarget.getMaxHealth()),
+                String.format(Locale.ROOT, "%.2f", finalTarget.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE))), false);
         source.sendSuccess(() -> Component.translatable("tenseicraft.cmd.aura.dexterity",
-                String.format(java.util.Locale.ROOT, "%.1f", b.dexterity()),
-                String.format(java.util.Locale.ROOT, "%.3f", finalTarget.getAttributeValue(Attributes.MOVEMENT_SPEED))), false);
+                String.format(Locale.ROOT, "%.1f", b.dexterity()),
+                String.format(Locale.ROOT, "%.3f", finalTarget.getAttributeValue(Attributes.MOVEMENT_SPEED))), false);
         source.sendSuccess(() -> Component.translatable("tenseicraft.cmd.aura.spirit",
-                String.format(java.util.Locale.ROOT, "%.1f", b.spirit())), false);
+                String.format(Locale.ROOT, "%.1f", b.spirit())), false);
         source.sendSuccess(() -> Component.translatable("tenseicraft.cmd.aura.luck",
-                String.format(java.util.Locale.ROOT, "%.1f", b.luck()),
-                String.format(java.util.Locale.ROOT, "%.1f", (double) finalTarget.getArmorValue()),
-                String.format(java.util.Locale.ROOT, "%.1f", finalTarget.getAttributeValue(Attributes.ARMOR_TOUGHNESS))), false);
+                String.format(Locale.ROOT, "%.1f", b.luck()),
+                String.format(Locale.ROOT, "%.1f", (double) finalTarget.getArmorValue()),
+                String.format(Locale.ROOT, "%.1f", finalTarget.getAttributeValue(Attributes.ARMOR_TOUGHNESS))), false);
         if (b.presenceBonus() > 0.0f) {
             source.sendSuccess(() -> Component.translatable("tenseicraft.cmd.aura.presence",
-                    String.format(java.util.Locale.ROOT, "%.1f", b.presenceBonus())), false);
+                    String.format(Locale.ROOT, "%.1f", b.presenceBonus())), false);
         }
         source.sendSuccess(() -> Component.translatable("tenseicraft.cmd.aura.total",
-                String.format(java.util.Locale.ROOT, "%.1f", b.totalAura())), false);
+                String.format(Locale.ROOT, "%.1f", b.totalAura())), false);
 
         if (player != null && target != player) {
             PlayerRpgData pData = player.getData(ModAttachments.PLAYER_RPG_DATA);
@@ -2003,8 +2105,8 @@ public class RpgStatsCommand {
             }
             source.sendSuccess(() -> Component.literal("§7----------------------------------------"), false);
             source.sendSuccess(() -> Component.translatable("tenseicraft.cmd.aura.comparison",
-                    String.format(java.util.Locale.ROOT, "%.1f", playerAura),
-                    String.format(java.util.Locale.ROOT, "%+.1f", diff)), false);
+                    String.format(Locale.ROOT, "%.1f", playerAura),
+                    String.format(Locale.ROOT, "%+.1f", diff)), false);
             source.sendSuccess(() -> Component.translatable("tenseicraft.cmd.aura.reaction", Component.translatable(effectKey)), false);
         }
         source.sendSuccess(() -> Component.literal("§5========================================"), false);
@@ -2017,7 +2119,7 @@ public class RpgStatsCommand {
         Vec3 viewVec = player.getViewVector(1.0f);
         Vec3 reachVec = eyePos.add(viewVec.scale(maxDist));
         AABB box = player.getBoundingBox().expandTowards(viewVec.scale(maxDist)).inflate(2.0);
-        net.minecraft.world.phys.EntityHitResult hit = net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(
+        EntityHitResult hit = ProjectileUtil.getEntityHitResult(
                 player.level(), player, eyePos, reachVec, box,
                 e -> e instanceof LivingEntity && !e.isSpectator()
         );
@@ -2035,9 +2137,9 @@ public class RpgStatsCommand {
                 data.setCelestialMantleActive(newState);
 
                 // Sincronizar datos RPG y avisar a clientes que trackean al jugador
-                PacketDistributor.sendToPlayer(player, new com.pablo.tenseicraft.network.SyncRpgDataPayload(data.serializeNBT(player.registryAccess())));
+                PacketDistributor.sendToPlayer(player, new SyncRpgDataPayload(data.serializeNBT(player.registryAccess())));
                 PacketDistributor.sendToPlayersTrackingEntityAndSelf(player,
-                        new com.pablo.tenseicraft.network.SyncEntitySmokePayload(player.getId(), newState, 0L));
+                        new SyncEntitySmokePayload(player.getId(), newState, 0L));
 
                 Component msg = Component.translatable("tenseicraft.cmd.mantle.toggled",
                         Component.translatable(newState ? "tenseicraft.cmd.state.enabled_upper" : "tenseicraft.cmd.state.disabled_upper"));
@@ -2079,10 +2181,8 @@ public class RpgStatsCommand {
         PlayerRpgData data = target.getData(ModAttachments.PLAYER_RPG_DATA);
         if (data == null) return 0;
 
-        com.pablo.tenseicraft.data.SoulDensity density = data.getSoulDensity();
-        Component capComp = density.isUncapped()
-                ? Component.translatable("tenseicraft.cmd.soul.cap_unlimited")
-                : Component.literal(String.valueOf(data.getSoulDensityStatCap()));
+        SoulDensity density = data.getSoulDensity();
+        Component capComp = Component.translatable("tenseicraft.cmd.soul.cap_soft", data.getSoulDensityStatCap());
         Component pathComp = Component.translatable(density.isDenseSoul()
                 ? "tenseicraft.cmd.soul.path_fury"
                 : "tenseicraft.cmd.soul.path_release");
@@ -2093,15 +2193,15 @@ public class RpgStatsCommand {
         source.sendSuccess(() -> Component.translatable("tenseicraft.cmd.soul.info.cap", capComp), false);
         source.sendSuccess(() -> Component.translatable("tenseicraft.cmd.soul.info.path", pathComp), false);
         source.sendSuccess(() -> Component.translatable("tenseicraft.cmd.soul.info.uncontrolled",
-                String.format(java.util.Locale.ROOT, "%.2f", data.getSkillManaCostMultiplier()),
-                String.format(java.util.Locale.ROOT, "%.0f", data.getTechniqueFailChance() * 100.0f),
-                String.format(java.util.Locale.ROOT, "%.0f", data.getTechniqueEffectivenessMultiplier() * 100.0f)), false);
+                String.format(Locale.ROOT, "%.2f", data.getSkillManaCostMultiplier()),
+                String.format(Locale.ROOT, "%.0f", data.getTechniqueFailChance() * 100.0f),
+                String.format(Locale.ROOT, "%.0f", data.getTechniqueEffectivenessMultiplier() * 100.0f)), false);
         source.sendSuccess(() -> Component.literal("§5========================================"), false);
         return 1;
     }
 
     private static int executeSoulSet(CommandSourceStack source, Collection<ServerPlayer> targets, String densityArg) {
-        com.pablo.tenseicraft.data.SoulDensity density = com.pablo.tenseicraft.data.SoulDensity.fromId(densityArg);
+        SoulDensity density = SoulDensity.fromId(densityArg);
         if (density == null) {
             source.sendFailure(Component.translatable("tenseicraft.cmd.soul.invalid"));
             return 0;
@@ -2115,15 +2215,13 @@ public class RpgStatsCommand {
                     data.setPrimordialFuryActive(false);
                     data.setCelestialMantleActive(false);
                     PacketDistributor.sendToPlayersTrackingEntityAndSelf(player,
-                            new com.pablo.tenseicraft.network.SyncEntitySmokePayload(player.getId(), false, 0L));
+                            new SyncEntitySmokePayload(player.getId(), false, 0L));
                 }
                 syncPlayerSwordsToSoulDensity(player, data);
                 ModAttributesHandler.updatePlayerAttributes(player);
                 ModNetworking.syncToPlayer(player);
                 ModNetworking.syncMana(player);
-                Component capComp = density.isUncapped()
-                        ? Component.translatable("tenseicraft.cmd.soul.cap_uncapped")
-                        : Component.literal(String.valueOf(data.getSoulDensityStatCap()));
+                Component capComp = Component.translatable("tenseicraft.cmd.soul.cap_soft", data.getSoulDensityStatCap());
                 source.sendSuccess(() -> Component.translatable("tenseicraft.cmd.soul.set_success",
                         player.getName(), density.getDisplayNameComponent(), capComp), true);
             }
@@ -2135,21 +2233,19 @@ public class RpgStatsCommand {
         for (ServerPlayer player : targets) {
             PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
             if (data != null) {
-                com.pablo.tenseicraft.data.SoulDensity rolled = com.pablo.tenseicraft.data.SoulDensity.rollRandom(player.getRandom());
+                SoulDensity rolled = SoulDensity.rollRandom(player.getRandom());
                 data.setSoulDensity(rolled, player.getRandom());
                 if (!rolled.isDenseSoul() && data.isPrimordialFuryActive()) {
                     data.setPrimordialFuryActive(false);
                     data.setCelestialMantleActive(false);
                     PacketDistributor.sendToPlayersTrackingEntityAndSelf(player,
-                            new com.pablo.tenseicraft.network.SyncEntitySmokePayload(player.getId(), false, 0L));
+                            new SyncEntitySmokePayload(player.getId(), false, 0L));
                 }
                 syncPlayerSwordsToSoulDensity(player, data);
                 ModAttributesHandler.updatePlayerAttributes(player);
                 ModNetworking.syncToPlayer(player);
                 ModNetworking.syncMana(player);
-                Component capComp = rolled.isUncapped()
-                        ? Component.translatable("tenseicraft.cmd.soul.cap_uncapped")
-                        : Component.literal(String.valueOf(data.getSoulDensityStatCap()));
+                Component capComp = Component.translatable("tenseicraft.cmd.soul.cap_soft", data.getSoulDensityStatCap());
                 source.sendSuccess(() -> Component.translatable("tenseicraft.cmd.soul.reroll_success",
                         player.getName(), rolled.getDisplayNameComponent(), capComp), true);
             }
@@ -2192,5 +2288,23 @@ public class RpgStatsCommand {
         if (changed) {
             PacketDistributor.sendToPlayer(player, new io.redspace.ironsspellbooks.network.EquipmentChangedPacket());
         }
+    }
+
+    private static int executeVoidInvasion(ServerPlayer player, int level) {
+        ServerLevel overworld = player.getServer() != null ? player.getServer().overworld() : null;
+        if (overworld == null) return 0;
+
+        BlockPos target = VoidInvasionManager.findVillageTargetNear(overworld, player.blockPosition());
+        if (target == null) {
+            target = player.blockPosition();
+        }
+        boolean ok = VoidInvasionManager.triggerInvasionAt(overworld, target, level, player);
+        if (ok) {
+            player.sendSystemMessage(Component.translatable("tenseicraft.cmd.voidinvasion.started",
+                    level, target.getX(), target.getZ()).withStyle(ChatFormatting.LIGHT_PURPLE));
+            return 1;
+        }
+        player.sendSystemMessage(Component.translatable("tenseicraft.cmd.voidinvasion.failed").withStyle(ChatFormatting.RED));
+        return 0;
     }
 }

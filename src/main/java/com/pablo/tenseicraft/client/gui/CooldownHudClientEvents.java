@@ -5,6 +5,7 @@ import com.pablo.tenseicraft.TenseiCraftMod;
 import com.pablo.tenseicraft.client.events.DashClientEvents;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
+import com.pablo.tenseicraft.items.ModItems;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
 import com.pablo.tenseicraft.magic.SpiritualTechnique;
 import net.minecraft.client.Minecraft;
@@ -25,7 +26,6 @@ import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 
 /**
  * Muestra iconos estilo Efecto de Estado en la esquina superior derecha para todos los cooldowns activos:
@@ -271,6 +271,10 @@ public class CooldownHudClientEvents {
             case FAST_HEALING -> new CooldownEntry(
                     "10", MobEffects.HEALTH_BOOST, ItemStack.EMPTY,
                     0.35f, 1.0f, 0.60f, 0xFF59FF99, remTicks, totalTicks
+            );
+            case SUMMON_SHADOW_CLONE -> new CooldownEntry(
+                    "15", MobEffects.INVISIBILITY, new ItemStack(ModItems.SPIRITUAL_SWORD.get()),
+                    0.55f, 0.22f, 0.88f, 0xFF8C38E0, remTicks, totalTicks
             );
             case CONNECT_REALITIES -> new CooldownEntry(
                     "20", MobEffects.DARKNESS, ItemStack.EMPTY,

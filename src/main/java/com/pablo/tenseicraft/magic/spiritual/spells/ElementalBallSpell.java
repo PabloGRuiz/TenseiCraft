@@ -7,6 +7,7 @@ import com.pablo.tenseicraft.data.StatType;
 import com.pablo.tenseicraft.entities.MagicSpellProjectileEntity;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
 import com.pablo.tenseicraft.magic.spiritual.SpiritualSchool;
+import com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload;
 import io.redspace.ironsspellbooks.api.config.DefaultConfig;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.spells.*;
@@ -127,8 +128,8 @@ public class ElementalBallSpell extends AbstractSpell {
                     case "senbonzakura" -> 0xFFA6D9;
                     default -> 0x59D1FF;
                 };
-                com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.send(
-                        serverLevel, com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_RING_BURST,
+                SpawnLodestoneVfxPayload.send(
+                        serverLevel, SpawnLodestoneVfxPayload.TYPE_RING_BURST,
                         caster.getX() + look.x * 0.8, caster.getEyeY() - 0.15, caster.getZ() + look.z * 0.8,
                         0, 0, 0, rgb, 1.1f, 18);
             }

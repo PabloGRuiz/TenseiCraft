@@ -7,6 +7,7 @@ import com.pablo.tenseicraft.data.StatType;
 import com.pablo.tenseicraft.entities.SpiritualBeamEntity;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
 import com.pablo.tenseicraft.magic.spiritual.SpiritualSchool;
+import com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload;
 import io.redspace.ironsspellbooks.api.config.DefaultConfig;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.spells.*;
@@ -138,15 +139,20 @@ public class SpiritualBeamSpell extends AbstractSpell {
 
         serverLevel.sendParticles(ParticleTypes.FLASH, entity.getX(), entity.getY() + 1.2, entity.getZ(), 2, 0, 0, 0, 0);
         net.minecraft.world.phys.Vec3 look = entity.getLookAngle().normalize();
-        com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.send(
-                serverLevel, com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_RING_BURST,
+        SpawnLodestoneVfxPayload.send(
+                serverLevel, SpawnLodestoneVfxPayload.TYPE_RING_BURST,
                 entity.getX() + look.x * 1.1, entity.getEyeY() - 0.15, entity.getZ() + look.z * 1.1,
                 0, 0, 0, colorRgb, 2.0f, 28);
-        com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.send(
-                serverLevel, com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_BEAM_TRAIL,
+        SpawnLodestoneVfxPayload.send(
+                serverLevel, SpawnLodestoneVfxPayload.TYPE_BEAM_TRAIL,
                 entity.getX() + look.x * 1.2, entity.getEyeY() - 0.15, entity.getZ() + look.z * 1.2,
                 entity.getX() + look.x * 20.0, entity.getEyeY() + look.y * 20.0, entity.getZ() + look.z * 20.0,
                 colorRgb, 1.5f, 36);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendCastSeal(
+                serverLevel, entity.getX(), entity.getEyeY() - 0.15D, entity.getZ(),
+                entity.getYRot(), entity.getXRot(), colorRgb, 1.65F, 34);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendShockwave(
+                serverLevel, entity.getX(), entity.getY() + 0.15D, entity.getZ(), colorRgb, 4.5F, 20);
 
         super.onCast(level, spellLevel, entity, castSource, playerMagicData);
     }

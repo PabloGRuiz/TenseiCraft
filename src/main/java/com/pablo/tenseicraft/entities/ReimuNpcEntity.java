@@ -31,6 +31,7 @@ import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.jetbrains.annotations.Nullable;
 
@@ -123,9 +124,9 @@ public class ReimuNpcEntity extends PathfinderMob {
 
             // Alejar ligeramente al retador si estaba pegado para darle margen al primer patrón
             var away = challenger.position().subtract(this.position());
-            var flat = new net.minecraft.world.phys.Vec3(away.x, 0.0, away.z);
+            var flat = new Vec3(away.x, 0.0, away.z);
             if (flat.lengthSqr() < 1.0E-4) {
-                flat = new net.minecraft.world.phys.Vec3(0.0, 0.0, -1.0);
+                flat = new Vec3(0.0, 0.0, -1.0);
             } else {
                 flat = flat.normalize();
             }

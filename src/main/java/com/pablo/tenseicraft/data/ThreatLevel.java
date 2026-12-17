@@ -1,5 +1,22 @@
 package com.pablo.tenseicraft.data;
 
+import com.pablo.tenseicraft.entities.AliceBossEntity;
+import com.pablo.tenseicraft.entities.BanditEntity;
+import com.pablo.tenseicraft.entities.ColossalVoidbornEntity;
+import com.pablo.tenseicraft.entities.CultistBossEntity;
+import com.pablo.tenseicraft.entities.HornedVoidbornEntity;
+import com.pablo.tenseicraft.entities.HornlessVoidbornEntity;
+import com.pablo.tenseicraft.entities.OutlawEntity;
+import com.pablo.tenseicraft.entities.RedfoxBossEntity;
+import com.pablo.tenseicraft.entities.ReimuBossEntity;
+import com.pablo.tenseicraft.entities.ShadowCloneEntity;
+import com.pablo.tenseicraft.entities.TrueHeroLeoEntity;
+import com.pablo.tenseicraft.entities.UndeadAdventurerBossEntity;
+import com.pablo.tenseicraft.entities.VoidbornEntity;
+import com.pablo.tenseicraft.entities.VoidbornExecutorEntity;
+import com.pablo.tenseicraft.entities.VoidbornLeechEntity;
+import com.pablo.tenseicraft.entities.WindMasterBossEntity;
+import com.pablo.tenseicraft.events.MobRankEvents;
 import com.pablo.tenseicraft.mobs.BossScalingHandler;
 import com.pablo.tenseicraft.mobs.IrregularMobHandler;
 import com.pablo.tenseicraft.mobs.RareMobHandler;
@@ -14,18 +31,20 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.boss.enderdragon.EnderDragon;
 import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.monster.Blaze;
-import net.minecraft.world.entity.monster.breeze.Breeze;
+import net.minecraft.world.entity.monster.Bogged;
 import net.minecraft.world.entity.monster.CaveSpider;
 import net.minecraft.world.entity.monster.Creeper;
 import net.minecraft.world.entity.monster.Drowned;
 import net.minecraft.world.entity.monster.ElderGuardian;
 import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.monster.Endermite;
+import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.Evoker;
 import net.minecraft.world.entity.monster.Ghast;
 import net.minecraft.world.entity.monster.Guardian;
 import net.minecraft.world.entity.monster.Illusioner;
 import net.minecraft.world.entity.monster.MagmaCube;
+import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.monster.Phantom;
 import net.minecraft.world.entity.monster.Pillager;
 import net.minecraft.world.entity.monster.Ravager;
@@ -41,11 +60,15 @@ import net.minecraft.world.entity.monster.Witch;
 import net.minecraft.world.entity.monster.WitherSkeleton;
 import net.minecraft.world.entity.monster.Zoglin;
 import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.monster.breeze.Breeze;
 import net.minecraft.world.entity.monster.hoglin.Hoglin;
 import net.minecraft.world.entity.monster.piglin.Piglin;
 import net.minecraft.world.entity.monster.piglin.PiglinBrute;
 import net.minecraft.world.entity.monster.warden.Warden;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Items;
+
+import java.util.Locale;
 
 /**
  * Scale of Threat Levels (Niveles de Amenaza) inspired by Tensura.
@@ -128,7 +151,7 @@ public enum ThreatLevel {
     }
 
     public String getTranslationKey() {
-        return "tenseicraft.threat." + name().toLowerCase(java.util.Locale.ROOT);
+        return "tenseicraft.threat." + name().toLowerCase(Locale.ROOT);
     }
 
     public MutableComponent getDisplayNameComponent() {
@@ -211,12 +234,29 @@ public enum ThreatLevel {
      * Prioridad: Rare / Impure / Irregular > máx(rango por capacidades base, rango
      * medido por stats).
      */
+    /**
+     * MOB_VARIANT 3 = rango fijado a mano (mobs de Portal): el rango es MOB_RANK, sin medir stats.
+     * Ambos datos se sincronizan, así que cliente y servidor muestran lo mismo.
+     */
+    public static final int FIXED_VARIANT = 3;
+
+    public static void fixThreat(LivingEntity entity, ThreatLevel threat) {
+        entity.setData(ModAttachments.MOB_RANK, threat.ordinal());
+        entity.setData(ModAttachments.MOB_VARIANT, FIXED_VARIANT);
+    }
+
     public static ThreatLevel determineThreatLevel(LivingEntity entity) {
         if (entity == null)
             return F;
 
         if (RareMobHandler.isRare(entity)) {
             return RareMobHandler.getRareThreat(entity);
+        }
+
+        if (entity.hasData(ModAttachments.MOB_VARIANT) && entity.getData(ModAttachments.MOB_VARIANT) == FIXED_VARIANT) {
+            ThreatLevel[] vals = ThreatLevel.values();
+            int ord = entity.hasData(ModAttachments.MOB_RANK) ? entity.getData(ModAttachments.MOB_RANK) : 0;
+            return vals[Math.max(0, Math.min(vals.length - 1, ord))];
         }
 
         if (entity.getPersistentData().contains("ImpureThreatOrdinal")) {
@@ -227,7 +267,7 @@ public enum ThreatLevel {
 
         // Irregular mobs scale between B and A, with HAZARD as absolute maximum
         if (IrregularMobHandler.isIrregular(entity)) {
-            double irrHp = entity.getMaxHealth();
+            double irrHp = getNormalizedMaxHealth(entity);
             double irrDmg = 0.0;
             AttributeInstance dmgAttr = entity.getAttribute(Attributes.ATTACK_DAMAGE);
             if (dmgAttr != null)
@@ -273,37 +313,43 @@ public enum ThreatLevel {
         if (entity instanceof ElderGuardian)
             return CALAMITY;
 
-        if (entity instanceof com.pablo.tenseicraft.entities.WindMasterBossEntity boss) {
+        if (entity instanceof WindMasterBossEntity boss) {
             return boss.isEmpowered() ? D : E;
         }
-        if (entity instanceof com.pablo.tenseicraft.entities.UndeadAdventurerBossEntity)
+        if (entity instanceof UndeadAdventurerBossEntity)
             return B;
-        if (entity instanceof com.pablo.tenseicraft.entities.CultistBossEntity)
+        if (entity instanceof CultistBossEntity)
             return HAZARD;
-        if (entity instanceof com.pablo.tenseicraft.entities.ReimuBossEntity)
+        if (entity instanceof ReimuBossEntity)
             return CALAMITY;
-        if (entity instanceof com.pablo.tenseicraft.entities.TrueHeroLeoEntity)
+        if (entity instanceof TrueHeroLeoEntity)
             return CATASTROPHE;
-        if (entity instanceof com.pablo.tenseicraft.entities.ColossalVoidbornEntity colossal) {
+        if (entity instanceof AliceBossEntity aliceBoss)
+            return aliceBoss.getAliceThreatLevel();
+        if (entity instanceof RedfoxBossEntity redfoxBoss)
+            return redfoxBoss.getRedfoxThreatLevel();
+        if (entity instanceof ShadowCloneEntity shadowClone)
+            return shadowClone.getCloneThreatLevel();
+        if (entity instanceof ColossalVoidbornEntity colossal) {
             return colossal.isElite() ? DISASTER : CALAMITY;
         }
-        if (entity instanceof com.pablo.tenseicraft.entities.VoidbornExecutorEntity)
+        if (entity instanceof VoidbornExecutorEntity)
             return CALAMITY;
-        if (entity instanceof com.pablo.tenseicraft.entities.OutlawEntity outlaw) {
+        if (entity instanceof OutlawEntity outlaw) {
             return outlaw.isHazardTier() ? HAZARD : A;
         }
-        if (entity instanceof com.pablo.tenseicraft.entities.VoidbornLeechEntity leech) {
+        if (entity instanceof VoidbornLeechEntity leech) {
             return leech.isRankB() ? B : C;
         }
-        if (entity instanceof com.pablo.tenseicraft.entities.VoidbornEntity voidborn) {
+        if (entity instanceof VoidbornEntity voidborn) {
             if (voidborn.isExecutor())
                 return HAZARD;
             if (voidborn.isRankA())
                 return A;
             return B;
         }
-        if (entity instanceof com.pablo.tenseicraft.entities.HornlessVoidbornEntity
-                || entity instanceof com.pablo.tenseicraft.entities.HornedVoidbornEntity) {
+        if (entity instanceof HornlessVoidbornEntity
+                || entity instanceof HornedVoidbornEntity) {
             return B;
         }
         return null;
@@ -325,7 +371,7 @@ public enum ThreatLevel {
         }
 
         // Bandits de TenseiCraft
-        if (entity instanceof com.pablo.tenseicraft.entities.BanditEntity bandit) {
+        if (entity instanceof BanditEntity bandit) {
             return bandit.isLeader() ? C : D;
         }
 
@@ -359,8 +405,8 @@ public enum ThreatLevel {
                 || entity instanceof Vindicator) {
             return D;
         }
-        if (entity instanceof Drowned drowned && (drowned.getMainHandItem().is(net.minecraft.world.item.Items.TRIDENT)
-                || drowned.getOffhandItem().is(net.minecraft.world.item.Items.TRIDENT))) {
+        if (entity instanceof Drowned drowned && (drowned.getMainHandItem().is(Items.TRIDENT)
+                || drowned.getOffhandItem().is(Items.TRIDENT))) {
             return D;
         }
 
@@ -377,7 +423,7 @@ public enum ThreatLevel {
         if (entity instanceof Zombie
                 || entity instanceof Skeleton
                 || entity instanceof Stray
-                || entity instanceof net.minecraft.world.entity.monster.Bogged
+                || entity instanceof Bogged
                 || entity instanceof Spider
                 || entity instanceof CaveSpider
                 || entity instanceof Phantom
@@ -388,20 +434,29 @@ public enum ThreatLevel {
             return E;
         }
 
-        if (entity instanceof net.minecraft.world.entity.monster.Enemy
-                || entity instanceof net.minecraft.world.entity.monster.Monster) {
+        if (entity instanceof Enemy
+                || entity instanceof Monster) {
             return measureThreatFromStats(entity);
         }
 
         return F;
     }
 
-    private static ThreatLevel measureThreatFromStats(LivingEntity entity) {
+    public static double getNormalizedMaxHealth(LivingEntity entity) {
+        if (entity == null) return 20.0;
         double hp = entity.getMaxHealth();
         AttributeInstance maxHpAttr = entity.getAttribute(Attributes.MAX_HEALTH);
         if (maxHpAttr != null) {
             hp = Math.max(hp, maxHpAttr.getValue());
+            if (maxHpAttr.hasModifier(MobRankEvents.MOD_GLOBAL_ENTITY_HP_3X)) {
+                return hp / 3.0;
+            }
         }
+        return hp;
+    }
+
+    private static ThreatLevel measureThreatFromStats(LivingEntity entity) {
+        double hp = getNormalizedMaxHealth(entity);
 
         double damage = 0.0;
         AttributeInstance dmgAttr = entity.getAttribute(Attributes.ATTACK_DAMAGE);
@@ -436,17 +491,6 @@ public enum ThreatLevel {
 
     public int getRankIndex() {
         return this.ordinal();
-    }
-
-    public boolean isAtLeast(ThreatLevel other) {
-        return this.ordinal() >= other.ordinal();
-    }
-
-    public static boolean isRankDOrHigher(LivingEntity entity) {
-        if (entity == null)
-            return false;
-        ThreatLevel level = determineThreatLevel(entity);
-        return level.ordinal() >= D.ordinal();
     }
 
     /**

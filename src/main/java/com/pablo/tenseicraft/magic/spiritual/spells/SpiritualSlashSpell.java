@@ -6,6 +6,7 @@ import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.data.StatType;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
 import com.pablo.tenseicraft.magic.spiritual.SpiritualSchool;
+import com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload;
 import io.redspace.ironsspellbooks.api.config.DefaultConfig;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.spells.*;
@@ -113,9 +114,13 @@ public class SpiritualSlashSpell extends AbstractSpell {
         serverLevel.playSound(null, entity.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.2f, 0.75f);
         serverLevel.playSound(null, entity.blockPosition(), SoundEvents.TRIDENT_RIPTIDE_3.value(), SoundSource.PLAYERS, 0.9f, 1.35f);
         int rgb = SpiritualSwordItem.getElementColorRgb(element, false);
-        com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.send(
-                serverLevel, com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_SLASH_ARC,
-                start.x, start.y, start.z, look.x, look.y, look.z, rgb, 2.2f, 26);
+        float slashRoll = (entity.tickCount % 2 == 0) ? -20.0F : 20.0F;
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendSlash(
+                serverLevel, entity.getX(), entity.getY() + entity.getBbHeight() * 0.62D, entity.getZ(),
+                entity.getYRot(), entity.getXRot() * 0.5F, slashRoll, rgb, 3.4F, 14);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendSlash(
+                serverLevel, entity.getX() + look.x * 2.8D, entity.getY() + entity.getBbHeight() * 0.62D + look.y * 2.8D, entity.getZ() + look.z * 2.8D,
+                entity.getYRot(), entity.getXRot() * 0.5F, -slashRoll * 0.6F, rgb, 2.8F, 16);
 
         float spellMultiplier = getEntityPowerMultiplier(entity);
         float baseDamage = (7.0f + (spirit * 0.28f) + (spellLevel * 1.4f)) * spellMultiplier;
@@ -123,10 +128,9 @@ public class SpiritualSlashSpell extends AbstractSpell {
 
         for (double d = 1.2; d <= 10.0; d += 0.75) {
             Vec3 center = start.add(look.scale(d));
-            // Traza la media luna elemental de energía espiritual
-            for (int w = -2; w <= 2; w++) {
-                Vec3 arcPt = center.add(right.scale(w * 0.45)).subtract(look.scale(Math.abs(w) * 0.12));
-                spawnWaveParticles(serverLevel, arcPt.x, arcPt.y, arcPt.z, element);
+            // Chispas sutiles de acento (el protagonismo visual es del arco 3D)
+            if (((int) (d * 2.0)) % 3 == 0) {
+                spawnWaveParticles(serverLevel, center.x, center.y, center.z, element);
             }
 
             AABB hitBox = new AABB(center.x - 1.5, center.y - 1.2, center.z - 1.5, center.x + 1.5, center.y + 1.2, center.z + 1.5);
@@ -145,6 +149,9 @@ public class SpiritualSlashSpell extends AbstractSpell {
                 }
 
                 target.hurt(getDamageSource(entity), finalDmg);
+                com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendImpactCross(
+                        serverLevel, target.getX(), target.getY() + target.getBbHeight() * 0.55D, target.getZ(),
+                        entity.getYRot(), slashRoll, rgb, 1.8F, 11);
 
                 if (element == SpiritualSwordItem.BladeElement.FULGUR) {
                     target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 35, 3, false, true));

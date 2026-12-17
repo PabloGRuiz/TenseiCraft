@@ -3,10 +3,10 @@ package com.pablo.tenseicraft.client.events;
 import com.pablo.tenseicraft.TenseiCraftMod;
 import com.pablo.tenseicraft.client.ModKeyMappings;
 import com.pablo.tenseicraft.client.gui.PartyScreen;
-import com.pablo.tenseicraft.client.gui.PowerControlScreen;
 import com.pablo.tenseicraft.client.gui.RpgPhysicalSkillsScreen;
 import com.pablo.tenseicraft.client.gui.RpgQuestsScreen;
 import com.pablo.tenseicraft.client.gui.RpgStatsScreen;
+import com.pablo.tenseicraft.client.gui.WorldMapScreen;
 import net.minecraft.client.Minecraft;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -47,7 +47,7 @@ public class MenuKeyClientEvents {
         }
 
         while (ModKeyMappings.OPEN_WORLD_MAP_KEY.get().consumeClick()) {
-            mc.setScreen(new com.pablo.tenseicraft.client.gui.WorldMapScreen());
+            mc.setScreen(new WorldMapScreen());
         }
     }
 }

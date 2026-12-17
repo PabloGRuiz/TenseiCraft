@@ -4,10 +4,14 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.data.AuraStatHelper;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.data.ThreatLevel;
+import com.pablo.tenseicraft.entities.TrueHeroLeoEntity;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
+import com.pablo.tenseicraft.magic.GrimoireElementHelper;
+import com.pablo.tenseicraft.magic.spiritual.spells.ManaZoneSpell;
 import com.pablo.tenseicraft.mobs.MobRankHandler;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
@@ -21,9 +25,11 @@ import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.event.RenderLivingEvent;
 import org.joml.Matrix4f;
 import team.lodestar.lodestone.registry.client.LodestoneRenderTypes;
@@ -154,7 +160,7 @@ public class KiAuraRenderer {
         }
 
         // Jefe Supremo: El Verdadero Héroe Leo siempre manifiesta su aura dorada colosal (o Fénix en fase 2)
-        if (!hasExplicitAura && entity instanceof com.pablo.tenseicraft.entities.TrueHeroLeoEntity leo) {
+        if (!hasExplicitAura && entity instanceof TrueHeroLeoEntity leo) {
             shouldRender = true;
             if (leo.isPhoenixResurrecting() || leo.isPhoenixAwakened()) {
                 auraPower = 225.0f;
@@ -182,7 +188,7 @@ public class KiAuraRenderer {
                         g = cached.g();
                         b = cached.b();
                     } else {
-                        auraPower = com.pablo.tenseicraft.data.AuraStatHelper.calculateEntityAura(entity);
+                        auraPower = AuraStatHelper.calculateEntityAura(entity);
                         if (entity instanceof Enemy || entity instanceof Monster) {
                             ThreatLevel threat = MobRankHandler.getThreatLevel(entity);
                             float[] tCol = getThreatAuraRgb(threat);
@@ -235,9 +241,9 @@ public class KiAuraRenderer {
         if (manaZone == null && entity instanceof Player player) {
             PlayerRpgData pData = player.getData(ModAttachments.PLAYER_RPG_DATA);
             if (pData != null && pData.isManaZoneActive(currentTick)) {
-                float rad = com.pablo.tenseicraft.magic.spiritual.spells.ManaZoneSpell.computeManaZoneRadius(player, pData);
-                int rgbInt = com.pablo.tenseicraft.magic.spiritual.spells.ManaZoneSpell.getElementColorRgb(
-                        com.pablo.tenseicraft.magic.GrimoireElementHelper.resolvePlayerElement(player, pData));
+                float rad = ManaZoneSpell.computeManaZoneRadius(player, pData);
+                int rgbInt = ManaZoneSpell.getElementColorRgb(
+                        GrimoireElementHelper.resolvePlayerElement(player, pData));
                 float zr = ((rgbInt >> 16) & 0xFF) / 255.0f;
                 float zg = ((rgbInt >> 8) & 0xFF) / 255.0f;
                 float zb = (rgbInt & 0xFF) / 255.0f;
@@ -255,8 +261,8 @@ public class KiAuraRenderer {
     }
 
     @SubscribeEvent
-    public static void onRenderLevelStage(net.neoforged.neoforge.client.event.RenderLevelStageEvent event) {
-        if (event.getStage() != net.neoforged.neoforge.client.event.RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
+    public static void onRenderLevelStage(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
             return;
         }
         Minecraft mc = Minecraft.getInstance();
@@ -281,9 +287,9 @@ public class KiAuraRenderer {
 
         ActiveManaZone manaZone = ACTIVE_MANA_ZONES.get(mc.player.getId());
         if (manaZone == null && data != null && data.isManaZoneActive(currentTick)) {
-            float rad = com.pablo.tenseicraft.magic.spiritual.spells.ManaZoneSpell.computeManaZoneRadius(mc.player, data);
-            int rgbInt = com.pablo.tenseicraft.magic.spiritual.spells.ManaZoneSpell.getElementColorRgb(
-                    com.pablo.tenseicraft.magic.GrimoireElementHelper.resolvePlayerElement(mc.player, data));
+            float rad = ManaZoneSpell.computeManaZoneRadius(mc.player, data);
+            int rgbInt = ManaZoneSpell.getElementColorRgb(
+                    GrimoireElementHelper.resolvePlayerElement(mc.player, data));
             float zr = ((rgbInt >> 16) & 0xFF) / 255.0f;
             float zg = ((rgbInt >> 8) & 0xFF) / 255.0f;
             float zb = (rgbInt & 0xFF) / 255.0f;
@@ -296,7 +302,7 @@ public class KiAuraRenderer {
         if (renderOpp || renderZone) {
             PoseStack poseStack = event.getPoseStack();
             poseStack.pushPose();
-            net.minecraft.world.phys.Vec3 camPos = event.getCamera().getPosition();
+            Vec3 camPos = event.getCamera().getPosition();
             float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(true);
             double px = Mth.lerp(partialTick, mc.player.xOld, mc.player.getX()) - camPos.x;
             double py = Mth.lerp(partialTick, mc.player.yOld, mc.player.getY()) - camPos.y;
@@ -506,21 +512,6 @@ public class KiAuraRenderer {
             case CALAMITY -> new float[]{0.95f, 0.15f, 0.15f};
             case DISASTER, GRAND_DISASTER -> new float[]{0.65f, 0.0f, 0.0f};
             default -> new float[]{1.0f, 0.95f, 0.40f};
-        };
-    }
-
-    public static float getThreatAuraPower(ThreatLevel threat) {
-        if (threat == null) return 5.0f;
-        return switch (threat) {
-            case F -> 5.0f;
-            case E -> 12.0f;
-            case D -> 22.0f;
-            case C -> 40.0f;
-            case B -> 75.0f;
-            case A -> 110.0f;
-            case HAZARD -> 150.0f;
-            case CALAMITY, DISASTER, GRAND_DISASTER -> 220.0f;
-            default -> 300.0f;
         };
     }
 

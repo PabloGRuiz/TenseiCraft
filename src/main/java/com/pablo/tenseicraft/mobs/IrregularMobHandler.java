@@ -1,11 +1,20 @@
 package com.pablo.tenseicraft.mobs;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.config.RpgServerConfig;
+import com.pablo.tenseicraft.data.ModAttachments;
+import com.pablo.tenseicraft.data.ThreatLevel;
+import com.pablo.tenseicraft.entities.BanditEntity;
+import com.pablo.tenseicraft.entities.VoidbornEntity;
+import com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload;
+import com.pablo.tenseicraft.world.dimension.ModDimensions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.AbstractSkeleton;
@@ -44,10 +53,10 @@ public class IrregularMobHandler {
         int bestLevel = 0;
         boolean foundNearby = false;
 
-        for (net.minecraft.server.level.ServerPlayer sp : serverLevel.players()) {
+        for (ServerPlayer sp : serverLevel.players()) {
             if (sp.distanceToSqr(x, y, z) <= 128.0 * 128.0) {
                 foundNearby = true;
-                var data = sp.getData(com.pablo.tenseicraft.data.ModAttachments.PLAYER_RPG_DATA);
+                var data = sp.getData(ModAttachments.PLAYER_RPG_DATA);
                 int r = (data != null && data.isGuildRegistered()) ? data.getRank().getIndex() : 0;
                 if (r > bestRank) bestRank = r;
                 if (sp.experienceLevel > bestLevel) bestLevel = sp.experienceLevel;
@@ -55,8 +64,8 @@ public class IrregularMobHandler {
         }
 
         if (!foundNearby) {
-            for (net.minecraft.server.level.ServerPlayer sp : serverLevel.getServer().getPlayerList().getPlayers()) {
-                var data = sp.getData(com.pablo.tenseicraft.data.ModAttachments.PLAYER_RPG_DATA);
+            for (ServerPlayer sp : serverLevel.getServer().getPlayerList().getPlayers()) {
+                var data = sp.getData(ModAttachments.PLAYER_RPG_DATA);
                 int r = (data != null && data.isGuildRegistered()) ? data.getRank().getIndex() : 0;
                 if (r > bestRank) bestRank = r;
                 if (sp.experienceLevel > bestLevel) bestLevel = sp.experienceLevel;
@@ -66,7 +75,7 @@ public class IrregularMobHandler {
         double dimBonus = 0.0;
         if (level.dimension() == Level.NETHER) dimBonus = 1.0;
         else if (level.dimension() == Level.END) dimBonus = 1.5;
-        if (com.pablo.tenseicraft.world.dimension.ModDimensions.isAbyssRift(level)) {
+        if (ModDimensions.isAbyssRift(level)) {
             dimBonus = 2.5;
         }
 
@@ -81,8 +90,8 @@ public class IrregularMobHandler {
         if (entity.getPersistentData().getBoolean(TAG_IRREGULAR)) {
             return true;
         }
-        return entity.hasData(com.pablo.tenseicraft.data.ModAttachments.MOB_VARIANT)
-                && entity.getData(com.pablo.tenseicraft.data.ModAttachments.MOB_VARIANT) == 2;
+        return entity.hasData(ModAttachments.MOB_VARIANT)
+                && entity.getData(ModAttachments.MOB_VARIANT) == 2;
     }
 
     /**
@@ -90,12 +99,12 @@ public class IrregularMobHandler {
      * Works for ANY hostile mob, both Minecraft vanilla and modded.
      */
     public static void makeIrregular(Mob mob) {
-        if (mob == null || isIrregular(mob) || RareMobHandler.isRare(mob) || mob instanceof com.pablo.tenseicraft.entities.VoidbornEntity) {
+        if (mob == null || isIrregular(mob) || RareMobHandler.isRare(mob) || mob instanceof VoidbornEntity) {
             return;
         }
 
         mob.getPersistentData().putBoolean(TAG_IRREGULAR, true);
-        mob.setData(com.pablo.tenseicraft.data.ModAttachments.MOB_VARIANT, 2);
+        mob.setData(ModAttachments.MOB_VARIANT, 2);
 
         double tier = computeWorldEffectiveTier(mob.level(), mob.getX(), mob.getY(), mob.getZ());
         // Oscila normalmente entre Rango B (85-115 HP) y Rango A (116-159 HP), alcanzando como máximo Hazard (160-185 HP)
@@ -147,9 +156,9 @@ public class IrregularMobHandler {
         }
 
         // 6. Name formatting según nivel de amenaza escalado (B, A o Hazard como máximo)
-        com.pablo.tenseicraft.data.ThreatLevel threat = com.pablo.tenseicraft.data.ThreatLevel.determineThreatLevel(mob);
-        mob.setData(com.pablo.tenseicraft.data.ModAttachments.MOB_RANK, threat.getRankIndex());
-        if (mob instanceof com.pablo.tenseicraft.entities.BanditEntity bandit) {
+        ThreatLevel threat = ThreatLevel.determineThreatLevel(mob);
+        mob.setData(ModAttachments.MOB_RANK, threat.getRankIndex());
+        if (mob instanceof BanditEntity bandit) {
             bandit.updateMeasuredRankAndTitle();
         } else {
             String key = switch (threat) {
@@ -186,8 +195,8 @@ public class IrregularMobHandler {
      */
     @SubscribeEvent
     public static void onFinalizeSpawn(FinalizeSpawnEvent event) {
-        if (event.getSpawnType() == net.minecraft.world.entity.MobSpawnType.CHUNK_GENERATION
-                || event.getSpawnType() == net.minecraft.world.entity.MobSpawnType.STRUCTURE) {
+        if (event.getSpawnType() == MobSpawnType.CHUNK_GENERATION
+                || event.getSpawnType() == MobSpawnType.STRUCTURE) {
             return;
         }
 
@@ -200,7 +209,7 @@ public class IrregularMobHandler {
             return;
         }
 
-        if (MobRankHandler.isBossOrBlacklisted(mob) || mob instanceof com.pablo.tenseicraft.entities.VoidbornEntity) {
+        if (MobRankHandler.isBossOrBlacklisted(mob) || mob instanceof VoidbornEntity) {
             return;
         }
 
@@ -209,12 +218,12 @@ public class IrregularMobHandler {
         }
 
         // Configurable en tenseicraft-server.toml (base Overworld, x2.4 en Nether/End, 45% en Abismo)
-        float baseChance = com.pablo.tenseicraft.config.RpgServerConfig.getIrregularMobChance();
+        float baseChance = RpgServerConfig.getIrregularMobChance();
         float chance = baseChance;
         if (mob.level().dimension() == Level.NETHER || mob.level().dimension() == Level.END) {
             chance = Math.min(1.0f, baseChance * 2.4f);
         }
-        if (com.pablo.tenseicraft.world.dimension.ModDimensions.isAbyssRift(mob.level())) {
+        if (ModDimensions.isAbyssRift(mob.level())) {
             chance = 0.45f;
         }
 
@@ -270,9 +279,9 @@ public class IrregularMobHandler {
                     mob.getX(), mob.getY() + mob.getBbHeight() * 0.4, mob.getZ(),
                     2, 0.2, 0.2, 0.2, 0.01);
             if ((mob.tickCount + mob.getId()) % 12 == 0) {
-                com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.send(
+                SpawnLodestoneVfxPayload.send(
                         serverLevel,
-                        com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_PILLAR_SURGE,
+                        SpawnLodestoneVfxPayload.TYPE_PILLAR_SURGE,
                         mob.getX(), mob.getY() + 0.2, mob.getZ(),
                         0, 0, 0,
                         0xD926FF,

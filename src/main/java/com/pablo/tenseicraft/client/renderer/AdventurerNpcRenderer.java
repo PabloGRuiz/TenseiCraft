@@ -3,6 +3,7 @@ package com.pablo.tenseicraft.client.renderer;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.pablo.tenseicraft.TenseiCraftMod;
 import com.pablo.tenseicraft.entities.AdventurerNpcEntity;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidArmorModel;
 import net.minecraft.client.model.geom.ModelLayers;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -57,7 +58,7 @@ public class AdventurerNpcRenderer extends MobRenderer<AdventurerNpcEntity, RpgC
 
     @Override
     protected boolean shouldShowName(AdventurerNpcEntity entity) {
-        if (net.minecraft.client.Minecraft.getInstance().screen != null) {
+        if (Minecraft.getInstance().screen != null) {
             return false;
         }
         return super.shouldShowName(entity);

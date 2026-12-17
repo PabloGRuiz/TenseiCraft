@@ -2,6 +2,7 @@ package com.pablo.tenseicraft.network;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
 import com.pablo.tenseicraft.client.renderer.HumoEffectManager;
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -29,12 +30,12 @@ public record SyncEntitySmokePayload(int entityId, boolean active, long duration
     public static void handle(SyncEntitySmokePayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
             if (payload.durationTicks() > 0) {
-                net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+                Minecraft mc = Minecraft.getInstance();
                 if (mc.level != null) {
-                    HumoEffectManager.setSmokeDuration(payload.entityId(), mc.level.getGameTime() + payload.durationTicks());
+                    HumoEffectManager.setMantleDuration(payload.entityId(), mc.level.getGameTime() + payload.durationTicks());
                 }
             } else {
-                HumoEffectManager.setSmokeActive(payload.entityId(), payload.active());
+                HumoEffectManager.setMantleActive(payload.entityId(), payload.active());
             }
         });
     }

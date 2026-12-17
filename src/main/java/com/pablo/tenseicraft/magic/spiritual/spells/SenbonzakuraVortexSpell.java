@@ -6,6 +6,7 @@ import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.data.StatType;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
 import com.pablo.tenseicraft.magic.spiritual.SpiritualSchool;
+import com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload;
 import io.redspace.ironsspellbooks.api.config.DefaultConfig;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.spells.*;
@@ -109,32 +110,16 @@ public class SenbonzakuraVortexSpell extends AbstractSpell {
                 SoundEvents.EVOKER_CAST_SPELL, SoundSource.PLAYERS, 1.5f, 1.4f);
         serverLevel.playSound(null, entity.getX(), entity.getY(), entity.getZ(),
                 SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.PLAYERS, 1.7f, 1.2f);
-        com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.send(
-                serverLevel, com.pablo.tenseicraft.network.SpawnLodestoneVfxPayload.TYPE_VORTEX_SWIRL,
-                entity.getX(), entity.getY() + 0.5, entity.getZ(), 0, 0, 0, 0xFFA6D9, (float) radius, 48);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendDomainDome(
+                serverLevel, entity.getX(), entity.getY() + 0.05D, entity.getZ(), 0xFFA6D9, (float) radius, 44);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendPillar(
+                serverLevel, entity.getX(), entity.getY() + 0.05D, entity.getZ(), 0xFFA6D9, 2.6F, 38);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendShockwave(
+                serverLevel, entity.getX(), entity.getY() + 0.15D, entity.getZ(), 0xFFA6D9, (float) radius, 24);
 
-        // Despliegue de espirales de 360 grados de pétalos de cerezo a diferentes alturas y radios
-        for (double r = 1.5; r <= radius; r += 1.5) {
-            int points = (int) (r * 10);
-            for (int i = 0; i < points; i++) {
-                double angle = (2 * Math.PI / points) * i;
-                double px = entity.getX() + Math.cos(angle) * r;
-                double pz = entity.getZ() + Math.sin(angle) * r;
-
-                // Múltiples alturas creando una cúpula/torbellino esférico
-                for (double yOff = 0.2; yOff <= 3.2; yOff += 1.0) {
-                    serverLevel.sendParticles(ParticleTypes.CHERRY_LEAVES, px, entity.getY() + yOff, pz, 2, 0.12, 0.12, 0.12, 0.04);
-                }
-            }
-        }
-
-        // Anillo exterior de ráfagas cortantes
-        for (int i = 0; i < 16; i++) {
-            double angle = (2 * Math.PI / 16) * i;
-            double px = entity.getX() + Math.cos(angle) * (radius * 0.7);
-            double pz = entity.getZ() + Math.sin(angle) * (radius * 0.7);
-            serverLevel.sendParticles(ParticleTypes.SWEEP_ATTACK, px, entity.getY() + 1.2, pz, 1, 0, 0, 0, 0);
-        }
+        // Pétalos sutiles de ambiente alrededor del domo 3D
+        serverLevel.sendParticles(ParticleTypes.CHERRY_LEAVES, entity.getX(), entity.getY() + 1.5, entity.getZ(),
+                28, radius * 0.45, 1.2, radius * 0.45, 0.06);
 
         // Búsqueda y daño a todos los enemigos en el radio esférico completo
         AABB vortexBox = entity.getBoundingBox().inflate(radius, 4.0, radius);

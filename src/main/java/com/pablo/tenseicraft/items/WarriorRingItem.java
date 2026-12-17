@@ -1,17 +1,11 @@
 package com.pablo.tenseicraft.items;
 
-import com.google.common.collect.HashMultimap;
-import com.google.common.collect.Multimap;
-import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.reforge.ReforgeManager;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.ai.attributes.Attribute;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
@@ -33,11 +27,13 @@ public class WarriorRingItem extends Item implements ICurioItem {
 
     @SuppressWarnings("deprecation")
     public static int getTier(ItemStack stack) {
+        int storedTier = 1;
         CustomData customData = stack.get(DataComponents.CUSTOM_DATA);
-        if (customData != null) {
-            return customData.getUnsafe().getInt("RingTier");
+        if (customData != null && customData.getUnsafe().contains("RingTier")) {
+            storedTier = Math.max(1, customData.getUnsafe().getInt("RingTier"));
         }
-        return 0;
+        int reforgeTier = ReforgeManager.getAccessoryTierFromReforge(stack);
+        return Math.min(3, Math.max(storedTier, reforgeTier));
     }
 
     public static void setTier(ItemStack stack, int tier) {
@@ -137,10 +133,8 @@ public class WarriorRingItem extends Item implements ICurioItem {
             }
         }
 
-        if (isReadyToEvolve(stack)) {
-            tooltipComponents.add(Component.translatable("tenseicraft.amulet.ready_to_evolve").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
-        } else if (tier < 3) {
-            tooltipComponents.add(Component.translatable("tenseicraft.amulet.progress", stored, req).withStyle(ChatFormatting.AQUA));
+        if (tier < 3) {
+            tooltipComponents.add(Component.translatable("tenseicraft.accessory.reforge_upgrade_hint").withStyle(ChatFormatting.AQUA));
         } else {
             tooltipComponents.add(Component.translatable("tenseicraft.amulet.max_tier").withStyle(ChatFormatting.LIGHT_PURPLE));
         }

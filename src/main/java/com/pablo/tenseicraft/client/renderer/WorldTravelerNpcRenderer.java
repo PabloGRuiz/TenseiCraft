@@ -2,6 +2,7 @@ package com.pablo.tenseicraft.client.renderer;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
 import com.pablo.tenseicraft.entities.WorldTravelerNpcEntity;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.HumanoidArmorModel;
 import net.minecraft.client.model.PlayerModel;
 import net.minecraft.client.model.geom.ModelLayers;
@@ -32,7 +33,7 @@ public class WorldTravelerNpcRenderer extends MobRenderer<WorldTravelerNpcEntity
 
     @Override
     protected boolean shouldShowName(WorldTravelerNpcEntity entity) {
-        if (net.minecraft.client.Minecraft.getInstance().screen != null) {
+        if (Minecraft.getInstance().screen != null) {
             return false;
         }
         return super.shouldShowName(entity);

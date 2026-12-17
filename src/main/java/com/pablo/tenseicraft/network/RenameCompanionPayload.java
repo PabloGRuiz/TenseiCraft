@@ -1,6 +1,7 @@
 package com.pablo.tenseicraft.network;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.advancements.ModAdvancements;
 import com.pablo.tenseicraft.entities.AdventurerNpcEntity;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -46,7 +47,7 @@ public record RenameCompanionPayload(int entityId, String newName) implements Cu
                             SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0F, 1.2F);
                     player.sendSystemMessage(Component.translatable("tenseicraft.social.rename.success", cleanName));
 
-                    com.pablo.tenseicraft.advancements.ModAdvancements.award(player, com.pablo.tenseicraft.advancements.ModAdvancements.RENAME_COMRADE);
+                    ModAdvancements.award(player, ModAdvancements.RENAME_COMRADE);
 
                     PacketDistributor.sendToPlayer(player, new OpenNpcDialoguePayload(
                             adv.getId(),

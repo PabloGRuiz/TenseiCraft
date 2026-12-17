@@ -193,16 +193,8 @@ public enum GreekGod {
         this.ascensionCongratulation = ascensionCongratulation;
     }
 
-    public String getBlessingName() {
-        return getBlessingNameComponent().getString();
-    }
-
     public MutableComponent getBlessingNameComponent() {
         return Component.translatable("tenseicraft.god." + id + ".blessing.name");
-    }
-
-    public String getBlessingShortSummary() {
-        return getBlessingShortSummaryComponent().getString();
     }
 
     public MutableComponent getBlessingShortSummaryComponent() {
@@ -214,10 +206,6 @@ public enum GreekGod {
         if (rank.getIndex() >= AdventurerRank.B.getIndex()) return 3;
         if (rank.getIndex() >= AdventurerRank.D.getIndex()) return 2;
         return 1;
-    }
-
-    public List<String> getBlessingDetails(int tier) {
-        return getBlessingDetailsComponents(tier).stream().map(Component::getString).toList();
     }
 
     public List<Component> getBlessingDetailsComponents(int tier) {
@@ -372,40 +360,20 @@ public enum GreekGod {
         return Component.translatable(isGoddess() ? "tenseicraft.pronoun.her" : "tenseicraft.pronoun.him");
     }
 
-    public String getPronoun() {
-        return getPronounComponent().getString();
-    }
-
     public MutableComponent getIntroLine1Component() {
         return Component.translatable("tenseicraft.god." + id + ".intro.1");
-    }
-
-    public String getIntroLine1() {
-        return getIntroLine1Component().getString();
     }
 
     public MutableComponent getIntroLine2Component() {
         return Component.translatable("tenseicraft.god." + id + ".intro.2");
     }
 
-    public String getIntroLine2() {
-        return getIntroLine2Component().getString();
-    }
-
     public MutableComponent getIntroLine3Component() {
         return Component.translatable("tenseicraft.god." + id + ".intro.3");
     }
 
-    public String getIntroLine3() {
-        return getIntroLine3Component().getString();
-    }
-
     public MutableComponent getAscensionCongratulationComponent() {
         return Component.translatable("tenseicraft.god." + id + ".ascension");
-    }
-
-    public String getAscensionCongratulation() {
-        return getAscensionCongratulationComponent().getString();
     }
 
     public MutableComponent getChatPrefix() {

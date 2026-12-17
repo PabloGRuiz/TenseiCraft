@@ -26,6 +26,8 @@ public class GrimoireRenderer extends EntityRenderer<GrimoireEntity> {
 
     private static final ResourceLocation DEFAULT_TEXTURE =
             ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "textures/entity/bc_grimoire.png");
+    private static final ResourceLocation ANTIMAGIC_TEXTURE =
+            ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "textures/entity/grimoire_antimagic.png");
 
     private static final Map<SpiritualSwordItem.BladeElement, ResourceLocation> ELEMENT_TEXTURES =
             new EnumMap<>(SpiritualSwordItem.BladeElement.class);
@@ -60,6 +62,9 @@ public class GrimoireRenderer extends EntityRenderer<GrimoireEntity> {
     @Override
     public ResourceLocation getTextureLocation(GrimoireEntity entity) {
         if (entity != null) {
+            if (entity.isAntiMagic()) {
+                return ANTIMAGIC_TEXTURE;
+            }
             SpiritualSwordItem.BladeElement elem = SpiritualSwordItem.BladeElement.byId(entity.getElementId());
             if (elem != null) {
                 ResourceLocation specific = ELEMENT_TEXTURES.get(elem);
@@ -88,7 +93,9 @@ public class GrimoireRenderer extends EntityRenderer<GrimoireEntity> {
         this.model.setupAnim(entity, 0.0F, 0.0F, ageInTicks, 0.0F, 0.0F);
         ResourceLocation tex = getTextureLocation(entity);
         VertexConsumer consumer = bufferSource.getBuffer(RenderType.entityCutoutNoCull(tex));
-        this.model.renderToBuffer(poseStack, consumer, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY);
+        // Sin brillo elemental para el grimorio antimagia
+        int renderLight = entity.isAntiMagic() ? packedLight : LightTexture.FULL_BRIGHT;
+        this.model.renderToBuffer(poseStack, consumer, renderLight, OverlayTexture.NO_OVERLAY);
 
         poseStack.popPose();
         super.render(entity, entityYaw, partialTick, poseStack, bufferSource, packedLight);

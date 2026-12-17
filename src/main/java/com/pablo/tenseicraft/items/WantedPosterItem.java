@@ -1,6 +1,6 @@
 package com.pablo.tenseicraft.items;
 
-import com.pablo.tenseicraft.blocks.WantedPosterBlockEntity;
+import com.pablo.tenseicraft.init.ModBlocks;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -34,7 +34,7 @@ public class WantedPosterItem extends BlockItem {
     }
 
     public static ItemStack createForPlayer(UUID uuid, String playerName, long bounty) {
-        ItemStack stack = new ItemStack(com.pablo.tenseicraft.init.ModBlocks.WANTED_POSTER.get());
+        ItemStack stack = new ItemStack(ModBlocks.WANTED_POSTER.get());
         CompoundTag tag = new CompoundTag();
         if (uuid != null) {
             tag.putString(TAG_TARGET_UUID, uuid.toString());

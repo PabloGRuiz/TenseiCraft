@@ -2,9 +2,11 @@ package com.pablo.tenseicraft.client.events;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
 import com.pablo.tenseicraft.data.AdventurerRank;
+import com.pablo.tenseicraft.data.FactionType;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.data.ThreatLevel;
+import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.api.distmarker.Dist;
@@ -21,7 +23,7 @@ public class RankVisionClientEvents {
 
     @SubscribeEvent
     public static void onRenderNameTag(RenderNameTagEvent event) {
-        if (net.minecraft.client.Minecraft.getInstance().screen != null) {
+        if (Minecraft.getInstance().screen != null) {
             event.setContent(Component.empty());
             return;
         }
@@ -48,7 +50,7 @@ public class RankVisionClientEvents {
         }
 
         // Case 2: Predominant Faction Hierarchy Rank (highest-progress faction wins the overhead tag!)
-        com.pablo.tenseicraft.data.FactionType predominant = com.pablo.tenseicraft.data.FactionType.getPredominantFaction(data);
+        FactionType predominant = FactionType.getPredominantFaction(data);
         if (predominant != null) {
             int standing = data.getFactionStanding(predominant);
             event.setContent(predominant.getHierarchyBadge(standing).append(" ").append(original));

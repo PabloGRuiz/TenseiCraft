@@ -68,11 +68,14 @@ public class SoulCrystalDropEvents {
 
         // 1. Fragmento de Alma Menor (Lesser Soul Fragment)
         // Criaturas pasivas / pacíficas y monstruos menores
+        // Tope: Suerte + Botín como mucho duplican la probabilidad
+        dropMultiplier = Math.min(dropMultiplier, 2.0f);
+
         float lesserChance = switch (threat) {
-            case F -> 0.06f; // Vacas, ovejas, cerdos, etc.
-            case E -> 0.15f; // Zombies comunes, esqueletos, arañas
-            case D -> 0.22f; // Creepers, etc.
-            default -> 0.35f; // Mobs de rango C o superior
+            case F -> 0.03f; // Vacas, ovejas, cerdos, etc.
+            case E -> 0.08f; // Zombies comunes, esqueletos, arañas
+            case D -> 0.12f; // Creepers, etc.
+            default -> 0.20f; // Mobs de rango C o superior
         };
         if (random.nextFloat() < (lesserChance * dropMultiplier)) {
             int count = (threat.ordinal() >= ThreatLevel.B.ordinal()) ? 1 + random.nextInt(2) : 1;
@@ -83,11 +86,11 @@ public class SoulCrystalDropEvents {
         // Enemigos peligrosos a partir de Rango E (raro) hasta Rango A / Hazard
         float resonantChance = switch (threat) {
             case F -> 0.0f; // Animales pacíficos no sueltan cristal resonante
-            case E -> 0.02f; // Muy raro en zombies
-            case D -> 0.06f; // Endermans, brujas
-            case C -> 0.14f; // Bandidos, vindicadores
-            case B -> 0.30f; // Voidborn Rango B, jefes menores
-            case A -> 0.55f; // Voidborn Rango A, Wind Master
+            case E -> 0.008f; // Muy raro en zombies
+            case D -> 0.025f; // Endermans, brujas
+            case C -> 0.06f; // Bandidos, vindicadores
+            case B -> 0.14f; // Voidborn Rango B, jefes menores
+            case A -> 0.28f; // Voidborn Rango A, Wind Master
             default -> 1.0f; // Hazard o superior: garantizado
         };
         if (random.nextFloat() < (resonantChance * dropMultiplier)) {
@@ -100,15 +103,15 @@ public class SoulCrystalDropEvents {
         // Monstruos de élite (Rango B/A), jefes Hazard (Voidborn Executor, Cultist, Warden)
         float radiantChance = switch (threat) {
             case F, E -> 0.0f;
-            case D -> 0.003f; // Golpe de suerte extremo en mob común
-            case C -> 0.015f;
-            case B -> 0.08f;  // Voidborn B
-            case A -> 0.25f;  // Voidborn A
-            case HAZARD -> 0.65f; // Voidborn Executor, Cultista
+            case D -> 0.001f; // Golpe de suerte extremo en mob común
+            case C -> 0.005f;
+            case B -> 0.03f;  // Voidborn B
+            case A -> 0.10f;  // Voidborn A
+            case HAZARD -> 0.35f; // Voidborn Executor, Cultista
             default -> 1.0f; // Calamity, Disaster, etc.: Garantizado
         };
         if (random.nextFloat() < (radiantChance * dropMultiplier)) {
-            int count = (threat.ordinal() >= ThreatLevel.CALAMITY.ordinal()) ? 2 + random.nextInt(2) : 1;
+            int count = (threat.ordinal() >= ThreatLevel.CALAMITY.ordinal()) ? 1 + random.nextInt(2) : 1;
             addDrop(event, entity, new ItemStack(ModItems.RADIANT_SOUL_GEM.get(), count));
             playDropEffects(entity, 3);
         }
@@ -118,8 +121,8 @@ public class SoulCrystalDropEvents {
         float primordialChance = switch (threat) {
             case F, E, D, C -> 0.0f;
             case B -> 0.001f;
-            case A -> 0.015f;
-            case HAZARD -> 0.18f; // Voidborn Executor, Cultista
+            case A -> 0.006f;
+            case HAZARD -> 0.08f; // Voidborn Executor, Cultista
             default -> 1.0f; // Calamity, Disaster, Catastrophe, Genesis (Wither, Ender Dragon): 100% Garantizado
         };
         if (random.nextFloat() < (primordialChance * dropMultiplier)) {

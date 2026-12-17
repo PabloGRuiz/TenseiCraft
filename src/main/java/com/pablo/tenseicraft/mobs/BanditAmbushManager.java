@@ -1,12 +1,14 @@
 package com.pablo.tenseicraft.mobs;
 
-import com.pablo.tenseicraft.entities.BanditEntity;
-import com.pablo.tenseicraft.entities.ModEntities;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
-import com.pablo.tenseicraft.party.PartyManager;
+import com.pablo.tenseicraft.data.ThreatLevel;
 import com.pablo.tenseicraft.entities.AdventurerNpcEntity;
-import net.minecraft.world.entity.LivingEntity;
+import com.pablo.tenseicraft.entities.BanditEntity;
+import com.pablo.tenseicraft.entities.ModEntities;
+import com.pablo.tenseicraft.events.CombatEvents;
+import com.pablo.tenseicraft.events.ReputationEvents;
+import com.pablo.tenseicraft.party.PartyManager;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -19,11 +21,12 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.BossEvent;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.level.levelgen.Heightmap;
 
-import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
@@ -208,14 +211,14 @@ public class BanditAmbushManager {
         player.sendSystemMessage(Component.empty());
 
         // Reputation Reward (+8 Rep)
-        com.pablo.tenseicraft.events.ReputationEvents.modifyReputation(player, 8, "tenseicraft.reputation.reason.ambush_cleared");
+        ReputationEvents.modifyReputation(player, 8, "tenseicraft.reputation.reason.ambush_cleared");
 
         // Recompensa de Experiencia RPG para el jugador que superó la emboscada
         PlayerRpgData rpgData = player.getData(ModAttachments.PLAYER_RPG_DATA);
         int baseAmbushXp = 400 + (ambush.totalBandits * 25);
         if (rpgData != null && rpgData.hasDivineBlessingUnlocked()) {
-            int finalAmbushXp = com.pablo.tenseicraft.events.CombatEvents.calculateRankScaledXp(
-                    baseAmbushXp, rpgData.getRank(), com.pablo.tenseicraft.data.ThreatLevel.C);
+            int finalAmbushXp = CombatEvents.calculateRankScaledXp(
+                    baseAmbushXp, rpgData.getRank(), ThreatLevel.C);
             rpgData.addRpgXp(player, finalAmbushXp);
             player.sendSystemMessage(Component.translatable("tenseicraft.ambush.victory.xp_solo", finalAmbushXp));
         }
@@ -227,8 +230,8 @@ public class BanditAmbushManager {
                 PlayerRpgData allyData = ally.getData(ModAttachments.PLAYER_RPG_DATA);
                 if (allyData != null && allyData.hasDivineBlessingUnlocked()) {
                     int allyBase = 200 + (ambush.totalBandits * 12);
-                    int allyXp = com.pablo.tenseicraft.events.CombatEvents.calculateRankScaledXp(
-                            allyBase, allyData.getRank(), com.pablo.tenseicraft.data.ThreatLevel.C);
+                    int allyXp = CombatEvents.calculateRankScaledXp(
+                            allyBase, allyData.getRank(), ThreatLevel.C);
                     allyData.addRpgXp(ally, allyXp);
                     ally.sendSystemMessage(Component.translatable("tenseicraft.ambush.victory.xp_party", allyXp));
                 }
@@ -274,7 +277,7 @@ public class BanditAmbushManager {
 
             // Actively verify living entities so phantom despawns or out-of-bounds never freeze the raid
             ambush.banditUuids.removeIf(uuid -> {
-                net.minecraft.world.entity.Entity entity = level.getEntity(uuid);
+                Entity entity = level.getEntity(uuid);
                 return entity == null || !entity.isAlive() || entity.isRemoved();
             });
 
