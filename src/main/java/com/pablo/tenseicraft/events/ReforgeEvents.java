@@ -54,20 +54,31 @@ public class ReforgeEvents {
         }
 
         int regenTier = 0;
+        int regenTotal = 0;
         int speedTier = 0;
         int strengthTier = 0;
         int resistanceTier = 0;
 
         for (ItemStack stack : activeGear) {
             Map<ReforgeManager.EffectType, Integer> effects = ReforgeManager.getEffects(stack);
-            regenTier = Math.max(regenTier, effects.getOrDefault(ReforgeManager.EffectType.REGENERATION, 0));
+            int r = effects.getOrDefault(ReforgeManager.EffectType.REGENERATION, 0);
+            regenTier = Math.max(regenTier, r);
+            regenTotal += r;
             speedTier = Math.max(speedTier, effects.getOrDefault(ReforgeManager.EffectType.SPEED, 0));
             strengthTier = Math.max(strengthTier, effects.getOrDefault(ReforgeManager.EffectType.STRENGTH, 0));
             resistanceTier = Math.max(resistanceTier, effects.getOrDefault(ReforgeManager.EffectType.RESISTANCE, 0));
         }
 
-        if (regenTier > 0) {
-            player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 80, regenTier - 1, true, false, true));
+        if (regenTotal > 0 && player.isAlive() && player.getHealth() < player.getMaxHealth()) {
+            // Regeneración Vital: cura un % de la vida máxima (escala con los PV inflados del mod).
+            // Cada nivel en cada pieza suma 0.5% de la vida máx. cada 2 s (tope 10 niveles = 5%/2 s);
+            // a la mitad si has recibido daño en los últimos 5 s.
+            int stacks = Math.min(10, regenTotal);
+            float heal = player.getMaxHealth() * 0.005f * stacks;
+            boolean inCombat = player.getLastHurtByMobTimestamp() > 0
+                    && player.tickCount - player.getLastHurtByMobTimestamp() < 100;
+            if (inCombat) heal *= 0.5f;
+            player.heal(Math.max(0.5f, heal));
         }
         if (speedTier > 0) {
             player.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 80, speedTier - 1, true, false, true));
@@ -171,6 +182,7 @@ public class ReforgeEvents {
         double armor = ReforgeManager.getStat(stack, ReforgeManager.TAG_ARMOR);
         double speed = ReforgeManager.getStat(stack, ReforgeManager.TAG_SPEED);
         double luck = ReforgeManager.getStat(stack, ReforgeManager.TAG_LUCK);
+        double mining = ReforgeManager.getStat(stack, ReforgeManager.TAG_MINING);
         int bonusDur = (int) ReforgeManager.getStat(stack, ReforgeManager.TAG_BONUS_DURABILITY);
 
         if (dmg > 0.0) tooltip.add(Component.translatable("tenseicraft.reforge.stat.dmg", fmt(dmg)));
@@ -179,6 +191,7 @@ public class ReforgeEvents {
         if (armor > 0.0) tooltip.add(Component.translatable("tenseicraft.reforge.stat.armor", fmt(armor)));
         if (speed > 0.0) tooltip.add(Component.translatable("tenseicraft.reforge.stat.speed", fmt(speed * 100.0)));
         if (luck > 0.0) tooltip.add(Component.translatable("tenseicraft.reforge.stat.luck", fmt(luck)));
+        if (mining > 0.0) tooltip.add(Component.translatable("tenseicraft.reforge.stat.mining", fmt(mining * 100.0)));
         if (bonusDur > 0) tooltip.add(Component.translatable("tenseicraft.reforge.stat.durability", bonusDur));
 
         Map<ReforgeManager.EffectType, Integer> effects = ReforgeManager.getEffects(stack);

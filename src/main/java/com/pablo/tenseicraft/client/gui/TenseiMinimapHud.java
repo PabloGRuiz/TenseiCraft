@@ -6,6 +6,7 @@ import com.mojang.math.Axis;
 import com.pablo.tenseicraft.TenseiCraftMod;
 import com.pablo.tenseicraft.client.map.ClientVoidInvasions;
 import com.pablo.tenseicraft.client.map.ClientWaypointManager;
+import com.pablo.tenseicraft.client.map.MapIcons;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.entities.AliceNpcEntity;
@@ -51,8 +52,10 @@ import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -486,9 +489,6 @@ public class TenseiMinimapHud {
         Set<UUID> partyUuids = collectPartyMemberUuids();
         boolean showParty = !partyUuids.isEmpty();
 
-        if (!showParty && !showImportantNpcs && !showHostilesAndBosses && !showCommon) {
-            return;
-        }
 
         double range = MAP_CONTENT_RADIUS - 2.0D;
         AABB searchBox = new AABB(
@@ -512,43 +512,73 @@ public class TenseiMinimapHud {
             int dotX = Math.round(centerScreenX + sx);
             int dotY = Math.round(centerScreenY + sz);
 
-            // 0. Miembros del grupo / acompañantes (Verde esmeralda brillante — siempre visibles en grupo)
+            // 0. Miembros del grupo (disco verde esmeralda — siempre visibles en grupo)
             if (showParty && partyUuids.contains(entity.getUUID())) {
-                drawDot(gui, dotX, dotY, 0xFF33FF77, 0xFF06381A, 3);
+                MapIcons.drawPartyMember(gui, dotX, dotY, 1);
                 continue;
             }
 
-            // 1. NPCs importantes / de misión (Rombo dorado brillante)
-            if (isImportantQuestNpc(entity)) {
+            MapIcons.NpcIcon icon = MapIcons.classify(entity);
+
+            // 0b. Aventureros contratados (cuadrado lima — siempre visibles)
+            if (icon == MapIcons.NpcIcon.COMPANION) {
+                MapIcons.drawNpc(gui, icon, dotX, dotY, 1);
+                continue;
+            }
+
+            // 1. NPCs con nombre propio: cada uno con su forma y color (Gremio azul, Herrera bronce, Alice rosa...)
+            if (icon != null && icon.isImportant()) {
                 if (showImportantNpcs) {
-                    drawDiamond(gui, dotX, dotY, 2, 0xFFFFD700, 0xFF422600);
-                    gui.fill(dotX, dotY, dotX + 1, dotY + 1, 0xFFFFF8C2);
+                    MapIcons.drawNpc(gui, icon, dotX, dotY, 1);
                 }
                 continue;
             }
 
-            // 2. Jefes (Rombo morado más grande)
+            // 2. Jefes (rombo morado pulsante)
             if (BossScalingHandler.isBoss(entity)) {
                 if (showHostilesAndBosses) {
-                    drawDiamond(gui, dotX, dotY, 3, 0xFFC055FF, 0xFF28063F);
-                    gui.fill(dotX, dotY, dotX + 1, dotY + 1, 0xFFF3D4FF);
+                    MapIcons.drawBoss(gui, dotX, dotY, 1);
                 }
                 continue;
             }
 
-            // 3. Entidades hostiles (Punto rojo carmesí)
+            // 3. Hostiles: coloreados por rango de amenaza
             if (entity instanceof Monster || entity instanceof Enemy) {
                 if (showHostilesAndBosses) {
-                    drawDot(gui, dotX, dotY, 0xFFFF3B3B, 0xFF3E0808, 2);
+                    MapIcons.drawHostile(gui, entity, dotX, dotY, 1);
                 }
                 continue;
             }
 
-            // 4. Entidades comunes / neutrales (Punto blanco suave)
+            // 4. Guardias de ciudad (acero) y ciudadanos (claro); el resto, punto neutro
             if (showCommon) {
-                drawDot(gui, dotX, dotY, 0xFFF0F5FF, 0xFF1A2230, 2);
+                if (icon != null) {
+                    MapIcons.drawNpc(gui, icon, dotX, dotY, 1);
+                } else {
+                    drawDot(gui, dotX, dotY, 0xFFB8C2D0, 0xFF1A2230, 2);
+                }
             }
         }
+    }
+
+    /** Busca en el cliente las entidades destinatarias de entregas para seguirlas en vivo. */
+    public static Map<UUID, Entity> resolveTrackedEntities(Minecraft mc,
+                                                           List<ClientWaypointManager.QuestObjectiveMarker> objectives) {
+        Set<UUID> wanted = new HashSet<>();
+        for (ClientWaypointManager.QuestObjectiveMarker o : objectives) {
+            if (o.trackUuid() != null) wanted.add(o.trackUuid());
+        }
+        if (wanted.isEmpty() || mc.level == null) {
+            return Collections.emptyMap();
+        }
+        Map<UUID, Entity> found = new HashMap<>();
+        for (Entity e : mc.level.entitiesForRendering()) {
+            if (e != null && e.isAlive() && wanted.contains(e.getUUID())) {
+                found.put(e.getUUID(), e);
+                if (found.size() == wanted.size()) break;
+            }
+        }
+        return found;
     }
 
     private static void renderWaypointsAndQuestMarkers(GuiGraphics gui, Minecraft mc, Player player,
@@ -571,20 +601,40 @@ public class TenseiMinimapHud {
             drawDiamond(gui, px, py, 2, 0xFF000000 | wp.colorRgb(), 0xFF0A0E16);
         }
 
-        // 2. Objetivos dorados de misiones de entrega / cartas (estrella/rombo dorado con núcleo blanco)
-        for (ClientWaypointManager.QuestObjectiveMarker obj :
-                ClientWaypointManager.getActiveQuestObjectives(player)) {
-            float sx = (float) (obj.x() - player.getX()) * scaleToScreen;
-            float sz = (float) (obj.z() - player.getZ()) * scaleToScreen;
+        // 2. Objetivos de misión: cada tipo con su icono (entrega = sobre naranja, portal = anillo violeta,
+        //    divino = sol dorado, misión = diana carmesí). Si el destinatario de una entrega está cargado
+        //    en el cliente, se sigue su posición en tiempo real.
+        List<ClientWaypointManager.QuestObjectiveMarker> objectives = ClientWaypointManager.getActiveQuestObjectives(player);
+        Map<UUID, Entity> tracked = resolveTrackedEntities(mc, objectives);
+        for (ClientWaypointManager.QuestObjectiveMarker obj : objectives) {
+            double wx = obj.x() + 0.5D;
+            double wz = obj.z() + 0.5D;
+            Entity live = obj.trackUuid() != null ? tracked.get(obj.trackUuid()) : null;
+            if (live != null) {
+                wx = live.getX();
+                wz = live.getZ();
+            }
+            float sx = (float) (wx - player.getX()) * scaleToScreen;
+            float sz = (float) (wz - player.getZ()) * scaleToScreen;
             float dist = (float) Math.sqrt(sx * sx + sz * sz);
-            if (dist > clampRadius) {
+            boolean offMap = dist > clampRadius;
+            if (offMap) {
                 sx = (sx / dist) * clampRadius;
                 sz = (sz / dist) * clampRadius;
             }
             int px = Math.round(centerScreenX + sx);
             int py = Math.round(centerScreenY + sz);
-            drawDiamond(gui, px, py, 3, 0xFFFFD700, 0xFF4A2500);
-            gui.fill(px, py, px + 1, py + 1, 0xFFFFFFFF);
+            MapIcons.drawMarker(gui, obj.kind(), px, py, 1);
+            if (offMap) {
+                // Punta hacia fuera indicando la dirección del objetivo
+                float dx = sx / clampRadius;
+                float dz = sz / clampRadius;
+                for (int i = 4; i <= 5; i++) {
+                    int tx = Math.round(px + dx * i);
+                    int ty = Math.round(py + dz * i);
+                    gui.fill(tx, ty, tx + 1, ty + 1, obj.kind().color);
+                }
+            }
         }
     }
 

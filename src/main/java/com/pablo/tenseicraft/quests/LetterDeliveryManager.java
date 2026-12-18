@@ -281,6 +281,21 @@ public final class LetterDeliveryManager {
         } catch (IllegalArgumentException ignored) {
         }
 
+        // Seguimiento en vivo: si el destinatario se ha movido, actualizar las coordenadas de la carta
+        // (minimapa, Mapa del Mundo y lore) para no perderle la pista mientras deambula.
+        if (target != null && target.isAlive()) {
+            BlockPos now = target.blockPosition();
+            int ox = activeTag.getInt("TargetX");
+            int oz = activeTag.getInt("TargetZ");
+            if (Math.abs(now.getX() - ox) >= 2 || Math.abs(now.getZ() - oz) >= 2) {
+                activeTag.putInt("TargetX", now.getX());
+                activeTag.putInt("TargetY", now.getY());
+                activeTag.putInt("TargetZ", now.getZ());
+                player.getPersistentData().put(ACTIVE_LETTER_TAG, activeTag);
+                updateLetterCoords(player, questId, now);
+            }
+        }
+
         if (target != null && target.isAlive() && target.distanceToSqr(player) <= 32.0 * 32.0) {
             player.serverLevel().sendParticles(
                     ParticleTypes.HAPPY_VILLAGER,
@@ -291,6 +306,33 @@ public final class LetterDeliveryManager {
                     0.25, 0.2, 0.25,
                     0.02
             );
+        }
+    }
+
+    private static void updateLetterCoords(ServerPlayer player, String questId, BlockPos pos) {
+        var inv = player.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            ItemStack stack = inv.getItem(i);
+            if (!isQuestLetter(stack)) continue;
+            CustomData cd = stack.get(DataComponents.CUSTOM_DATA);
+            if (cd == null) continue;
+            CompoundTag tag = cd.copyTag();
+            if (!questId.equals(tag.getString(TAG_QUEST_ID))) continue;
+            tag.putInt(TAG_TARGET_X, pos.getX());
+            tag.putInt(TAG_TARGET_Y, pos.getY());
+            tag.putInt(TAG_TARGET_Z, pos.getZ());
+            stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
+            String targetName = tag.getString(TAG_TARGET_NAME);
+            stack.set(DataComponents.LORE, new ItemLore(List.of(
+                    Component.translatable("tenseicraft.quest.letter.lore_recipient", targetName)
+                            .withStyle(ChatFormatting.AQUA),
+                    Component.translatable("tenseicraft.quest.letter.lore_coords", pos.getX(), pos.getZ())
+                            .withStyle(ChatFormatting.GRAY),
+                    Component.translatable("tenseicraft.quest.letter.lore_live")
+                            .withStyle(ChatFormatting.DARK_AQUA),
+                    Component.translatable("tenseicraft.quest.letter.lore_warning")
+                            .withStyle(ChatFormatting.RED)
+            )));
         }
     }
 

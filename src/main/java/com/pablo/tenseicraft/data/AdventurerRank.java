@@ -67,12 +67,13 @@ public enum AdventurerRank {
 
     public int getHireCost() {
         return switch (this) {
-            case F -> 1;
-            case E -> 2;
-            case D -> 3;
-            case C -> 5;
-            case B -> 8;
-            case A -> 12;
+            // Tencs por día de juego (20 min); se cobra de nuevo automáticamente al renovar
+            case F -> 40;
+            case E -> 90;
+            case D -> 160;
+            case C -> 280;
+            case B -> 480;
+            case A -> 750;
         };
     }
 

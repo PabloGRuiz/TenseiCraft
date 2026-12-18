@@ -120,6 +120,8 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
     // Hiring & Companion status
     private UUID hiredOwnerUuid = null;
     private long hireExpiryGameTime = 0L;
+    /** Contrato pagado por el jugador: se renueva solo cobrando del monedero al terminar cada día. */
+    private boolean autoRenewContract = false;
     private boolean isStaying = false;
     private boolean isEternalComrade = false;
     private CompanionStance stance = CompanionStance.FOLLOW;
@@ -354,11 +356,28 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
                 // Check contract expiration (1 Minecraft day per emerald = 24,000 ticks)
                 if (this.level().getGameTime() >= hireExpiryGameTime) {
                     Player owner = getHiringPlayer();
-                    if (owner != null) {
-                        Component nameComp = hasCustomName() ? getCustomName() : Component.translatable("entity.tenseicraft.adventurer_npc");
-                        owner.sendSystemMessage(Component.translatable("tenseicraft.npc.adventurer.contract_expired", nameComp));
+                    Component nameComp = hasCustomName() ? getCustomName() : Component.translatable("entity.tenseicraft.adventurer_npc");
+                    if (autoRenewContract && owner == null) {
+                        // Dueño desconectado: el contrato queda en pausa (sin cobrar) y se revisa en 1 minuto
+                        hireExpiryGameTime = this.level().getGameTime() + 1200L;
+                    } else if (autoRenewContract && owner instanceof net.minecraft.server.level.ServerPlayer sp) {
+                        long cost = getRank().getHireCost();
+                        if (com.pablo.tenseicraft.economy.TencEconomyHelper.spend(sp, cost)) {
+                            hireExpiryGameTime = this.level().getGameTime() + 24000L;
+                            sp.sendSystemMessage(Component.translatable("tenseicraft.npc.adventurer.contract_renewed",
+                                    nameComp, com.pablo.tenseicraft.items.WantedPosterItem.formatTencs(cost)));
+                            com.pablo.tenseicraft.network.ModNetworking.syncToPlayer(sp);
+                        } else {
+                            sp.sendSystemMessage(Component.translatable("tenseicraft.npc.adventurer.contract_unpaid",
+                                    nameComp, com.pablo.tenseicraft.items.WantedPosterItem.formatTencs(cost)));
+                            dismissContract();
+                        }
+                    } else {
+                        if (owner != null) {
+                            owner.sendSystemMessage(Component.translatable("tenseicraft.npc.adventurer.contract_expired", nameComp));
+                        }
+                        dismissContract();
                     }
-                    dismissContract();
                 } else if (this.level().getGameTime() % 24000L == 0) {
                     // Periodic bond increase while adventuring together
                     Player owner = getHiringPlayer();
@@ -663,9 +682,20 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
         }
     }
 
+    /** Contratación pagada desde el diálogo: activa la renovación automática diaria. */
+    public void hirePaid(Player player) {
+        hire(player, 1);
+        this.autoRenewContract = true;
+    }
+
+    public boolean isAutoRenewContract() {
+        return autoRenewContract;
+    }
+
     public void dismissContract() {
         this.hiredOwnerUuid = null;
         this.hireExpiryGameTime = 0L;
+        this.autoRenewContract = false;
         this.isStaying = false;
         this.stance = CompanionStance.FOLLOW;
         if (this.entityData != null) {
@@ -1183,6 +1213,7 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
         if (hiredOwnerUuid != null) {
             compound.putUUID("HiredOwner", hiredOwnerUuid);
             compound.putLong("HireExpiry", hireExpiryGameTime);
+            compound.putBoolean("HireAutoRenew", autoRenewContract);
             compound.putBoolean("IsStaying", isStaying);
         }
 
@@ -1251,6 +1282,7 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
         if (compound.hasUUID("HiredOwner")) {
             this.hiredOwnerUuid = compound.getUUID("HiredOwner");
             this.hireExpiryGameTime = compound.getLong("HireExpiry");
+            this.autoRenewContract = compound.getBoolean("HireAutoRenew");
             this.isStaying = compound.getBoolean("IsStaying");
             if (this.entityData != null) {
                 this.entityData.set(DATA_IS_HIRED, this.isHired());

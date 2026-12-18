@@ -244,7 +244,7 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                     } else {
                         consumeEmeralds(player, hireCost);
 
-                        adventurer.hire(player, 1); // 1 Minecraft Day
+                        adventurer.hirePaid(player); // 1 día Minecraft, renovación automática cobrando del monedero
                         adventurer.addAffinity(player, 5);
                         currentAffinity = adventurer.getAffinity(player);
 

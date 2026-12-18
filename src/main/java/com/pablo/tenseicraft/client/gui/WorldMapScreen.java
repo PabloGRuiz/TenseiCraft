@@ -6,6 +6,7 @@ import com.mojang.math.Axis;
 import com.pablo.tenseicraft.client.ModKeyMappings;
 import com.pablo.tenseicraft.client.map.ClientVoidInvasions;
 import com.pablo.tenseicraft.client.map.ClientWaypointManager;
+import com.pablo.tenseicraft.client.map.MapIcons;
 import com.pablo.tenseicraft.client.map.WorldMapCache;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
@@ -452,6 +453,7 @@ public class WorldMapScreen extends Screen {
         guiGraphics.disableScissor();
         if (player != null) {
             renderInvasionListPanel(guiGraphics, player, mouseX, mouseY);
+            renderIconLegend(guiGraphics);
         }
 
         // Pie de controles y coordenadas del cursor
@@ -597,6 +599,65 @@ public class WorldMapScreen extends Screen {
         return lines;
     }
 
+    /** Leyenda compacta de iconos (esquina inferior izquierda del mapa). */
+    private void renderIconLegend(GuiGraphics gui) {
+        if (addingWaypoint) return;
+        int colW = 92;
+        int rowH = 11;
+        int rows = 7;
+        int x0 = mapLeft + 6;
+        int y0 = mapTop + mapHeight - 6 - (14 + rows * rowH);
+        int w = colW * 2 + 8;
+        int h = 14 + rows * rowH + 2;
+        gui.fill(x0, y0, x0 + w, y0 + h, 0xC80A0E18);
+        gui.renderOutline(x0, y0, w, h, 0xFF475573);
+        gui.drawString(this.font, Component.translatable("tenseicraft.worldmap.legend"), x0 + 5, y0 + 4, 0xFFD4AF37, false);
+
+        MapIcons.MarkerKind[] kinds = MapIcons.MarkerKind.values();
+        String[] markerKeys = {"delivery", "quest", "gate", "divine"};
+        MapIcons.NpcIcon[] npcs = {
+                MapIcons.NpcIcon.GUILD_MASTER, MapIcons.NpcIcon.BLACKSMITH, MapIcons.NpcIcon.ALICE,
+                MapIcons.NpcIcon.WIZARD, MapIcons.NpcIcon.MERCHANT, MapIcons.NpcIcon.TRAVELER,
+                MapIcons.NpcIcon.COMPANION, MapIcons.NpcIcon.GUARD
+        };
+        int i = 0;
+        for (int k = 0; k < kinds.length; k++, i++) {
+            int[] p = legendSlot(i, x0, y0, colW, rowH, rows);
+            MapIcons.drawMarker(gui, kinds[k], p[0] + 5, p[1] + 4, 1);
+            legendLabel(gui, "tenseicraft.worldmap.legend." + markerKeys[k], p, kinds[k].color);
+        }
+        int[] party = legendSlot(i++, x0, y0, colW, rowH, rows);
+        MapIcons.drawPartyMember(gui, party[0] + 5, party[1] + 4, 1);
+        legendLabel(gui, "tenseicraft.worldmap.legend.party", party, 0xFF33FF77);
+        int[] boss = legendSlot(i++, x0, y0, colW, rowH, rows);
+        MapIcons.drawBoss(gui, boss[0] + 5, boss[1] + 4, 1);
+        legendLabel(gui, "tenseicraft.worldmap.legend.boss", boss, 0xFFC055FF);
+        int[] hostile = legendSlot(i++, x0, y0, colW, rowH, rows);
+        gui.fill(hostile[0] + 3, hostile[1] + 2, hostile[0] + 8, hostile[1] + 7, 0xFF2A0404);
+        gui.fill(hostile[0] + 4, hostile[1] + 3, hostile[0] + 7, hostile[1] + 6, 0xFFFF3B3B);
+        legendLabel(gui, "tenseicraft.worldmap.legend.hostile", hostile, 0xFFFF7A7A);
+        for (MapIcons.NpcIcon n : npcs) {
+            if (i >= rows * 2) break;
+            int[] p = legendSlot(i++, x0, y0, colW, rowH, rows);
+            MapIcons.drawNpc(gui, n, p[0] + 5, p[1] + 4, 1);
+            legendLabel(gui, "tenseicraft.worldmap.legend." + n.name().toLowerCase(Locale.ROOT), p, n.color);
+        }
+    }
+
+    private static int[] legendSlot(int i, int x0, int y0, int colW, int rowH, int rows) {
+        int col = i / rows;
+        int row = i % rows;
+        return new int[]{x0 + 4 + col * colW, y0 + 14 + row * rowH};
+    }
+
+    private void legendLabel(GuiGraphics gui, String key, int[] p, int color) {
+        gui.pose().pushPose();
+        float s = 0.75F;
+        gui.pose().scale(s, s, 1.0F);
+        gui.drawString(this.font, Component.translatable(key), Math.round((p[0] + 13) / s), Math.round((p[1] + 1) / s), color, false);
+        gui.pose().popPose();
+    }
+
     /** Lista lateral discreta (esquina superior izquierda del mapa) para saltar a cada invasión. */
     private void renderInvasionListPanel(GuiGraphics gui, Player player, int mouseX, int mouseY) {
         this.invasionRowRects.clear();
@@ -662,7 +723,6 @@ public class WorldMapScreen extends Screen {
             }
         }
         boolean showParty = !partyUuids.isEmpty();
-        if (!showParty && !showNpcs && !showHostiles && !showCommon) return;
 
         double searchR = 160.0D;
         AABB box = new AABB(player.getX() - searchR, player.getY() - 64.0D, player.getZ() - searchR,
@@ -676,31 +736,38 @@ public class WorldMapScreen extends Screen {
             if (sx < mapLeft || sx > mapLeft + mapWidth || sy < mapTop || sy > mapTop + mapHeight) continue;
 
             if (showParty && partyUuids.contains(e.getUUID())) {
-                gui.fill(sx - 3, sy - 3, sx + 4, sy + 4, 0xFF06381A);
-                gui.fill(sx - 2, sy - 2, sx + 3, sy + 3, 0xFF33FF77);
+                MapIcons.drawPartyMember(gui, sx, sy, 2);
                 continue;
             }
-            if (isImportantNpc(e)) {
+            MapIcons.NpcIcon icon = MapIcons.classify(e);
+            if (icon == MapIcons.NpcIcon.COMPANION) {
+                MapIcons.drawNpc(gui, icon, sx, sy, 2);
+                continue;
+            }
+            if (icon != null && icon.isImportant()) {
                 if (showNpcs) {
-                    drawDiamond(gui, sx, sy, 3, 0xFFFFD700, 0xFF422600);
+                    MapIcons.drawNpc(gui, icon, sx, sy, 2);
                 }
                 continue;
             }
             if (BossScalingHandler.isBoss(e)) {
                 if (showHostiles) {
-                    drawDiamond(gui, sx, sy, 4, 0xFFC055FF, 0xFF28063F);
+                    MapIcons.drawBoss(gui, sx, sy, 2);
                 }
                 continue;
             }
             if (e instanceof Monster || e instanceof Enemy) {
                 if (showHostiles) {
-                    gui.fill(sx - 2, sy - 2, sx + 3, sy + 3, 0xFF3E0808);
-                    gui.fill(sx - 1, sy - 1, sx + 2, sy + 2, 0xFFFF3B3B);
+                    MapIcons.drawHostile(gui, e, sx, sy, 1);
                 }
                 continue;
             }
             if (showCommon) {
-                gui.fill(sx - 1, sy - 1, sx + 2, sy + 2, 0xFFF0F5FF);
+                if (icon != null) {
+                    MapIcons.drawNpc(gui, icon, sx, sy, 1);
+                } else {
+                    gui.fill(sx - 1, sy - 1, sx + 2, sy + 2, 0xFFB8C2D0);
+                }
             }
         }
     }
@@ -722,18 +789,26 @@ public class WorldMapScreen extends Screen {
         }
 
         // 2. Objetivos dorados de misiones de entrega / cartas (símbolo dorado especial ★)
-        for (ClientWaypointManager.QuestObjectiveMarker obj : ClientWaypointManager.getActiveQuestObjectives(player)) {
-            int sx = Math.round(worldToScreenX(obj.x()));
-            int sy = Math.round(worldToScreenY(obj.z()));
-            drawDiamond(gui, sx, sy, 5, 0xFFFFD700, 0xFF4A2500);
-            gui.fill(sx - 1, sy - 1, sx + 2, sy + 2, 0xFFFFF8C2);
+        List<ClientWaypointManager.QuestObjectiveMarker> objectives = ClientWaypointManager.getActiveQuestObjectives(player);
+        java.util.Map<UUID, net.minecraft.world.entity.Entity> tracked = TenseiMinimapHud.resolveTrackedEntities(mc, objectives);
+        for (ClientWaypointManager.QuestObjectiveMarker obj : objectives) {
+            double wx = obj.x() + 0.5D;
+            double wz = obj.z() + 0.5D;
+            net.minecraft.world.entity.Entity live = obj.trackUuid() != null ? tracked.get(obj.trackUuid()) : null;
+            if (live != null) {
+                wx = live.getX();
+                wz = live.getZ();
+            }
+            int sx = Math.round(worldToScreenX(wx));
+            int sy = Math.round(worldToScreenY(wz));
+            MapIcons.drawMarker(gui, obj.kind(), sx, sy, 2);
 
-            int dist = (int) Math.round(Math.hypot(obj.x() - player.getX(), obj.z() - player.getZ()));
-            String tag = "★ " + obj.label() + " (" + dist + "m)";
+            int dist = (int) Math.round(Math.hypot(wx - player.getX(), wz - player.getZ()));
+            String tag = obj.label() + " (" + dist + "m)";
             gui.pose().pushPose();
             float s = 0.80F;
             gui.pose().scale(s, s, 1.0F);
-            gui.drawCenteredString(this.font, tag, Math.round(sx / s), Math.round((sy - 15) / s), 0xFFFFEA66);
+            gui.drawCenteredString(this.font, tag, Math.round(sx / s), Math.round((sy - 15) / s), obj.kind().color);
             gui.pose().popPose();
         }
     }

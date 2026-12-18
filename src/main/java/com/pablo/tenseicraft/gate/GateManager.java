@@ -7,6 +7,7 @@ import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.data.ThreatLevel;
 import com.pablo.tenseicraft.divine.DivinePowers;
 import com.pablo.tenseicraft.economy.TencEconomyHelper;
+import com.pablo.tenseicraft.entities.AdventurerNpcEntity;
 import com.pablo.tenseicraft.entities.ModEntities;
 import com.pablo.tenseicraft.guild.GuildRanking;
 import com.pablo.tenseicraft.guild.GuildScaling;
@@ -388,13 +389,54 @@ public final class GateManager {
         ServerLevel origin = player.serverLevel();
         Vec3 from = player.position();
         if (!enterOne(player, g)) return;
+        pullCompanions(player, origin, from, PARTY_PULL_RADIUS);
         for (ServerPlayer mate : partyOf(player)) {
             if (mate == player || !mate.isAlive() || mate.isSpectator()) continue;
             if (mate.serverLevel() != origin || mate.position().distanceTo(from) > PARTY_PULL_RADIUS) continue;
+            Vec3 mateFrom = mate.position();
             if (enterOne(mate, g)) {
                 mate.sendSystemMessage(Component.translatable("tenseicraft.gate.party_pulled", player.getDisplayName())
                         .withStyle(ChatFormatting.LIGHT_PURPLE));
+                pullCompanions(mate, origin, mateFrom, PARTY_PULL_RADIUS);
             }
+        }
+    }
+
+    /**
+     * Lleva a los aventureros contratados por {@code owner} (en modo seguir) desde {@code fromLevel}
+     * hasta la posición actual del dueño, aunque sea en otra dimensión.
+     */
+    private static void pullCompanions(ServerPlayer owner, ServerLevel fromLevel, Vec3 fromPos, double radius) {
+        AABB box = new AABB(fromPos, fromPos).inflate(radius, 24.0, radius);
+        List<AdventurerNpcEntity> list = fromLevel.getEntitiesOfClass(AdventurerNpcEntity.class, box,
+                a -> a.isAlive() && a.isHiredBy(owner) && !a.isStaying()
+                        && a.getStance() == com.pablo.tenseicraft.entities.CompanionStance.FOLLOW);
+        for (AdventurerNpcEntity adv : list) {
+            moveCompanion(adv, owner.serverLevel(), owner.position(), owner.getYRot());
+        }
+    }
+
+    private static void moveCompanion(AdventurerNpcEntity adv, ServerLevel to, Vec3 dest, float yRot) {
+        adv.stopRiding();
+        adv.getNavigation().stop();
+        adv.setTarget(null);
+        adv.fallDistance = 0.0F;
+        adv.teleportTo(to, dest.x, dest.y, dest.z, Set.of(), yRot, 0.0F);
+    }
+
+    /** Al cerrarse una instancia, los contratados que sigan dentro vuelven con su dueño (o al portal). */
+    private static void rescueCompanion(MinecraftServer server, AdventurerNpcEntity adv, Gate g) {
+        java.util.UUID ownerId = adv.getHiringPlayerUUID();
+        ServerPlayer owner = ownerId != null ? server.getPlayerList().getPlayer(ownerId) : null;
+        if (owner != null && !ModDimensions.GATE_REALM_LEVEL.equals(owner.level().dimension())) {
+            moveCompanion(adv, owner.serverLevel(), owner.position(), owner.getYRot());
+            return;
+        }
+        ServerLevel world = server.getLevel(g.dim);
+        if (world != null) {
+            moveCompanion(adv, world, g.pos.add(1.5, 0.0, 1.5), 0.0F);
+        } else {
+            adv.discard();
         }
     }
 
@@ -454,7 +496,12 @@ public final class GateManager {
         }
         CompoundTag ret = g.inst != null ? g.inst.returns.remove(player.getUUID()) : null;
         if (ret == null) ret = player.getPersistentData().getCompound(TAG_RETURN);
+        ServerLevel fromLevel = player.serverLevel();
+        Vec3 fromPos = player.position();
         sendBack(player, ret);
+        if (fromLevel != player.serverLevel()) {
+            pullCompanions(player, fromLevel, fromPos, 96.0);
+        }
     }
 
     private static void sendBack(ServerPlayer player, @Nullable CompoundTag ret) {
@@ -1174,6 +1221,10 @@ public final class GateManager {
             for (Entity e : realm.getEntities((Entity) null,
                     new AABB(g.inst.baseX - 8, FLOOR_Y - 2, -24, g.inst.maxX + 8, FLOOR_Y + 16, 24),
                     e -> !(e instanceof Player))) {
+                if (e instanceof AdventurerNpcEntity adv && adv.isHired()) {
+                    rescueCompanion(server, adv, g);
+                    continue;
+                }
                 e.discard();
             }
             USED_SLOTS.remove(g.inst.slot);

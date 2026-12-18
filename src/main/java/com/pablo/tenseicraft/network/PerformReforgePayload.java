@@ -13,6 +13,7 @@ import com.pablo.tenseicraft.init.ModBlocks;
 import com.pablo.tenseicraft.items.ModItems;
 import com.pablo.tenseicraft.items.WantedPosterItem;
 import com.pablo.tenseicraft.reforge.ReforgeManager;
+import com.pablo.tenseicraft.reforge.ReforgeUpgrades;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -35,7 +36,8 @@ public record PerformReforgePayload(
         int primordialCount,
         boolean isMagicAnvil,
         int meguEntityId,
-        BlockPos anvilPos
+        BlockPos anvilPos,
+        String upgradeId
 ) implements CustomPacketPayload {
 
     public static final Type<PerformReforgePayload> TYPE =
@@ -53,7 +55,8 @@ public record PerformReforgePayload(
                             buf.readVarInt(),
                             buf.readBoolean(),
                             buf.readVarInt(),
-                            buf.readBlockPos()
+                            buf.readBlockPos(),
+                            buf.readUtf(64)
                     );
                 }
 
@@ -67,6 +70,7 @@ public record PerformReforgePayload(
                     buf.writeBoolean(val.isMagicAnvil());
                     buf.writeVarInt(val.meguEntityId());
                     buf.writeBlockPos(val.anvilPos());
+                    buf.writeUtf(val.upgradeId() == null ? "" : val.upgradeId(), 64);
                 }
             };
 
@@ -126,8 +130,16 @@ public record PerformReforgePayload(
                 return;
             }
 
-            // 3.5. Validar y cobrar costo en Tencs (5× para las 4 Espadas Únicas de Espíritus)
-            long tencCost = ReforgeManager.getReforgeTencCost(target, nextRank);
+            // 3.2. Mejora elegida en el selector (solo armas, armaduras, escudos y herramientas)
+            ReforgeUpgrades.Upgrade upgrade = ReforgeUpgrades.Upgrade.byId(payload.upgradeId());
+            String lock = ReforgeUpgrades.lockReason(target, nextRank, upgrade);
+            if (lock != null) {
+                player.sendSystemMessage(Component.translatable(lock));
+                return;
+            }
+
+            // 3.5. Validar y cobrar costo en Tencs (5× para las 4 Espadas Únicas de Espíritus; más caro si se elige mejora)
+            long tencCost = ReforgeUpgrades.tencCost(target, nextRank, upgrade);
             if (!player.isCreative() && tencCost > 0L) {
                 long balance = TencEconomyHelper.getEffectiveBalance(player);
                 if (balance < tencCost) {
@@ -178,7 +190,7 @@ public record PerformReforgePayload(
             String summary;
 
             if (success) {
-                String perksSummary = ReforgeManager.applySuccessfulReforge(target, player.getRandom());
+                String perksSummary = ReforgeManager.applySuccessfulReforge(target, player.getRandom(), upgrade);
                 finalAngle = 2.0f + player.getRandom().nextFloat() * Math.max(1.0f, winArcDeg - 4.0f);
                 summary = OpenNpcDialoguePayload.encodeText("tenseicraft.reforge.result.success", perksSummary);
 

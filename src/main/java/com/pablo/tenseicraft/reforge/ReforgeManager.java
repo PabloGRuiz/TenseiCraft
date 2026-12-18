@@ -42,6 +42,7 @@ public final class ReforgeManager {
     public static final String TAG_ARMOR = "BonusArmor";
     public static final String TAG_SPEED = "BonusMoveSpeed";
     public static final String TAG_LUCK = "BonusLuck";
+    public static final String TAG_MINING = "BonusMiningSpeed";
     public static final String TAG_EFFECTS = "Effects";
     public static final String TAG_BASE_MAX_DAMAGE = "BaseMaxDamage";
     public static final String TAG_BONUS_DURABILITY = "BonusDurability";
@@ -305,6 +306,16 @@ public final class ReforgeManager {
      * Preserva encantamientos, durabilidad y otros datos existentes del ítem.
      */
     public static String applySuccessfulReforge(ItemStack stack, RandomSource random) {
+        return applySuccessfulReforge(stack, random, ReforgeUpgrades.Upgrade.RANDOM);
+    }
+
+    /**
+     * Igual que {@link #applySuccessfulReforge(ItemStack, RandomSource)} pero con una mejora elegida en el
+     * selector de Megu: en lugar de las tiradas aleatorias, se aplica de forma garantizada la mejora pedida
+     * (estadística potenciada ×1.6 o +1 nivel de efecto). El crecimiento fijo de armadura y la durabilidad se mantienen.
+     */
+    public static String applySuccessfulReforge(ItemStack stack, RandomSource random, ReforgeUpgrades.Upgrade focus) {
+        if (focus == null) focus = ReforgeUpgrades.Upgrade.RANDOM;
         ThreatLevel nextRank = getNextTargetRank(stack);
         if (nextRank == null) return "";
 
@@ -337,6 +348,21 @@ public final class ReforgeManager {
 
         // Los accesorios reciben siempre 2 rolls mejorados (1.35x) para que reforjarlos valga muchísimo la pena
         double rollMult = isAccessoryItem ? scale * 1.35 : scale;
+
+        if (focus != ReforgeUpgrades.Upgrade.RANDOM) {
+            if (focus.isStat()) {
+                rollStat(root, focus, rollMult * 1.6, random, gainNotes);
+            } else if (focus.effect() != null) {
+                CompoundTag effTag = root.contains(TAG_EFFECTS, Tag.TAG_COMPOUND)
+                        ? root.getCompound(TAG_EFFECTS).copy()
+                        : new CompoundTag();
+                EffectType chosen = focus.effect();
+                int nextTier = Math.min(3, (effTag.contains(chosen.getId()) ? effTag.getInt(chosen.getId()) : 0) + 1);
+                effTag.putInt(chosen.getId(), nextTier);
+                root.put(TAG_EFFECTS, effTag);
+                gainNotes.add(chosen.getColor() + chosen.getDisplayName() + " " + roman(nextTier));
+            }
+        } else {
         int statRolls = isAccessoryItem
                 ? 2
                 : ((nextRank.ordinal() >= ThreatLevel.B.ordinal() && random.nextFloat() < 0.70f) ? 2 : 1);
@@ -404,6 +430,7 @@ public final class ReforgeManager {
                 gainNotes.add(chosen.getColor() + chosen.getDisplayName() + " " + roman(nextTier));
             }
         }
+        } // fin de tiradas aleatorias
 
         // Aumento de durabilidad máxima en ítems desgastables (+15% por rango de reforja)
         if (stack.isDamageableItem()) {
@@ -446,6 +473,48 @@ public final class ReforgeManager {
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(fullTag));
 
         return nextRank.getShortBadge().getString() + " §8| " + String.join(" §7• ", gainNotes);
+    }
+
+    /** Tirada de una estadística concreta (usada por el selector de mejoras). */
+    private static void rollStat(CompoundTag root, ReforgeUpgrades.Upgrade u, double mult, RandomSource random, List<String> notes) {
+        switch (u) {
+            case DAMAGE -> {
+                double add = round2((1.0 + random.nextDouble() * 1.6) * mult);
+                root.putDouble(TAG_DMG, round2(root.getDouble(TAG_DMG) + add));
+                notes.add("§c+" + fmt(add) + " Daño");
+            }
+            case ATTACK_SPEED -> {
+                double add = round3((0.03 + random.nextDouble() * 0.035) * mult);
+                root.putDouble(TAG_ATK_SPD, round3(root.getDouble(TAG_ATK_SPD) + add));
+                notes.add("§e+" + fmt(add * 100.0) + "% Vel.Atq");
+            }
+            case MAX_HEALTH -> {
+                double add = round2((1.5 + random.nextDouble() * 2.0) * mult);
+                root.putDouble(TAG_HP, round2(root.getDouble(TAG_HP) + add));
+                notes.add("§d+" + fmt(add) + " HP");
+            }
+            case ARMOR -> {
+                double add = round2((0.9 + random.nextDouble() * 1.2) * mult);
+                root.putDouble(TAG_ARMOR, round2(root.getDouble(TAG_ARMOR) + add));
+                notes.add("§b+" + fmt(add) + " Armadura");
+            }
+            case MOVE_SPEED -> {
+                double add = round3((0.015 + random.nextDouble() * 0.02) * mult);
+                root.putDouble(TAG_SPEED, round3(root.getDouble(TAG_SPEED) + add));
+                notes.add("§a+" + fmt(add * 100.0) + "% Velocidad");
+            }
+            case LUCK -> {
+                double add = round2((0.6 + random.nextDouble() * 0.8) * mult);
+                root.putDouble(TAG_LUCK, round2(root.getDouble(TAG_LUCK) + add));
+                notes.add("§a+" + fmt(add) + " Suerte");
+            }
+            case MINING_SPEED -> {
+                double add = round3((0.06 + random.nextDouble() * 0.06) * mult);
+                root.putDouble(TAG_MINING, round3(root.getDouble(TAG_MINING) + add));
+                notes.add("§6+" + fmt(add * 100.0) + "% Vel. Minado");
+            }
+            default -> { }
+        }
     }
 
     public static String roman(int tier) {

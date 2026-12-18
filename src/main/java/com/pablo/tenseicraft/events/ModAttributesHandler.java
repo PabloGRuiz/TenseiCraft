@@ -54,6 +54,7 @@ public class ModAttributesHandler {
     private static final ResourceLocation MOD_REFORGE_HP = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "reforge_max_health");
     private static final ResourceLocation MOD_REFORGE_ARMOR = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "reforge_armor");
     private static final ResourceLocation MOD_REFORGE_SPEED = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "reforge_move_speed");
+    private static final ResourceLocation MOD_REFORGE_MINING = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "reforge_mining_speed");
     private static final ResourceLocation MOD_REFORGE_LUCK = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "reforge_luck");
 
     // Old modifier IDs for clean removal
@@ -208,6 +209,7 @@ public class ModAttributesHandler {
         double refArmor = 0.0;
         double refSpeed = 0.0;
         double refLuck = 0.0;
+        double refMining = 0.0;
         for (ItemStack eq : ReforgeManager.getActiveEquippedStacks(player)) {
             refDmg += ReforgeManager.getStat(eq, ReforgeManager.TAG_DMG);
             refAtkSpd += ReforgeManager.getStat(eq, ReforgeManager.TAG_ATK_SPD);
@@ -215,6 +217,7 @@ public class ModAttributesHandler {
             refArmor += ReforgeManager.getStat(eq, ReforgeManager.TAG_ARMOR);
             refSpeed += ReforgeManager.getStat(eq, ReforgeManager.TAG_SPEED);
             refLuck += ReforgeManager.getStat(eq, ReforgeManager.TAG_LUCK);
+            refMining += ReforgeManager.getStat(eq, ReforgeManager.TAG_MINING);
         }
         applyModifier(player, Attributes.ATTACK_DAMAGE, MOD_REFORGE_DAMAGE, refDmg, AttributeModifier.Operation.ADD_VALUE);
         applyModifier(player, Attributes.ATTACK_SPEED, MOD_REFORGE_ATK_SPEED, refAtkSpd, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
@@ -225,6 +228,7 @@ public class ModAttributesHandler {
         applyModifier(player, Attributes.ARMOR, MOD_REFORGE_ARMOR, refArmor * 0.40, AttributeModifier.Operation.ADD_VALUE);
         applyModifier(player, Attributes.MOVEMENT_SPEED, MOD_REFORGE_SPEED, refSpeed, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
         applyModifier(player, Attributes.LUCK, MOD_REFORGE_LUCK, refLuck, AttributeModifier.Operation.ADD_VALUE);
+        applyModifier(player, Attributes.BLOCK_BREAK_SPEED, MOD_REFORGE_MINING, refMining, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
     }
 
     private static void applyModifier(Player player, Holder<Attribute> attribute, ResourceLocation id, double value, AttributeModifier.Operation op) {

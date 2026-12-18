@@ -37,7 +37,12 @@ public final class ClientWaypointManager {
 
     public record Waypoint(String id, String name, int x, int y, int z, int colorRgb, String dimension) {}
 
-    public record QuestObjectiveMarker(String questId, String label, int x, int y, int z) {}
+    public record QuestObjectiveMarker(String questId, String label, int x, int y, int z,
+                                       MapIcons.MarkerKind kind, @javax.annotation.Nullable UUID trackUuid) {
+        public QuestObjectiveMarker(String questId, String label, int x, int y, int z) {
+            this(questId, label, x, y, z, MapIcons.MarkerKind.QUEST, null);
+        }
+    }
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path SAVE_PATH = FMLPaths.CONFIGDIR.get().resolve("tenseicraft_waypoints.json");
@@ -147,12 +152,12 @@ public final class ClientWaypointManager {
                 BlockPos pos = entry.getValue();
                 if (pos != null && qId.startsWith("gate:")) {
                     String label = net.minecraft.network.chat.Component.translatable("tenseicraft.marker.gate").getString();
-                    markers.add(new QuestObjectiveMarker(qId, label, pos.getX(), pos.getY(), pos.getZ()));
+                    markers.add(new QuestObjectiveMarker(qId, label, pos.getX(), pos.getY(), pos.getZ(), MapIcons.MarkerKind.GATE, null));
                     continue;
                 }
                 if (pos != null && qId.startsWith("divine:")) {
                     String label = net.minecraft.network.chat.Component.translatable("tenseicraft.marker." + qId.substring(7).replace(':', '_')).getString();
-                    markers.add(new QuestObjectiveMarker(qId, label, pos.getX(), pos.getY(), pos.getZ()));
+                    markers.add(new QuestObjectiveMarker(qId, label, pos.getX(), pos.getY(), pos.getZ(), MapIcons.MarkerKind.DIVINE, null));
                     continue;
                 }
                 if (pos != null && qData.isQuestActive(qId) && !qData.isCompleted(qId, player)) {
@@ -178,6 +183,15 @@ public final class ClientWaypointManager {
         int tx = tag.getInt(LetterDeliveryManager.TAG_TARGET_X);
         int ty = tag.getInt(LetterDeliveryManager.TAG_TARGET_Y);
         int tz = tag.getInt(LetterDeliveryManager.TAG_TARGET_Z);
-        out.add(new QuestObjectiveMarker(qId, targetName.isEmpty() ? "Entrega" : targetName, tx, ty, tz));
+        UUID track = null;
+        try {
+            String u = tag.getString(LetterDeliveryManager.TAG_TARGET_UUID);
+            if (!u.isEmpty()) track = UUID.fromString(u);
+        } catch (IllegalArgumentException ignored) {
+        }
+        String label = targetName.isEmpty()
+                ? net.minecraft.network.chat.Component.translatable("tenseicraft.marker.delivery").getString()
+                : targetName;
+        out.add(new QuestObjectiveMarker(qId, label, tx, ty, tz, MapIcons.MarkerKind.DELIVERY, track));
     }
 }

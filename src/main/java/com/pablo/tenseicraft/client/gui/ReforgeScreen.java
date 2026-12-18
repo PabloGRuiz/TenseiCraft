@@ -10,6 +10,9 @@ import com.pablo.tenseicraft.items.SpiritualSwordItem;
 import com.pablo.tenseicraft.items.WantedPosterItem;
 import com.pablo.tenseicraft.network.PerformReforgePayload;
 import com.pablo.tenseicraft.reforge.ReforgeManager;
+import com.pablo.tenseicraft.reforge.ReforgeUpgrades;
+import net.minecraft.ChatFormatting;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
@@ -36,6 +39,8 @@ import java.util.Locale;
 public class ReforgeScreen extends Screen {
 
     private static final int GUI_WIDTH = 380;
+    private static final int UPGRADE_X = 216;
+    private static final int UPGRADE_W = 146;
     private static final int GUI_HEIGHT = 248;
     private static final long SPIN_DURATION_MS = 2800L;
 
@@ -53,6 +58,11 @@ public class ReforgeScreen extends Screen {
     private int selResonant = 0;
     private int selRadiant = 0;
     private int selPrimordial = 0;
+
+    /** Mejora elegida en el selector de Megu (armas, armaduras, escudos, herramientas). */
+    private ReforgeUpgrades.Upgrade selectedUpgrade = ReforgeUpgrades.Upgrade.RANDOM;
+    /** Desplegable del selector abierto (cubre la ruleta mientras se elige). */
+    private boolean upgradeListOpen = false;
 
     private boolean isWaitingServer = false;
     private boolean isSpinning = false;
@@ -128,7 +138,12 @@ public class ReforgeScreen extends Screen {
         ItemStack current = getSelectedStack();
         ThreatLevel nextRank = ReforgeManager.getNextTargetRank(current);
         boolean meguBlocked = (!isMagicAnvil && nextRank != null && nextRank.ordinal() > ReforgeManager.MEGU_MAX_RANK.ordinal());
-        long tencCost = ReforgeManager.getReforgeTencCost(current, nextRank);
+        List<ReforgeUpgrades.Upgrade> upgradeOptions = ReforgeUpgrades.optionsFor(current);
+        if (!upgradeOptions.contains(selectedUpgrade)
+                || ReforgeUpgrades.lockReason(current, nextRank, selectedUpgrade) != null) {
+            selectedUpgrade = ReforgeUpgrades.Upgrade.RANDOM;
+        }
+        long tencCost = ReforgeUpgrades.tencCost(current, nextRank, selectedUpgrade);
         long playerTencs = (player != null) ? TencEconomyHelper.getEffectiveBalance(player) : 0L;
         boolean canAffordTencs = (player != null && player.isCreative()) || playerTencs >= tencCost;
         float chance = computeLiveChance(nextRank);
@@ -169,7 +184,7 @@ public class ReforgeScreen extends Screen {
                 resultBannerText = "";
                 PacketDistributor.sendToServer(new PerformReforgePayload(
                         slot, selLesser, selResonant, selRadiant, selPrimordial,
-                        isMagicAnvil, meguEntityId, anvilPos
+                        isMagicAnvil, meguEntityId, anvilPos, selectedUpgrade.id()
                 ));
                 this.rebuildWidgets();
             }
@@ -179,6 +194,99 @@ public class ReforgeScreen extends Screen {
 
         reforgeBtn.active = controlsActive && !current.isEmpty() && nextRank != null && !meguBlocked && canAffordTencs && totalSelected > 0;
         this.addRenderableWidget(reforgeBtn);
+
+        // Selector de mejoras: botón desplegable sobre el botón de reforja
+        boolean hasSelector = !current.isEmpty() && ReforgeUpgrades.hasSelector(current);
+        if (!hasSelector || !controlsActive) {
+            upgradeListOpen = false;
+        }
+        MutableComponent selLabel = Component.translatable("tenseicraft.gui.reforge.upgrade_prefix").withStyle(ChatFormatting.GRAY);
+        if (hasSelector) {
+            selLabel.append(upgradeLabel(current, selectedUpgrade, false, false));
+            selLabel.append(Component.literal(upgradeListOpen ? " §e▲" : " §e▼"));
+        } else {
+            selLabel.append(Component.translatable("tenseicraft.gui.reforge.upgrade_accessory").withStyle(ChatFormatting.GOLD));
+        }
+        Button selectorBtn = Button.builder(selLabel, b -> {
+                    upgradeListOpen = !upgradeListOpen;
+                    this.rebuildWidgets();
+                })
+                .bounds(leftPos + UPGRADE_X, topPos + 167, UPGRADE_W, 18)
+                .tooltip(Tooltip.create(hasSelector
+                        ? upgradeTooltip(current, nextRank, selectedUpgrade, null)
+                        : Component.translatable("tenseicraft.gui.reforge.upgrade_accessory_note")))
+                .build();
+        selectorBtn.active = controlsActive && hasSelector;
+        this.addRenderableWidget(selectorBtn);
+
+        if (upgradeListOpen && hasSelector) {
+            int uy = topPos + 34;
+            for (int i = 0; i < upgradeOptions.size(); i++) {
+                ReforgeUpgrades.Upgrade u = upgradeOptions.get(i);
+                String lock = ReforgeUpgrades.lockReason(current, nextRank, u);
+                boolean sel = (u == selectedUpgrade);
+                MutableComponent rowLabel = upgradeLabel(current, u, sel, lock != null);
+                if (nextRank != null) {
+                    rowLabel.append(Component.literal(" §6" + WantedPosterItem.formatTencs(ReforgeUpgrades.tencCost(current, nextRank, u))));
+                }
+                Button ub = Button.builder(rowLabel, b -> {
+                            selectedUpgrade = u;
+                            upgradeListOpen = false;
+                            this.rebuildWidgets();
+                        })
+                        .bounds(leftPos + UPGRADE_X, uy + i * 14, UPGRADE_W, 13)
+                        .tooltip(Tooltip.create(upgradeTooltip(current, nextRank, u, lock)))
+                        .build();
+                ub.active = lock == null;
+                this.addRenderableWidget(ub);
+            }
+        }
+    }
+
+    private MutableComponent upgradeLabel(ItemStack stack, ReforgeUpgrades.Upgrade u, boolean selected, boolean locked) {
+        MutableComponent c = Component.literal(selected ? "§f▶ " : "");
+        if (!u.isEffect()) {
+            c.append(Component.literal(u.glyph() + " ").withStyle(locked ? ChatFormatting.DARK_GRAY : u.color()));
+        }
+        c.append(u.displayName().copy().withStyle(locked ? ChatFormatting.DARK_GRAY
+                : (selected ? ChatFormatting.WHITE : ChatFormatting.GRAY)));
+        if (u.isEffect()) {
+            int tier = ReforgeUpgrades.currentTier(stack, u);
+            String t = tier >= 3 ? " §8MAX" : " §7" + ReforgeManager.roman(tier + 1);
+            c.append(Component.literal(t));
+        }
+        return c;
+    }
+
+    private Component upgradeTooltip(ItemStack stack, ThreatLevel nextRank, ReforgeUpgrades.Upgrade u, String lock) {
+        MutableComponent tip = Component.empty();
+        if (!u.isEffect()) {
+            tip.append(Component.literal(u.glyph() + " ").withStyle(u.color()));
+        }
+        tip.append(u.displayName().copy().withStyle(u.color(), ChatFormatting.BOLD));
+        if (u.isEffect()) {
+            int tier = ReforgeUpgrades.currentTier(stack, u);
+            tip.append(Component.literal(tier >= 3 ? " (III)" : " " + (tier > 0 ? ReforgeManager.roman(tier) + " → " : "→ ")
+                    + ReforgeManager.roman(tier + 1)).withStyle(ChatFormatting.GRAY));
+        }
+        tip.append("\n").append(u.description().copy().withStyle(ChatFormatting.GRAY));
+        if (nextRank != null) {
+            long cost = ReforgeUpgrades.tencCost(stack, nextRank, u);
+            tip.append("\n").append(Component.translatable("tenseicraft.reforge.upgrade.cost",
+                    WantedPosterItem.formatTencs(cost),
+                    String.format(Locale.ROOT, "%.2f", ReforgeUpgrades.costMultiplier(stack, u))).withStyle(ChatFormatting.GOLD));
+        }
+        if (lock != null) {
+            Component reason;
+            if ("tenseicraft.reforge.upgrade.lock.rank".equals(lock)) {
+                int nextTier = ReforgeUpgrades.currentTier(stack, u) + 1;
+                reason = Component.translatable(lock, ReforgeUpgrades.minRankForTier(nextTier).getShortBadge());
+            } else {
+                reason = Component.translatable(lock);
+            }
+            tip.append("\n").append(reason.copy().withStyle(ChatFormatting.RED));
+        }
+        return tip;
     }
 
     private void addCrystalControls(int idx, int rowY, boolean active, int selected, int owned) {
@@ -320,6 +428,7 @@ public class ReforgeScreen extends Screen {
         // Separador vertical central
         graphics.vLine(leftPos + 206, topPos + 30, topPos + GUI_HEIGHT - 10, 0xFF34394C);
 
+
         // === COLUMNA IZQUIERDA ===
         ItemStack selected = getSelectedStack();
         ThreatLevel curRank = ReforgeManager.getReforgeRank(selected);
@@ -411,12 +520,21 @@ public class ReforgeScreen extends Screen {
 
         int wheelCx = leftPos + 289;
         int wheelCy = topPos + 98;
-        renderRouletteWheel(graphics, wheelCx, wheelCy, displayChance, pointerAngle);
+        if (upgradeListOpen) {
+            // Fondo del desplegable de mejoras (tapa la ruleta mientras se elige)
+            int lx = leftPos + UPGRADE_X - 3;
+            int ly = topPos + 31;
+            int lh = ReforgeUpgrades.optionsFor(getSelectedStack()).size() * 14 + 5;
+            graphics.fill(lx, ly, lx + UPGRADE_W + 6, ly + lh, 0xF00C101C);
+            graphics.renderOutline(lx, ly, UPGRADE_W + 6, lh, 0xFFE0B050);
+        } else {
+            renderRouletteWheel(graphics, wheelCx, wheelCy, displayChance, pointerAngle);
+        }
 
-        // Banner de resultado debajo de la ruleta
-        if (!resultBannerText.isEmpty() && now < resultBannerUntilMs) {
+        // Banner de resultado sobre la parte baja de la ruleta
+        if (!resultBannerText.isEmpty() && now < resultBannerUntilMs && !upgradeListOpen) {
             int bx = leftPos + 212;
-            int by = topPos + 158;
+            int by = topPos + 128;
             int bw = 156;
             int bh = 26;
             graphics.fill(bx, by, bx + bw, by + bh, resultBannerSuccess ? 0x66124420 : 0x664A1218);
@@ -428,15 +546,15 @@ public class ReforgeScreen extends Screen {
                 graphics.drawString(this.font, lines.get(i).getString(), bx + 4, ly, 0xFFFFFFFF, false);
                 ly += 10;
             }
-        } else {
+        } else if (!upgradeListOpen) {
             Component warn = Component.translatable(meguBlocked
                     ? "tenseicraft.gui.reforge.warn_anvil"
                     : "tenseicraft.gui.reforge.warn_destroy");
-            graphics.drawCenteredString(this.font, warn, leftPos + 289, topPos + 168, 0xFFCC7777);
+            graphics.drawCenteredString(this.font, warn, leftPos + 289, topPos + 156, 0xFFCC7777);
         }
 
         // Pie derecho (costo en Tencs + límite máximo Catástrofe)
-        long liveCost = ReforgeManager.getReforgeTencCost(getSelectedStack(), nextRank);
+        long liveCost = ReforgeUpgrades.tencCost(getSelectedStack(), nextRank, selectedUpgrade);
         long liveBalance = TencEconomyHelper.getEffectiveBalance(player);
         Component footerComp = (nextRank != null && liveCost > 0L)
                 ? Component.translatable("tenseicraft.gui.reforge.tenc_footer",
