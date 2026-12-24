@@ -45,6 +45,8 @@ public final class TelegraphedAttack {
         this.action = action;
         // Mente Analítica · Lectura: avisa a quien sabe leer los ataques cargados
         com.pablo.tenseicraft.skills.UniqueEffects.onTelegraph(this.mob, this.ticksLeft);
+        // Los compañeros del jugador saltan fuera del golpe justo antes de que caiga
+        CompanionTactics.onTelegraph(this.mob, this.ticksLeft);
     }
 
     public void cancel() {

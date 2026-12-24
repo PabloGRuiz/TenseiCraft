@@ -1,0 +1,20 @@
+{
+  "name": "El árbol de habilidades",
+  "category": "tenseicraft:skills",
+  "icon": "minecraft:enchanted_book",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Pulsa $(6)$(l)H$(0) para abrir el $(l)Árbol de habilidades$(0). Se organiza en seis pestañas:$(br)$(li)$(b)Movimiento$(0), $(c)Combate$(0) y $(d)Percepción$(0).$(li)$(5)Facción$(0), $(6)Senda$(0) y $(d)Única$(0).$(br2)Al subir de nivel ganas puntos para mejorar los nodos desbloqueados."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(6)$(l)Cómo desbloquear nodos:$(0)$(br)$(li)$(l)Hazañas:$(0) logros de juego (por ejemplo, saltar 100 veces te da $(b)Doble salto$(0)).$(li)$(l)Maestros:$(0) $(b)Kaelen$(0) enseña $(l)Dash$(0) si lo vences en duelo; el $(6)Maestro del Gremio$(0) enseña $(l)Golpe cargado$(0) desde rango E.$(li)$(l)Rango:$(0) otros nodos se abren al ascender."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(a)$(l)Habilidades innatas:$(0)$(br)$(b)Esquive perfecto$(0) y $(c)Parada$(0) son innatas y puedes usarlas desde el principio.$(br2)$(d)$(l)Maestrías:$(0)$(br)$(a)Maestría: Regeneración$(0), $(c)Maestría: Crítico$(0) y $(b)Maestría: Maná$(0) se suben con $(l)puntos de Maestría$(0), obtenidos al superar el nivel 90."
+    }
+  ]
+}

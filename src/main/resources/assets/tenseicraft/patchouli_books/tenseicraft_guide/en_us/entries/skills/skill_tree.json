@@ -1,0 +1,20 @@
+{
+  "name": "The Skill Tree",
+  "category": "tenseicraft:skills",
+  "icon": "minecraft:enchanted_book",
+  "sortnum": 0,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Press $(6)$(l)H$(0) to open the $(l)Skill Tree$(0). It is organized into six tabs:$(br)$(li)$(b)Movement$(0), $(c)Combat$(0), and $(d)Perception$(0).$(li)$(5)Faction$(0), $(6)Path$(0), and $(d)Unique$(0).$(br2)As you level up, you earn points to upgrade unlocked nodes."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(6)$(l)How to unlock nodes:$(0)$(br)$(li)$(l)Deeds:$(0) gameplay feats (for example, jumping 100 times grants $(b)Double Jump$(0)).$(li)$(l)Masters:$(0) $(b)Kaelen$(0) teaches $(l)Dash$(0) if you beat him in a duel; the $(6)Guild Master$(0) teaches $(l)Charged Strike$(0) from Rank E.$(li)$(l)Rank:$(0) other nodes open as you rank up."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(a)$(l)Innate skills:$(0)$(br)$(b)Perfect Dodge$(0) and $(c)Parry$(0) are innate and available from the start.$(br2)$(d)$(l)Masteries:$(0)$(br)$(a)Mastery: Regeneration$(0), $(c)Mastery: Critical$(0), and $(b)Mastery: Mana$(0) use $(l)Mastery points$(0), earned past level 90."
+    }
+  ]
+}

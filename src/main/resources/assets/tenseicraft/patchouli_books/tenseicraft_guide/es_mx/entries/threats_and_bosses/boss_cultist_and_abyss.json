@@ -6,15 +6,19 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Al alcanzar el $(d)Rango B$(0), Alice encomienda a los Segadores su misión más peligrosa: cazar al $(5)Cultista$(0), un Segador corrompido que busca el retorno de los demonios.$(br2)Su escondite queda marcado en tu mapa, en el Overworld. Si huyes o caes, vuelve al lugar o pide otro rastro a Alice."
+      "text": "En $(d)Rango B$(0), la $(l)Capitana Mirai$(0) te encomienda detener al $(5)Cultista$(0). Ya no se esconde: al entrar a $(6)Vega$(0) con la misión activa, $(c)asedia la ciudad$(0) con oleadas de seguidores.$(br2)Defiende Vega: si abandonas la ciudad mucho tiempo o el asedio se alarga demasiado, fracasa, la ciudad sufre daños y podrás reintentarlo al día siguiente."
     },
     {
       "type": "patchouli:text",
-      "text": "$(5)$(l)El Cultista (Jefe Hazard - 600 HP):$(0)$(br)$(4)• Fase 1:$(0) Arremetidas cuerpo a cuerpo brutales, esferas de sombra y parálisis a distancia.$(br)$(5)• Fase 2 (<=60% HP):$(0) Despierta su espada espiritual en la letal $(l)Shadowblade$(0).$(br)$(c)• Fase 3 (<=20% HP):$(0) Entra en modo furia total y canaliza $(l)Fast Healing$(0) acelerado.$(br2)Vencerlo te enseña $(d)Conectar Realidades$(0)."
+      "text": "$(5)$(l)El Cultista (Jefe Hazard):$(0)$(br)$(4)• Fase 1:$(0) arremetidas brutales, esferas de sombra y parálisis.$(br)$(5)• Fase 2 (<=60% HP):$(0) libera su espada $(l)Shadowblade$(0).$(br)$(c)• Fase 3 (<=20% HP):$(0) furia total y curación acelerada.$(br2)Al vencerlo, su maldición arrastra a tu grupo al $(5)Abismo$(0); allí $(l)Mirai$(0) te habla por el Emblema y te enseña $(d)Conectar Realidades$(0)."
     },
     {
       "type": "patchouli:text",
-      "text": "$(5)$(l)Entrar al Abismo:$(0) construye un marco de $(l)Obsidiana Llorosa$(0) (interior mínimo de 2x3) y enciéndelo:$(br)$(li)Segadores: Conectar Realidades.$(li)Magos de la Corte: Llave del Umbral o Rasgavelos.$(li)Sin facción: Fragmento de Brecha.$(br2)Quédate dentro un instante para cruzar. Tu grupo cercano y tus contratados viajan contigo, tanto al entrar como al salir."
+      "text": "$(5)$(l)Entrar al Abismo:$(0) arma un marco de $(l)Obsidiana Llorosa$(0) (interior mínimo 2x3) y enciéndelo:$(br)$(li)Segadores: Conectar Realidades.$(li)Magos de la Corte: Llave del Umbral o Rasgavelos.$(li)Sin facción: Fragmento de Brecha.$(br2)Quédate dentro un instante para cruzar junto a tu grupo y contratados."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(5)$(l)Zonas del Abismo:$(0) cuanto más te alejes del centro, más fuertes son los Voidborn. Los $(c)colosales$(0) y $(5)ejecutores$(0) solo aparecen en las zonas profundas.$(br2)$(l)Biomas del Abismo:$(0)$(br)$(li)Abismo de Estalactitas$(li)Sima de Magma$(li)Hondonada Helada"
     }
   ]
 }

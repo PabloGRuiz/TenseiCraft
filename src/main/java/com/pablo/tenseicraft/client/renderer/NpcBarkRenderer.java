@@ -56,12 +56,33 @@ public final class NpcBarkRenderer {
         BARKS.put(entityId, new Bark(text, mc.level.getGameTime()));
     }
 
+    /** Frase de combate de un compañero: elige al azar entre {@code keyBase.0 ... keyBase.5}. */
+    public static void showKey(int entityId, String keyBase) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) return;
+        Entity e = mc.level.getEntity(entityId);
+        if (!(e instanceof LivingEntity)) return;
+        List<String> keys = new ArrayList<>();
+        for (int i = 0; i < 6 && I18n.exists(keyBase + "." + i); i++) keys.add(keyBase + "." + i);
+        if (keys.isEmpty()) return;
+        String text = I18n.get(keys.get(e.getRandom().nextInt(keys.size())), mc.player.getName().getString());
+        BARKS.put(entityId, new Bark(text, mc.level.getGameTime()));
+    }
+
     private static String pickKey(String type, int marker, int roll) {
         String base = "tenseicraft.npc.bark." + type + ".";
         if (marker == 2 && I18n.exists(base + "urgent")) return base + "urgent";
         if (marker == 1 && I18n.exists(base + "offer")) return base + "offer";
         if (marker == 2) return "tenseicraft.npc.bark.generic.urgent";
         if (marker == 1) return "tenseicraft.npc.bark.generic.offer";
+
+        // De noche, frases de cierre/descanso si el NPC las tiene
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level != null && mc.level.isNight() && I18n.exists(base + "night.0")) {
+            List<String> night = new ArrayList<>();
+            for (int i = 0; i < 6 && I18n.exists(base + "night." + i); i++) night.add(base + "night." + i);
+            return night.get(roll % night.size());
+        }
 
         List<String> idle = new ArrayList<>();
         for (int i = 0; i < 6 && I18n.exists(base + "idle." + i); i++) {

@@ -6,11 +6,15 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Viajar en compañía es vital para sobrevivir a las amenazas del reino.$(br2)Puedes formar un grupo con tus amigos o aventureros mediante el menú de $(6)Party$(0) o comandos como $(2)/party invite <jugador>$(0).$(br2)Los grupos ofrecen ventajas tácticas indispensables."
+      "text": "Viajar en compañía es vital para sobrevivir a las amenazas del reino.$(br2)Tu grupo se crea $(l)automáticamente$(0) cuando alguien se te une: aventureros contratados, tu Segador reclutado, el apoyo de Alice o una escolta de misión.$(br2)El máximo es de $(6)4 integrantes$(0); una escolta de misión puede sumarse como $(l)5.º miembro$(0)."
     },
     {
       "type": "patchouli:text",
-      "text": "$(6)$(l)Reparto Equitativo de XP:$(0)$(br)Toda la experiencia recolectada por cualquier miembro se divide en partes iguales entre todos los integrantes y compañeros contratados en un radio de $(l)48 bloques$(0).$(br2)$(a)$(l)Sin Fuego Amigo:$(0)$(br)Los hechizos, flechas y ataques cuerpo a cuerpo de los miembros del grupo no dañarán jamás a sus aliados ni a sus mascotas o escoltas."
+      "text": "$(6)$(l)Reparto Equitativo de XP:$(0)$(br)Toda la experiencia recolectada por cualquier miembro se divide en partes iguales entre todos los integrantes y compañeros contratados en un radio de $(l)48 bloques$(0).$(br2)$(a)$(l)Sin Fuego Amigo:$(0)$(br)Los hechizos, flechas y ataques cuerpo a cuerpo de los miembros del grupo nunca dañan a aliados, mascotas ni escoltas."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(b)$(l)Seguimiento en el minimapa:$(0)$(br)Tus compañeros quedan fijos en el borde del minimapa señalando su dirección, aunque se encuentren muy lejos.$(br2)$(a)$(l)Descansar:$(0)$(br)Dormir la noche entera restaura el $(l)60% de tu vida máxima$(0)."
     }
   ]
 }

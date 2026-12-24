@@ -89,6 +89,9 @@ public class ModNetworking {
         registrar.playToServer(NpcTalkPayload.TYPE, NpcTalkPayload.STREAM_CODEC, NpcTalkPayload::handle);
         registrar.playToClient(NpcBarkPayload.TYPE, NpcBarkPayload.STREAM_CODEC, NpcBarkPayload::handle);
         registrar.playToServer(SkillTreeActionPayload.TYPE, SkillTreeActionPayload.STREAM_CODEC, SkillTreeActionPayload::handle);
+        registrar.playToServer(HealTargetPayload.TYPE, HealTargetPayload.STREAM_CODEC, HealTargetPayload::handle);
+        registrar.playToServer(CompanionOrderPayload.TYPE, CompanionOrderPayload.STREAM_CODEC, CompanionOrderPayload::handle);
+        registrar.playToClient(CombatBarkPayload.TYPE, CombatBarkPayload.STREAM_CODEC, CombatBarkPayload::handle);
         registrar.playToClient(DangerWarningPayload.TYPE, DangerWarningPayload.STREAM_CODEC, DangerWarningPayload::handle);
         registrar.playToClient(IntroCinematicPayload.TYPE, IntroCinematicPayload.STREAM_CODEC, IntroCinematicPayload::handle);
         registrar.playToServer(IntroFinishedPayload.TYPE, IntroFinishedPayload.STREAM_CODEC, IntroFinishedPayload::handle);

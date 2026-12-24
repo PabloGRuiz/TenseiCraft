@@ -6,16 +6,19 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Upon reaching $(d)Rank B$(0), Alice gives the Reapers their most dangerous mission: hunting down the $(5)Cultist$(0), a corrupted Reaper seeking the return of the demons.$(br2)His hideout is marked on your map, in the Overworld. If you flee or fall, return to the spot or ask Alice for a new trail."
+      "text": "At $(d)Rank B$(0), $(l)Captain Mirai$(0) tasks you with stopping the $(5)Cultist$(0). He no longer hides: when you enter $(6)Vega$(0) with the quest active, he $(c)besieges the city$(0) with waves of followers.$(br2)Defend Vega: if you leave the city too long or the siege drags on, it fails, Vega suffers damage, and you can retry the next day."
     },
     {
       "type": "patchouli:text",
-      "text": "$(5)$(l)The Cultist (Hazard Boss - 600 HP):$(0)$(br)$(4)• Phase 1:$(0) Brutal melee lunges, shadow orbs, and ranged paralysis.$(br)$(5)• Phase 2 (<=60% HP):$(0) Awakens his spiritual sword into the lethal $(l)Shadowblade$(0).$(br)$(c)• Phase 3 (<=20% HP):$(0) Enters full fury mode and channels accelerated $(l)Fast Healing$(0).$(br2)Defeating him teaches you $(d)Connect Realities$(0)."
+      "text": "$(5)$(l)The Cultist (Hazard Boss):$(0)$(br)$(4)• Phase 1:$(0) brutal lunges, shadow orbs, and paralysis.$(br)$(5)• Phase 2 (<=60% HP):$(0) awakens his $(l)Shadowblade$(0).$(br)$(c)• Phase 3 (<=20% HP):$(0) full fury and rapid healing.$(br2)On defeat, his curse drags your party into the $(5)Abyss$(0); there $(l)Mirai$(0) speaks through the Emblem and teaches you $(d)Connect Realities$(0)."
     },
     {
       "type": "patchouli:text",
-      "text": "$(5)$(l)Entering the Abyss:$(0) build a $(l)Crying Obsidian$(0) frame (at least 2x3 inside) and ignite it:$(br)$(li)Reapers: Connect Realities.$(li)Court Mages: Threshold Key or Veilrender.$(li)No faction: Rift Shard.$(br2)Stand inside for a moment to cross. Your nearby party and your hirelings travel with you, both in and out."
+      "text": "$(5)$(l)Entering the Abyss:$(0) build a $(l)Crying Obsidian$(0) frame (at least 2x3 inside) and ignite it:$(br)$(li)Reapers: Connect Realities.$(li)Court Mages: Threshold Key or Veilrender.$(li)No faction: Rift Shard.$(br2)Stand inside briefly to cross together with your party and hirelings."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(5)$(l)Abyss Zones:$(0) the farther you travel from the center, the stronger the Voidborn grow. $(c)Colossal$(0) and $(5)Executor$(0) Voidborns only appear in the deep zones.$(br2)$(l)Abyss Biomes:$(0)$(br)$(li)Dripstone Abyss$(li)Magma Chasm$(li)Frozen Hollow"
     }
   ]
 }
-

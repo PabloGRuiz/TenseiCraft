@@ -76,6 +76,7 @@ public class PartyHudClientEvents {
         guiGraphics.drawString(font, Component.literal(leaderTitle), startX + 4, startY - 12, 0xFFFFAA00, false);
 
         int currentY = startY;
+        java.util.UUID healTarget = com.pablo.tenseicraft.client.events.HealTargetClientEvents.getSelected();
 
         for (PartyMemberInfo info : members) {
             boolean isSelf = info.uuid().equals(mc.player.getUUID());
@@ -97,9 +98,15 @@ public class PartyHudClientEvents {
             boolean hasMana = maxMana > 0.0f;
             int boxH = hasMana ? 33 : 20;
 
-            // Fondo de miembro
-            guiGraphics.fill(startX, currentY, startX + frameWidth, currentY + boxH, 0xEE141724);
-            guiGraphics.renderOutline(startX, currentY, frameWidth, boxH, isSelf ? 0xFF5A78A5 : 0xFF363B50);
+            boolean isHealTarget = info.uuid().equals(healTarget);
+
+            // Fondo de miembro (el objetivo de curación elegido con ▲/▼ se marca en verde)
+            guiGraphics.fill(startX, currentY, startX + frameWidth, currentY + boxH, isHealTarget ? 0xEE14281C : 0xEE141724);
+            guiGraphics.renderOutline(startX, currentY, frameWidth, boxH,
+                    isHealTarget ? 0xFF4CFF7A : (isSelf ? 0xFF5A78A5 : 0xFF363B50));
+            if (isHealTarget) {
+                guiGraphics.drawString(font, Component.literal("§a✚"), startX - 8, currentY + 2, 0xFF4CFF7A, true);
+            }
 
             // Nombre y Rol
             boolean isLeader = info.roleOrRank().contains("Líder") || info.roleOrRank().contains("Leader") || info.roleOrRank().contains("★");

@@ -282,6 +282,8 @@ public class SpiritualReaperEntity extends PathfinderMob implements RpgCombatDue
         // Quieto al hablarle, saludo al acercarte y puesto de trabajo
         com.pablo.tenseicraft.entities.ai.NpcSocial.install(this, this.goalSelector);
         this.goalSelector.addGoal(0, new FloatGoal(this));
+        // Recluta: retirada táctica con poca vida
+        this.goalSelector.addGoal(0, new com.pablo.tenseicraft.entities.ai.CompanionRetreatGoal(this));
         this.goalSelector.addGoal(1, new RpgDuelCombatGoal<>(this, 1.32D));
         this.goalSelector.addGoal(2, new FollowRecruiterGoal(this));
         this.goalSelector.addGoal(3, new WaterAvoidingRandomStrollGoal(this, 1.0D) {
@@ -293,6 +295,7 @@ public class SpiritualReaperEntity extends PathfinderMob implements RpgCombatDue
         this.goalSelector.addGoal(4, new LookAtPlayerGoal(this, Player.class, 8.0F));
         this.goalSelector.addGoal(5, new RandomLookAroundGoal(this));
 
+        this.targetSelector.addGoal(0, new com.pablo.tenseicraft.entities.ai.CompanionTacticalTargetGoal(this));
         this.targetSelector.addGoal(0, new DefendRecruiterGoal(this));
         this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
         this.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, OutlawEntity.class, true));
@@ -344,7 +347,10 @@ public class SpiritualReaperEntity extends PathfinderMob implements RpgCombatDue
                 this.dashCooldown--;
             }
 
-            if (isRecruited()) tickRecruit(sl);
+            if (isRecruited()) {
+                tickRecruit(sl);
+                com.pablo.tenseicraft.entities.ai.CompanionTactics.tickCompanion(this);
+            }
 
             LivingEntity target = this.getTarget();
             if (target != null && target.isAlive() && this.dashCooldown <= 0 && this.onGround()) {

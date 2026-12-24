@@ -608,6 +608,9 @@ public class PartyManager {
         }
     }
 
+    /** Última posición conocida de cada compañero NPC, para seguir mostrándolo en el minimapa cuando se descarga. */
+    private static final Map<UUID, Object[]> COMPANION_LAST_POS = new java.util.concurrent.ConcurrentHashMap<>();
+
     public static void syncPartyToMembers(Party party, MinecraftServer server) {
         List<PartyMemberInfo> memberInfos = new ArrayList<>();
         int totalRankPoints = 0;
@@ -641,7 +644,11 @@ public class PartyManager {
                         curMana,
                         maxMana,
                         false,
-                        rankStr
+                        rankStr,
+                        true,
+                        p.getX(),
+                        p.getZ(),
+                        p.level().dimension().location().toString()
                 ));
 
                 // Compañeros NPC del grupo que siguen a este jugador, y vasallas cercanas (no ocupan plaza)
@@ -656,8 +663,12 @@ public class PartyManager {
                     if (loaded != null) {
                         nearbyCompanions.add(loaded);
                     } else {
-                        memberInfos.add(new PartyMemberInfo(c.entityUUID(), c.name(), 0.0f, 20.0f, 0.0f, 0.0f, true,
-                                "§7" + Component.translatable("tenseicraft.party.role.far").getString()));
+                        Object[] last = COMPANION_LAST_POS.get(c.entityUUID());
+                        String farLabel = "§7" + Component.translatable("tenseicraft.party.role.far").getString();
+                        memberInfos.add(last != null
+                                ? new PartyMemberInfo(c.entityUUID(), c.name(), 0.0f, 20.0f, 0.0f, 0.0f, true, farLabel,
+                                        true, (Double) last[0], (Double) last[1], (String) last[2])
+                                : new PartyMemberInfo(c.entityUUID(), c.name(), 0.0f, 20.0f, 0.0f, 0.0f, true, farLabel));
                     }
                 }
 
@@ -672,6 +683,11 @@ public class PartyManager {
                             : comp instanceof AliceNpcEntity ? "tenseicraft.party.role.support"
                             : "tenseicraft.party.role.escort";
                     String role = Component.translatable(roleKey).getString();
+                    if (comp instanceof AdventurerNpcEntity) {
+                        role += " · " + com.pablo.tenseicraft.entities.ai.CompanionTactics.roleOf(comp).displayName().getString();
+                    }
+                    String compDim = comp.level().dimension().location().toString();
+                    COMPANION_LAST_POS.put(comp.getUUID(), new Object[]{comp.getX(), comp.getZ(), compDim});
                     memberInfos.add(new PartyMemberInfo(
                             comp.getUUID(),
                             comp.getDisplayName().getString(),
@@ -680,7 +696,11 @@ public class PartyManager {
                             0.0f,
                             0.0f,
                             true,
-                            "§a" + role
+                            "§a" + role,
+                            true,
+                            comp.getX(),
+                            comp.getZ(),
+                            compDim
                     ));
                 }
             } else {

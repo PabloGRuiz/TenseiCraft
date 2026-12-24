@@ -162,6 +162,7 @@ public class TenseiMinimapHud {
 
         // 2. Puntos de entidades (recortados estrictamente al interior del círculo)
         renderEntityDots(gui, mc.level, player, rpgData, centerScreenX, centerScreenY);
+        renderPartyMembers(gui, mc, player, centerScreenX, centerScreenY);
 
         // 2b. Waypoints personalizados y objetivos dorados de misiones (cartas/entregas) — fijados al borde si están lejos
         renderWaypointsAndQuestMarkers(gui, mc, player, centerScreenX, centerScreenY);
@@ -514,9 +515,8 @@ public class TenseiMinimapHud {
             int dotX = Math.round(centerScreenX + sx);
             int dotY = Math.round(centerScreenY + sz);
 
-            // 0. Miembros del grupo (disco verde esmeralda — siempre visibles en grupo)
+            // 0. Miembros del grupo: los dibuja renderPartyMembers (también en el borde si están lejos)
             if (showParty && partyUuids.contains(entity.getUUID())) {
-                MapIcons.drawPartyMember(gui, dotX, dotY, 1);
                 continue;
             }
 
@@ -558,6 +558,62 @@ public class TenseiMinimapHud {
                     MapIcons.drawNpc(gui, icon, dotX, dotY, 1);
                 } else {
                     drawDot(gui, dotX, dotY, 0xFFB8C2D0, 0xFF1A2230, 2);
+                }
+            }
+        }
+    }
+
+    /**
+     * Miembros del grupo y compañeros (disco verde esmeralda): siempre visibles. Si están fuera del minimapa
+     * quedan fijos en el borde con una punta hacia su dirección, aunque estén lejísimos o descargados en el cliente.
+     */
+    private static void renderPartyMembers(GuiGraphics gui, Minecraft mc, Player player,
+                                           float centerScreenX, float centerScreenY) {
+        if (!ClientPartyData.isInParty() || mc.level == null) return;
+        List<PartyMemberInfo> members = ClientPartyData.getMembers();
+        if (members.size() <= 1) return;
+
+        Map<UUID, Entity> live = new HashMap<>();
+        Set<UUID> wanted = collectPartyMemberUuids();
+        for (Entity e : mc.level.entitiesForRendering()) {
+            if (e != null && e != player && e.isAlive() && wanted.contains(e.getUUID())) live.put(e.getUUID(), e);
+        }
+
+        String dim = mc.level.dimension().location().toString();
+        float scaleToScreen = (float) DISPLAY_SIZE / (float) TEX_SIZE;
+        float clampRadius = (MAP_CONTENT_RADIUS - 3.0F) * scaleToScreen;
+        for (PartyMemberInfo info : members) {
+            if (info.uuid().equals(player.getUUID())) continue;
+            double wx;
+            double wz;
+            Entity e = live.get(info.uuid());
+            if (e != null) {
+                wx = e.getX();
+                wz = e.getZ();
+            } else if (info.hasPos() && dim.equals(info.dimension())) {
+                wx = info.x();
+                wz = info.z();
+            } else {
+                continue; // otra dimensión o sin posición conocida
+            }
+            float sx = (float) (wx - player.getX()) * scaleToScreen;
+            float sz = (float) (wz - player.getZ()) * scaleToScreen;
+            float dist = (float) Math.sqrt(sx * sx + sz * sz);
+            boolean offMap = dist > clampRadius;
+            if (offMap) {
+                sx = (sx / dist) * clampRadius;
+                sz = (sz / dist) * clampRadius;
+            }
+            int px = Math.round(centerScreenX + sx);
+            int py = Math.round(centerScreenY + sz);
+            MapIcons.drawPartyMember(gui, px, py, 1);
+            if (offMap) {
+                float dx = sx / clampRadius;
+                float dz = sz / clampRadius;
+                for (int i = 4; i <= 5; i++) {
+                    int tx = Math.round(px + dx * i);
+                    int ty = Math.round(py + dz * i);
+                    gui.fill(tx, ty, tx + 1, ty + 1, 0xFF33FF77);
                 }
             }
         }

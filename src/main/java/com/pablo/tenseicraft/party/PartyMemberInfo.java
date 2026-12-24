@@ -13,8 +13,18 @@ public record PartyMemberInfo(
         float mana,
         float maxMana,
         boolean isNpc,
-        String roleOrRank
+        String roleOrRank,
+        boolean hasPos,
+        double x,
+        double z,
+        String dimension
 ) {
+
+    /** Sin posición conocida (desconectado, o compañero que nunca se vio cargado). */
+    public PartyMemberInfo(UUID uuid, String name, float health, float maxHealth, float mana, float maxMana,
+                           boolean isNpc, String roleOrRank) {
+        this(uuid, name, health, maxHealth, mana, maxMana, isNpc, roleOrRank, false, 0.0D, 0.0D, "");
+    }
 
     public static final StreamCodec<FriendlyByteBuf, PartyMemberInfo> STREAM_CODEC = StreamCodec.of(
             (buf, info) -> {
@@ -26,6 +36,10 @@ public record PartyMemberInfo(
                 buf.writeFloat(info.maxMana);
                 buf.writeBoolean(info.isNpc);
                 buf.writeUtf(info.roleOrRank);
+                buf.writeBoolean(info.hasPos);
+                buf.writeDouble(info.x);
+                buf.writeDouble(info.z);
+                buf.writeUtf(info.dimension);
             },
             buf -> new PartyMemberInfo(
                     buf.readUUID(),
@@ -35,6 +49,10 @@ public record PartyMemberInfo(
                     buf.readFloat(),
                     buf.readFloat(),
                     buf.readBoolean(),
+                    buf.readUtf(),
+                    buf.readBoolean(),
+                    buf.readDouble(),
+                    buf.readDouble(),
                     buf.readUtf()
             )
     );

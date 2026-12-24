@@ -127,12 +127,37 @@ public final class SendaEffects {
         return healed;
     }
 
+    /** Objetivo de curación elegido en el HUD del grupo (jugador -> entidad). Solo en memoria: se reinicia al salir. */
+    private static final java.util.Map<java.util.UUID, java.util.UUID> HEAL_TARGETS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public static void setHealTarget(ServerPlayer player, @Nullable java.util.UUID target) {
+        if (target == null) HEAL_TARGETS.remove(player.getUUID());
+        else HEAL_TARGETS.put(player.getUUID(), target);
+    }
+
+    @SubscribeEvent
+    public static void onLogoutClearHealTarget(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+        HEAL_TARGETS.remove(event.getEntity().getUUID());
+    }
+
     /**
-     * Objetivo de una cura o protección: el aliado que miras; si no hay, el miembro del grupo con menos vida;
-     * si no, tú mismo (cuando {@code allowSelf}).
+     * Objetivo de una cura o protección: el elegido en el HUD del grupo (▲/▼), si está vivo y a alcance;
+     * si no, el aliado que miras; si no, el miembro del grupo con menos vida; si no, tú mismo (cuando {@code allowSelf}).
      */
     @Nullable
     public static LivingEntity supportTarget(ServerPlayer caster, double range, boolean allowSelf) {
+        java.util.UUID chosen = HEAL_TARGETS.get(caster.getUUID());
+        if (chosen != null) {
+            if (chosen.equals(caster.getUUID())) {
+                if (allowSelf) return caster;
+            } else {
+                for (LivingEntity ally : PartyManager.getAllies(caster, range)) {
+                    if (ally.getUUID().equals(chosen) && ally.isAlive()) return ally;
+                }
+                caster.displayClientMessage(Component.translatable("tenseicraft.party.heal_target.out_of_range")
+                        .withStyle(net.minecraft.ChatFormatting.GOLD), true);
+            }
+        }
         var hit = AbstractCourtSpell.raycast(caster.level(), caster, (float) range);
         if (hit instanceof net.minecraft.world.phys.EntityHitResult ehr && ehr.getEntity() instanceof LivingEntity le
                 && le != caster && AbstractCourtSpell.isFriendly(caster, le)) {

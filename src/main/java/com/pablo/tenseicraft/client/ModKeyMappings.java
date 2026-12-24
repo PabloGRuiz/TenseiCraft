@@ -94,6 +94,29 @@ public class ModKeyMappings {
             CATEGORY_RPG
     ));
 
+    // Selector de objetivo de curación en el HUD del grupo
+    public static final Lazy<KeyMapping> HEAL_TARGET_PREV_KEY = Lazy.of(() -> new KeyMapping(
+            "key.tenseicraft.heal_target_prev",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_UP,
+            CATEGORY_RPG
+    ));
+
+    public static final Lazy<KeyMapping> HEAL_TARGET_NEXT_KEY = Lazy.of(() -> new KeyMapping(
+            "key.tenseicraft.heal_target_next",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_DOWN,
+            CATEGORY_RPG
+    ));
+
+    // Órdenes rápidas a los compañeros
+    public static final Lazy<KeyMapping> COMPANION_ORDER_KEY = Lazy.of(() -> new KeyMapping(
+            "key.tenseicraft.companion_order",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_B,
+            CATEGORY_RPG
+    ));
+
     @SubscribeEvent
     public static void registerKeys(RegisterKeyMappingsEvent event) {
         event.register(OPEN_STATS_KEY.get());
@@ -107,5 +130,8 @@ public class ModKeyMappings {
         event.register(SUMMON_GUARDIAN_KEY.get());
         event.register(SUMMON_GRIMOIRE_KEY.get());
         event.register(MAGIC_MODIFIER_KEY.get());
+        event.register(HEAL_TARGET_PREV_KEY.get());
+        event.register(HEAL_TARGET_NEXT_KEY.get());
+        event.register(COMPANION_ORDER_KEY.get());
     }
 }

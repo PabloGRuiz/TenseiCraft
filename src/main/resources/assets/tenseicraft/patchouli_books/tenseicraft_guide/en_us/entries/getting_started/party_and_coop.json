@@ -6,12 +6,15 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Traveling in company is vital to survive the threats of the realm.$(br2)You can form a party with your friends or adventurers through the $(6)Party$(0) menu or commands such as $(2)/party invite <player>$(0).$(br2)Parties provide indispensable tactical advantages."
+      "text": "Traveling in company is vital to survive the threats of the realm.$(br2)Your party is created $(l)automatically$(0) whenever someone joins you: hired adventurers, your recruited Reaper, Alice's support, or a quest escort.$(br2)The cap is $(6)4 members$(0); a quest escort can join as a $(l)5th member$(0)."
     },
     {
       "type": "patchouli:text",
-      "text": "$(6)$(l)Equal XP Sharing:$(0)$(br)All experience collected by any member is split equally among all party members and hired companions within a $(l)48-block$(0) radius.$(br2)$(a)$(l)No Friendly Fire:$(0)$(br)Spells, arrows, and melee attacks from party members will never harm their allies, pets, or escorts."
+      "text": "$(6)$(l)Equal XP Sharing:$(0)$(br)All experience collected by any member is split equally among all party members and hired companions within a $(l)48-block$(0) radius.$(br2)$(a)$(l)No Friendly Fire:$(0)$(br)Spells, arrows, and melee attacks from party members never harm allies, pets, or escorts."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(b)$(l)Minimap Tracking:$(0)$(br)Your companions stay pinned to the edge of the minimap pointing toward their direction, even when very far away.$(br2)$(a)$(l)Resting:$(0)$(br)Sleeping through the full night restores $(l)60% of your max health$(0)."
     }
   ]
 }
-

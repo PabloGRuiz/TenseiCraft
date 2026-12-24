@@ -41,6 +41,7 @@ public class NpcGreetGoal extends Goal {
     public boolean canUse() {
         if (--scanCooldown > 0) return false;
         scanCooldown = 10;
+        if (NpcSocial.typeOf(npc) == null) return false; // p. ej. un aventurero contratado
         boolean busy = npc.getTarget() != null || npc.isSleeping() || NpcSocial.isTalking(npc);
 
         long now = npc.level().getGameTime();
@@ -78,7 +79,15 @@ public class NpcGreetGoal extends Goal {
     @Override
     public void start() {
         lookTicks = LOOK_TICKS;
-        PacketDistributor.sendToPlayer(target, new NpcBarkPayload(npc.getId()));
+        String type = NpcSocial.typeOf(npc);
+        if ("guard".equals(type) || "citizen".equals(type)) {
+            // El cliente no sabe si un aventurero es guardia de puerta: la clave la elige el servidor
+            String cat = "citizen".equals(type) && npc.level().isNight() ? "night" : "idle";
+            PacketDistributor.sendToPlayer(target, new com.pablo.tenseicraft.network.CombatBarkPayload(
+                    npc.getId(), "tenseicraft.npc.bark." + type + "." + cat));
+        } else {
+            PacketDistributor.sendToPlayer(target, new NpcBarkPayload(npc.getId()));
+        }
         target.playNotifySound(SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.NEUTRAL, 0.55F,
                 0.9F + npc.getRandom().nextFloat() * 0.3F);
     }

@@ -6,20 +6,20 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Los $(5)Segadores Espirituales$(0) cazan a los agentes del Vacío. Al alcanzar el $(l)Rango de Poder D$(0), visita a $(5)Alice$(0) en el Distrito de las Sombras para comenzar la iniciación.$(br2)Serás llevado a $(d)Entre Mundos$(0), donde deberás superar dos pruebas: un duelo contra $(5)Alice, Ingeniera Espiritual$(0), y otro contra $(c)Redfox, Especialista en Combate$(0)."
+      "text": "Los $(5)Segadores Espirituales$(0) cazan a los agentes del Vacío. Al llegar al $(l)Rango D$(0), habla con $(5)Alice$(0) en el Distrito de las Sombras para iniciar las pruebas en $(d)Entre Mundos$(0): un duelo contra $(5)Alice$(0) y otro contra $(c)Redfox$(0)."
     },
     {
       "type": "patchouli:text",
-      "text": "Supera ambas pruebas para recibir tu $(l)Espada Espiritual$(0) y unirte como $(8)Segador Sin Rango$(0).$(br2)$(l)Jerarquía:$(0)$(br)$(8)Sin Rango$(0): caza 5 Voidborns de cualquier tipo para Alice y obtén un escuadrón.$(br)$(b)Oficial$(0): la Capitana Mirai te recluta como Segador Oficial.$(br)$(6)Subteniente$(0): despierta tu espada (Primera Liberación) o desbloquea la Fuerza Primordial."
+      "text": "Al superarlas recibes tu $(l)Espada Espiritual$(0) como $(8)Sin Rango$(0).$(br)$(li)$(b)Oficial:$(0) caza 5 Voidborns para Alice; al volver, te dirá que la $(l)Capitana Mirai$(0) quiere conocerte y ella te reclutará en su escuadrón.$(li)$(6)Subteniente:$(0) despierta tu espada ($(l)Primera Liberación$(0)) o desbloquea la $(c)Furia Primordial$(0)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(6)$(l)Reclutar un Segador (Subteniente):$(0)$(br)Puedes reclutar gratis a $(l)1 Segador errante$(0): agáchate + clic para reclutarlo; clic normal para que espere o te siga; agáchate + doble clic para despedirlo.$(br2)Te sigue siempre (se teletransporta si te alejas), te defiende y cuenta en tu grupo. Si cae, puedes reclutar otro."
     },
     {
       "type": "patchouli:spotlight",
       "item": "tenseicraft:reaper_emblem",
-      "text": "Prueba de tu lugar en el escuadrón. Cada Invasión del Vacío que repeles queda registrada como un informe pendiente: usa el Emblema para cobrar la recompensa en Tencs y XP RPG de la $(l)Capitana Mirai$(0)."
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(5)$(l)El Segador Corrupto$(0) (Rango B)$(br)Alice marca en tu mapa el escondite del $(5)Cultista$(0), un Segador que traicionó a la orden. Si se te escapa, pídele otro rastro.$(br2)Vencerlo te enseña $(d)Conectar Realidades$(0), la técnica que enciende el $(l)Portal del Abismo$(0)."
+      "text": "Prueba de tu lugar en el escuadrón. Úsalo para acudir ante $(l)Mirai$(0) y cobrar recompensas de Invasiones del Vacío.$(br2)$(5)$(l)Rango B:$(0) ahora es $(l)Mirai$(0) quien te asigna la misión del $(5)Cultista$(0) (ver $(l)El Abismo y El Cultista$(0))."
     }
   ]
 }

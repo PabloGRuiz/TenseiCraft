@@ -75,6 +75,8 @@ public final class NpcSocial {
         if (e instanceof AliceNpcEntity) return "alice";
         if (e instanceof RedfoxEntity) return "redfox";
         if (e instanceof WindMasterNpcEntity) return "wind_master";
+        if (e instanceof AdventurerNpcEntity adv && adv.isGateGuard() && !adv.isHired()) return "guard";
+        if (e instanceof TownswomanNpcEntity) return "citizen";
         return null;
     }
 
@@ -99,11 +101,37 @@ public final class NpcSocial {
     /** Llamar al final de {@code registerGoals()} de cada NPC conversable. */
     public static void install(PathfinderMob npc, GoalSelector goals) {
         goals.addGoal(0, new NpcTalkGoal(npc));
-        if (typeOf(npc) != null) {
+        // Guardias y ciudadanos también saludan (el tipo se decide en cada saludo: un guardia contratado no)
+        if (typeOf(npc) != null || npc instanceof AdventurerNpcEntity || npc instanceof TownswomanNpcEntity) {
             goals.addGoal(0, new NpcGreetGoal(npc));
         }
         if (homeRadius(npc) > 0) {
+            goals.addGoal(1, new NpcNightRestGoal(npc));
             goals.addGoal(2, new MoveTowardsRestrictionGoal(npc, 0.6D));
+        }
+    }
+
+    // ------------------------------------------------------------------ frases en globo
+
+    private static final String TAG_BARK_AT = "TenseiCompanionBarkAt";
+    /** Enfriamiento de las frases normales por NPC. */
+    public static final int BARK_COOLDOWN = 160;
+
+    /**
+     * Globo de diálogo sobre un NPC con una variante al azar de {@code keyBase.0 ... keyBase.5}, visible para los
+     * jugadores a 32 bloques. Las frases normales respetan un enfriamiento; las importantes suenan siempre.
+     */
+    public static void bark(net.minecraft.world.entity.Mob npc, String keyBase, boolean important) {
+        if (!(npc.level() instanceof net.minecraft.server.level.ServerLevel sl)) return;
+        long now = sl.getGameTime();
+        long last = npc.getPersistentData().getLong(TAG_BARK_AT);
+        if (!important && now - last < BARK_COOLDOWN) return;
+        npc.getPersistentData().putLong(TAG_BARK_AT, now);
+        var payload = new com.pablo.tenseicraft.network.CombatBarkPayload(npc.getId(), keyBase);
+        for (ServerPlayer p : sl.players()) {
+            if (p.distanceToSqr(npc) < 32.0D * 32.0D) {
+                net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p, payload);
+            }
         }
     }
 

@@ -1,0 +1,16 @@
+{
+  "name": "Faction Techniques",
+  "category": "tenseicraft:skills",
+  "icon": "minecraft:blaze_powder",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Major faction techniques appear in the $(5)Faction$(0) tab as soon as you learn them and can be upgraded with points:$(br2)$(5)$(l)Spiritual Resonance:$(0) Duration, Cooldown, and Echo.$(br)$(b)$(l)Mana Zone:$(0) Expansion, Potency, and Dominion."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(8)$(l)Black Form:$(0) Duration, Power, and Silence (extends the silence of your slashes).$(br2)$(c)$(l)Primordial Fury:$(0) Charge, Duration, and Finisher (unlocks the $(l)Primal Roar$(0) when crouching and clicking)."
+    }
+  ]
+}

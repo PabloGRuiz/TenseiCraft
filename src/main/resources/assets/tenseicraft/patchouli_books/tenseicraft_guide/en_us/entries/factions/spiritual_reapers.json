@@ -6,20 +6,20 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "The $(5)Spiritual Reapers$(0) hunt the agents of the Void. Once you reach $(l)Power Rank D$(0), visit $(5)Alice$(0) in the Shadow District to begin their initiation.$(br2)You will be taken to $(d)Between Worlds$(0), where you must pass two trials: a duel against $(5)Alice, Spiritual Engineer$(0), and another against $(c)Redfox, Combat Specialist$(0)."
+      "text": "The $(5)Spiritual Reapers$(0) hunt agents of the Void. At $(l)Rank D$(0), speak to $(5)Alice$(0) in the Shadow District to begin your trials in $(d)Between Worlds$(0): a duel against $(5)Alice$(0) and another against $(c)Redfox$(0)."
     },
     {
       "type": "patchouli:text",
-      "text": "Pass both trials to receive your $(l)Spiritual Sword$(0) and join the faction as an $(8)Unranked Reaper$(0).$(br2)$(l)Hierarchy:$(0)$(br)$(8)Unranked$(0): hunt 5 Voidborns of any kind for Alice to be assigned to a squad.$(br)$(b)Officer$(0): Captain Mirai recruits you as an Official Reaper.$(br)$(6)Sub-Lieutenant$(0): awaken your sword (First Release) or unlock Primordial Force."
+      "text": "Passing both grants your $(l)Spiritual Sword$(0) as an $(8)Unranked Reaper$(0).$(br)$(li)$(b)Officer:$(0) hunt 5 Voidborns for Alice; when you return, she sends you to $(l)Captain Mirai$(0), who recruits you into her squad.$(li)$(6)Sub-Lieutenant:$(0) awaken your sword ($(l)First Release$(0)) or unlock $(c)Primordial Fury$(0)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(6)$(l)Recruit a Reaper (Sub-Lieutenant):$(0)$(br)You can recruit $(l)1 wandering Reaper$(0) for free: crouch + click to recruit; normal click to stay or follow; crouch + click twice to dismiss.$(br2)They follow you anywhere (teleporting if you get far), defend you, and join your party. If they fall, you may recruit another."
     },
     {
       "type": "patchouli:spotlight",
       "item": "tenseicraft:reaper_emblem",
-      "text": "Proof of your place in the squad. Every Void Invasion you repel is logged as a pending report: use the Emblem to claim the Tenc and RPG XP bounty from $(l)Captain Mirai$(0)."
-    },
-    {
-      "type": "patchouli:text",
-      "text": "$(5)$(l)The Corrupted Reaper$(0) (Rank B)$(br)Alice marks on your map the hideout of the $(5)Cultist$(0), a Reaper who betrayed the order. If he slips away, ask her for a new trail.$(br2)Defeating him teaches you $(d)Connect Realities$(0), the technique that ignites the $(l)Abyss Portal$(0)."
+      "text": "Proof of your place in the squad. Use it to visit $(l)Mirai$(0) and claim Void Invasion bounties.$(br2)$(5)$(l)Rank B:$(0) $(l)Mirai$(0) now gives you the $(5)Cultist$(0) mission (see $(l)The Abyss & The Cultist$(0))."
     }
   ]
 }
