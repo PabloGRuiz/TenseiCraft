@@ -1,5 +1,7 @@
 package com.pablo.tenseicraft.entities;
 
+import com.pablo.tenseicraft.data.ThreatRanked;
+
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.data.ThreatLevel;
@@ -51,7 +53,7 @@ import java.util.Locale;
  * - Loop: esquivar -> golpear -> aturdida 5s (100 ticks) -> onda de choque SIN daño que aleja al jugador.
  * - Al derrotarla, se convierte en {@link ReimuNpcEntity} y enseña Técnica Espiritual Nro. 890: Ha-ku-rei.
  */
-public class ReimuBossEntity extends Monster {
+public class ReimuBossEntity extends Monster implements ThreatRanked {
 
     private static final EntityDataAccessor<Integer> DATA_STUN_TICKS =
             SynchedEntityData.defineId(ReimuBossEntity.class, EntityDataSerializers.INT);
@@ -839,5 +841,11 @@ public class ReimuBossEntity extends Monster {
         }
         this.stunTicks = compound.getInt("StunTicks");
         this.entityData.set(DATA_STUN_TICKS, this.stunTicks);
+    }
+
+    /** Rango de Amenaza declarado: el mismo que muestra su nombre (ver ThreatRanked). */
+    @Override
+    public ThreatLevel getThreatRank() {
+        return ThreatLevel.CALAMITY;
     }
 }

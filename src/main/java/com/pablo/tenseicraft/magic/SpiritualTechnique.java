@@ -225,8 +225,9 @@ public enum SpiritualTechnique {
         return null;
     }
 
+    /** Hakurei y Conectar Realidades no se venden: se aprenden venciendo a Reimu y al Cultista. */
     public boolean isShopPurchasable() {
-        return this != HAKUREI;
+        return this != HAKUREI && this != CONNECT_REALITIES;
     }
 
     public static SpiritualTechnique[] getShopTechniques() {

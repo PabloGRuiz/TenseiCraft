@@ -1,0 +1,320 @@
+{
+  "_info": "Guion de la Voz del Mundo. Cada línea es una frase completa y un clip; su evento de sonido es tenseicraft:voz.<id>. Términos: ES 'ser de otro mundo', EN 'otherworlder', JA '異世界人' (isekaijin).",
+  "lineas": [
+    {
+      "id": "ser_otro_mundo_detectado",
+      "uso": "Primer encuentro con Jake, al empezar la escena",
+      "es": "Ser de otro mundo detectado.",
+      "en": "Otherworlder detected.",
+      "ja": "異世界人を検知しました。"
+    },
+    {
+      "id": "analizando_alma",
+      "uso": "Antes de revelar la Habilidad Única",
+      "es": "Analizando el alma del ser de otro mundo...",
+      "en": "Analyzing the otherworlder's soul...",
+      "ja": "異世界人の魂を解析しています……"
+    },
+    {
+      "id": "confirmado",
+      "uso": "Comodín antes de cualquier anuncio",
+      "es": "Confirmado.",
+      "en": "Confirmed.",
+      "ja": "確認しました。"
+    },
+    {
+      "id": "aviso",
+      "uso": "Comodín para anuncios menores",
+      "es": "Aviso.",
+      "en": "Notice.",
+      "ja": "通告。"
+    },
+    {
+      "id": "revelacion_depredador_vacio",
+      "uso": "Revelación con Jake",
+      "es": "Análisis completado. Habilidad Única: Depredador del Vacío, identificada.",
+      "en": "Analysis complete. Unique Skill: Void Predator, identified.",
+      "ja": "解析完了。ユニークスキル『虚空の捕食者』を確認しました。"
+    },
+    {
+      "id": "revelacion_mente_analitica",
+      "uso": "Revelación con Jake",
+      "es": "Análisis completado. Habilidad Única: Mente Analítica, identificada.",
+      "en": "Analysis complete. Unique Skill: Analytical Mind, identified.",
+      "ja": "解析完了。ユニークスキル『解析者』を確認しました。"
+    },
+    {
+      "id": "revelacion_corazon_indomable",
+      "uso": "Revelación con Jake",
+      "es": "Análisis completado. Habilidad Única: Corazón Indomable, identificada.",
+      "en": "Analysis complete. Unique Skill: Indomitable Heart, identified.",
+      "ja": "解析完了。ユニークスキル『不屈の心』を確認しました。"
+    },
+    {
+      "id": "ofrenda_aceptada",
+      "uso": "Ofrenda a los dioses pagada",
+      "es": "Ofrenda aceptada. Reescribiendo el alma...",
+      "en": "Offering accepted. Rewriting the soul...",
+      "ja": "供物を受理しました。魂を書き換えます……"
+    },
+    {
+      "id": "ofrenda_depredador_vacio",
+      "uso": "Resultado de la Ofrenda",
+      "es": "Habilidad Única: Depredador del Vacío, otorgada.",
+      "en": "Unique Skill: Void Predator, granted.",
+      "ja": "ユニークスキル『虚空の捕食者』を獲得しました。"
+    },
+    {
+      "id": "ofrenda_mente_analitica",
+      "uso": "Resultado de la Ofrenda",
+      "es": "Habilidad Única: Mente Analítica, otorgada.",
+      "en": "Unique Skill: Analytical Mind, granted.",
+      "ja": "ユニークスキル『解析者』を獲得しました。"
+    },
+    {
+      "id": "ofrenda_corazon_indomable",
+      "uso": "Resultado de la Ofrenda",
+      "es": "Habilidad Única: Corazón Indomable, otorgada.",
+      "en": "Unique Skill: Indomitable Heart, granted.",
+      "ja": "ユニークスキル『不屈の心』を獲得しました。"
+    },
+    {
+      "id": "ofrenda_insuficiente",
+      "uso": "No alcanza el Tenc",
+      "es": "Ofrenda insuficiente.",
+      "en": "Insufficient offering.",
+      "ja": "供物が不足しています。"
+    },
+    {
+      "id": "senda_sanador",
+      "uso": "Se elige la Senda con Jake",
+      "es": "Senda del Sanador, registrada.",
+      "en": "Path of the Healer, registered.",
+      "ja": "『癒し手の道』を登録しました。"
+    },
+    {
+      "id": "senda_guerrero",
+      "uso": "Se elige la Senda con Jake",
+      "es": "Senda del Guerrero, registrada.",
+      "en": "Path of the Warrior, registered.",
+      "ja": "『戦士の道』を登録しました。"
+    },
+    {
+      "id": "senda_guardian",
+      "uso": "Se elige la Senda con Jake",
+      "es": "Senda del Guardián, registrada.",
+      "en": "Path of the Guardian, registered.",
+      "ja": "『守護者の道』を登録しました。"
+    },
+    {
+      "id": "arbol_desbloqueado",
+      "uso": "Al terminar la escena de Jake",
+      "es": "El árbol de habilidades ha sido desbloqueado.",
+      "en": "The skill tree has been unlocked.",
+      "ja": "スキルツリーが解放されました。"
+    },
+    {
+      "id": "ascenso_e",
+      "uso": "Ascenso de rango",
+      "es": "Ascenso confirmado. Rango E.",
+      "en": "Ascension confirmed. Rank E.",
+      "ja": "昇格を確認しました。ランクE。"
+    },
+    {
+      "id": "ascenso_d",
+      "uso": "Ascenso de rango",
+      "es": "Ascenso confirmado. Rango D.",
+      "en": "Ascension confirmed. Rank D.",
+      "ja": "昇格を確認しました。ランクD。"
+    },
+    {
+      "id": "ascenso_c",
+      "uso": "Ascenso de rango",
+      "es": "Ascenso confirmado. Rango C.",
+      "en": "Ascension confirmed. Rank C.",
+      "ja": "昇格を確認しました。ランクC。"
+    },
+    {
+      "id": "ascenso_b",
+      "uso": "Ascenso de rango",
+      "es": "Ascenso confirmado. Rango B.",
+      "en": "Ascension confirmed. Rank B.",
+      "ja": "昇格を確認しました。ランクB。"
+    },
+    {
+      "id": "ascenso_a",
+      "uso": "Ascenso de rango",
+      "es": "Ascenso confirmado. Rango A.",
+      "en": "Ascension confirmed. Rank A.",
+      "ja": "昇格を確認しました。ランクA。"
+    },
+    {
+      "id": "evolucion_inicio",
+      "uso": "La Habilidad Única evoluciona al ascender",
+      "es": "La Habilidad Única está evolucionando...",
+      "en": "The Unique Skill is evolving...",
+      "ja": "ユニークスキルが進化を開始します……"
+    },
+    {
+      "id": "evolucion_completa",
+      "uso": "Fin de la evolución",
+      "es": "Evolución completada.",
+      "en": "Evolution complete.",
+      "ja": "進化が完了しました。"
+    },
+    {
+      "id": "rama_frenesi",
+      "uso": "Rama de rango C (Depredador)",
+      "es": "Rama adquirida: Frenesí.",
+      "en": "Branch acquired: Frenzy.",
+      "ja": "派生『狂乱』を獲得しました。"
+    },
+    {
+      "id": "rama_saciedad",
+      "uso": "Rama de rango C (Depredador)",
+      "es": "Rama adquirida: Saciedad.",
+      "en": "Branch acquired: Satiety.",
+      "ja": "派生『飽食』を獲得しました。"
+    },
+    {
+      "id": "rama_diseccion",
+      "uso": "Rama de rango C (Mente Analítica)",
+      "es": "Rama adquirida: Disección.",
+      "en": "Branch acquired: Dissection.",
+      "ja": "派生『解剖』を獲得しました。"
+    },
+    {
+      "id": "rama_lectura",
+      "uso": "Rama de rango C (Mente Analítica)",
+      "es": "Rama adquirida: Lectura.",
+      "en": "Branch acquired: Insight.",
+      "ja": "派生『見切り』を獲得しました。"
+    },
+    {
+      "id": "rama_muralla",
+      "uso": "Rama de rango C (Corazón Indomable)",
+      "es": "Rama adquirida: Muralla.",
+      "en": "Branch acquired: Bulwark.",
+      "ja": "派生『城壁』を獲得しました。"
+    },
+    {
+      "id": "rama_venganza",
+      "uso": "Rama de rango C (Corazón Indomable)",
+      "es": "Rama adquirida: Venganza.",
+      "en": "Branch acquired: Vengeance.",
+      "ja": "派生『報復』を獲得しました。"
+    },
+    {
+      "id": "despertar_inicio",
+      "uso": "Rango A: empieza el Despertar",
+      "es": "Condiciones cumplidas. Iniciando el Despertar...",
+      "en": "Conditions met. Initiating the Awakening...",
+      "ja": "条件を満たしました。覚醒を開始します……"
+    },
+    {
+      "id": "despertar_soberano_abismo",
+      "uso": "Despertar completado",
+      "es": "Despertar completado. Habilidad Definitiva: Soberano del Abismo.",
+      "en": "Awakening complete. Ultimate Skill: Sovereign of the Abyss.",
+      "ja": "覚醒完了。究極スキル『深淵の覇王』に覚醒しました。"
+    },
+    {
+      "id": "despertar_ojo_absoluto",
+      "uso": "Despertar completado",
+      "es": "Despertar completado. Habilidad Definitiva: Ojo Absoluto.",
+      "en": "Awakening complete. Ultimate Skill: Absolute Eye.",
+      "ja": "覚醒完了。究極スキル『絶対の眼』に覚醒しました。"
+    },
+    {
+      "id": "despertar_inmortal",
+      "uso": "Despertar completado",
+      "es": "Despertar completado. Habilidad Definitiva: Inmortal.",
+      "en": "Awakening complete. Ultimate Skill: Immortal.",
+      "ja": "覚醒完了。究極スキル『不滅者』に覚醒しました。"
+    },
+    {
+      "id": "habilidad_desbloqueada",
+      "uso": "Se desbloquea un nodo del árbol",
+      "es": "Nueva habilidad desbloqueada.",
+      "en": "New skill unlocked.",
+      "ja": "新たなスキルが解放されました。"
+    },
+    {
+      "id": "puntos_obtenidos",
+      "uso": "Subida de nivel con puntos (el mod puede espaciarlo)",
+      "es": "Puntos de habilidad obtenidos.",
+      "en": "Skill points acquired.",
+      "ja": "スキルポイントを獲得しました。"
+    },
+    {
+      "id": "senda_final",
+      "uso": "Se obtiene la habilidad final de la Senda",
+      "es": "Has alcanzado la cima de tu Senda.",
+      "en": "You have reached the summit of your Path.",
+      "ja": "道の極致に到達しました。"
+    },
+    {
+      "id": "tiempo_bala",
+      "uso": "Mente Analítica: Tiempo Bala",
+      "es": "Percepción acelerada.",
+      "en": "Perception accelerated.",
+      "ja": "知覚を加速します。"
+    },
+    {
+      "id": "inmortal_activado",
+      "uso": "Inmortal: evita la muerte",
+      "es": "Muerte rechazada.",
+      "en": "Death refused.",
+      "ja": "死を拒絶しました。"
+    },
+    {
+      "id": "soberano_manifestado",
+      "uso": "Soberano del Abismo: transformación",
+      "es": "Soberano del Abismo, manifestado.",
+      "en": "Sovereign of the Abyss, manifested.",
+      "ja": "深淵の覇王、顕現。"
+    },
+    {
+      "id": "intro_1",
+      "uso": "Cinemática de bienvenida (pantalla negra al entrar por primera vez)",
+      "es": "En este mundo nuevo, no todo es magia y maravilla.",
+      "en": "In this new world, not everything is magic and wonder.",
+      "ja": "この新しい世界は、魔法と驚きだけでできているわけではありません。"
+    },
+    {
+      "id": "intro_2",
+      "uso": "Cinemática de bienvenida (pantalla negra al entrar por primera vez)",
+      "es": "Hay peligros que acechan en las sombras, y amenazan con destruirlo todo.",
+      "en": "Dangers lurk in the shadows, threatening to destroy everything.",
+      "ja": "影には危険が潜み、すべてを滅ぼそうとしています。"
+    },
+    {
+      "id": "intro_3",
+      "uso": "Cinemática de bienvenida (pantalla negra al entrar por primera vez)",
+      "es": "No eres el primero en ser invocado a este mundo... ni serás el último.",
+      "en": "You are not the first to be summoned to this world... nor will you be the last.",
+      "ja": "この世界に召喚されたのは、あなたが最初ではありません……そして、最後でもありません。"
+    },
+    {
+      "id": "intro_4",
+      "uso": "Cinemática de bienvenida (pantalla negra al entrar por primera vez)",
+      "es": "Hacer el bien o el mal... dependerá solo de ti.",
+      "en": "Whether you do good or evil... will depend on you alone.",
+      "ja": "善をなすか、悪をなすか……それは、あなた次第です。"
+    },
+    {
+      "id": "intro_5",
+      "uso": "Cinemática de bienvenida (pantalla negra al entrar por primera vez)",
+      "es": "Saca tus propias conclusiones.",
+      "en": "Draw your own conclusions.",
+      "ja": "答えは、あなた自身で見つけてください。"
+    },
+    {
+      "id": "intro_6",
+      "uso": "Cinemática de bienvenida (pantalla negra al entrar por primera vez)",
+      "es": "Bienvenido a TenseiCraft.",
+      "en": "Welcome to TenseiCraft.",
+      "ja": "テンセイクラフトへ、ようこそ。"
+    }
+  ]
+}

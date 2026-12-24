@@ -1,0 +1,24 @@
+{
+  "name": "The Paths",
+  "category": "tenseicraft:skills",
+  "icon": "minecraft:nether_star",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Every otherworlder follows $(l)one single Path$(0) in the $(6)Path$(0) tab of the skill tree (key H): $(a)Healer$(0), $(c)Warrior$(0), or $(b)Guardian$(0).$(br2)Your first skill arrives for free. The rest unlock by rank ($(l)E, D, C, and A$(0)) and are upgraded with points."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(a)$(l)Path of the Healer:$(0)$(br)You heal, cleanse, and protect (alone, you heal yourself).$(br)$(li)Actives: $(l)Healing Touch$(0), $(l)Purify$(0), $(l)Regeneration Aura$(0), and $(l)Light Shield$(0).$(li)Passives: $(l)Blessed Hands$(0), $(l)Shared Grace$(0), and $(l)Vital Bond$(0).$(br)$(8)Drawback: lower damage.$(0)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(c)$(l)Path of the Warrior:$(0)$(br)Ambushes from the shadows, finishing blows, and life steal.$(br)$(li)Actives: $(l)Shadow Veil$(0), $(l)Executioner Strike$(0), $(l)Whirlwind$(0), and $(l)Charge$(0).$(li)Passives: $(l)Bloodthirst$(0), $(l)Killer Instinct$(0), and $(l)Shadow Dance$(0).$(br)$(8)Drawback: less health and armor.$(0)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(b)$(l)Path of the Guardian:$(0)$(br)You draw enemies in, shield your party, and return damage.$(br)$(li)Actives: $(l)Taunt$(0), $(l)Shield Wall$(0), $(l)Intercept$(0), and $(l)Bastion$(0).$(li)Passives: $(l)Iron Skin$(0), $(l)Thorns$(0), and $(l)Living Fortress$(0)."
+    }
+  ]
+}

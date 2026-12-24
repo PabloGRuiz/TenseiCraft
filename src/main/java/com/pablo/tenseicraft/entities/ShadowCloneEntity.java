@@ -1,5 +1,7 @@
 package com.pablo.tenseicraft.entities;
 
+import com.pablo.tenseicraft.data.ThreatRanked;
+
 import com.pablo.tenseicraft.data.ThreatLevel;
 import com.pablo.tenseicraft.items.ModItems;
 import com.pablo.tenseicraft.party.PartyManager;
@@ -44,7 +46,7 @@ import java.util.UUID;
  * - Posee un rango inferior al del invocador (con stats y daño equivalentes a dicho rango).
  * - Puede ser invocado por un jugador (aliado) o por Alice Jefe (aliado de Alice contra el jugador).
  */
-public class ShadowCloneEntity extends PathfinderMob {
+public class ShadowCloneEntity extends PathfinderMob implements ThreatRanked {
 
     @Nullable
     private UUID ownerUuid = null;
@@ -278,5 +280,11 @@ public class ShadowCloneEntity extends PathfinderMob {
         this.hostileToPlayers = tag.getBoolean("HostileToPlayers");
         if (tag.contains("LifespanTicks")) this.lifespanTicks = tag.getInt("LifespanTicks");
         if (tag.contains("RankOrdinal")) this.rankOrdinal = tag.getInt("RankOrdinal");
+    }
+
+    /** Rango de Amenaza declarado: el mismo que muestra su nombre (ver ThreatRanked). */
+    @Override
+    public ThreatLevel getThreatRank() {
+        return getCloneThreatLevel();
     }
 }

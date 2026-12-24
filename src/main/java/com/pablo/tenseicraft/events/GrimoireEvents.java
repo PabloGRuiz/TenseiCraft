@@ -83,13 +83,15 @@ public class GrimoireEvents {
             equippedBook = ItemStack.EMPTY;
         }
 
-        // Camino Antimagia: la Espada Antimagia existe solo mientras el Grimorio está invocado
+        // Camino Antimagia: sus espadas (una a la vez) existen solo mientras el Grimorio está invocado
         if (data.isAntiMagicMage()) {
             if (data.hasCourtGrimoire() && data.isGrimoireSummoned()) {
-                AntiMagic.giveSword(player);
+                AntiMagic.ensureBlade(player);
             } else {
                 AntiMagic.removeSwords(player);
             }
+        } else if (!player.isCreative()) {
+            AntiMagic.removeSwords(player); // nadie más puede quedarse con una espada del grimorio
         }
 
         if (!data.hasCourtGrimoire() || !data.isGrimoireSummoned()) {
@@ -117,7 +119,9 @@ public class GrimoireEvents {
                 needsRebuild = true;
             } else {
                 ISpellContainer container = ISpellContainer.get(equippedBook);
-                var starter = data.isAntiMagicMage() ? null : GrimoireElementHelper.getStarterSpell(element);
+                var starter = data.isAntiMagicMage()
+                        ? GrimoireElementHelper.collectGrimoireSpells(data, element).stream().findFirst().orElse(null)
+                        : GrimoireElementHelper.getStarterSpell(element);
                 int expectedCount = GrimoireElementHelper.countExpectedGrimoireSpells(data, element);
                 if (container == null
                         || (starter != null && container.getIndexForSpell(starter) < 0)

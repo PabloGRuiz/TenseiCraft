@@ -110,12 +110,14 @@ public class ManaZoneSpell extends AbstractSpell {
 
         // Evitar que el propio bono de +50% de Zona de Maná infle el radio al relanzarla
         if (data != null && player.level() != null && data.isManaZoneActive(player.level().getGameTime())) {
-            spellPower /= 1.5;
+            spellPower /= 1.0 + com.pablo.tenseicraft.skills.FactionEffects.manaZonePower(data);
         }
 
         double manaScale = Math.sqrt(Math.max(0.0, maxMana)) * 0.42;
         double powerScale = Math.max(0.0, spellPower - 1.0) * 3.0;
-        return (float) Math.max(7.5, Math.min(30.0, 5.5 + manaScale + powerScale));
+        // Expansión (Facción): +2/+4/+6 de radio, aparte del tope de 30
+        return (float) Math.max(7.5, Math.min(30.0, 5.5 + manaScale + powerScale))
+                + com.pablo.tenseicraft.skills.FactionEffects.manaZoneExtraRadius(data);
     }
 
     public static int getElementColorRgb(SpiritualSwordItem.BladeElement element) {

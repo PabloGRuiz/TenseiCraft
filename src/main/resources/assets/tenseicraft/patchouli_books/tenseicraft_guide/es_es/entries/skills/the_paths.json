@@ -1,0 +1,24 @@
+{
+  "name": "Las Sendas",
+  "category": "tenseicraft:skills",
+  "icon": "minecraft:nether_star",
+  "sortnum": 1,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Todo ser de otro mundo elige $(l)una sola Senda$(0) en la pestaña $(6)Senda$(0) del árbol (tecla H): $(a)Sanador$(0), $(c)Guerrero$(0) o $(b)Guardián$(0).$(br2)La primera habilidad llega gratis al elegirla. El resto se desbloquea por rango ($(l)E, D, C y A$(0)) y se mejora con puntos."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(a)$(l)Senda del Sanador:$(0)$(br)Curas, limpias y proteges (en solitario te curas a ti mismo).$(br)$(li)Activas: $(l)Toque Sanador$(0), $(l)Purificar$(0), $(l)Aura de Regeneración$(0) y $(l)Escudo de Luz$(0).$(li)Pasivas: $(l)Manos Benditas$(0), $(l)Gracia Compartida$(0) y $(l)Vínculo Vital$(0).$(br)$(8)Desventaja: reduces tu daño.$(0)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(c)$(l)Senda del Guerrero:$(0)$(br)Emboscadas desde las sombras, golpes que rematan y robo de vida.$(br)$(li)Activas: $(l)Velo de Sombra$(0), $(l)Golpe Ejecutor$(0), $(l)Torbellino$(0) y $(l)Carga$(0).$(li)Pasivas: $(l)Sed de Sangre$(0), $(l)Instinto Asesino$(0) y $(l)Danza de Sombras$(0).$(br)$(8)Desventaja: menos vida y armadura.$(0)"
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(b)$(l)Senda del Guardián:$(0)$(br)Atraes enemigos, proteges al grupo y devuelves daño.$(br)$(li)Activas: $(l)Provocar$(0), $(l)Muro de Escudo$(0), $(l)Interceptar$(0) y $(l)Bastión$(0).$(li)Pasivas: $(l)Piel de Hierro$(0), $(l)Espinas$(0) y $(l)Fortaleza Viviente$(0)."
+    }
+  ]
+}

@@ -116,7 +116,7 @@ public final class RpgUiHelper {
         if (mc.player == null) return;
         switch (tab) {
             case PROFILE -> mc.setScreen(new RpgStatsScreen(null));
-            case SKILLS -> mc.setScreen(new RpgPhysicalSkillsScreen(null));
+            case SKILLS -> mc.setScreen(new SkillTreeScreen());
             case QUESTS -> mc.setScreen(new RpgQuestsScreen(null));
             case PARTY -> mc.setScreen(new PartyScreen());
         }

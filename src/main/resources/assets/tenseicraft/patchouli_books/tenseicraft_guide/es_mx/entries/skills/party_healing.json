@@ -1,0 +1,16 @@
+{
+  "name": "Sanar al grupo",
+  "category": "tenseicraft:skills",
+  "icon": "minecraft:golden_apple",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Con $(6)▲ / ▼$(0) (configurable en Controles) o $(6)Alt + rueda del mouse$(0) eliges en el HUD del grupo a quién van $(a)Toque Sanador$(0), $(b)Purificar$(0) y $(6)Escudo de Luz$(0).$(br2)El objetivo elegido queda marcado en $(a)verde con ✚$(0). También puedes elegirte a ti mismo."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)Sin objetivo elegido:$(0) la habilidad prioriza al aliado que estás mirando, luego al más herido y, por último, a ti.$(br2)Si tu objetivo elegido está a más de $(l)16 bloques$(0), la cura salta a otro aliado cercano.$(br2)$(a)Manos Benditas$(0) hace que tus curaciones escalen con tu atributo $(b)Espíritu$(0)."
+    }
+  ]
+}

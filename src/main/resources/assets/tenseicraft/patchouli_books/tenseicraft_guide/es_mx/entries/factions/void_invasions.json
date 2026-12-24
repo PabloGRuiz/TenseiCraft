@@ -11,6 +11,10 @@
     {
       "type": "patchouli:text",
       "text": "$(5)Telepatía de Alice:$(0) como Segador, Alice te avisará telepáticamente cuando estalle una invasión, indicándote la aldea, sus coordenadas y la distancia.$(br2)Despejar una invasión otorga XP RPG a todos los que ayudaron, reputación y un informe pendiente para la Capitana Mirai. También completa el $(l)Capítulo 7$(0) de la Historia Principal."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(5)$(l)Fragmento de Brecha:$(0) si no eres Segador ni Mago de la Corte, superar una invasión de $(c)nivel 7 o más$(0) te da un fragmento. Úsalo junto a un marco de Obsidiana Llorosa para encender una vez el $(l)Portal del Abismo$(0)."
     }
   ]
 }

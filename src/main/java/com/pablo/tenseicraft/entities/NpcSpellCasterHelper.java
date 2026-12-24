@@ -154,9 +154,13 @@ public final class NpcSpellCasterHelper {
     }
 
     public static void aimAt(LivingEntity caster, LivingEntity target) {
-        double dx = target.getX() - caster.getX();
-        double dy = (target.getY() + target.getBbHeight() * 0.55) - (caster.getY() + caster.getEyeHeight());
-        double dz = target.getZ() - caster.getZ();
+        aimAt(caster, target.position().add(0.0, target.getBbHeight() * 0.55, 0.0));
+    }
+
+    public static void aimAt(LivingEntity caster, Vec3 point) {
+        double dx = point.x - caster.getX();
+        double dy = point.y - (caster.getY() + caster.getEyeHeight());
+        double dz = point.z - caster.getZ();
         double horiz = Math.sqrt(dx * dx + dz * dz);
         float yaw = (float) (Mth.atan2(dz, dx) * (180.0 / Math.PI)) - 90.0F;
         float pitch = (float) (-(Mth.atan2(dy, horiz) * (180.0 / Math.PI)));
@@ -172,9 +176,24 @@ public final class NpcSpellCasterHelper {
      */
     public static void castSpellAtTarget(ServerLevel level, LivingEntity caster, LivingEntity target,
                                          AbstractSpell spell, int spellLevel, BladeElement element, float fallbackDamage) {
+        castSpellAtTarget(level, caster, target, spell, spellLevel, element, fallbackDamage, null);
+    }
+
+    /**
+     * @param markedSpot suelo marcado por un telegraph: el hechizo apunta ahí y el rayo de respaldo solo hiere si el
+     *                   objetivo sigue encima. Con null sigue al objetivo, como siempre.
+     */
+    public static void castSpellAtTarget(ServerLevel level, LivingEntity caster, LivingEntity target,
+                                         AbstractSpell spell, int spellLevel, BladeElement element, float fallbackDamage,
+                                         @org.jetbrains.annotations.Nullable Vec3 markedSpot) {
         if (level == null || caster == null || target == null || !target.isAlive()) return;
+        if (com.pablo.tenseicraft.magic.AntiMagic.isSilenced(caster)) return; // Sentencia / parry de la Quiebraeclipse
         BladeElement safeElem = (element != null && element != BladeElement.NONE) ? element : BladeElement.ARCANA;
-        aimAt(caster, target);
+        if (markedSpot != null) {
+            aimAt(caster, markedSpot.add(0.0, target.getBbHeight() * 0.55, 0.0));
+        } else {
+            aimAt(caster, target);
+        }
         caster.swing(InteractionHand.OFF_HAND, true);
 
         boolean castSucceeded = false;
@@ -200,7 +219,13 @@ public final class NpcSpellCasterHelper {
         level.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
                 SoundEvents.EVOKER_CAST_SPELL, SoundSource.HOSTILE, 0.85F, 1.15F);
 
-        if (!castSucceeded && caster.hasLineOfSight(target) && caster.distanceToSqr(target) <= 576.0D) {
+        if (!castSucceeded && markedSpot != null
+                && !com.pablo.tenseicraft.entities.ai.TelegraphedAttack.isInside(target, markedSpot, 1.6D)) {
+            // Esquivado: el rayo cae en el punto marcado sin herir
+            Vec3 eye = caster.getEyePosition();
+            SpawnLodestoneVfxPayload.send(level, SpawnLodestoneVfxPayload.TYPE_BEAM_TRAIL,
+                    eye.x, eye.y, eye.z, markedSpot.x, markedSpot.y + 0.2, markedSpot.z, rgb, 0.9F, 14);
+        } else if (!castSucceeded && caster.hasLineOfSight(target) && caster.distanceToSqr(target) <= 576.0D) {
             fireElementalBeamFallback(level, caster, target, safeElem, fallbackDamage);
         }
     }

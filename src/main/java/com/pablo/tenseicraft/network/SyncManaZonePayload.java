@@ -31,6 +31,13 @@ public record SyncManaZonePayload(int entityId, long durationTicks, float maxRad
 
     public static void handle(SyncManaZonePayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
+            Client.apply(payload, context);
+        });
+    }
+
+    /** Código solo de cliente, en una clase aparte para que el servidor dedicado nunca la cargue. */
+    private static final class Client {
+        static void apply(SyncManaZonePayload payload, IPayloadContext context) {
             Minecraft mc = Minecraft.getInstance();
             if (mc.level != null) {
                 if (payload.durationTicks() <= 0L) {
@@ -46,6 +53,6 @@ public record SyncManaZonePayload(int entityId, long durationTicks, float maxRad
                             payload.entityId(), r, g, b, Math.max(1.4f, payload.maxRadius() / 7.0f), true);
                 }
             }
-        });
+        }
     }
 }

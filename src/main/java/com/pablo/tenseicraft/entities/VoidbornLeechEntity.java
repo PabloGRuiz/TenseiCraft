@@ -1,5 +1,7 @@
 package com.pablo.tenseicraft.entities;
 
+import com.pablo.tenseicraft.data.ThreatRanked;
+
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.ThreatLevel;
 import com.pablo.tenseicraft.world.city.CapitalCityManager;
@@ -59,7 +61,7 @@ import java.util.List;
  * - Capacidad aleatoria de sobrecargarse y explotar como un Creeper con bajo daño a entidades
  *   pero destruyendo bloques/estructuras para abrir paso al resto del enjambre.
  */
-public class VoidbornLeechEntity extends Monster {
+public class VoidbornLeechEntity extends Monster implements ThreatRanked {
 
     public static final int BREACH_FUSE_TICKS = 30;
 
@@ -509,5 +511,11 @@ public class VoidbornLeechEntity extends Monster {
     @Override
     public float getVoicePitch() {
         return 0.65F + (this.random.nextFloat() - 0.5F) * 0.15F;
+    }
+
+    /** Rango de Amenaza declarado: el mismo que muestra su nombre (ver ThreatRanked). */
+    @Override
+    public ThreatLevel getThreatRank() {
+        return isRankB() ? ThreatLevel.B : ThreatLevel.C;
     }
 }

@@ -99,6 +99,11 @@ public class AliceNpcEntity extends PathfinderMob {
         return isEscorting() && player != null && player.getUUID().equals(escortOwnerUuid);
     }
 
+    @Nullable
+    public UUID getEscortOwnerUUID() {
+        return isEscorting() ? escortOwnerUuid : null;
+    }
+
     public Player getEscortOwner() {
         if (escortOwnerUuid == null) return null;
         return this.level().getPlayerByUUID(escortOwnerUuid);
@@ -173,13 +178,18 @@ public class AliceNpcEntity extends PathfinderMob {
         if (this.isEscorting()) {
             Player owner = getEscortOwner();
             if (owner == null || !owner.isAlive()) {
+                if (com.pablo.tenseicraft.world.dimension.AbyssTeleportHelper.rejoinOwnerIfLeftBehind(this, escortOwnerUuid)) {
+                    return;
+                }
                 stopEscort();
+                com.pablo.tenseicraft.world.dimension.AbyssTeleportHelper.sendAliceHome(this);
                 return;
             }
 
             if (this.level().getGameTime() >= this.escortExpiryGameTime) {
                 owner.sendSystemMessage(Component.translatable("tenseicraft.npc.alice.escort_ended", owner.getName()));
                 stopEscort();
+                com.pablo.tenseicraft.world.dimension.AbyssTeleportHelper.sendAliceHome(this);
                 return;
             }
 
@@ -309,6 +319,8 @@ public class AliceNpcEntity extends PathfinderMob {
 
     @Override
     protected void registerGoals() {
+        // Quieto al hablarle, saludo al acercarte y puesto de trabajo
+        com.pablo.tenseicraft.entities.ai.NpcSocial.install(this, this.goalSelector);
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(1, new MeleeAttackGoal(this, 1.25D, true) {
             @Override

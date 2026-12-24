@@ -92,7 +92,10 @@ public record PerformDoubleJumpPayload(float dirX, float dirZ, boolean hasInput)
 
             // Upward vertical impulse regulable con el slider de Altura de Salto
             double baseVy = 0.50 + Math.min(0.08, dexterity * 0.003);
-            double vy = 0.38 + (baseVy - 0.38) * jumpRatio;
+            double vy = (0.38 + (baseVy - 0.38) * jumpRatio)
+                    * (com.pablo.tenseicraft.skills.SkillTree.level(data, com.pablo.tenseicraft.skills.SkillNode.DOUBLE_JUMP) >= 2 ? 1.2 : 1.0);
+            // Doble salto II: no recibes daño de caída hasta volver a tocar el suelo
+            player.getPersistentData().putBoolean(com.pablo.tenseicraft.skills.SkillEffects.TAG_SAFE_FALL, true);
 
             player.setDeltaMovement(new Vec3(vx, vy, vz));
             player.hasImpulse = true;

@@ -29,9 +29,9 @@ import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * Friendly NPC version of Kaelen that appears after her boss duel.
+ * Friendly NPC version of Kaelen that appears after his boss duel.
  * Uses standard Player Model with boss01.png skin.
- * Interacting with her unlocks Dash Level 1.
+ * Interacting with him unlocks Dash Level 1.
  */
 public class WindMasterNpcEntity extends PathfinderMob {
 
@@ -98,6 +98,8 @@ public class WindMasterNpcEntity extends PathfinderMob {
 
     @Override
     protected void registerGoals() {
+        // Quieto al hablarle, saludo al acercarte y puesto de trabajo
+        com.pablo.tenseicraft.entities.ai.NpcSocial.install(this, this.goalSelector);
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(1, new WaterAvoidingRandomStrollGoal(this, 0.8));
         this.goalSelector.addGoal(2, new LookAtPlayerGoal(this, Player.class, 8.0F));
@@ -189,13 +191,17 @@ public class WindMasterNpcEntity extends PathfinderMob {
                     serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.npc.wind_master.skill_learned_2").withStyle(ChatFormatting.GRAY));
                     serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.npc.wind_master.skill_learned_3").withStyle(ChatFormatting.WHITE));
                 } else {
-                    // Has not defeated her in duel yet: Challenge the player!
+                    // Has not defeated him in duel yet: Challenge the player!
                     serverPlayer.serverLevel().playSound(null, this.getX(), this.getY(), this.getZ(),
                             SoundEvents.VILLAGER_TRADE, SoundSource.NEUTRAL, 1.0F, 1.0F);
                     serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.npc.wind_master.challenge_prompt").withStyle(ChatFormatting.WHITE));
                 }
             } else {
                 // Already learned Dash
+                if (com.pablo.tenseicraft.skills.SkillTree.level(data, com.pablo.tenseicraft.skills.SkillNode.DASH) >= 2
+                        && com.pablo.tenseicraft.skills.SkillTree.unlock(serverPlayer, com.pablo.tenseicraft.skills.SkillNode.WIND_STEP)) {
+                    serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.skilltree.npc.wind_step").withStyle(ChatFormatting.AQUA));
+                }
                 serverPlayer.serverLevel().playSound(null, this.getX(), this.getY(), this.getZ(),
                         SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 1.0F, 1.1F);
                 serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.npc.wind_master.rematch_prompt").withStyle(ChatFormatting.WHITE));

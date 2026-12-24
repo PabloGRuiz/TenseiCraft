@@ -61,6 +61,8 @@ public class GuildMasterNpcEntity extends PathfinderMob {
 
     @Override
     protected void registerGoals() {
+        // Quieto al hablarle, saludo al acercarte y puesto de trabajo
+        com.pablo.tenseicraft.entities.ai.NpcSocial.install(this, this.goalSelector);
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(1, new OpenDoorGoal(this, true));
         this.goalSelector.addGoal(2, new LookAtPlayerGoal(this, Player.class, 8.0F));
@@ -117,6 +119,10 @@ public class GuildMasterNpcEntity extends PathfinderMob {
                         SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 0.9F, 1.1F);
             } else {
                 AdventurerRank rank = data.getRank();
+                if (rank.getIndex() >= AdventurerRank.E.getIndex()
+                        && com.pablo.tenseicraft.skills.SkillTree.unlock(serverPlayer, com.pablo.tenseicraft.skills.SkillNode.CHARGED_STRIKE)) {
+                    serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.skilltree.npc.charged_strike"));
+                }
                 if (!data.hasDivineBlessingUnlocked()) {
                     dialogue = Component.translatable("tenseicraft.npc.guild_master.dialogue.registered_unblessed", player.getName(), rank.getName()).getString();
                 } else if (data.needsGuildExam()) {

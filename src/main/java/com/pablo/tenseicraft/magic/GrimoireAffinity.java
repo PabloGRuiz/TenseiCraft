@@ -41,6 +41,11 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class GrimoireAffinity {
 
     public static final int MAX = PlayerRpgData.GRIMOIRE_AFFINITY_MAX;
+
+    /** Tope de Afinidad de este jugador (2000 en el camino Antimagia). */
+    public static int maxFor(PlayerRpgData data) {
+        return data != null ? data.getGrimoireAffinityMax() : MAX;
+    }
     public static final int SPELL_STEP = 100;
     public static final int TRACK_SIZE = 8;
     public static final int MANA_ZONE = 300;
@@ -236,7 +241,7 @@ public final class GrimoireAffinity {
     /** Ganancia por lanzar un hechizo con el Grimorio: proporcional al coste de maná, con cooldown anti-spam. */
     public static void onGrimoireCast(ServerPlayer player, PlayerRpgData data, float manaSpent) {
         if (player == null || data == null || !data.hasCourtGrimoire()) return;
-        if (data.getGrimoireAffinity() >= MAX || manaSpent <= 0.0F) return;
+        if (data.getGrimoireAffinity() >= maxFor(data) || manaSpent <= 0.0F) return;
         float pool = MANA_POOL.getOrDefault(player.getUUID(), 0.0F) + manaSpent;
         int gain = (int) (pool / MANA_PER_POINT);
         MANA_POOL.put(player.getUUID(), pool - gain * MANA_PER_POINT);
@@ -255,7 +260,7 @@ public final class GrimoireAffinity {
         if (player.tickCount % COMBAT_PULSE_TICKS != 0) return;
         long now = player.serverLevel().getGameTime();
         if (data == null || !data.hasCourtGrimoire() || !data.isGrimoireSummoned()) return;
-        if (data.getGrimoireAffinity() >= MAX) return;
+        if (data.getGrimoireAffinity() >= maxFor(data)) return;
         Long last = LAST_COMBAT_TICK.get(player.getUUID());
         if (last == null || now - last > COMBAT_WINDOW_TICKS) return;
         grant(player, data, COMBAT_PULSE_GAIN);
@@ -264,7 +269,7 @@ public final class GrimoireAffinity {
     /** Ganancia por derrotar a un enemigo con magia (más por enemigos resistentes y jefes). */
     public static void onMagicKill(ServerPlayer player, PlayerRpgData data, float victimMaxHealth, boolean boss) {
         if (player == null || data == null || !data.hasCourtGrimoire()) return;
-        if (data.getGrimoireAffinity() >= MAX) return;
+        if (data.getGrimoireAffinity() >= maxFor(data)) return;
         int gain = boss ? 35 : Math.max(3, Math.min(12, Math.round(victimMaxHealth / 9.0F)));
         grant(player, data, gain);
     }
@@ -275,7 +280,7 @@ public final class GrimoireAffinity {
      */
     public static void onSwordKillWithGrimoire(ServerPlayer player, PlayerRpgData data, float victimMaxHealth, boolean boss) {
         if (player == null || data == null || !data.hasCourtGrimoire()) return;
-        if (data.getGrimoireAffinity() >= MAX) return;
+        if (data.getGrimoireAffinity() >= maxFor(data)) return;
         int gain = boss ? 8 : (victimMaxHealth >= 40.0F ? 2 : 1);
         grant(player, data, gain);
     }
@@ -292,7 +297,7 @@ public final class GrimoireAffinity {
         boolean milestone = processMilestones(player, data);
         if (!milestone) {
             player.displayClientMessage(Component.translatable("tenseicraft.grimoire.affinity.gain",
-                    added, data.getGrimoireAffinity(), MAX).withStyle(ChatFormatting.LIGHT_PURPLE), true);
+                    added, data.getGrimoireAffinity(), maxFor(data)).withStyle(ChatFormatting.LIGHT_PURPLE), true);
             ModNetworking.syncToPlayer(player);
         }
     }
@@ -371,27 +376,38 @@ public final class GrimoireAffinity {
     /** Hitos del camino Antimagia: Tajo (300), Guardia (600), Forma Oscura (900), Corte del Vacío Negro (1000). */
     private static boolean processAntiMagicMilestones(ServerPlayer player, PlayerRpgData data) {
         int affinity = data.getGrimoireAffinity();
-        int tier = Math.min(10, affinity / SPELL_STEP);
+        int tier = Math.min(PlayerRpgData.ANTIMAGIC_AFFINITY_MAX / SPELL_STEP, affinity / SPELL_STEP);
         int prevTier = data.getGrimoireAffinityAnnouncedTier();
         if (tier <= prevTier) return false;
         data.setGrimoireAffinityAnnouncedTier(tier);
         ModNetworking.syncToPlayer(player);
 
-        int[] thresholds = {AntiMagic.SLASH_AFFINITY, AntiMagic.WARD_AFFINITY, AntiMagic.BLACK_FORM_AFFINITY, AntiMagic.VOID_CUT_AFFINITY};
-        String[] keys = {"slash", "ward", "black_form", "void_cut"};
+        int[] thresholds = {AntiMagic.SLASH_AFFINITY, AntiMagic.WARD_AFFINITY, AntiMagic.BLACK_FORM_AFFINITY};
+        String[] keys = {"slash", "ward", "black_form"};
         boolean announced = false;
         for (int i = 0; i < thresholds.length; i++) {
             int t = thresholds[i];
             if (prevTier * SPELL_STEP < t && affinity >= t) {
                 if (!announced) {
                     player.sendSystemMessage(Component.empty());
-                    player.sendSystemMessage(Component.translatable("tenseicraft.antimagic.affinity.header", affinity, MAX));
+                    player.sendSystemMessage(Component.translatable("tenseicraft.antimagic.affinity.header", affinity, maxFor(data)));
                 }
                 player.sendSystemMessage(Component.translatable("tenseicraft.antimagic.affinity.unlocked." + keys[i]));
                 ModNetworking.sendQuestToast(player, "item.tenseicraft.antimagic_sword." + keys[i],
                         "tenseicraft.antimagic.affinity.toast", true);
                 announced = true;
             }
+        }
+        // Más allá de los 1000: cada centena alarga la Forma Negra
+        if (!announced && affinity > AntiMagic.BLACK_FORM_AFFINITY && prevTier * SPELL_STEP >= AntiMagic.BLACK_FORM_AFFINITY) {
+            player.sendSystemMessage(Component.translatable("tenseicraft.antimagic.affinity.black_form_longer",
+                    affinity, maxFor(data), AntiMagic.blackFormDurationTicks(affinity) / 20).withStyle(ChatFormatting.DARK_GRAY));
+            announced = true;
+        }
+        if (announced && data.isGrimoireSummoned()) {
+            ItemStack rebuilt = GrimoireElementHelper.buildGrimoireStack(player, data);
+            Utils.setPlayerSpellbookStack(player, rebuilt);
+            PacketDistributor.sendToPlayer(player, new EquipmentChangedPacket());
         }
         if (announced) {
             ServerLevel sl = player.serverLevel();

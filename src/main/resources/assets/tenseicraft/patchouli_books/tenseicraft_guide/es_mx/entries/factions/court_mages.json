@@ -16,6 +16,14 @@
       "type": "patchouli:spotlight",
       "item": "tenseicraft:magic_knight_mantle",
       "text": "Manto oficial de los Caballeros Mágicos de la Corte.$(br)$(b)+200 de Maná Máximo$(0)$(br)Defensa de Peto de Hierro."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(5)$(l)La Gran Brecha$(0) (Rango B)$(br)Un mensajero real advierte al Hechicero Anciano que $(l)Ciudad Vega$(0) será el epicentro de una gran brecha del vacío. Habla con él para dar la alarma: tendrás 3 minutos antes de una $(c)invasión de nivel 7$(0).$(br2)Si la ciudad cae, los vecinos la reparan y puedes repetir la misión al día siguiente."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Al superarla, tu grimorio aprende la $(5)Llave del Umbral$(0), que enciende el $(l)Portal del Abismo$(0).$(br2)$(8)$(l)Camino Antimagia:$(0) recibes la $(5)Rasgavelos$(0), una espada corta y veloz. Basta con acercarla al marco. Las páginas del grimorio sacan tus espadas como si fueran hechizos: sin maná, una a la vez y con un enfriamiento compartido."
     }
   ]
 }

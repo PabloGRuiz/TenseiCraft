@@ -1,15 +1,11 @@
 package com.pablo.tenseicraft.world.dimension;
 
 import com.pablo.tenseicraft.init.ModBlocks;
-import com.pablo.tenseicraft.init.ModMobEffects;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
-import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
-import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -29,13 +25,13 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
-import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 /**
  * Portal del Abismo con marco de Obsidiana Llorosa (Crying Obsidian).
- * Despertado mediante la Técnica Espiritual Nº 20: Conectar Realidades.
+ * Lo encienden la Técnica Espiritual Nº 20 (Conectar Realidades), el hechizo Llave del Umbral de los
+ * Magos de la Corte, la espada antimagia Rasgavelos y el Fragmento de Brecha.
  */
 public class AbyssPortalBlock extends Block {
 
@@ -66,84 +62,58 @@ public class AbyssPortalBlock extends Block {
         return state.getValue(AXIS) == Direction.Axis.Z ? Z_AXIS_AABB : X_AXIS_AABB;
     }
 
+    private static final String TAG_LAST_TOUCH = "RpgAbyssPortalLastTouch";
+    private static final String TAG_TICKS = "RpgAbyssPortalTicks";
+    private static final String TAG_MUST_LEAVE = "RpgAbyssPortalMustLeave";
+    /** Ticks que hay que permanecer dentro del portal para cruzarlo (~1.2 segundos). */
+    private static final int TICKS_TO_TRAVEL = 24;
+
+    /**
+     * Cualquiera puede cruzar el portal en ambos sentidos. Quien acaba de llegar debe salir primero del
+     * portal antes de poder usarlo otra vez, para que no lo devuelva de inmediato.
+     */
     @Override
     public void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
-        if (level.isClientSide() || !(entity instanceof ServerPlayer player)) {
+        if (level.isClientSide() || !(entity instanceof ServerPlayer player) || !player.isAlive()) {
             return;
         }
 
+        CompoundTag tag = player.getPersistentData();
         long gameTime = level.getGameTime();
-        long lastTouch = player.getPersistentData().getLong("RpgAbyssPortalLastTouch");
-        int ticks = player.getPersistentData().getInt("RpgAbyssPortalTicks");
-        long cooldownEnd = player.getPersistentData().getLong("RpgAbyssPortalCooldownEnd");
-
-        // Si aún está en enfriamiento tras un teletransporte o rechazo previo
-        if (gameTime < cooldownEnd) {
-            return;
+        long lastTouch = tag.getLong(TAG_LAST_TOUCH);
+        if (gameTime == lastTouch) {
+            return; // El jugador toca varios bloques del portal en el mismo tick
         }
 
-        // Si pasó más de 5 ticks desde el último toque, reiniciamos el contador
-        if (gameTime - lastTouch > 5) {
-            ticks = 0;
+        if (tag.getBoolean(TAG_MUST_LEAVE)) {
+            if (gameTime - lastTouch <= 10) {
+                tag.putLong(TAG_LAST_TOUCH, Math.max(lastTouch, gameTime));
+                return;
+            }
+            tag.remove(TAG_MUST_LEAVE);
         }
-        ticks++;
-        player.getPersistentData().putLong("RpgAbyssPortalLastTouch", gameTime);
-        player.getPersistentData().putInt("RpgAbyssPortalTicks", ticks);
 
-        // Requiere estar parado ~1.2 segundos (24 ticks), o instantáneo en creativo
-        if (player.isCreative() || ticks >= 24) {
-            player.getPersistentData().putInt("RpgAbyssPortalTicks", 0);
-            player.getPersistentData().putLong("RpgAbyssPortalCooldownEnd", gameTime + 60L); // 3 segundos de cooldown
+        int ticks = gameTime - lastTouch > 5 || gameTime < lastTouch ? 1 : tag.getInt(TAG_TICKS) + 1;
+        tag.putLong(TAG_LAST_TOUCH, gameTime);
+        tag.putInt(TAG_TICKS, ticks);
 
-            boolean isInAbyss = level.dimension().equals(ModDimensions.ABYSS_RIFT_LEVEL);
-
-            if (isInAbyss) {
-                // Volviendo del Abismo al Overworld
+        if (player.isCreative() || ticks >= TICKS_TO_TRAVEL) {
+            tag.putInt(TAG_TICKS, 0);
+            if (ModDimensions.isAbyssRift(level)) {
                 AbyssTeleportHelper.exitAbyssRift(player);
             } else {
-                // Entrando al Abismo desde el Overworld: Comprobar Rechazo del Vacío
-                boolean hasWard = player.hasEffect(ModMobEffects.ABYSSAL_WARD);
-
-                if (!player.isCreative() && !player.isSpectator() && !hasWard) {
-                    // ¡RECHAZO DEL VACÍO!
-                    executeVoidRejection(player);
-                    return;
-                }
-
-                // Permiso concedido: teletransporte seguro al Abismo
                 AbyssTeleportHelper.enterAbyssRift(player);
             }
         }
     }
 
-    /**
-     * Expulsa y repele al jugador con un impacto del Vacío si intenta entrar sin la preparación requerida.
-     */
-    public static void executeVoidRejection(ServerPlayer player) {
-        ServerLevel serverLevel = player.serverLevel();
-
-        // Empuje violento hacia atrás
-        Vec3 look = player.getLookAngle();
-        player.setDeltaMovement(-look.x * 1.5, 0.4, -look.z * 1.5);
-        player.hurtMarked = true;
-
-        // Efectos sónicos y de distorsión abisal
-        serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 1.2F, 1.8F);
-        serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.WITHER_HURT, SoundSource.PLAYERS, 1.0F, 0.6F);
-
-        serverLevel.sendParticles(ParticleTypes.SONIC_BOOM, player.getX(), player.getY() + 1.0, player.getZ(), 1, 0, 0, 0, 0);
-        serverLevel.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, player.getX(), player.getY() + 1.0, player.getZ(), 30, 0.5, 0.5, 0.5, 0.1);
-        serverLevel.sendParticles(ParticleTypes.REVERSE_PORTAL, player.getX(), player.getY() + 1.0, player.getZ(), 40, 0.6, 0.8, 0.6, 0.15);
-
-        // Títulos de alerta en pantalla
-        player.connection.send(new ClientboundSetTitlesAnimationPacket(10, 60, 20));
-        player.connection.send(new ClientboundSetTitleTextPacket(Component.translatable("tenseicraft.abyss.void_rejection.title")));
-        player.connection.send(new ClientboundSetSubtitleTextPacket(Component.translatable("tenseicraft.abyss.void_rejection.subtitle")));
-
-        player.sendSystemMessage(Component.translatable("tenseicraft.abyss.void_rejection.chat1"));
-        player.sendSystemMessage(Component.translatable("tenseicraft.abyss.void_rejection.chat2"));
+    /** Marca al jugador como recién llegado: deberá salir del portal antes de volver a cruzarlo. */
+    public static void markArrival(ServerPlayer player) {
+        CompoundTag tag = player.getPersistentData();
+        tag.putInt(TAG_TICKS, 0);
+        tag.putBoolean(TAG_MUST_LEAVE, true);
+        // Margen de 3 segundos por si el destino tarda en cargar
+        tag.putLong(TAG_LAST_TOUCH, player.level().getGameTime() + 60L);
     }
 
     @Override
@@ -207,6 +177,16 @@ public class AbyssPortalBlock extends Block {
     // =========================================================================
     // DETECCIÓN E IGNICIÓN DEL MARCO DE OBSIDIANA LLOROSA (TÉCNICA Nº 20)
     // =========================================================================
+
+    /** Enciende los marcos cercanos al jugador, con sus avisos. Devuelve true si encendió alguno. */
+    public static boolean igniteNear(ServerPlayer player, int radius) {
+        if (!attemptPortalIgnition(player.level(), player.blockPosition(), radius)) return false;
+        player.level().playSound(null, player.blockPosition(), SoundEvents.PORTAL_TRIGGER, SoundSource.PLAYERS, 1.2F, 0.7F);
+        player.sendSystemMessage(Component.translatable("tenseicraft.abyss.portal_lit.title"));
+        player.sendSystemMessage(Component.translatable("tenseicraft.abyss.portal_lit.desc"));
+        player.displayClientMessage(Component.translatable("tenseicraft.abyss.portal_lit.actionbar"), true);
+        return true;
+    }
 
     /**
      * Busca marcos válidos de Obsidiana Llorosa alrededor de centerPos (dentro del radio)

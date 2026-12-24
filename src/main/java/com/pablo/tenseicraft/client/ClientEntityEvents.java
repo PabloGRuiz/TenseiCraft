@@ -290,6 +290,14 @@ public class ClientEntityEvents {
                 MiraiCaptainNpcRenderer::new);
         event.registerEntityRenderer(ModEntities.ROGUE_MAGE.get(),
                 RogueMageRenderer::new);
+        event.registerEntityRenderer(ModEntities.ERIKA.get(),
+                com.pablo.tenseicraft.client.renderer.ErikaRenderer::new);
+        event.registerEntityRenderer(ModEntities.ECLIPSE_CULTIST.get(),
+                com.pablo.tenseicraft.client.renderer.EclipseRenderer::cultist);
+        event.registerEntityRenderer(ModEntities.NOCTIS.get(),
+                com.pablo.tenseicraft.client.renderer.EclipseRenderer::noctis);
+        event.registerEntityRenderer(ModEntities.VESPERION.get(),
+                com.pablo.tenseicraft.client.renderer.EclipseRenderer::vesperion);
         event.registerBlockEntityRenderer(ModBlockEntities.WANTED_POSTER.get(),
                 WantedPosterBlockEntityRenderer::new);
         event.registerEntityRenderer(ModEntities.HOLLOW_ROCK.get(),

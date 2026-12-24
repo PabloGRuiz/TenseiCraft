@@ -12,6 +12,7 @@ import com.pablo.tenseicraft.entities.VoidbornExecutorEntity;
 import com.pablo.tenseicraft.entities.VoidbornLeechEntity;
 import com.pablo.tenseicraft.entities.VoidbornStalkerEntity;
 import com.pablo.tenseicraft.events.ReputationEvents;
+import com.pablo.tenseicraft.items.RiftShardItem;
 import com.pablo.tenseicraft.network.ModNetworking;
 import com.pablo.tenseicraft.network.SyncVoidInvasionsPayload;
 import com.pablo.tenseicraft.world.city.CapitalCityManager;
@@ -132,6 +133,8 @@ public class VoidInvasionManager {
         public final Set<UUID> participantUuids = new HashSet<>();
         public int killed = 0;
         long lastDefenderSeenMs;
+        /** Brecha de Ciudad Vega: {@link VegaBreachManager} decide cuándo se pierde y los invasores salen a nivel de calle. */
+        boolean vegaBreach = false;
 
         InvasionInstance(UUID invasionId, int level, BlockPos centerPos, String villageLabel,
                          ServerBossEvent bossEvent, List<InvaderKind> roster, int[] waveSizes) {
@@ -289,20 +292,7 @@ public class VoidInvasionManager {
             villageName = Component.translatable("tenseicraft.void_invasion.default_village").getString();
         }
 
-        List<InvaderKind> roster = buildRoster(level);
-        if (roster.isEmpty()) return false;
-        int[] waves = splitIntoWaves(roster.size(), level);
-
-        UUID invasionId = UUID.randomUUID();
-        ServerBossEvent bossEvent = new ServerBossEvent(
-                Component.translatable("tenseicraft.void_invasion.bar", level, roster.size(), roster.size()),
-                BossEvent.BossBarColor.PURPLE,
-                BossEvent.BossBarOverlay.NOTCHED_10
-        );
-        bossEvent.setProgress(1.0F);
-
-        InvasionInstance instance = new InvasionInstance(invasionId, level, centerPos, villageName, bossEvent, roster, waves);
-        INVASIONS.put(invasionId, instance);
+        InvasionInstance instance = createInstance(level, centerPos, villageName);
 
         // Aviso: telepatía de Alice a los Segadores y alerta a quien esté cerca
         for (ServerPlayer sp : overworld.players()) {
@@ -328,6 +318,67 @@ public class VoidInvasionManager {
         }
 
         syncToClients(overworld, true);
+        return true;
+    }
+
+    private static InvasionInstance createInstance(int level, BlockPos centerPos, String label) {
+        List<InvaderKind> roster = buildRoster(level);
+        int[] waves = splitIntoWaves(roster.size(), level);
+
+        UUID invasionId = UUID.randomUUID();
+        ServerBossEvent bossEvent = new ServerBossEvent(
+                Component.translatable("tenseicraft.void_invasion.bar", level, roster.size(), roster.size()),
+                BossEvent.BossBarColor.PURPLE,
+                BossEvent.BossBarOverlay.NOTCHED_10
+        );
+        bossEvent.setProgress(1.0F);
+
+        InvasionInstance instance = new InvasionInstance(invasionId, level, centerPos, label, bossEvent, roster, waves);
+        INVASIONS.put(invasionId, instance);
+        return instance;
+    }
+
+    // =========================================================================
+    // Brecha de Ciudad Vega (ver VegaBreachManager)
+    // =========================================================================
+
+    static UUID startVegaBreach(ServerLevel overworld, BlockPos center, int level) {
+        InvasionInstance instance = createInstance(level, center,
+                Component.translatable("tenseicraft.vega_breach.city").getString());
+        instance.vegaBreach = true;
+        syncToClients(overworld, true);
+        return instance.invasionId;
+    }
+
+    /** Estado de una invasión, o null si ya terminó. */
+    @Nullable
+    static State getState(@Nullable UUID invasionId) {
+        InvasionInstance inv = invasionId == null ? null : INVASIONS.get(invasionId);
+        return inv == null ? null : inv.state;
+    }
+
+    /** Termina una invasión sin recompensa ni avisos y retira a los invasores. */
+    static void cancel(@Nullable UUID invasionId, ServerLevel overworld) {
+        InvasionInstance inv = invasionId == null ? null : INVASIONS.remove(invasionId);
+        if (inv == null) return;
+        discardInvaders(inv, overworld);
+        syncToClients(overworld, true);
+    }
+
+    /** Da por vencidos a todos los invasores: la victoria se procesa en el siguiente tick. Solo para pruebas. */
+    static boolean clearForTest(@Nullable UUID invasionId) {
+        InvasionInstance inv = invasionId == null ? null : INVASIONS.get(invasionId);
+        if (inv == null || inv.state != State.ACTIVE) return false;
+        for (UUID id : new ArrayList<>(inv.invaders.keySet())) {
+            for (ServerPlayer sp : inv.bossEvent.getPlayers()) {
+                Entity e = sp.serverLevel().getEntity(id);
+                if (e != null) e.discard();
+            }
+        }
+        inv.invaders.clear();
+        inv.pendingSpawns.clear();
+        inv.nextWave = inv.totalWaves;
+        inv.killed = inv.totalInvaders;
         return true;
     }
 
@@ -461,7 +512,7 @@ public class VoidInvasionManager {
 
     @Nullable
     private static Mob spawnInvader(ServerLevel level, InvasionInstance inv, InvaderKind kind, @Nullable LivingEntity target) {
-        BlockPos spawnPos = findSpawnSurface(level, inv.centerPos, kind.spawnRadius);
+        BlockPos spawnPos = findSpawnSurface(level, inv, kind.spawnRadius);
         if (spawnPos == null) return null;
 
         Mob mob = createMob(level, kind);
@@ -511,8 +562,10 @@ public class VoidInvasionManager {
      * Devuelve null si tras varios intentos no encuentra ninguna (se reintenta más tarde).
      */
     @Nullable
-    private static BlockPos findSpawnSurface(ServerLevel level, BlockPos center, double maxRadius) {
-        for (int attempt = 0; attempt < 10; attempt++) {
+    private static BlockPos findSpawnSurface(ServerLevel level, InvasionInstance inv, double maxRadius) {
+        BlockPos center = inv.centerPos;
+        int attempts = inv.vegaBreach ? 40 : 10;
+        for (int attempt = 0; attempt < attempts; attempt++) {
             double angle = level.random.nextDouble() * Math.PI * 2.0D;
             double dist = 8.0D + level.random.nextDouble() * Math.max(6.0D, maxRadius - 8.0D);
             int sx = center.getX() + (int) Math.round(Math.cos(angle) * dist);
@@ -520,6 +573,8 @@ public class VoidInvasionManager {
             if (!level.hasChunk(sx >> 4, sz >> 4)) continue;
 
             int sy = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, sx, sz);
+            // En la ciudad, solo a nivel de calle: nunca sobre los tejados
+            if (inv.vegaBreach && Math.abs(sy - center.getY()) > 3) continue;
             BlockPos feet = new BlockPos(sx, sy, sz);
             BlockPos ground = feet.below();
             BlockState groundState = level.getBlockState(ground);
@@ -530,7 +585,7 @@ public class VoidInvasionManager {
             return feet;
         }
         // Último recurso: el centro de la aldea si es suelo firme y está cargado
-        if (level.hasChunk(center.getX() >> 4, center.getZ() >> 4)) {
+        if (!inv.vegaBreach && level.hasChunk(center.getX() >> 4, center.getZ() >> 4)) {
             int sy = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, center.getX(), center.getZ());
             BlockPos feet = new BlockPos(center.getX(), sy, center.getZ());
             if (level.getBlockState(feet.below()).getFluidState().isEmpty()) {
@@ -643,6 +698,7 @@ public class VoidInvasionManager {
             ReputationEvents.modifyReputation(
                     sp, 10 + inv.level, "tenseicraft.reputation.reason.void_invasion_cleared");
             progressOutcastGrimoireQuest(sp);
+            RiftShardItem.awardForInvasion(sp, sp.getData(ModAttachments.PLAYER_RPG_DATA), inv.level);
 
             // Lluvia de XP vanilla proporcional al nivel
             int orbCount = 10 + inv.level * 2;
@@ -671,10 +727,12 @@ public class VoidInvasionManager {
                         .withStyle(ChatFormatting.GREEN));
             }
         }
+        if (inv.vegaBreach) {
+            VegaBreachManager.onVictory(winners);
+        }
     }
 
-    /** Cierra la grieta sin recompensa (nadie llegó o nadie la defendió) y retira a los invasores. */
-    private static void expireInvasion(InvasionInstance inv, ServerLevel overworld) {
+    private static void discardInvaders(InvasionInstance inv, ServerLevel overworld) {
         for (UUID mobId : inv.invaders.keySet()) {
             Entity e = overworld.getEntity(mobId);
             if (e != null && e.isAlive()) {
@@ -683,6 +741,11 @@ public class VoidInvasionManager {
         }
         inv.invaders.clear();
         inv.bossEvent.removeAllPlayers();
+    }
+
+    /** Cierra la grieta sin recompensa (nadie llegó o nadie la defendió) y retira a los invasores. */
+    private static void expireInvasion(InvasionInstance inv, ServerLevel overworld) {
+        discardInvaders(inv, overworld);
 
         Component msg = Component.translatable("tenseicraft.void_invasion.expired", inv.level, inv.villageLabel)
                 .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC);
@@ -725,7 +788,7 @@ public class VoidInvasionManager {
             if (inv.state == State.PENDING_ARRIVAL) {
                 if (arrived) {
                     activate(inv, overworld);
-                } else if (now - inv.createdMs > PENDING_TIMEOUT_MS) {
+                } else if (!inv.vegaBreach && now - inv.createdMs > PENDING_TIMEOUT_MS) {
                     expireInvasion(inv, overworld);
                     it.remove();
                 }
@@ -733,7 +796,7 @@ public class VoidInvasionManager {
             }
 
             // ---- ACTIVE ----
-            if (!defenderNear && now - inv.lastDefenderSeenMs > UNATTENDED_TIMEOUT_MS) {
+            if (!inv.vegaBreach && !defenderNear && now - inv.lastDefenderSeenMs > UNATTENDED_TIMEOUT_MS) {
                 expireInvasion(inv, overworld);
                 it.remove();
                 continue;
@@ -805,7 +868,7 @@ public class VoidInvasionManager {
                 inv.missingSeconds.remove(id);
                 // Si se alejó demasiado (persiguiendo a alguien o arrastrado), traerlo de vuelta a la aldea
                 if (inv.distSqTo(e) > (DEFENDER_RADIUS * 1.5D) * (DEFENDER_RADIUS * 1.5D) && e instanceof Mob mob) {
-                    BlockPos back = findSpawnSurface(overworld, inv.centerPos, entry.getValue().spawnRadius);
+                    BlockPos back = findSpawnSurface(overworld, inv, entry.getValue().spawnRadius);
                     if (back != null) {
                         mob.teleportTo(back.getX() + 0.5D, back.getY(), back.getZ() + 0.5D);
                     }

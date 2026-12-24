@@ -317,7 +317,13 @@ public class ModItems {
 
     // Espada Antimagia (camino Antimagia: alma Irregular con menos de 10 de Espíritu)
     public static final DeferredItem<Item> ANTIMAGIC_SWORD = ITEMS.register("antimagic_sword",
-            AntiMagicSwordItem::new);
+            () -> new AntiMagicSwordItem(com.pablo.tenseicraft.magic.AntiMagicBlade.HEAVY, 6, -2.8F));
+    // Rasgavelos: segunda hoja del Grimorio Antimagia, corta y veloz (recompensa de la brecha de Ciudad Vega)
+    public static final DeferredItem<Item> ANTIMAGIC_SWIFT_SWORD = ITEMS.register("antimagic_swift_sword",
+            () -> new AntiMagicSwordItem(com.pablo.tenseicraft.magic.AntiMagicBlade.SWIFT, 2, -2.0F));
+    // Quiebraeclipse: tercera hoja del Grimorio Antimagia (recompensa de Vesperion, Orden del Eclipse)
+    public static final DeferredItem<Item> ECLIPSE_BREAKER = ITEMS.register("eclipse_breaker",
+            () -> new AntiMagicSwordItem(com.pablo.tenseicraft.magic.AntiMagicBlade.BREAKER, 8, -2.5F));
 
     public static final DeferredItem<Item> COURT_MAGE_SPAWN_EGG = ITEMS.register("court_mage_spawn_egg",
             () -> new DeferredSpawnEggItem(
@@ -526,6 +532,9 @@ public class ModItems {
     // Piedra Mágica: núcleo que sueltan los Portales; el Gremio la compra según su rango
     public static final DeferredItem<Item> MAGIC_STONE = ITEMS.register("magic_stone",
             () -> new com.pablo.tenseicraft.gate.MagicStoneItem(new Item.Properties().stacksTo(64)));
+
+    // Fragmento de Brecha: enciende una vez el Portal del Abismo (jugadores sin facción)
+    public static final DeferredItem<Item> RIFT_SHARD = ITEMS.register("rift_shard", RiftShardItem::new);
 
     // Reliquias Divinas (una por dios, se ganan en la Prueba de la Reliquia)
     public static final java.util.Map<com.pablo.tenseicraft.data.GreekGod, DeferredItem<Item>> DIVINE_RELICS = registerRelics();

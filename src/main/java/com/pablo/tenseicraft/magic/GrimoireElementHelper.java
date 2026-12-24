@@ -19,7 +19,6 @@ import io.redspace.ironsspellbooks.api.spells.ISpellContainerMutable;
 import io.redspace.ironsspellbooks.api.spells.SchoolType;
 import io.redspace.ironsspellbooks.api.util.Utils;
 import io.redspace.ironsspellbooks.network.EquipmentChangedPacket;
-import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -46,8 +45,8 @@ public final class GrimoireElementHelper {
     public static final String TAG_GRIMOIRE_OWNER_NAME = "GrimoireOwnerName";
     public static final String TAG_GRIMOIRE_OWNER_UUID = "GrimoireOwnerUUID";
     public static final String TAG_GRIMOIRE_ELEMENT = "GrimoireElement";
-    /** Ranuras del Grimorio Personal: 8 de la pista elemental + Mana Zone + Ultimate + 2 libres (inscripción). */
-    public static final int GRIMOIRE_SLOTS = 12;
+    /** Ranuras del Grimorio Personal: 8 de la pista elemental + Mana Zone + Ultimate + Llave del Umbral + 2 libres (inscripción). */
+    public static final int GRIMOIRE_SLOTS = 13;
 
     private GrimoireElementHelper() {}
 
@@ -250,7 +249,17 @@ public final class GrimoireElementHelper {
         }
         AbstractSpell manaZone = SpiritualSpells.MANA_ZONE.get();
         if (manaZone != null && manaZone.getSpellId().equals(spellId)) return true;
-        return GrimoireAffinity.isUltimateSpellId(spellId);
+        return GrimoireAffinity.isUltimateSpellId(spellId) || isThresholdKeySpellId(spellId)
+                || isSupernovaSpellId(spellId);
+    }
+
+    /** Supernova de Astralis: recompensa de Vesperion, solo para quien la ganó. */
+    public static boolean isSupernovaSpellId(String spellId) {
+        return CourtSpells.SUPERNOVA_OF_ASTRALIS.get().getSpellId().equals(spellId);
+    }
+
+    public static boolean isThresholdKeySpellId(String spellId) {
+        return CourtSpells.THRESHOLD_KEY.get().getSpellId().equals(spellId);
     }
 
     public static boolean isManaZoneSpellId(String spellId) {
@@ -318,7 +327,8 @@ public final class GrimoireElementHelper {
     public static List<AbstractSpell> collectGrimoireSpells(PlayerRpgData data, BladeElement element) {
         List<AbstractSpell> result = new ArrayList<>();
         if (data != null && data.isAntiMagicMage()) {
-            return result; // Grimorio Antimagia: ninguna página tiene magia
+            // Grimorio Antimagia: sus páginas son las técnicas de la espada empuñada (cambiar de hoja: agachado + [X])
+            return com.pablo.tenseicraft.magic.AntiMagicAbility.unlockedSpells(data, AntiMagicBlade.active(data));
         }
         AbstractSpell starter = getStarterSpell(element);
         if (data == null) {
@@ -344,6 +354,14 @@ public final class GrimoireElementHelper {
         AbstractSpell ult = GrimoireAffinity.getUltimateSpell();
         if (ult != null && GrimoireAffinity.hasUltimate(data) && unlocked.containsKey(ult.getSpellId()) && !result.contains(ult)) {
             result.add(ult);
+        }
+        AbstractSpell key = CourtSpells.THRESHOLD_KEY.get();
+        if (unlocked.containsKey(key.getSpellId()) && !result.contains(key)) {
+            result.add(key);
+        }
+        AbstractSpell nova = CourtSpells.SUPERNOVA_OF_ASTRALIS.get();
+        if (unlocked.containsKey(nova.getSpellId()) && !result.contains(nova)) {
+            result.add(nova);
         }
         for (String id : unlocked.keySet()) {
             if (result.size() >= GRIMOIRE_SLOTS) break;

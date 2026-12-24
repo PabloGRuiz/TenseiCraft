@@ -1,0 +1,16 @@
+{
+  "name": "Técnicas de facción",
+  "category": "tenseicraft:skills",
+  "icon": "minecraft:blaze_powder",
+  "sortnum": 4,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Las grandes técnicas de facción aparecen en la pestaña $(5)Facción$(0) en cuanto las aprendes y se mejoran con puntos:$(br2)$(5)$(l)Resonancia Espiritual:$(0) Duración, Enfriamiento y Eco.$(br)$(b)$(l)Mana Zone:$(0) Expansión, Potencia y Dominio."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(8)$(l)Forma Negra:$(0) Duración, Poder y Silencio (prolonga y extiende el silencio de tus tajos).$(br2)$(c)$(l)Furia Primordial:$(0) Carga, Duración y Combo final (desbloquea el $(l)Rugido Primordial$(0) al agacharte y hacer clic)."
+    }
+  ]
+}

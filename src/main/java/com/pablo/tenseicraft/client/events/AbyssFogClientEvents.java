@@ -32,9 +32,10 @@ public class AbyssFogClientEvents {
         Level level = entity.level();
         if (!ModDimensions.isAbyssRift(level)) return;
 
-        // Restrict fog so you can see up to ~5 chunks (75-80 blocks), but beyond that is shrouded in pure abyssal dark mist
-        event.setNearPlaneDistance(15.0f);
-        event.setFarPlaneDistance(75.0f);
+        // Niebla atmosférica, no ceguera: se ve con claridad hasta ~40 bloques y se pierde hacia los ~130
+        float far = Math.min(event.getFarPlaneDistance(), 130.0f);
+        event.setNearPlaneDistance(Math.min(40.0f, far * 0.3f));
+        event.setFarPlaneDistance(far);
         event.setFogShape(FogShape.SPHERE);
         event.setCanceled(true);
     }
@@ -58,19 +59,19 @@ public class AbyssFogClientEvents {
 
         if (biome.is(ModBiomes.MAGMA_CHASM) || biome.is(Biomes.BASALT_DELTAS) || biome.is(Biomes.NETHER_WASTES)) {
             // Dark volcanic crimson tint
-            event.setRed(0.06f);
-            event.setGreen(0.015f);
-            event.setBlue(0.015f);
+            event.setRed(0.24f);
+            event.setGreen(0.07f);
+            event.setBlue(0.04f);
         } else if (biome.is(ModBiomes.FROSTED_HOLLOW) || biome.is(Biomes.FROZEN_PEAKS) || biome.is(Biomes.JAGGED_PEAKS) || biome.is(Biomes.ICE_SPIKES)) {
             // Deep frosted navy cyan tint
-            event.setRed(0.015f);
-            event.setGreen(0.04f);
-            event.setBlue(0.07f);
+            event.setRed(0.09f);
+            event.setGreen(0.16f);
+            event.setBlue(0.24f);
         } else {
             // Abyssal slate dark mist
-            event.setRed(0.02f);
-            event.setGreen(0.02f);
-            event.setBlue(0.03f);
+            event.setRed(0.10f);
+            event.setGreen(0.08f);
+            event.setBlue(0.13f);
         }
     }
 }

@@ -18,5 +18,11 @@ public enum QuestType {
     FIELD_INVESTIGATE,
     GRAND_COMMISSION,
     // Contrato de Portal: abrir y cerrar una mazmorra (Sprint 5)
-    GATE_RAID
+    GATE_RAID,
+    // Tablón de la Corte (CourtContractManager / CourtFieldOps)
+    COURT_FUGITIVE,
+    COURT_ECLIPSE_CELL,
+    COURT_MANA_ANOMALY,
+    COURT_GRIMOIRE_TRIAL,
+    COURT_RITUAL
 }

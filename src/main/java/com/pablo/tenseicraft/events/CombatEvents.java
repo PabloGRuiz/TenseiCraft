@@ -13,10 +13,13 @@ import com.pablo.tenseicraft.items.AncientRingItem;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
 import com.pablo.tenseicraft.mobs.BossScalingHandler;
 import com.pablo.tenseicraft.mobs.IrregularMobHandler;
+import com.pablo.tenseicraft.network.CombatFeedbackPayload;
 import com.pablo.tenseicraft.network.ModNetworking;
+import com.pablo.tenseicraft.network.SpawnVfx3dPayload;
 import com.pablo.tenseicraft.party.PartyManager;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -36,20 +39,45 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ShieldItem;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import top.theillusivec4.curios.api.CuriosApi;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 @EventBusSubscriber(modid = TenseiCraftMod.MOD_ID)
 public class CombatEvents {
+
+    // --- Esquive Perfecto (Just Dodge) ---
+    private static final String TAG_JUST_DODGE_CRIT_UNTIL = "RpgJustDodgeCritUntil";
+    private static final String TAG_JUST_DODGE_COOLDOWN = "RpgJustDodgeCooldownUntil";
+    private static final int JUST_DODGE_COOLDOWN_TICKS = 30;
+    private static final int JUST_DODGE_CRIT_TICKS = 60;
+    private static final float JUST_DODGE_CRIT_BONUS = 1.35f;
+
+    // --- Parry Perfecto (ventana de 6 ticks desde que se alza el escudo o la espada) ---
+    private static final String TAG_BLOCK_START = "RpgBlockStartTick";
+    private static final String TAG_PARRY_VULNERABLE_UNTIL = "RpgParryVulnerableUntil";
+    private static final int PERFECT_PARRY_WINDOW_TICKS = 6;
+    private static final int PERFECT_PARRY_STUN_TICKS = 30;
+    private static final int PERFECT_PARRY_VULNERABLE_TICKS = 60;
+    private static final double PERFECT_PARRY_STUN_RANGE = 6.0;
+    private static final float PARRY_VULNERABLE_MULT = 1.40f;
+
+    /** Críticos del golpe en curso (id de víctima → 1 crítico, 2 super-crítico), para el número flotante en Post. */
+    private static final Map<Integer, Integer> PENDING_CRITS = new HashMap<>();
 
     /**
      * 1. EVASION & DEFLECTION
@@ -115,12 +143,15 @@ public class CombatEvents {
                     Component.translatable("tenseicraft.combat.perfect_dodge").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD),
                     true
             );
+            if (player instanceof ServerPlayer dodgePlayer) {
+                tryJustDodge(dodgePlayer, data, damageSource, currentTick);
+            }
             return;
         }
 
         // --- PERFECT PARRY CHECK (Shield Parry or Sword Block Parry ONLY; weapon clash removed) ---
         // Shield or Sword block parry: player raised shield or sword within the last 8 ticks (0.4s)
-        boolean isUsingShield = player.isBlocking() || (player.isUsingItem() && (player.getUseItem().is(Items.SHIELD) || player.getUseItem().getItem() instanceof SpiritualSwordItem));
+        boolean isUsingShield = player.isBlocking() || (player.isUsingItem() && isParryItem(player.getUseItem()));
         boolean shieldParry = isUsingShield && player.getTicksUsingItem() <= 8;
 
         Entity attacker = event.getSource().getEntity();
@@ -129,6 +160,18 @@ public class CombatEvents {
             Vec3 playerLook = player.getLookAngle();
             Vec3 toAttacker = attacker.position().subtract(player.position()).normalize();
             facingAttacker = playerLook.dot(toAttacker) > -0.2; // Frontal arc
+        }
+
+        // Parry Perfecto: golpe recibido en los primeros 6 ticks del bloqueo → anula el 100% sin tirada de azar
+        long blockStart = player.getPersistentData().getLong(TAG_BLOCK_START);
+        boolean isAttack = attacker != null || damageSource.getDirectEntity() != null;
+        if (isUsingShield && facingAttacker && isAttack && blockStart > 0L
+                && currentTick - blockStart <= com.pablo.tenseicraft.skills.SkillEffects.parryWindowTicks(data, PERFECT_PARRY_WINDOW_TICKS)
+                && !damageSource.is(DamageTypeTags.BYPASSES_INVULNERABILITY)
+                && player instanceof ServerPlayer parryPlayer) {
+            event.setCanceled(true);
+            performPerfectParry(parryPlayer, data, attacker, currentTick);
+            return;
         }
 
         if (shieldParry && facingAttacker) {
@@ -144,6 +187,9 @@ public class CombatEvents {
 
             if (parrySuccess) {
                 event.setCanceled(true);
+                if (player instanceof ServerPlayer parrySp) {
+                    com.pablo.tenseicraft.skills.SkillEffects.onParry(parrySp, data, false);
+                }
 
                 if (hasAthena) {
                     float manaGain = athenaTier == 1 ? 10.0f : (athenaTier == 2 ? 15.0f : 20.0f);
@@ -219,6 +265,9 @@ public class CombatEvents {
                 float originalDmg = event.getAmount();
                 float blockedDmg = originalDmg * reductionRatio;
                 float finalDmg = Math.max(0.5f, originalDmg - blockedDmg);
+                if (player instanceof ServerPlayer blockPlayer) {
+                    com.pablo.tenseicraft.skills.SkillTree.addDeed(blockPlayer, "blocked_damage", Math.round(blockedDmg));
+                }
                 event.setAmount(finalDmg);
 
                 // Reduce durability on the sword (clamped by SpiritualSwordItem.setDamage so it never breaks)
@@ -294,6 +343,115 @@ public class CombatEvents {
         }
     }
 
+    /** Escudos (vanilla o de otros mods) y espadas espirituales, que se bloquean con clic derecho. */
+    private static boolean isParryItem(ItemStack stack) {
+        return stack.is(Items.SHIELD) || stack.getItem() instanceof ShieldItem
+                || stack.getItem() instanceof SpiritualSwordItem;
+    }
+
+    /** Guarda el tick exacto en que el jugador alza el escudo o la espada, para la ventana del Parry Perfecto. */
+    @SubscribeEvent
+    public static void onUseItemStart(LivingEntityUseItemEvent.Start event) {
+        if (event.getEntity() instanceof ServerPlayer player && isParryItem(event.getItem())) {
+            player.getPersistentData().putLong(TAG_BLOCK_START, player.level().getGameTime());
+        }
+    }
+
+    /**
+     * Esquive Perfecto: un ataque anulado por los I-Frames del dash devuelve el maná, reduce a la mitad el cooldown
+     * del dash y deja listo un crítico garantizado (+35%) durante 3 s. Solo cuenta si el daño viene de un atacante.
+     */
+    private static void tryJustDodge(ServerPlayer player, PlayerRpgData data, DamageSource source, long currentTick) {
+        if (!(source.getEntity() instanceof LivingEntity) || source.getEntity() == player) return;
+        CompoundTag pd = player.getPersistentData();
+        if (currentTick < pd.getLong(TAG_JUST_DODGE_COOLDOWN)) return;
+
+        pd.putLong(TAG_JUST_DODGE_COOLDOWN, currentTick + JUST_DODGE_COOLDOWN_TICKS);
+        pd.putLong(TAG_JUST_DODGE_CRIT_UNTIL, currentTick + JUST_DODGE_CRIT_TICKS);
+        // Esquive perfecto III: medio segundo extra de invulnerabilidad
+        if (com.pablo.tenseicraft.skills.SkillTree.level(data, com.pablo.tenseicraft.skills.SkillNode.PERFECT_DODGE) >= 3) {
+            data.extendDashIFrames(currentTick + 10);
+        }
+        data.addMana(player, PlayerRpgData.DASH_MANA_COST);
+        data.scaleDashCooldown(currentTick, player, 0.5D);
+        ModNetworking.syncMana(player);
+        ModNetworking.syncToPlayer(player);
+
+        ServerLevel sl = player.serverLevel();
+        sl.playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.4f, 1.6f);
+        sl.playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.5f, 1.9f);
+        CombatFeedbackPayload.sendScreenFlash(player, 0x55EEFF, 0.42F, 12);
+        CombatFeedbackPayload.sendCameraShake(player, 0.40F, 8);
+        CombatFeedbackPayload.sendFloatingText(sl, player.getX(), player.getY() + 2.1, player.getZ(),
+                Component.translatable("tenseicraft.feedback.just_dodge").getString(), 0x66FFFF, 1.4F);
+    }
+
+    /** Parry Perfecto: el golpe ya se ha anulado; aturde y deja vulnerable al atacante si está cerca. */
+    public static void performPerfectParry(ServerPlayer player, PlayerRpgData data, Entity attacker, long currentTick) {
+        com.pablo.tenseicraft.skills.SkillEffects.onParry(player, data, true);
+        com.pablo.tenseicraft.skills.UniqueEffects.onPerfectParry(player);
+        final int PERFECT_PARRY_STUN_TICKS = com.pablo.tenseicraft.skills.SkillEffects.parryStunTicks(data, CombatEvents.PERFECT_PARRY_STUN_TICKS);
+        // Bendición de Atenea: misma recompensa que el parry normal
+        if (data.hasDivineGodBlessingUnlocked() && data.getPatronGod() == GreekGod.ATHENA) {
+            int athenaTier = GreekGod.getBlessingTier(data.getRank());
+            data.regenerateMana(player, athenaTier == 1 ? 10.0f : (athenaTier == 2 ? 15.0f : 20.0f));
+            player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 80, 0, false, false, true));
+            ModNetworking.syncMana(player);
+        }
+
+        if (attacker instanceof LivingEntity living && living != player
+                && living.distanceToSqr(player) <= PERFECT_PARRY_STUN_RANGE * PERFECT_PARRY_STUN_RANGE) {
+            living.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, PERFECT_PARRY_STUN_TICKS, 3, false, false, false));
+            living.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, PERFECT_PARRY_STUN_TICKS, 1, false, false, false));
+            living.getPersistentData().putLong(TAG_PARRY_VULNERABLE_UNTIL, currentTick + PERFECT_PARRY_VULNERABLE_TICKS);
+            // Mantiene el Golpe de Remate del parry clásico mientras dure el aturdimiento
+            living.getPersistentData().putLong("RpgStaggerUntilTick", currentTick + PERFECT_PARRY_STUN_TICKS);
+            living.setDeltaMovement(0, living.getDeltaMovement().y, 0);
+            living.hurtMarked = true;
+        }
+
+        ServerLevel sl = player.serverLevel();
+        SpawnVfx3dPayload.sendShockwave(sl, player.getX(), player.getY() + 0.9, player.getZ(), 0xFFD955, 3.6F, 16);
+        sl.playSound(null, player.getX(), player.getY() + 1.0, player.getZ(),
+                SoundEvents.ANVIL_PLACE, SoundSource.PLAYERS, 0.9f, 1.7f);
+        sl.playSound(null, player.getX(), player.getY() + 1.0, player.getZ(),
+                SoundEvents.TRIDENT_RETURN, SoundSource.PLAYERS, 1.2f, 1.2f);
+        CombatFeedbackPayload.sendCameraShake(player, 0.65F, 10);
+        CombatFeedbackPayload.sendScreenFlash(player, 0xFFE066, 0.45F, 12);
+        CombatFeedbackPayload.sendFloatingText(sl, player.getX(), player.getY() + 2.1, player.getZ(),
+                Component.translatable("tenseicraft.feedback.perfect_parry").getString(), 0xFFD955, 1.45F);
+        player.displayClientMessage(Component.translatable("tenseicraft.combat.perfect_parry_timed"), true);
+    }
+
+    /** Números de daño flotantes en los golpes de los jugadores (dorados y más grandes si fue crítico). */
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onLivingDamagePost(LivingDamageEvent.Post event) {
+        LivingEntity victim = event.getEntity();
+        Integer crit = PENDING_CRITS.remove(victim.getId());
+        if (!(event.getSource().getEntity() instanceof ServerPlayer player) || player == victim
+                || !(victim.level() instanceof ServerLevel sl)) {
+            return;
+        }
+        float damage = event.getNewDamage();
+        if (damage < 0.05f) return;
+
+        String amount = damage < 10.0f
+                ? String.format(Locale.ROOT, "%.1f", damage)
+                : String.valueOf(Math.round(damage));
+        double x = victim.getX() + (sl.random.nextDouble() - 0.5) * 0.6;
+        double y = victim.getY() + victim.getBbHeight() * 0.8 + 0.25;
+        double z = victim.getZ() + (sl.random.nextDouble() - 0.5) * 0.6;
+        if (crit == null) {
+            CombatFeedbackPayload.sendFloatingText(sl, x, y, z, amount, 0xD8D8D8, 0.95F);
+        } else if (crit == 2) {
+            CombatFeedbackPayload.sendFloatingText(sl, x, y, z, "✦✦ " + amount, 0xFFAA22, 1.35F);
+        } else {
+            CombatFeedbackPayload.sendFloatingText(sl, x, y, z, "✦ " + amount, 0xFFD733, 1.35F);
+        }
+    }
+
     @SubscribeEvent
     public static void onPlayerAttackEntity(AttackEntityEvent event) {
         Player player = event.getEntity();
@@ -361,6 +519,11 @@ public class CombatEvents {
                     break;
                 }
             }
+        }
+
+        // Vulnerable tras un Parry Perfecto: +40% de daño recibido durante 3 s
+        if (victim.getPersistentData().getLong(TAG_PARRY_VULNERABLE_UNTIL) > victim.level().getGameTime()) {
+            event.setNewDamage(event.getNewDamage() * PARRY_VULNERABLE_MULT);
         }
 
         // Check for Riposte against Staggered target
@@ -532,11 +695,19 @@ public class CombatEvents {
             PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
             if (data != null) {
                 double critChance = data.getCritChance(player) + bonusSwordCritChance;
-                boolean isCrit = (critChance >= 100.0) || (player.getRandom().nextDouble() * 100.0 < critChance);
+                // Tras un Esquive Perfecto el siguiente ataque es crítico seguro con +35% de daño
+                boolean justDodgeCrit = player.getPersistentData().getLong(TAG_JUST_DODGE_CRIT_UNTIL) > player.level().getGameTime();
+                boolean isCrit = justDodgeCrit || (critChance >= 100.0) || (player.getRandom().nextDouble() * 100.0 < critChance);
 
                 if (isCrit) {
                     float critMult = (float) (data.getCritDamageMultiplier(critChance) + bonusSwordCritMult);
+                    if (justDodgeCrit) {
+                        critMult *= com.pablo.tenseicraft.skills.SkillEffects.dodgeCritBonus(player, JUST_DODGE_CRIT_BONUS);
+                        player.getPersistentData().remove(TAG_JUST_DODGE_CRIT_UNTIL);
+                    }
                     event.setNewDamage(event.getNewDamage() * critMult);
+                    if (PENDING_CRITS.size() > 256) PENDING_CRITS.clear(); // golpes anulados después de Pre
+                    PENDING_CRITS.put(victim.getId(), critChance > 100.0 ? 2 : 1);
 
                     ServerLevel serverLevel = player.serverLevel();
                     if (critChance > 100.0) {

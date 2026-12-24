@@ -35,6 +35,13 @@ public record SyncReputationBountyPayload(int reputationScore, long bounty, long
 
     public static void handle(SyncReputationBountyPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
+            Client.apply(payload, context);
+        });
+    }
+
+    /** Código solo de cliente, en una clase aparte para que el servidor dedicado nunca la cargue. */
+    private static final class Client {
+        static void apply(SyncReputationBountyPayload payload, IPayloadContext context) {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player == null) return;
             PlayerRpgData data = mc.player.getData(ModAttachments.PLAYER_RPG_DATA);
@@ -44,6 +51,6 @@ public record SyncReputationBountyPayload(int reputationScore, long bounty, long
                 data.setLastLeoHuntTick(payload.lastLeoHuntTick());
                 data.setTencsBalance(payload.tencsBalance());
             }
-        });
+        }
     }
 }

@@ -1,9 +1,12 @@
 package com.pablo.tenseicraft.entities;
 
+import com.pablo.tenseicraft.data.ThreatRanked;
+
 import com.pablo.tenseicraft.data.AdventurerRank;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.data.ThreatLevel;
+import com.pablo.tenseicraft.entities.ai.TelegraphedAttack;
 import com.pablo.tenseicraft.items.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ItemParticleOption;
@@ -51,7 +54,7 @@ import java.util.UUID;
  * - Combate físico explosivo: embestidas primordiales, ondas de choque en área y liberación de Fuerza Primordial en Fase 2.
  * - Si el retador posee alma Alta o Irregular, le anticipa que volverán a verse en un futuro cercano.
  */
-public class RedfoxBossEntity extends Monster {
+public class RedfoxBossEntity extends Monster implements ThreatRanked {
 
     private static final EntityDataAccessor<Integer> DATA_PHASE =
             SynchedEntityData.defineId(RedfoxBossEntity.class, EntityDataSerializers.INT);
@@ -81,6 +84,7 @@ public class RedfoxBossEntity extends Monster {
     private double baseDamageValue = 12.5D;
     private boolean phase2Triggered = false;
 
+    private final TelegraphedAttack telegraph = new TelegraphedAttack(this);
     private int dashCooldown = 80;
     private int shockwaveCooldown = 140;
     private int salmonCooldown = 360;
@@ -198,6 +202,7 @@ public class RedfoxBossEntity extends Monster {
     }
 
     private void startCinematic(int mode, int durationTicks) {
+        this.telegraph.cancel();
         this.entityData.set(DATA_CINEMATIC_MODE, mode);
         this.entityData.set(DATA_CINEMATIC_TICKS, durationTicks);
         this.eatingTicks = 0;
@@ -285,6 +290,11 @@ public class RedfoxBossEntity extends Monster {
             return;
         }
 
+        // Ataque pesado en carga (ya avisado en el suelo)
+        if (this.telegraph.tick()) {
+            return;
+        }
+
         // Pausa táctica para comer salmón cocido (+5% HP)
         if (this.eatingTicks > 0) {
             this.eatingTicks--;
@@ -330,33 +340,43 @@ public class RedfoxBossEntity extends Monster {
         // Embestida Primordial para cerrar distancia o combo
         if (dashCooldown <= 0 && this.onGround() && distSq >= 16.0D && distSq <= 400.0D && this.hasLineOfSight(targetPlayer)) {
             dashCooldown = isPrimordialActive() ? 95 : 135;
-            Vec3 dir = targetPlayer.position().subtract(this.position());
-            Vec3 horiz = new Vec3(dir.x, 0.0, dir.z).normalize();
             double speed = isPrimordialActive() ? 1.55D : 1.25D;
-            this.setDeltaMovement(horiz.x * speed, 0.26D, horiz.z * speed);
-            this.hurtMarked = true;
-            this.swing(InteractionHand.MAIN_HAND, true);
-            sl.sendParticles(ParticleTypes.CLOUD, this.getX(), this.getY() + 0.5, this.getZ(), 18, 0.3, 0.2, 0.3, 0.08);
-            sl.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() + 1.0, this.getZ(), 12, 0.3, 0.3, 0.3, 0.08);
-            sl.playSound(null, this.getX(), this.getY(), this.getZ(),
-                    SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 1.1F, 0.85F);
+            Vec3 dir = TelegraphedAttack.flatDirection(this.position(), targetPlayer.position());
+            TelegraphedAttack.line(sl, this.position(), dir, TelegraphedAttack.DANGER, TelegraphedAttack.dashReach(speed), 16);
+            this.telegraph.start(16, true, () -> performPrimordialDash(sl, dir, speed));
+            return;
         }
 
         // Onda de Choque de Fuerza Primordial en área cercana
         if (shockwaveCooldown <= 0 && distSq <= 64.0D) {
             shockwaveCooldown = isPrimordialActive() ? 150 : 210;
-            unleashPrimordialShockwave(sl);
+            TelegraphedAttack.circle(sl, this.position(), TelegraphedAttack.DANGER, shockwaveRadius(), 20);
+            this.telegraph.start(20, true, () -> unleashPrimordialShockwave(sl));
         }
+    }
+
+    private void performPrimordialDash(ServerLevel sl, Vec3 dir, double speed) {
+        this.setDeltaMovement(dir.x * speed, 0.26D, dir.z * speed);
+        this.hurtMarked = true;
+        this.swing(InteractionHand.MAIN_HAND, true);
+        sl.sendParticles(ParticleTypes.CLOUD, this.getX(), this.getY() + 0.5, this.getZ(), 18, 0.3, 0.2, 0.3, 0.08);
+        sl.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() + 1.0, this.getZ(), 12, 0.3, 0.3, 0.3, 0.08);
+        sl.playSound(null, this.getX(), this.getY(), this.getZ(),
+                SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 1.1F, 0.85F);
+    }
+
+    private double shockwaveRadius() {
+        return isPrimordialActive() ? 7.5D : 5.5D;
     }
 
     private void unleashPrimordialShockwave(ServerLevel sl) {
         this.swing(InteractionHand.MAIN_HAND, true);
-        double radius = isPrimordialActive() ? 7.5D : 5.5D;
+        double radius = shockwaveRadius();
         float dmg = (float) (this.baseDamageValue * (isPrimordialActive() ? 1.35D : 1.05D));
 
         AABB box = this.getBoundingBox().inflate(radius, 3.0D, radius);
         for (Player p : sl.getEntitiesOfClass(Player.class, box, LivingEntity::isAlive)) {
-            if (p.isCreative() || p.isSpectator()) continue;
+            if (p.isCreative() || p.isSpectator() || !TelegraphedAttack.isInside(p, this.position(), radius)) continue;
             p.hurt(sl.damageSources().mobAttack(this), dmg);
             Vec3 away = p.position().subtract(this.position());
             Vec3 horiz = new Vec3(away.x, 0.0, away.z);
@@ -501,12 +521,18 @@ public class RedfoxBossEntity extends Monster {
 
         @Override
         public boolean canUse() {
-            return !redfox.isInCinematic() && !redfox.isEatingSalmon() && super.canUse();
+            return !redfox.isInCinematic() && !redfox.isEatingSalmon() && !redfox.telegraph.isRooted() && super.canUse();
         }
 
         @Override
         public boolean canContinueToUse() {
-            return !redfox.isInCinematic() && !redfox.isEatingSalmon() && super.canContinueToUse();
+            return !redfox.isInCinematic() && !redfox.isEatingSalmon() && !redfox.telegraph.isRooted() && super.canContinueToUse();
         }
+    }
+
+    /** Rango de Amenaza declarado: el mismo que muestra su nombre (ver ThreatRanked). */
+    @Override
+    public ThreatLevel getThreatRank() {
+        return getRedfoxThreatLevel();
     }
 }

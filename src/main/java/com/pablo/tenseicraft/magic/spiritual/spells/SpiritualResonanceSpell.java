@@ -112,7 +112,12 @@ public class SpiritualResonanceSpell extends AbstractSpell {
                     return;
                 }
                 long currentTick = level.getGameTime();
-                int durationTicks = 600; // 30 segundos
+                int durationTicks = com.pablo.tenseicraft.skills.FactionEffects.resonanceDurationTicks(data); // 30 s de base; 35/42/50 s con el nodo de Facción
+                // Primera vez: la técnica aparece en la pestaña Facción del árbol
+                if (data.getSkillTree().addUnlockedFlag(com.pablo.tenseicraft.skills.FactionTech.RESONANCE_FLAG)
+                        && player instanceof ServerPlayer sp0) {
+                    com.pablo.tenseicraft.network.ModNetworking.syncToPlayer(sp0);
+                }
                 int cinematicTicks = 70; // 3.5 segundos de cinemática épica
 
                 // Activar modo en datos RPG del jugador

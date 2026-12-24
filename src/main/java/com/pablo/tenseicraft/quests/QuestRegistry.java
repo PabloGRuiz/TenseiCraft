@@ -571,6 +571,52 @@ public class QuestRegistry {
             1, "void_invasion_cleared", 1400, ModItems.TENC.get(), 150, 0, false
     ));
 
+    // Camino Antimagia (desde 2026-12): el rechazado se cruza con Erika y su Antimagia despierta en el duelo.
+    // La completa ErikaDuelManager, no una baja concreta.
+    public static final Quest COURT_ERIKA_TRIAL = register(Quest.factionQuest(
+            "court_erika_trial",
+            "tenseicraft.quest.court_erika_trial.title",
+            "tenseicraft.quest.court_erika_trial.desc",
+            FactionType.COURT_MAGES, AdventurerRank.D, QuestType.KILL_SPECIFIC_MOB,
+            1, "erika_duel", 900, ModItems.TENC.get(), 150, 0, false
+    ));
+
+    // Primeras misiones como Caballero Mágico: cuenta los contratos de la Corte entregados (PlayerQuestData.claimReward)
+    public static final Quest COURT_FIRST_MISSIONS = register(Quest.factionQuest(
+            "court_first_missions",
+            "tenseicraft.quest.court_first_missions.title",
+            "tenseicraft.quest.court_first_missions.desc",
+            FactionType.COURT_MAGES, AdventurerRank.D, QuestType.KILL_SPECIFIC_MOB,
+            10, "court_contracts", 2000, ModItems.TENC.get(), 300, 0, false
+    ));
+
+    // Tras el ascenso a Caballero Intermedio, Erika exige un duelo de rivales (desde Rango B)
+    public static final Quest COURT_ERIKA_REMATCH = register(Quest.factionQuest(
+            "court_erika_rematch",
+            "tenseicraft.quest.court_erika_rematch.title",
+            "tenseicraft.quest.court_erika_rematch.desc",
+            FactionType.COURT_MAGES, AdventurerRank.B, QuestType.KILL_SPECIFIC_MOB,
+            1, "erika_duel", 2500, ModItems.TENC.get(), 400, 0, false
+    ));
+
+    // Invasión de la Orden del Eclipse: la carta urgente nunca llega a entregarse (la invasión la interrumpe)
+    public static final Quest COURT_ECLIPSE_LETTER = register(Quest.factionQuest(
+            "court_eclipse_letter",
+            "tenseicraft.quest.court_eclipse_letter.title",
+            "tenseicraft.quest.court_eclipse_letter.desc",
+            FactionType.COURT_MAGES, AdventurerRank.A, QuestType.KILL_SPECIFIC_MOB,
+            1, "eclipse_letter", 0, null, 0, 0, false
+    ));
+
+    // La completa EclipseInvasionManager al caer Vesperion
+    public static final Quest COURT_ECLIPSE_INVASION = register(Quest.factionQuest(
+            "court_eclipse_invasion",
+            "tenseicraft.quest.court_eclipse_invasion.title",
+            "tenseicraft.quest.court_eclipse_invasion.desc",
+            FactionType.COURT_MAGES, AdventurerRank.A, QuestType.KILL_SPECIFIC_MOB,
+            1, "eclipse_invasion", 4000, ModItems.TENC.get(), 600, 0, false
+    ));
+
     public static final Quest COURT_ROGUE_MAGE_HUNT = register(Quest.factionQuest(
             "court_rogue_mage_hunt",
             "tenseicraft.quest.court_rogue_mage_hunt.title",
@@ -625,6 +671,15 @@ public class QuestRegistry {
             "tenseicraft.quest.court_fugitive_necromancer.desc",
             FactionType.COURT_MAGES, AdventurerRank.D, QuestType.KILL_ISB_BOSS,
             1, "necromancer", 1800, ModItems.TENC.get(), 8, 40, true
+    ));
+
+    // Brecha de Ciudad Vega: la completa VegaBreachManager al superar la invasión, no una baja concreta
+    public static final Quest COURT_VOID_BREACH = register(Quest.factionQuest(
+            "court_void_breach",
+            "tenseicraft.quest.court_void_breach.title",
+            "tenseicraft.quest.court_void_breach.desc",
+            FactionType.COURT_MAGES, AdventurerRank.B, QuestType.KILL_SPECIFIC_MOB,
+            1, "vega_invasion", 2500, ModItems.TENC.get(), 24, 60, false
     ));
 
     public static final Quest COURT_FUGITIVE_CULTIST = register(Quest.factionQuest(
@@ -731,7 +786,15 @@ public class QuestRegistry {
                     && !"reaper_squad_voidborns".equals(q.id())
                     && !"reaper_mirai_awakening".equals(q.id())
                     && !"court_magic_initiation".equals(q.id())
-                    && !"court_rogue_mage_hunt".equals(q.id())) {
+                    && !"court_erika_trial".equals(q.id())
+                    && !"court_first_missions".equals(q.id())
+                    && !"court_erika_rematch".equals(q.id())
+                    && !"court_eclipse_letter".equals(q.id())
+                    && !"court_eclipse_invasion".equals(q.id())
+                    && !"court_outcast_trial".equals(q.id())
+                    && !"court_outcast_grimoire".equals(q.id())
+                    && !"court_rogue_mage_hunt".equals(q.id())
+                    && !"court_void_breach".equals(q.id())) {
                 result.add(q);
             }
         }

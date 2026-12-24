@@ -85,6 +85,19 @@ public record QuestActionPayload(String questId, int actionType) implements Cust
                     return;
                 }
 
+                if (com.pablo.tenseicraft.mobs.VegaBreachManager.QUEST_ID.equals(qId)) {
+                    player.sendSystemMessage(Component.translatable("tenseicraft.quest.action.wizard_breach_direct"));
+                    return;
+                }
+
+                if (com.pablo.tenseicraft.quests.CourtContractManager.isCourtContractId(qId)) {
+                    PlayerRpgData courtRpg = player.getData(ModAttachments.PLAYER_RPG_DATA);
+                    data.checkGuildBoardExpiry(System.currentTimeMillis());
+                    com.pablo.tenseicraft.quests.CourtContractManager.getHourlyCourtQuests(data,
+                            courtRpg != null ? courtRpg.getRank() : com.pablo.tenseicraft.data.AdventurerRank.F);
+                    com.pablo.tenseicraft.quests.CourtContractManager.ensureRegistered(qId,
+                            courtRpg != null ? courtRpg.getRank() : com.pablo.tenseicraft.data.AdventurerRank.F);
+                }
                 Quest targetQuest = QuestRegistry.getQuest(qId);
                 boolean isMainQuest = (targetQuest != null && targetQuest.isMain());
                 FactionType faction = (targetQuest != null && targetQuest.faction() != null)
@@ -133,7 +146,29 @@ public record QuestActionPayload(String questId, int actionType) implements Cust
                                     targetQuest.requiredRank().getName()));
                             return;
                         }
-                        data.acceptQuest(qId);
+                        if (com.pablo.tenseicraft.guild.GuildFieldOps.isFieldQuest(targetQuest)) {
+                            // Contratos de campo de la Corte: lugar en el mundo, compartido con el grupo
+                            if (data.acceptQuest(qId)) {
+                                if (!com.pablo.tenseicraft.guild.GuildFieldOps.start(player, targetQuest, data)) {
+                                    data.failQuest(qId);
+                                    player.sendSystemMessage(Component.translatable("tenseicraft.field.no_site"));
+                                } else {
+                                    for (ServerPlayer member : PartyManager.getOnlinePartyMembers(player)) {
+                                        if (member == player) continue;
+                                        PlayerQuestData mQuest = member.getData(ModAttachments.PLAYER_QUEST_DATA);
+                                        if (mQuest != null && !mQuest.isQuestActive(qId) && mQuest.acceptQuest(qId)) {
+                                            com.pablo.tenseicraft.guild.GuildFieldOps.linkMember(player, member, qId);
+                                            ModNetworking.syncQuestsToPlayer(member);
+                                            member.sendSystemMessage(Component.translatable(
+                                                    "tenseicraft.quest.party_shared_guild",
+                                                    player.getName(), targetQuest.getTitle()));
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            data.acceptQuest(qId);
+                        }
                     } else {
                         PlayerRpgData rpgData = player.getData(ModAttachments.PLAYER_RPG_DATA);
                         if (rpgData == null || !rpgData.isGuildRegistered()) {

@@ -238,7 +238,7 @@ public class RpgStatsCommand {
                                     return 1;
                                 })))
                 .then(Commands.literal("affinity")
-                        .then(Commands.argument("value", IntegerArgumentType.integer(0, PlayerRpgData.GRIMOIRE_AFFINITY_MAX))
+                        .then(Commands.argument("value", IntegerArgumentType.integer(0, PlayerRpgData.ANTIMAGIC_AFFINITY_MAX))
                                 .executes(context -> {
                                     ServerPlayer player = context.getSource().getPlayerOrException();
                                     int value = IntegerArgumentType.getInteger(context, "value");
@@ -1748,6 +1748,7 @@ public class RpgStatsCommand {
                 data.setRank(finalRank);
                 data.setGuildRegistered(true);
                 ModNetworking.syncToPlayer(player);
+                com.pablo.tenseicraft.skills.SkillTree.refreshSpellWheel(player);
                 player.sendSystemMessage(Component.translatable("tenseicraft.cmd.rank.set_target", finalRank.getBadge()));
                 player.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0f, 1.0f);
             }

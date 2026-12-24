@@ -299,8 +299,12 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
 
     @Override
     protected void registerGoals() {
+        // Quieto al hablarle, saludo al acercarte y puesto de trabajo
+        com.pablo.tenseicraft.entities.ai.NpcSocial.install(this, this.goalSelector);
         // Basic survival
         this.goalSelector.addGoal(0, new FloatGoal(this));
+        // Retirada táctica con poca vida (compañero contratado)
+        this.goalSelector.addGoal(0, new com.pablo.tenseicraft.entities.ai.CompanionRetreatGoal(this));
 
         // Companion escort & intelligent idle inspection (priority 1 when hired)
         this.goalSelector.addGoal(1, new AdventurerCompanionGoal(this));
@@ -313,7 +317,8 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
         this.goalSelector.addGoal(4, new LookAtPlayerGoal(this, Player.class, 8.0F));
         this.goalSelector.addGoal(5, new RandomLookAroundGoal(this));
 
-        // Targeting: Defend & attack with owner when hired
+        // Targeting: prioridad táctica (amenazas al dueño, foco, rol), luego defender y atacar con el dueño
+        this.targetSelector.addGoal(0, new com.pablo.tenseicraft.entities.ai.CompanionTacticalTargetGoal(this));
         this.targetSelector.addGoal(1, new CompanionDefendOwnerGoal(this));
         this.targetSelector.addGoal(2, new CompanionAttackTargetGoal(this));
 
@@ -344,6 +349,7 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
         }
 
         if (!this.level().isClientSide() && isHired()) {
+            com.pablo.tenseicraft.entities.ai.CompanionTactics.tickCompanion(this);
             if (this.healCooldownTicks > 0) {
                 this.healCooldownTicks--;
             }

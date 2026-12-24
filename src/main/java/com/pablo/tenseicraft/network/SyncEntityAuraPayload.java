@@ -31,6 +31,13 @@ public record SyncEntityAuraPayload(int entityId, long durationTicks, float aura
 
     public static void handle(SyncEntityAuraPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
+            Client.apply(payload, context);
+        });
+    }
+
+    /** Código solo de cliente, en una clase aparte para que el servidor dedicado nunca la cargue. */
+    private static final class Client {
+        static void apply(SyncEntityAuraPayload payload, IPayloadContext context) {
             Minecraft mc = Minecraft.getInstance();
             if (mc.level != null) {
                 if (payload.durationTicks() <= 0L) {
@@ -45,6 +52,6 @@ public record SyncEntityAuraPayload(int entityId, long durationTicks, float aura
                             payload.entityId(), r, g, b, Math.max(1.0f, payload.auraPower() / 40.0f), false);
                 }
             }
-        });
+        }
     }
 }

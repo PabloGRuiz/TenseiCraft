@@ -9,6 +9,7 @@ import com.pablo.tenseicraft.items.ModItems;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
 import com.pablo.tenseicraft.items.WantedPosterItem;
 import com.pablo.tenseicraft.network.PerformReforgePayload;
+import com.pablo.tenseicraft.network.RepairReforgedItemPayload;
 import com.pablo.tenseicraft.reforge.ReforgeManager;
 import com.pablo.tenseicraft.reforge.ReforgeUpgrades;
 import net.minecraft.ChatFormatting;
@@ -73,6 +74,9 @@ public class ReforgeScreen extends Screen {
     private String pendingSummary = "";
     private int lastClickTickStep = 0;
 
+    /** Ticks restantes esperando a que el servidor confirme la reparación (el ítem llega sin daño); 0 = ninguna. */
+    private int repairWaitTicks = 0;
+
     private String resultBannerText = "";
     private boolean resultBannerSuccess = false;
     private long resultBannerUntilMs = 0L;
@@ -93,7 +97,7 @@ public class ReforgeScreen extends Screen {
         scanEligibleItems(getCurrentSlot());
         clampSelectedCrystals();
 
-        boolean controlsActive = !isSpinning && !isWaitingServer;
+        boolean controlsActive = !isSpinning && !isWaitingServer && repairWaitTicks <= 0;
 
         // Botón cerrar (top right)
         this.addRenderableWidget(Button.builder(Component.literal("§c✕"), b -> this.onClose())
@@ -195,6 +199,31 @@ public class ReforgeScreen extends Screen {
         reforgeBtn.active = controlsActive && !current.isEmpty() && nextRank != null && !meguBlocked && canAffordTencs && totalSelected > 0;
         this.addRenderableWidget(reforgeBtn);
 
+        // Reparar: solo aparece si el ítem seleccionado está desgastado
+        if (ReforgeManager.canRepair(current)) {
+            long repairCost = ReforgeManager.getRepairTencCost(current);
+            boolean canAffordRepair = player != null && TencEconomyHelper.canAfford(player, repairCost);
+            int lostPct = Math.max(1, Math.round(100.0f * current.getDamageValue() / Math.max(1, current.getMaxDamage())));
+            Button repairBtn = Button.builder(
+                    Component.translatable("tenseicraft.gui.reforge.btn_repair", WantedPosterItem.formatTencs(repairCost)), b -> {
+                        int slot = getCurrentSlot();
+                        if (slot >= 0 && !isSpinning && !isWaitingServer && repairWaitTicks <= 0) {
+                            repairWaitTicks = 40;
+                            PacketDistributor.sendToServer(new RepairReforgedItemPayload(slot, isMagicAnvil, meguEntityId, anvilPos));
+                            this.rebuildWidgets();
+                        }
+                    })
+                    .bounds(leftPos + UPGRADE_X, topPos + 227, UPGRADE_W, 17)
+                    .tooltip(Tooltip.create(canAffordRepair
+                            ? Component.translatable("tenseicraft.gui.reforge.tip_repair", lostPct)
+                            : Component.translatable("tenseicraft.gui.reforge.tip_no_tencs",
+                                    WantedPosterItem.formatTencs(repairCost),
+                                    WantedPosterItem.formatTencs(Math.max(0L, playerTencs)))))
+                    .build();
+            repairBtn.active = controlsActive && canAffordRepair;
+            this.addRenderableWidget(repairBtn);
+        }
+
         // Selector de mejoras: botón desplegable sobre el botón de reforja
         boolean hasSelector = !current.isEmpty() && ReforgeUpgrades.hasSelector(current);
         if (!hasSelector || !controlsActive) {
@@ -240,6 +269,23 @@ public class ReforgeScreen extends Screen {
                 ub.active = lock == null;
                 this.addRenderableWidget(ub);
             }
+        }
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (repairWaitTicks <= 0) return;
+        repairWaitTicks--;
+        ItemStack stack = getSelectedStack();
+        if (!stack.isEmpty() && !stack.isDamaged()) {
+            repairWaitTicks = 0;
+            resultBannerText = Component.translatable("tenseicraft.gui.reforge.repair_done").getString();
+            resultBannerSuccess = true;
+            resultBannerUntilMs = System.currentTimeMillis() + 3500L;
+        }
+        if (repairWaitTicks == 0) {
+            this.rebuildWidgets();
         }
     }
 

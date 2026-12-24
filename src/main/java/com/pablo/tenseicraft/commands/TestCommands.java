@@ -13,12 +13,15 @@ import com.pablo.tenseicraft.data.SoulDensity;
 import com.pablo.tenseicraft.data.StatType;
 import com.pablo.tenseicraft.events.MagicAdvancementEvents;
 import com.pablo.tenseicraft.events.ModAttributesHandler;
+import com.pablo.tenseicraft.items.RiftShardItem;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
 import com.pablo.tenseicraft.magic.AntiMagic;
 import com.pablo.tenseicraft.magic.GrimoireAffinity;
 import com.pablo.tenseicraft.magic.GrimoireElementHelper;
+import com.pablo.tenseicraft.mobs.VegaBreachManager;
 import com.pablo.tenseicraft.network.ModNetworking;
 import com.pablo.tenseicraft.network.SummonGrimoirePayload;
+import com.pablo.tenseicraft.quests.CultistHuntManager;
 import io.redspace.ironsspellbooks.api.magic.MagicData;
 import io.redspace.ironsspellbooks.api.registry.AttributeRegistry;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
@@ -58,6 +61,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *   <li>{@code test refresh}: vida, hambre y maná al máximo, sin enfriamientos ni efectos negativos.</li>
  *   <li>{@code test density <densidad>} y {@code test stat <stat> <valor>}: perfilar el personaje.</li>
  *   <li>{@code test court <standard|noble|antimagic|reset>}: entrar (o salir) de la Corte al instante.</li>
+ *   <li>{@code test abyss ...}: misión del Cultista, brecha de Ciudad Vega y llaves del Portal del Abismo.</li>
  *   <li>{@code test dummy [clear]}: muñeco de entrenamiento que mide el daño y el DPS de cada golpe.</li>
  * </ul>
  */
@@ -96,8 +100,10 @@ public final class TestCommands {
                         .then(Commands.literal("standard").executes(ctx -> court(ctx.getSource().getPlayerOrException(), CourtMagePath.STANDARD)))
                         .then(Commands.literal("noble").executes(ctx -> court(ctx.getSource().getPlayerOrException(), CourtMagePath.NOBLE)))
                         .then(Commands.literal("antimagic").executes(ctx -> court(ctx.getSource().getPlayerOrException(), CourtMagePath.ANTIMAGIC)))
+                        .then(Commands.literal("tonormal").executes(ctx -> courtToNormal(ctx.getSource().getPlayerOrException())))
                         .then(Commands.literal("reset").executes(ctx -> courtReset(ctx.getSource().getPlayerOrException()))))
                 .then(dummyNode())
+                .then(Commands.literal("threat").executes(ctx -> threatInfo(ctx.getSource().getPlayerOrException())))
                 .then(Commands.literal("guild")
                         .then(Commands.literal("exam").executes(ctx -> guildExam(ctx.getSource().getPlayerOrException())))
                         .then(Commands.literal("pass").executes(ctx -> guildPass(ctx.getSource().getPlayerOrException())))
@@ -118,6 +124,83 @@ public final class TestCommands {
                                         }))))
                 .then(godNode())
                 .then(gateNode())
+                .then(abyssNode())
+                .then(reaperNode())
+                .then(courtNode())
+                .then(npcNode())
+                .then(skillsNode())
+                .then(Commands.literal("senda")
+                        .then(Commands.argument("senda", StringArgumentType.word())
+                                .suggests((c, b) -> SharedSuggestionProvider.suggest(new String[]{"healer", "warrior", "guardian", "reset"}, b))
+                                .executes(ctx -> {
+                                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                                    String id = StringArgumentType.getString(ctx, "senda");
+                                    PlayerRpgData d = p.getData(ModAttachments.PLAYER_RPG_DATA);
+                                    for (com.pablo.tenseicraft.skills.SkillNode n : com.pablo.tenseicraft.skills.SkillNode.values()) {
+                                        if (n.getSenda() != null) d.getSkillTree().setLevel(n.getId(), 0);
+                                    }
+                                    d.getSkillTree().setSenda("");
+                                    com.pablo.tenseicraft.skills.Senda s = com.pablo.tenseicraft.skills.Senda.byId(id);
+                                    if (s != null) {
+                                        d.setHasMetWorldTraveler(true);
+                                        d.getSkillTree().setAwakened(true);
+                                        com.pablo.tenseicraft.skills.SkillTree.chooseSenda(p, s);
+                                    } else {
+                                        com.pablo.tenseicraft.network.ModNetworking.syncToPlayer(p);
+                                        com.pablo.tenseicraft.skills.SkillTree.refreshSpellWheel(p);
+                                    }
+                                    msg(p, ChatFormatting.GREEN, s != null ? "✔ Senda: " + id : "✔ Senda borrada");
+                                    return 1;
+                                })))
+                .then(Commands.literal("unique")
+                        .then(Commands.literal("evolve").executes(ctx -> {
+                            ServerPlayer p = ctx.getSource().getPlayerOrException();
+                            com.pablo.tenseicraft.skills.SkillTree.onAscended(p, 1);
+                            msg(p, ChatFormatting.GREEN, "✔ Anuncio de evolución del rango actual (sube de rango con /tc rank <F..A>).");
+                            return 1;
+                        }))
+                        .then(Commands.literal("branchreset").executes(ctx -> {
+                            ServerPlayer p = ctx.getSource().getPlayerOrException();
+                            p.getData(ModAttachments.PLAYER_RPG_DATA).getSkillTree().setUniqueBranch("");
+                            com.pablo.tenseicraft.network.ModNetworking.syncToPlayer(p);
+                            msg(p, ChatFormatting.GREEN, "✔ Rama de la Habilidad Única borrada.");
+                            return 1;
+                        }))
+                        .then(Commands.argument("unique", StringArgumentType.word())
+                                .suggests((c, b) -> SharedSuggestionProvider.suggest(Arrays.stream(
+                                        com.pablo.tenseicraft.skills.UniqueSkill.values()).map(com.pablo.tenseicraft.skills.UniqueSkill::getId), b))
+                                .executes(ctx -> {
+                                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                                    com.pablo.tenseicraft.skills.UniqueSkill u = com.pablo.tenseicraft.skills.UniqueSkill
+                                            .byId(StringArgumentType.getString(ctx, "unique"));
+                                    if (u == null) return 0;
+                                    p.getData(ModAttachments.PLAYER_RPG_DATA).getSkillTree().setUnique(u.getId());
+                                    p.getData(ModAttachments.PLAYER_RPG_DATA).getSkillTree().setUniqueBranch("");
+                                    com.pablo.tenseicraft.network.ModNetworking.syncToPlayer(p);
+                                    com.pablo.tenseicraft.skills.SkillTree.refreshSpellWheel(p);
+                                    msg(p, ChatFormatting.GREEN, "✔ Habilidad Única: " + u.getId());
+                                    return 1;
+                                })))
+                .then(Commands.literal("faction")
+                        .then(Commands.literal("resonance").executes(ctx -> {
+                            ServerPlayer p = ctx.getSource().getPlayerOrException();
+                            p.getData(ModAttachments.PLAYER_RPG_DATA).getSkillTree()
+                                    .addUnlockedFlag(com.pablo.tenseicraft.skills.FactionTech.RESONANCE_FLAG);
+                            com.pablo.tenseicraft.network.ModNetworking.syncToPlayer(p);
+                            msg(p, ChatFormatting.GREEN, "✔ Resonancia Espiritual visible en la pestaña Facción (no aplica a Almas Densas).");
+                            return 1;
+                        }))
+                        .then(Commands.literal("mana_zone").executes(ctx -> {
+                            ServerPlayer p = ctx.getSource().getPlayerOrException();
+                            p.getData(ModAttachments.PLAYER_RPG_DATA).setManaZoneUnlocked(true);
+                            com.pablo.tenseicraft.network.ModNetworking.syncToPlayer(p);
+                            msg(p, ChatFormatting.GREEN, "✔ Mana Zone desbloqueada (y visible en la pestaña Facción).");
+                            return 1;
+                        })))
+                .then(Commands.literal("intro").executes(ctx -> {
+                    com.pablo.tenseicraft.skills.IntroCinematic.start(ctx.getSource().getPlayerOrException());
+                    return 1;
+                }))
                 .then(Commands.literal("path").then(Commands.literal("reset").executes(ctx -> {
                     ServerPlayer p = ctx.getSource().getPlayerOrException();
                     com.pablo.tenseicraft.quests.PlayerQuestData qd = p.getData(ModAttachments.PLAYER_QUEST_DATA);
@@ -129,6 +212,315 @@ public final class TestCommands {
                     msg(p, ChatFormatting.GREEN, "✔ Camino del Aventurero reiniciado (los pasos que cumplas darán recompensa).");
                     return 1;
                 })));
+    }
+
+    // ------------------------------------------------------------------ /tc test skills ...
+
+    private static LiteralArgumentBuilder<CommandSourceStack> skillsNode() {
+        return Commands.literal("skills")
+                .executes(ctx -> skillsInfo(ctx.getSource().getPlayerOrException()))
+                .then(Commands.literal("awaken").executes(ctx -> {
+                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                    com.pablo.tenseicraft.skills.SkillTree.awaken(p);
+                    msg(p, ChatFormatting.GREEN, "✔ Árbol de habilidades despertado.");
+                    return 1;
+                }))
+                .then(Commands.literal("points")
+                        .then(Commands.argument("amount", IntegerArgumentType.integer(0, 999))
+                                .executes(ctx -> {
+                                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                                    PlayerRpgData d = p.getData(ModAttachments.PLAYER_RPG_DATA);
+                                    d.getSkillTree().setBonusPoints(IntegerArgumentType.getInteger(ctx, "amount"));
+                                    com.pablo.tenseicraft.network.ModNetworking.syncToPlayer(p);
+                                    return skillsInfo(p);
+                                })))
+                .then(Commands.literal("reset").executes(ctx -> {
+                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                    p.getData(ModAttachments.PLAYER_RPG_DATA).getSkillTree().reset();
+                    com.pablo.tenseicraft.network.ModNetworking.syncToPlayer(p);
+                    msg(p, ChatFormatting.GREEN, "✔ Árbol reiniciado (sin despertar, sin niveles, sin hazañas).");
+                    return 1;
+                }))
+                .then(Commands.literal("respec").executes(ctx -> {
+                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                    com.pablo.tenseicraft.skills.SkillTree.respec(p);
+                    msg(p, ChatFormatting.GREEN, "✔ Puntos devueltos.");
+                    return 1;
+                }))
+                .then(Commands.literal("unlock")
+                        .then(Commands.argument("node", StringArgumentType.word())
+                                .suggests((c, b) -> SharedSuggestionProvider.suggest(java.util.stream.Stream.concat(
+                                        java.util.stream.Stream.of("all"),
+                                        Arrays.stream(com.pablo.tenseicraft.skills.SkillNode.values()).map(com.pablo.tenseicraft.skills.SkillNode::getId)), b))
+                                .executes(ctx -> {
+                                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                                    String id = StringArgumentType.getString(ctx, "node");
+                                    int n = 0;
+                                    for (com.pablo.tenseicraft.skills.SkillNode node : com.pablo.tenseicraft.skills.SkillNode.values()) {
+                                        if (("all".equals(id) || node.getId().equals(id))
+                                                && com.pablo.tenseicraft.skills.SkillTree.unlock(p, node)) n++;
+                                    }
+                                    msg(p, ChatFormatting.GREEN, "✔ Nodos desbloqueados: " + n);
+                                    return n;
+                                })));
+    }
+
+    private static int skillsInfo(ServerPlayer p) {
+        PlayerRpgData d = p.getData(ModAttachments.PLAYER_RPG_DATA);
+        com.pablo.tenseicraft.skills.SkillTreeData t = d.getSkillTree();
+        msg(p, ChatFormatting.GOLD, "Árbol: despertado=" + t.isAwakened()
+                + " · ganados=" + com.pablo.tenseicraft.skills.SkillTree.earnedPoints(d)
+                + " (extra " + t.getBonusPoints() + ") · gastados=" + com.pablo.tenseicraft.skills.SkillTree.spentPoints(d)
+                + " · libres=" + com.pablo.tenseicraft.skills.SkillTree.availablePoints(d));
+        StringBuilder sb = new StringBuilder("Hazañas: ");
+        for (com.pablo.tenseicraft.skills.SkillNode node : com.pablo.tenseicraft.skills.SkillNode.values()) {
+            if (node.getDeedKey() != null) {
+                sb.append(node.getId()).append(' ').append(t.getDeed(node.getDeedKey())).append('/').append(node.getDeedTarget()).append("  ");
+            }
+        }
+        msg(p, ChatFormatting.GRAY, sb.toString());
+        return 1;
+    }
+
+    // ------------------------------------------------------------------ /tc test npc ...
+
+    private static LiteralArgumentBuilder<CommandSourceStack> npcNode() {
+        return Commands.literal("npc")
+                .then(Commands.literal("home").executes(ctx -> npcHome(ctx.getSource().getPlayerOrException())))
+                .then(Commands.literal("greet").executes(ctx -> npcGreet(ctx.getSource().getPlayerOrException())));
+    }
+
+    private static net.minecraft.world.entity.PathfinderMob nearestSocialNpc(ServerPlayer player) {
+        return player.level().getEntitiesOfClass(net.minecraft.world.entity.PathfinderMob.class,
+                        player.getBoundingBox().inflate(8.0D), com.pablo.tenseicraft.entities.ai.NpcSocial::canTalk)
+                .stream().min(java.util.Comparator.comparingDouble(e -> e.distanceToSqr(player))).orElse(null);
+    }
+
+    /** Mueve el puesto de trabajo del NPC más cercano a tu posición (útil si ya se había alejado). */
+    private static int npcHome(ServerPlayer player) {
+        net.minecraft.world.entity.PathfinderMob npc = nearestSocialNpc(player);
+        if (npc == null || com.pablo.tenseicraft.entities.ai.NpcSocial.homeRadius(npc) <= 0) {
+            msg(player, ChatFormatting.RED, "No hay cerca (8 bloques) un NPC con puesto de trabajo (Gremio, Hechicero, Megu, Viajero).");
+            return 0;
+        }
+        com.pablo.tenseicraft.entities.ai.NpcSocial.setHome(npc, player.blockPosition());
+        msg(player, ChatFormatting.GREEN, "✔ Puesto de " + npc.getName().getString() + " fijado aquí (radio "
+                + com.pablo.tenseicraft.entities.ai.NpcSocial.homeRadius(npc) + ").");
+        return 1;
+    }
+
+    /** Hace que el NPC más cercano te vuelva a saludar al acercarte. */
+    private static int npcGreet(ServerPlayer player) {
+        net.minecraft.world.entity.PathfinderMob npc = nearestSocialNpc(player);
+        if (npc == null || com.pablo.tenseicraft.entities.ai.NpcSocial.typeOf(npc) == null) {
+            msg(player, ChatFormatting.RED, "No hay cerca (8 bloques) un NPC que salude.");
+            return 0;
+        }
+        com.pablo.tenseicraft.entities.ai.NpcSocial.resetGreetings(npc);
+        msg(player, ChatFormatting.GREEN, "✔ " + npc.getName().getString() + " te saludará en un instante.");
+        return 1;
+    }
+
+    // ------------------------------------------------------------------ /tc test court ...
+
+    private static LiteralArgumentBuilder<CommandSourceStack> courtNode() {
+        return Commands.literal("court")
+                .then(Commands.literal("board").executes(ctx -> courtBoardRotate(ctx.getSource().getPlayerOrException())))
+                .then(Commands.literal("eclipse")
+                        .then(Commands.literal("start").executes(ctx -> eclipseResult(ctx.getSource().getPlayerOrException(),
+                                com.pablo.tenseicraft.court.EclipseInvasionManager.testStart(ctx.getSource().getPlayerOrException()),
+                                "Tormenta y oleadas alrededor tuyo (20 derrotas para Noctis).")))
+                        .then(Commands.literal("noctis").executes(ctx -> eclipseResult(ctx.getSource().getPlayerOrException(),
+                                com.pablo.tenseicraft.court.EclipseInvasionManager.testNoctis(ctx.getSource().getPlayerOrException()),
+                                "Noctis aparece ya. Bájale al 35% para que abra el Abismo.")))
+                        .then(Commands.literal("final").executes(ctx -> eclipseResult(ctx.getSource().getPlayerOrException(),
+                                com.pablo.tenseicraft.court.EclipseInvasionManager.testFinal(ctx.getSource().getPlayerOrException()),
+                                "Última oleada; al vaciarla llega Vesperion.")))
+                        .then(Commands.literal("relic").executes(ctx -> {
+                            ServerPlayer p = ctx.getSource().getPlayerOrException();
+                            com.pablo.tenseicraft.court.EclipseInvasionManager.grantVesperionRelic(p);
+                            msg(p, ChatFormatting.GREEN, "✔ Recompensa de Vesperion entregada (requiere grimorio de la Corte).");
+                            return 1;
+                        }))
+                        .then(Commands.literal("lose").executes(ctx -> eclipseResult(ctx.getSource().getPlayerOrException(),
+                                com.pablo.tenseicraft.court.EclipseInvasionManager.testLose(ctx.getSource().getServer().overworld()),
+                                "La ciudad cae (cráteres y espera de un día).")))
+                        .then(Commands.literal("reset").executes(ctx -> {
+                            ServerPlayer p = ctx.getSource().getPlayerOrException();
+                            com.pablo.tenseicraft.court.EclipseInvasionManager.testReset(p);
+                            msg(p, ChatFormatting.GREEN, "✔ Invasión del Eclipse detenida; carta, misión y derrota de hoy olvidadas.");
+                            return 1;
+                        })))
+                .then(Commands.literal("erika")
+                        .then(Commands.literal("spawn").executes(ctx -> courtErikaSpawn(ctx.getSource().getPlayerOrException())))
+                        .then(Commands.literal("duel")
+                                .then(Commands.literal("entry").executes(ctx -> courtErikaDuel(ctx.getSource().getPlayerOrException(),
+                                        com.pablo.tenseicraft.court.CourtProgress.DuelKind.ENTRY)))
+                                .then(Commands.literal("ascension").executes(ctx -> courtErikaDuel(ctx.getSource().getPlayerOrException(),
+                                        com.pablo.tenseicraft.court.CourtProgress.DuelKind.ASCENSION))))
+                        .then(Commands.literal("stage")
+                                .then(Commands.argument("stage", IntegerArgumentType.integer(0, 1)).executes(ctx -> {
+                                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                                    int st = IntegerArgumentType.getInteger(ctx, "stage");
+                                    com.pablo.tenseicraft.court.ErikaWorldData.get(p.serverLevel()).forceStage(st);
+                                    msg(p, ChatFormatting.GREEN, "✔ Erika ahora está en la etapa " + st + " (0 Inferior, 1 Intermedia).");
+                                    return 1;
+                                }))))
+                .then(Commands.literal("contracts")
+                        .then(Commands.argument("count", IntegerArgumentType.integer(0, 10)).executes(ctx -> {
+                            ServerPlayer p = ctx.getSource().getPlayerOrException();
+                            var qd = p.getData(ModAttachments.PLAYER_QUEST_DATA);
+                            String id = com.pablo.tenseicraft.court.CourtProgress.Q_FIRST_MISSIONS;
+                            qd.acceptQuest(id);
+                            qd.setProgress(id, IntegerArgumentType.getInteger(ctx, "count"));
+                            ModNetworking.syncQuestsToPlayer(p);
+                            msg(p, ChatFormatting.GREEN, "✔ Primeras misiones: " + qd.getProgress(id) + "/10.");
+                            return 1;
+                        })))
+                .then(Commands.literal("reset").executes(ctx -> {
+                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                    var qd = p.getData(ModAttachments.PLAYER_QUEST_DATA);
+                    for (String id : new String[]{
+                            com.pablo.tenseicraft.court.CourtProgress.Q_ERIKA_TRIAL,
+                            com.pablo.tenseicraft.court.CourtProgress.Q_FIRST_MISSIONS,
+                            com.pablo.tenseicraft.court.CourtProgress.Q_ERIKA_REMATCH}) {
+                        qd.failQuest(id);
+                        qd.unclaimQuest(id);
+                    }
+                    ModNetworking.syncQuestsToPlayer(p);
+                    msg(p, ChatFormatting.GREEN, "✔ Duelos con Erika y primeras misiones reiniciados (el grimorio y el manto se conservan).");
+                    return 1;
+                }));
+    }
+
+    private static int courtErikaSpawn(ServerPlayer player) {
+        var erika = com.pablo.tenseicraft.entities.ModEntities.ERIKA.get().create(player.serverLevel());
+        if (erika == null) return 0;
+        erika.moveTo(player.getX() + 3, player.getY(), player.getZ(), player.getYRot() + 180.0F, 0.0F);
+        erika.finalizeSpawn(player.serverLevel(), player.serverLevel().getCurrentDifficultyAt(player.blockPosition()),
+                net.minecraft.world.entity.MobSpawnType.COMMAND, null);
+        player.serverLevel().addFreshEntity(erika);
+        msg(player, ChatFormatting.GREEN, "✔ Erika de prueba generada (no cuenta como la Erika de Ciudad Vega).");
+        return 1;
+    }
+
+    private static int courtErikaDuel(ServerPlayer player, com.pablo.tenseicraft.court.CourtProgress.DuelKind kind) {
+        if (!com.pablo.tenseicraft.court.ErikaDuelManager.forceChallenge(player, kind)) {
+            msg(player, ChatFormatting.RED, "✘ No hay una Erika libre a menos de 48 bloques. Usa /tc test court erika spawn.");
+            return 0;
+        }
+        return 1;
+    }
+
+    // ------------------------------------------------------------------ /tc test abyss ...
+
+    private static LiteralArgumentBuilder<CommandSourceStack> abyssNode() {
+        return Commands.literal("abyss")
+                .then(Commands.literal("cultist")
+                        .executes(ctx -> abyssCultist(ctx.getSource().getPlayerOrException()))
+                        .then(Commands.literal("start").executes(ctx -> abyssCultistNear(ctx.getSource().getPlayerOrException())))
+                        .then(Commands.literal("win").executes(ctx -> breachResult(ctx.getSource().getPlayerOrException(),
+                                com.pablo.tenseicraft.quests.CultistSiegeManager.testWin(ctx.getSource().getServer().overworld()))))
+                        .then(Commands.literal("lose").executes(ctx -> breachResult(ctx.getSource().getPlayerOrException(),
+                                com.pablo.tenseicraft.quests.CultistSiegeManager.testLose(ctx.getSource().getServer().overworld()))))
+                        .then(Commands.literal("reset").executes(ctx -> {
+                            ServerPlayer p = ctx.getSource().getPlayerOrException();
+                            CultistHuntManager.reset(p);
+                            com.pablo.tenseicraft.quests.CultistSiegeManager.testReset(p);
+                            p.getData(com.pablo.tenseicraft.data.ModAttachments.PLAYER_RPG_DATA).setCultistBossDefeated(false);
+                            com.pablo.tenseicraft.network.ModNetworking.syncToPlayer(p);
+                            msg(p, ChatFormatting.GREEN, "✔ Misión del Cultista reiniciada.");
+                            return 1;
+                        })))
+                .then(Commands.literal("breach")
+                        .executes(ctx -> abyssBreach(ctx.getSource().getPlayerOrException()))
+                        .then(Commands.literal("win").executes(ctx -> breachResult(ctx.getSource().getPlayerOrException(),
+                                VegaBreachManager.testWin())))
+                        .then(Commands.literal("lose").executes(ctx -> breachResult(ctx.getSource().getPlayerOrException(),
+                                VegaBreachManager.testLose(ctx.getSource().getServer().overworld()))))
+                        .then(Commands.literal("reset").executes(ctx -> {
+                            ServerPlayer p = ctx.getSource().getPlayerOrException();
+                            VegaBreachManager.testReset(p);
+                            msg(p, ChatFormatting.GREEN, "✔ Misión de la brecha reiniciada; ya puedes repetirla hoy.");
+                            return 1;
+                        })))
+                .then(Commands.literal("key").executes(ctx -> abyssKey(ctx.getSource().getPlayerOrException())))
+                .then(Commands.literal("shard").executes(ctx -> {
+                    RiftShardItem.give(ctx.getSource().getPlayerOrException());
+                    return 1;
+                }));
+    }
+
+    /** Da la misión de Mirai: el asedio empieza al entrar en Ciudad Vega. */
+    private static int abyssCultist(ServerPlayer player) {
+        com.pablo.tenseicraft.quests.CultistSiegeManager.accept(player);
+        msg(player, ChatFormatting.GREEN, "✔ Misión del Cultista aceptada: entra en Ciudad Vega para que empiece el asedio.");
+        return 1;
+    }
+
+    /** Empieza el asedio ya mismo en la plaza de Vega. */
+    private static int abyssCultistNear(ServerPlayer player) {
+        boolean ok = com.pablo.tenseicraft.quests.CultistSiegeManager.testStart(player);
+        msg(player, ok ? ChatFormatting.GREEN : ChatFormatting.RED, ok
+                ? "✔ El asedio del Cultista empieza en la plaza de Vega."
+                : "Ya hay un asedio en curso.");
+        return ok ? 1 : 0;
+    }
+
+    // ------------------------------------------------------------------ /tc test reaper ...
+
+    private static LiteralArgumentBuilder<CommandSourceStack> reaperNode() {
+        return Commands.literal("reaper")
+                .then(Commands.literal("sublt").executes(ctx -> {
+                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                    var data = p.getData(com.pablo.tenseicraft.data.ModAttachments.PLAYER_RPG_DATA);
+                    data.setMiraiRecruited(true);
+                    data.setMiraiSubLieutenant(true);
+                    com.pablo.tenseicraft.network.ModNetworking.syncToPlayer(p);
+                    msg(p, ChatFormatting.GREEN, "✔ Ahora eres Sub-Teniente del escuadrón de Mirai (puedes reclutar un Segador).");
+                    return 1;
+                }))
+                .then(Commands.literal("spawn").executes(ctx -> {
+                    ServerPlayer p = ctx.getSource().getPlayerOrException();
+                    var reaper = com.pablo.tenseicraft.entities.ModEntities.SPIRITUAL_REAPER.get().create(p.serverLevel());
+                    if (reaper == null) return 0;
+                    reaper.moveTo(p.getX() + 2.0, p.getY(), p.getZ(), p.getYRot() + 180.0F, 0.0F);
+                    reaper.finalizeSpawn(p.serverLevel(), p.serverLevel().getCurrentDifficultyAt(p.blockPosition()),
+                            net.minecraft.world.entity.MobSpawnType.COMMAND, null);
+                    p.serverLevel().addFreshEntity(reaper);
+                    msg(p, ChatFormatting.GREEN, "✔ Segador errante invocado: agáchate y haz clic para reclutarlo.");
+                    return 1;
+                }));
+    }
+
+    private static int abyssBreach(ServerPlayer player) {
+        boolean ok = VegaBreachManager.testStart(player);
+        msg(player, ok ? ChatFormatting.GREEN : ChatFormatting.RED, ok
+                ? "✔ La brecha se abre en Ciudad Vega en 5 segundos. Ve a la plaza."
+                : "Ya hay una brecha en curso.");
+        return ok ? 1 : 0;
+    }
+
+    private static int breachResult(ServerPlayer player, boolean ok) {
+        if (!ok) {
+            msg(player, ChatFormatting.RED, "No hay ninguna invasión activa en Ciudad Vega (¿ya llegaste a la plaza?).");
+        }
+        return ok ? 1 : 0;
+    }
+
+    private static int abyssKey(ServerPlayer player) {
+        PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
+        if (data.hasCourtGrimoire()) {
+            VegaBreachManager.teachPortalKey(player, data);
+            return 1;
+        }
+        if (data.hasReceivedSpiritualSword()) {
+            CultistHuntManager.teachConnectRealities(player);
+            resync(player);
+            return 1;
+        }
+        msg(player, ChatFormatting.RED, "No eres Segador ni Mago de la Corte: usa /tc test abyss shard.");
+        return 0;
     }
 
     // ------------------------------------------------------------------ /tc test gate ...
@@ -336,6 +728,18 @@ public final class TestCommands {
         return 1;
     }
 
+    /** {@code court board}: descarta el lote actual del tablón de la Corte y trae uno nuevo. */
+    private static int courtBoardRotate(ServerPlayer player) {
+        com.pablo.tenseicraft.quests.PlayerQuestData q = player.getData(ModAttachments.PLAYER_QUEST_DATA);
+        PlayerRpgData rpg = player.getData(ModAttachments.PLAYER_RPG_DATA);
+        if (q == null || rpg == null) return 0;
+        q.forceRotateCourtBoard();
+        com.pablo.tenseicraft.quests.CourtContractManager.getHourlyCourtQuests(q, rpg.getRank());
+        ModNetworking.syncQuestsToPlayer(player);
+        msg(player, ChatFormatting.YELLOW, "Tablón de la Corte rotado (ciclo " + q.getCourtBoardCycle() + ").");
+        return 1;
+    }
+
     private static int guildField(ServerPlayer player) {
         com.pablo.tenseicraft.quests.PlayerQuestData q = player.getData(ModAttachments.PLAYER_QUEST_DATA);
         if (q == null) return 0;
@@ -371,6 +775,15 @@ public final class TestCommands {
     // Comandos
     // =========================================================================
 
+    private static int eclipseResult(ServerPlayer player, boolean ok, String detail) {
+        if (ok) {
+            msg(player, ChatFormatting.GREEN, "✔ " + detail);
+        } else {
+            msg(player, ChatFormatting.RED, "✘ No se pudo: hay otra invasión en curso o no estás en el mundo normal. Prueba /tc test court eclipse reset.");
+        }
+        return ok ? 1 : 0;
+    }
+
     private static int help(ServerPlayer player) {
         msg(player, ChatFormatting.GOLD, "⚙ Comandos de prueba (/tc test ...)");
         msg(player, ChatFormatting.YELLOW, " Atajos: /tc dummy y /tc refresh");
@@ -379,6 +792,7 @@ public final class TestCommands {
         msg(player, ChatFormatting.GRAY, " stat <fortitude|dexterity|spirit|luck> <valor> — fija los puntos de un atributo");
         msg(player, ChatFormatting.GRAY, " court <standard|noble|antimagic> — entra a la Corte con grimorio al instante");
         msg(player, ChatFormatting.GRAY, " court reset — sale de la Corte para repetir la iniciación");
+        msg(player, ChatFormatting.GRAY, " court eclipse <start|noctis|final|relic|lose|reset> — invasión de la Orden del Eclipse");
         msg(player, ChatFormatting.GRAY, " dummy [clear] — muñeco de entrenamiento con medidor de daño y DPS");
         msg(player, ChatFormatting.GRAY, " guild exam — rinde YA el examen del siguiente rango (sin espera)");
         msg(player, ChatFormatting.GRAY, " guild pass | reset — aprueba / reinicia el examen pendiente");
@@ -395,6 +809,9 @@ public final class TestCommands {
         msg(player, ChatFormatting.GRAY, " gate spawn [f..a] [red] — abre un Portal delante tuyo (por defecto, de tu rango)");
         msg(player, ChatFormatting.GRAY, " gate natural | list | close — portal natural ya / listar / cerrar todos");
         msg(player, ChatFormatting.GRAY, " gate clear — dentro de un Portal: lo despeja al instante (jefe derrotado)");
+        msg(player, ChatFormatting.GRAY, " abyss cultist [near|reset] — misión del Cultista: marcar / aparecer aquí / reiniciar");
+        msg(player, ChatFormatting.GRAY, " abyss breach [win|lose|reset] — brecha de Ciudad Vega: lanzar / ganar / perder / reiniciar");
+        msg(player, ChatFormatting.GRAY, " abyss key | shard — tu forma de encender el portal / Fragmento de Brecha");
         msg(player, ChatFormatting.GRAY, " path reset — reinicia el Camino del Aventurero");
         msg(player, ChatFormatting.DARK_GRAY, " Ver también: /tc balance, /tc level set|dominion|affinity, /tc kit, /tc furia max");
         return 1;
@@ -477,6 +894,49 @@ public final class TestCommands {
         resync(player);
         msg(player, ChatFormatting.GREEN, "✔ Mago de la Corte (" + path.name() + "), elemento "
                 + Component.translatable(element.getTranslationKey()).getString() + ". Invocá el grimorio con [X].");
+        return 1;
+    }
+
+    /**
+     * Convierte al jugador del camino Antimagia (o cualquier otro) a Mago de la Corte común, sin pasar por la
+     * iniciación del Mago Anciano (que recalcula el camino con la densidad de alma y puede volver a dar Antimagia).
+     */
+    private static int courtToNormal(ServerPlayer player) {
+        PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
+        boolean wasAntiMagic = data.isAntiMagicMage();
+        if (data.isGrimoireSummoned()) {
+            data.setGrimoireSummoned(false);
+            SummonGrimoirePayload.discardPlayerGrimoires(player.serverLevel(), player);
+            Utils.setPlayerSpellbookStack(player, ItemStack.EMPTY);
+            PacketDistributor.sendToPlayer(player, new EquipmentChangedPacket());
+        }
+        AntiMagic.removeSwords(player);
+        data.setAntiMagicBlackFormUntilTick(0L);
+        data.clearGrimoireSpells();
+        data.setCourtPath(CourtMagePath.STANDARD);
+        data.setGrimoireAffinity(data.getGrimoireAffinity()); // recorta al tope normal (1000)
+        data.setGrimoireAffinityAnnouncedTier(Math.min(data.getGrimoireAffinityAnnouncedTier(), data.getGrimoireAffinity() / 100));
+        if (data.getFactionStanding(FactionType.COURT_MAGES) < 15) {
+            data.setFactionStanding(FactionType.COURT_MAGES, 15);
+        }
+        SpiritualSwordItem.BladeElement element = GrimoireElementHelper.ensurePlayerElement(player, data);
+        data.setHasCourtGrimoire(true);
+        data.unlockSkill(MagicAdvancementEvents.SKILL_ID);
+        AbstractSpell starter = GrimoireElementHelper.getStarterSpell(element);
+        if (starter != null) {
+            data.unlockGrimoireSpell(starter.getSpellId(), 1);
+        }
+        GrimoireElementHelper.tryGrantRankCSpell(player, data);
+        GrimoireAffinity.migrateIfNeeded(player, data);
+        resync(player);
+        msg(player, ChatFormatting.GREEN, "✔ " + (wasAntiMagic ? "Antimagia eliminada. " : "")
+                + "Ahora sos Mago de la Corte común, elemento "
+                + Component.translatable(element.getTranslationKey()).getString()
+                + ". Invocá el grimorio con [X].");
+        if (data.getSoulDensity().isDenseSoul()) {
+            msg(player, ChatFormatting.YELLOW, "⚠ Tu densidad de alma es " + data.getSoulDensity().name()
+                    + ": la magia te cuesta más y puede fallar (es la penalización normal de alma densa).");
+        }
         return 1;
     }
 
@@ -610,5 +1070,38 @@ public final class TestCommands {
 
     private static void msg(ServerPlayer player, ChatFormatting color, String text) {
         player.sendSystemMessage(Component.literal(text).withStyle(color));
+    }
+
+    /** /tc test threat: rango del mob que estás mirando y cómo lo calculó el autoasignador. */
+    private static int threatInfo(ServerPlayer player) {
+        net.minecraft.world.phys.Vec3 eye = player.getEyePosition();
+        net.minecraft.world.phys.Vec3 look = player.getViewVector(1.0F).scale(24.0);
+        net.minecraft.world.phys.AABB box = player.getBoundingBox().expandTowards(look).inflate(1.0);
+        net.minecraft.world.phys.EntityHitResult hit = net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(
+                player, eye, eye.add(look), box, e -> e instanceof net.minecraft.world.entity.LivingEntity && e != player, 24.0 * 24.0);
+        if (hit == null || !(hit.getEntity() instanceof net.minecraft.world.entity.LivingEntity living)) {
+            player.sendSystemMessage(Component.literal("§cMirá a un mob (hasta 24 bloques)."));
+            return 0;
+        }
+        var id = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(living.getType());
+        com.pablo.tenseicraft.data.ThreatLevel finalRank = com.pablo.tenseicraft.data.ThreatLevel.determineThreatLevel(living);
+        double power = com.pablo.tenseicraft.data.ThreatAutoRanker.measurePower(living);
+        String source;
+        if (living instanceof com.pablo.tenseicraft.data.ThreatRanked) source = "declarado por el mob";
+        else if (com.pablo.tenseicraft.mobs.RareMobHandler.isRare(living)) source = "Raro";
+        else if (com.pablo.tenseicraft.mobs.IrregularMobHandler.isIrregular(living)) source = "Irregular";
+        else if (com.pablo.tenseicraft.data.ThreatAutoRanker.hasStoredRank(living)) source = "guardado al aparecer";
+        else source = "lista fija / medido ahora";
+        player.sendSystemMessage(Component.literal("§6" + id + " §7→ ").append(finalRank.getBadge()));
+        player.sendSystemMessage(Component.literal(String.format(java.util.Locale.ROOT,
+                "§7Origen: §f%s §8| §7poder actual §f%.2f §7(zombie = 1.0) → %s",
+                source, power, com.pablo.tenseicraft.data.ThreatAutoRanker.fromPower(power).getId())));
+        player.sendSystemMessage(Component.literal(String.format(java.util.Locale.ROOT,
+                "§7Vida %.0f/%.0f §8| §7daño %.1f §8| §7armadura %.1f",
+                living.getHealth(), living.getMaxHealth(),
+                living.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) != null
+                        ? living.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) : 0.0,
+                living.getArmorValue() * 1.0)));
+        return 1;
     }
 }

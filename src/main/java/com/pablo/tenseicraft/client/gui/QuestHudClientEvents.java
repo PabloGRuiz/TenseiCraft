@@ -43,7 +43,7 @@ public class QuestHudClientEvents {
         toastStartTime = System.currentTimeMillis();
 
         if (isCompleted) {
-            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.0F, 1.0F));
+            Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 1.0F, 0.33F));
         } else {
             Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.EXPERIENCE_ORB_PICKUP, 1.2F, 0.6F));
         }
@@ -134,6 +134,11 @@ public class QuestHudClientEvents {
         }
 
         Quest quest = QuestRegistry.getQuest(pinnedId);
+        if (quest == null && com.pablo.tenseicraft.quests.CourtContractManager.isCourtContractId(pinnedId)) {
+            com.pablo.tenseicraft.quests.CourtContractManager.ensureRegistered(pinnedId,
+                    rpgData != null ? rpgData.getRank() : AdventurerRank.F);
+            quest = QuestRegistry.getQuest(pinnedId);
+        }
         if (quest == null && GuildContractManager.isTimedGuildContractId(pinnedId)) {
             AdventurerRank rank = (rpgData != null) ? rpgData.getRank() : AdventurerRank.F;
             GuildContractManager.getHourlyGuildQuests(questData, rank);

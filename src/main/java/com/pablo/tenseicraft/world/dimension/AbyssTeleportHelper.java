@@ -2,30 +2,53 @@ package com.pablo.tenseicraft.world.dimension;
 
 import com.pablo.tenseicraft.advancements.ModAdvancements;
 import com.pablo.tenseicraft.entities.AdventurerNpcEntity;
+import com.pablo.tenseicraft.entities.AliceNpcEntity;
 import com.pablo.tenseicraft.entities.CompanionStance;
+import com.pablo.tenseicraft.entities.TownswomanNpcEntity;
 import com.pablo.tenseicraft.init.ModBlocks;
-import com.pablo.tenseicraft.init.ModMobEffects;
 import com.pablo.tenseicraft.items.ModItems;
+import com.pablo.tenseicraft.party.PartyManager;
+import com.pablo.tenseicraft.world.city.CapitalCityManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.TickTask;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 public class AbyssTeleportHelper {
+
+    /** Zona del Abismo según la distancia a 0,0: 0 Entrada, 1 Intermedia, 2 Catacumbas, 3 Profundidades, 4 Corazón. */
+    public static int getZoneIndex(double distance) {
+        if (distance < 250) return 0;
+        if (distance < 600) return 1;
+        if (distance < 1100) return 2;
+        if (distance < 1800) return 3;
+        return 4;
+    }
 
     public static Component getZoneComponent(double distance) {
         if (distance < 250) {
@@ -55,8 +78,25 @@ public class AbyssTeleportHelper {
         }
     }
 
+    /** Radio en el que los miembros del grupo cruzan junto a quien usa el portal. */
+    private static final double PARTY_TRAVEL_RADIUS = 48.0;
+    /** Radio en el que los contratados siguen a su dueño al entrar. */
+    private static final double COMPANION_RADIUS = 64.0;
+
+    private static final String TAG_ENTRY_DIM = "RpgOverworldEntryDim";
+    private static final String TAG_ENTRY_X = "RpgOverworldEntryX";
+    private static final String TAG_ENTRY_Y = "RpgOverworldEntryY";
+    private static final String TAG_ENTRY_Z = "RpgOverworldEntryZ";
+
+    /** Puntos libres de la plataforma del santuario (lejos del monolito, las antorchas y el portal). */
+    private static final double[][] SANCTUARY_SPOTS = {
+            {9.5, 8.5}, {6.5, 8.5}, {10.5, 9.5}, {6.5, 10.5}, {9.5, 10.5},
+            {10.5, 8.5}, {5.5, 8.5}, {8.5, 11.3}, {6.5, 9.5}, {10.5, 10.5}
+    };
+
+    /** Entra al Abismo con los miembros cercanos del grupo y con los contratados de cada uno. */
     public static void enterAbyssRift(ServerPlayer player) {
-        if (player.level().dimension().equals(ModDimensions.ABYSS_RIFT_LEVEL)) {
+        if (ModDimensions.isAbyssRift(player.level())) {
             player.sendSystemMessage(Component.translatable("tenseicraft.abyss.already_in_rift"));
             return;
         }
@@ -67,41 +107,37 @@ public class AbyssTeleportHelper {
             return;
         }
 
-        // Validación de Rechazo del Vacío: Requiere el efecto de Inmunidad de Alice
-        if (!player.isCreative() && !player.isSpectator()) {
-            boolean hasWard = player.hasEffect(ModMobEffects.ABYSSAL_WARD);
-            if (!hasWard) {
-                AbyssPortalBlock.executeVoidRejection(player);
-                return;
+        List<ServerPlayer> travelers = collectTravelers(player);
+        int targetY = findOrCreateSanctuary(abyssLevel);
+        int spot = 0;
+        for (ServerPlayer traveler : travelers) {
+            List<Mob> companions = companionsNear(traveler);
+            double[] at = SANCTUARY_SPOTS[spot++ % SANCTUARY_SPOTS.length];
+            enterOne(traveler, abyssLevel, at[0], targetY, at[1]);
+            if (traveler != player) {
+                traveler.sendSystemMessage(Component.translatable("tenseicraft.abyss.party_entered", player.getDisplayName()));
+            }
+            for (Mob companion : companions) {
+                at = SANCTUARY_SPOTS[spot++ % SANCTUARY_SPOTS.length];
+                moveCompanion(companion, abyssLevel, at[0], targetY, at[1]);
             }
         }
 
-        // Store player's Overworld entry position so they can return
-        player.getPersistentData().putDouble("RpgOverworldEntryX", player.getX());
-        player.getPersistentData().putDouble("RpgOverworldEntryY", player.getY());
-        player.getPersistentData().putDouble("RpgOverworldEntryZ", player.getZ());
+        abyssLevel.playSound(null, 8.5, targetY + 1.0, 8.5, SoundEvents.PORTAL_TRAVEL, SoundSource.PLAYERS, 1.0f, 0.8f);
+        abyssLevel.playSound(null, 8.5, targetY + 1.0, 8.5, SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 0.8f, 1.8f);
+    }
 
-        // Collect hired companions within 64 blocks BEFORE teleporting player
-        List<AdventurerNpcEntity> companions = player.serverLevel().getEntitiesOfClass(
-                AdventurerNpcEntity.class,
-                player.getBoundingBox().inflate(64.0),
-                adv -> adv.isAlive() && adv.isHiredBy(player)
-        );
+    private static void enterOne(ServerPlayer player, ServerLevel abyssLevel, double x, double y, double z) {
+        // Punto de entrada, para poder regresar
+        CompoundTag tag = player.getPersistentData();
+        tag.putString(TAG_ENTRY_DIM, player.level().dimension().location().toString());
+        tag.putDouble(TAG_ENTRY_X, player.getX());
+        tag.putDouble(TAG_ENTRY_Y, player.getY());
+        tag.putDouble(TAG_ENTRY_Z, player.getZ());
 
-        // Find or carve safe central sanctuary platform at (8, y, 8) inside a single chunk (0, 0)
-        int targetY = findOrCreateSanctuary(abyssLevel);
-
-        // Teleport player safely next to the monolith (offset 9.5, 8.5)
-        player.teleportTo(abyssLevel, 9.5, targetY, 8.5, Set.of(), -90.0f, 0.0f);
+        player.teleportTo(abyssLevel, x, y, z, Set.of(), -90.0f, 0.0f);
         player.resetFallDistance();
-
-        // Teleport companions onto sanctuary platform
-        double compOffset = 0.5;
-        for (var comp : companions) {
-            comp.setStance(CompanionStance.FOLLOW);
-            comp.teleportTo(abyssLevel, 7.5 + compOffset, targetY, 7.5 + compOffset, Set.of(), -90.0f, 0.0f);
-            compOffset += 0.7;
-        }
+        AbyssPortalBlock.markArrival(player);
 
         ModAdvancements.award(player, ModAdvancements.ENTER_ABYSS);
 
@@ -121,12 +157,8 @@ public class AbyssTeleportHelper {
             player.sendSystemMessage(Component.translatable("tenseicraft.abyss.scroll_received"));
         }
 
-        // Atmospheric darkness & sound transition
         player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, 35, 0, false, false, false));
-        abyssLevel.playSound(null, 8.5, targetY + 1.0, 8.5, SoundEvents.PORTAL_TRAVEL, SoundSource.PLAYERS, 1.0f, 0.8f);
-        abyssLevel.playSound(null, 8.5, targetY + 1.0, 8.5, SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 0.8f, 1.8f);
 
-        // Cinematic Title
         player.connection.send(new ClientboundSetTitlesAnimationPacket(10, 70, 20));
         player.connection.send(new ClientboundSetTitleTextPacket(Component.literal("§5§l").append(Component.translatable("tenseicraft.abyss.enter_title"))));
         player.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal("§7").append(Component.translatable("tenseicraft.abyss.enter_sub"))));
@@ -134,47 +166,158 @@ public class AbyssTeleportHelper {
         player.sendSystemMessage(Component.translatable("tenseicraft.abyss.descended"));
     }
 
+    /**
+     * Sale del Abismo con los miembros cercanos del grupo y con todos los contratados de cada uno.
+     * El grupo completo aparece en el punto por el que entró quien inicia la salida.
+     */
     public static void exitAbyssRift(ServerPlayer player) {
-        ServerLevel overworld = player.getServer().overworld();
-        if (overworld == null) return;
+        MinecraftServer server = player.getServer();
+        if (server == null) return;
+        boolean inAbyss = ModDimensions.isAbyssRift(player.level());
 
-        double targetX;
-        double targetY;
-        double targetZ;
-
-        if (player.getPersistentData().contains("RpgOverworldEntryX")) {
-            targetX = player.getPersistentData().getDouble("RpgOverworldEntryX");
-            targetY = player.getPersistentData().getDouble("RpgOverworldEntryY");
-            targetZ = player.getPersistentData().getDouble("RpgOverworldEntryZ");
-        } else {
-            BlockPos spawn = overworld.getSharedSpawnPos();
-            targetX = spawn.getX() + 0.5;
-            targetY = spawn.getY() + 1.0;
-            targetZ = spawn.getZ() + 0.5;
+        ServerLevel destination = server.overworld();
+        BlockPos spawn = destination.getSharedSpawnPos();
+        Vec3 target = new Vec3(spawn.getX() + 0.5, spawn.getY() + 1.0, spawn.getZ() + 0.5);
+        CompoundTag tag = player.getPersistentData();
+        if (tag.contains(TAG_ENTRY_X)) {
+            ServerLevel entryLevel = resolveReturnLevel(server, tag.getString(TAG_ENTRY_DIM));
+            if (entryLevel != null) {
+                destination = entryLevel;
+                target = new Vec3(tag.getDouble(TAG_ENTRY_X), tag.getDouble(TAG_ENTRY_Y), tag.getDouble(TAG_ENTRY_Z));
+            }
         }
 
-        // Collect companions in Abyss within 64 blocks
-        List<AdventurerNpcEntity> companions = player.serverLevel().getEntitiesOfClass(
-                AdventurerNpcEntity.class,
-                player.getBoundingBox().inflate(64.0),
-                adv -> adv.isAlive() && adv.isHiredBy(player)
-        );
+        // Fuera del Abismo (p. ej. un Pergamino de Escape usado en otra parte) solo viaja el propio jugador
+        List<ServerPlayer> travelers = inAbyss ? collectTravelers(player) : List.of(player);
+        for (ServerPlayer traveler : travelers) {
+            List<Mob> companions = inAbyss ? companionsInLevel(traveler) : companionsNear(traveler);
+            traveler.teleportTo(destination, target.x, target.y, target.z, Set.of(), traveler.getYRot(), traveler.getXRot());
+            traveler.resetFallDistance();
+            AbyssPortalBlock.markArrival(traveler);
+            if (traveler != player) {
+                traveler.sendSystemMessage(Component.translatable("tenseicraft.abyss.party_left", player.getDisplayName()));
+            }
+            for (Mob companion : companions) {
+                moveCompanion(companion, destination, target.x, target.y, target.z);
+            }
 
-        player.teleportTo(overworld, targetX, targetY, targetZ, Set.of(), player.getYRot(), player.getXRot());
-        player.resetFallDistance();
-
-        double exitOffset = 0.5;
-        for (var comp : companions) {
-            comp.teleportTo(overworld, targetX + exitOffset, targetY, targetZ + exitOffset, Set.of(), comp.getYRot(), comp.getXRot());
-            exitOffset += 0.7;
+            traveler.connection.send(new ClientboundSetTitlesAnimationPacket(10, 50, 20));
+            traveler.connection.send(new ClientboundSetTitleTextPacket(Component.literal("§a§l").append(Component.translatable("tenseicraft.abyss.overworld_title"))));
+            traveler.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal("§7").append(Component.translatable("tenseicraft.abyss.overworld_sub"))));
         }
 
-        overworld.playSound(null, targetX, targetY, targetZ, SoundEvents.PORTAL_TRAVEL, SoundSource.PLAYERS, 1.0f, 1.2f);
-        overworld.playSound(null, targetX, targetY, targetZ, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0f, 1.0f);
+        destination.playSound(null, target.x, target.y, target.z, SoundEvents.PORTAL_TRAVEL, SoundSource.PLAYERS, 1.0f, 1.2f);
+        destination.playSound(null, target.x, target.y, target.z, SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0f, 1.0f);
+    }
 
-        player.connection.send(new ClientboundSetTitlesAnimationPacket(10, 50, 20));
-        player.connection.send(new ClientboundSetTitleTextPacket(Component.literal("§a§l").append(Component.translatable("tenseicraft.abyss.overworld_title"))));
-        player.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal("§7").append(Component.translatable("tenseicraft.abyss.overworld_sub"))));
+    /** Solo se regresa a los mundos normales; las demás dimensiones tienen su propia entrada y salida. */
+    @Nullable
+    private static ServerLevel resolveReturnLevel(MinecraftServer server, String dimension) {
+        if (dimension.isEmpty() || dimension.equals(Level.OVERWORLD.location().toString())) return server.overworld();
+        if (dimension.equals(Level.NETHER.location().toString())) return server.getLevel(Level.NETHER);
+        if (dimension.equals(Level.END.location().toString())) return server.getLevel(Level.END);
+        return null;
+    }
+
+    /** Quien viaja más los miembros vivos de su grupo que estén cerca. Avisa a los que quedan lejos. */
+    private static List<ServerPlayer> collectTravelers(ServerPlayer player) {
+        List<ServerPlayer> travelers = new ArrayList<>();
+        travelers.add(player);
+        for (ServerPlayer mate : PartyManager.getOnlinePartyMembers(player)) {
+            if (mate == player || !mate.isAlive() || mate.isSpectator() || mate.serverLevel() != player.serverLevel()) continue;
+            if (mate.distanceToSqr(player) <= PARTY_TRAVEL_RADIUS * PARTY_TRAVEL_RADIUS) {
+                travelers.add(mate);
+            } else {
+                mate.sendSystemMessage(Component.translatable(ModDimensions.isAbyssRift(player.level())
+                        ? "tenseicraft.abyss.party_too_far_exit"
+                        : "tenseicraft.abyss.party_too_far_enter", player.getDisplayName()));
+            }
+        }
+        return travelers;
+    }
+
+    // --- Contratados ---
+
+    private static boolean isCompanionOf(Entity entity, Player owner) {
+        if (!entity.isAlive()) return false;
+        if (entity instanceof AdventurerNpcEntity adv) return adv.isHiredBy(owner);
+        if (entity instanceof TownswomanNpcEntity tw) {
+            return tw.isHiredBy(owner) && tw.getWorkerStatus() == TownswomanNpcEntity.WorkerStatus.ESCORTING;
+        }
+        if (entity instanceof com.pablo.tenseicraft.entities.SpiritualReaperEntity reaper) {
+            return owner.getUUID().equals(reaper.getRecruiterUUID()) && !reaper.isWaiting();
+        }
+        return entity instanceof AliceNpcEntity alice && alice.isEscorting(owner);
+    }
+
+    private static List<Mob> companionsNear(ServerPlayer owner) {
+        return new ArrayList<>(owner.serverLevel().getEntitiesOfClass(Mob.class,
+                owner.getBoundingBox().inflate(COMPANION_RADIUS), e -> isCompanionOf(e, owner)));
+    }
+
+    private static List<Mob> companionsInLevel(ServerPlayer owner) {
+        List<Mob> result = new ArrayList<>();
+        for (Entity entity : owner.serverLevel().getAllEntities()) {
+            if (entity instanceof Mob mob && isCompanionOf(mob, owner)) result.add(mob);
+        }
+        return result;
+    }
+
+    private static void moveCompanion(Mob companion, ServerLevel to, double x, double y, double z) {
+        if (companion instanceof AdventurerNpcEntity adv) adv.setStance(CompanionStance.FOLLOW);
+        companion.stopRiding();
+        companion.getNavigation().stop();
+        companion.setTarget(null);
+        companion.resetFallDistance();
+        companion.teleportTo(to, x, y, z, Set.of(), companion.getYRot(), companion.getXRot());
+    }
+
+    /**
+     * Red de seguridad: si un contratado sigue en el Abismo y su dueño ya está en otro mundo (murió, usó otro
+     * medio de salida o el contratado estaba en una zona sin cargar), se reúne con él.
+     *
+     * @return true si hay que dejar de procesar a la entidad en este tick porque va a cambiar de mundo.
+     */
+    public static boolean rejoinOwnerIfLeftBehind(Mob companion, @Nullable UUID ownerId) {
+        if (ownerId == null || !(companion.level() instanceof ServerLevel sl) || !ModDimensions.isAbyssRift(sl)) return false;
+        ServerPlayer owner = sl.getServer().getPlayerList().getPlayer(ownerId);
+        if (owner == null || !owner.isAlive() || owner.isSpectator() || owner.serverLevel() == sl
+                || resolveReturnLevel(sl.getServer(), owner.level().dimension().location().toString()) == null) {
+            return false;
+        }
+        afterTick(sl.getServer(), () -> {
+            if (companion.isAlive() && owner.isAlive() && owner.serverLevel() != companion.level()) {
+                moveCompanion(companion, owner.serverLevel(), owner.getX(), owner.getY(), owner.getZ());
+            }
+        });
+        return true;
+    }
+
+    /** Devuelve a Alice a su puesto en Ciudad Vega cuando su escolta termina dentro del Abismo. */
+    public static void sendAliceHome(AliceNpcEntity alice) {
+        if (!(alice.level() instanceof ServerLevel sl) || !ModDimensions.isAbyssRift(sl)) return;
+        afterTick(sl.getServer(), () -> {
+            if (!alice.isAlive() || !ModDimensions.isAbyssRift(alice.level())) return;
+            ServerLevel overworld = sl.getServer().overworld();
+            BlockPos post = CapitalCityManager.getAlicePost(overworld);
+            moveCompanion(alice, overworld, post.getX() + 0.5, post.getY(), post.getZ() + 0.5);
+        });
+    }
+
+    /** Si el dueño se desconecta dentro del Abismo, Alice no puede quedarse allí sola en una zona sin cargar. */
+    public static void onOwnerLogout(ServerPlayer player) {
+        if (!ModDimensions.isAbyssRift(player.level())) return;
+        for (Mob mob : companionsInLevel(player)) {
+            if (mob instanceof AliceNpcEntity alice) {
+                alice.stopEscort();
+                sendAliceHome(alice);
+            }
+        }
+    }
+
+    /** Cambiar de mundo a una entidad mientras se procesa su propio tick no es seguro: se deja para el siguiente. */
+    private static void afterTick(MinecraftServer server, Runnable action) {
+        server.tell(new TickTask(server.getTickCount(), action));
     }
 
     private static int cachedSanctuaryFloorY = -1;

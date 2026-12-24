@@ -13,6 +13,8 @@ run/
 # External distribution modpack & large archives (> 100MB, to prevent GitHub rejection)
 MODS_ALPHA_AMIGOS/
 *.zip
+# Excepción: packs de voz publicados (inglés y japonés)
+!resourcepacks/*.zip
 *.tar.gz
 
 # IDE and Editor files

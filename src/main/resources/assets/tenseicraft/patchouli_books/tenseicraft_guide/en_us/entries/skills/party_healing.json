@@ -1,0 +1,16 @@
+{
+  "name": "Healing the Party",
+  "category": "tenseicraft:skills",
+  "icon": "minecraft:golden_apple",
+  "sortnum": 2,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Use $(6)▲ / ▼$(0) (configurable in Controls) or $(6)Alt + mouse wheel$(0) to select in the party HUD who receives $(a)Healing Touch$(0), $(b)Purify$(0), and $(6)Light Shield$(0).$(br2)Your chosen target is highlighted in $(a)green with ✚$(0). You can also select yourself."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(l)With no target selected:$(0) the skill picks the ally you are looking at, then the most wounded ally, and finally yourself.$(br2)If your chosen target is farther than $(l)16 blocks$(0), the heal redirects to another nearby ally.$(br2)$(a)Blessed Hands$(0) makes your heals scale with your $(b)Spirit$(0) attribute."
+    }
+  ]
+}

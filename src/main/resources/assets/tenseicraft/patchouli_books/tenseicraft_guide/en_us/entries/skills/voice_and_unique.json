@@ -1,0 +1,16 @@
+{
+  "name": "Voice of the World & Unique",
+  "category": "tenseicraft:skills",
+  "icon": "minecraft:ender_eye",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Upon arriving in $(d)Astralis$(0), the $(b)Voice of the World$(0) analyzes your soul and grants you a $(d)Unique Skill$(0):$(br)$(li)$(5)Void Predator$(0)$(li)$(b)Analytic Mind$(0)$(li)$(c)Indomitable Heart$(0)$(br2)It awakens further as your rank rises; at $(l)Rank C$(0) you choose a branch."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(6)$(l)Offering to the gods:$(0) in the $(d)Unique$(0) tab you can pay Tenc and the Voice draws a different Unique Skill.$(br)It arrives at your current rank; only the Rank C branch is reset so you can pick again.$(br2)Also talk to $(6)Jake, the Traveler$(0): he awakens your $(b)Enhanced Perception$(0)."
+    }
+  ]
+}

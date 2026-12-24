@@ -15,4 +15,21 @@ public class ModSounds {
             SOUND_EVENTS.register("music.reimu_boss", () ->
                     SoundEvent.createVariableRangeEvent(
                             ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "music.reimu_boss")));
+
+    /** Destello místico al aparecer cada frase de la cinemática. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> INTRO_TEXT = register("ui.intro_text");
+
+    /** Música de la cinemática inicial ("Awakening Realm"). */
+    public static final DeferredHolder<SoundEvent, SoundEvent> INTRO_MUSIC = register("music.intro_awakening");
+
+    /** Tema de los duelos contra Erika ("Blade of Nobility"), recortado para sonar en bucle. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> ERIKA_DUEL_MUSIC = register("music.erika_duel");
+    public static final DeferredHolder<SoundEvent, SoundEvent> KAELEN_DUEL_MUSIC = register("music.kaelen_duel");
+    public static final DeferredHolder<SoundEvent, SoundEvent> KAELEN_TEMPEST_INTRO = register("music.kaelen_tempest_intro");
+    public static final DeferredHolder<SoundEvent, SoundEvent> KAELEN_TEMPEST_MUSIC = register("music.kaelen_tempest");
+
+    private static DeferredHolder<SoundEvent, SoundEvent> register(String name) {
+        return SOUND_EVENTS.register(name, () -> SoundEvent.createVariableRangeEvent(
+                ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, name)));
+    }
 }

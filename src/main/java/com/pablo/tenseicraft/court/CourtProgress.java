@@ -1,0 +1,103 @@
+package com.pablo.tenseicraft.court;
+
+import com.pablo.tenseicraft.data.AdventurerRank;
+import com.pablo.tenseicraft.data.PlayerRpgData;
+import com.pablo.tenseicraft.quests.PlayerQuestData;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Progreso de la trama de los Magos de la Corte. Lo usan el servidor (diálogos, Erika) y el cliente (botones),
+ * así que solo lee datos sincronizados: misiones y datos RPG.
+ * <ol>
+ *   <li>Ingreso: Iniciación Mágica + caza del Mago Desertor (alma normal o noble), o el rechazo y el duelo con Erika
+ *   que despierta la Antimagia.</li>
+ *   <li>Primeras misiones: {@link #CONTRACTS_FOR_ASCENSION} contratos de la Corte.</li>
+ *   <li>Ascenso a Caballero Mágico Intermedio y duelo de rivales con Erika (Rango B).</li>
+ * </ol>
+ */
+public final class CourtProgress {
+
+    public static final String Q_INITIATION = "court_magic_initiation";
+    public static final String Q_ERIKA_TRIAL = "court_erika_trial";
+    public static final String Q_ROGUE_HUNT = "court_rogue_mage_hunt";
+    public static final String Q_FIRST_MISSIONS = "court_first_missions";
+    public static final String Q_ERIKA_REMATCH = "court_erika_rematch";
+    /** Camino Antimagia anterior: se migra a {@link #Q_ERIKA_TRIAL} si quedó a medias. */
+    public static final String Q_LEGACY_OUTCAST_TRIAL = "court_outcast_trial";
+    public static final String Q_LEGACY_OUTCAST_GRIMOIRE = "court_outcast_grimoire";
+
+    public static final int CONTRACTS_FOR_ASCENSION = 10;
+    /** Reputación de la Corte que corresponde al rango Caballero Mágico Intermedio. */
+    public static final int INTERMEDIATE_STANDING = 120;
+    public static final AdventurerRank RIVAL_DUEL_RANK = AdventurerRank.B;
+
+    /** Duelo con Erika pendiente para un jugador. */
+    public enum DuelKind {
+        NONE,
+        /** Camino Antimagia: el rechazado se cruza con Erika y su Antimagia despierta. */
+        ENTRY,
+        /** Tras el ascenso a Intermedio: el duelo de rivales. */
+        ASCENSION;
+
+        public static DuelKind byOrdinal(int ord) {
+            DuelKind[] v = values();
+            return ord >= 0 && ord < v.length ? v[ord] : NONE;
+        }
+    }
+
+    private CourtProgress() {
+    }
+
+    public static boolean isDone(@Nullable PlayerQuestData qd, String id) {
+        return qd != null && (qd.isCompleted(id) || qd.isQuestClaimed(id));
+    }
+
+    public static boolean isIntermediate(@Nullable PlayerQuestData qd) {
+        return qd != null && qd.isQuestClaimed(Q_FIRST_MISSIONS);
+    }
+
+    /** Ya se batió con Erika como Caballero Intermedio: desde entonces es su aliada (y rival). */
+    public static boolean isErikaAlly(@Nullable PlayerQuestData qd) {
+        return qd != null && qd.isQuestClaimed(Q_ERIKA_REMATCH);
+    }
+
+    /** Erika solo se fija en los miembros de la Corte, y en el rechazado cuya magia "no existe". */
+    public static boolean erikaNotices(@Nullable PlayerRpgData rpg, @Nullable PlayerQuestData qd) {
+        return (rpg != null && rpg.hasCourtGrimoire()) || (qd != null && qd.isQuestActive(Q_ERIKA_TRIAL));
+    }
+
+    public static DuelKind pendingDuel(@Nullable PlayerRpgData rpg, @Nullable PlayerQuestData qd) {
+        if (rpg == null || qd == null) return DuelKind.NONE;
+        if (qd.isQuestActive(Q_ERIKA_TRIAL) && !qd.isCompleted(Q_ERIKA_TRIAL)) {
+            return DuelKind.ENTRY;
+        }
+        if (qd.isQuestActive(Q_ERIKA_REMATCH) && !qd.isCompleted(Q_ERIKA_REMATCH)
+                && rpg.getRank().getIndex() >= RIVAL_DUEL_RANK.getIndex()) {
+            return DuelKind.ASCENSION;
+        }
+        return DuelKind.NONE;
+    }
+
+    public static final String Q_ECLIPSE_LETTER = "court_eclipse_letter";
+    public static final String Q_ECLIPSE_INVASION = "court_eclipse_invasion";
+    public static final AdventurerRank ECLIPSE_RANK = AdventurerRank.A;
+
+    /**
+     * La invasión de la Orden del Eclipse: Caballero Intermedio, duelo de rivales con Erika hecho y Rango A
+     * (sobrevivir en el Abismo lo exige).
+     */
+    public static boolean eclipseReady(@Nullable PlayerRpgData rpg, @Nullable PlayerQuestData qd) {
+        return rpg != null && rpg.hasCourtGrimoire() && isIntermediate(qd) && isErikaAlly(qd)
+                && rpg.getRank().getIndex() >= ECLIPSE_RANK.getIndex();
+    }
+
+    public static boolean eclipseDone(@Nullable PlayerQuestData qd) {
+        return qd != null && qd.isQuestClaimed(Q_ECLIPSE_INVASION);
+    }
+
+    /** El rechazado del camino Antimagia ya pasó su duelo y puede volver con el Hechicero por su manto. */
+    public static boolean antiMagicMantleReady(@Nullable PlayerRpgData rpg, @Nullable PlayerQuestData qd) {
+        return rpg != null && rpg.isAntiMagicMage() && rpg.hasCourtGrimoire() && !rpg.isCourtMantleAwarded()
+                && isDone(qd, Q_ERIKA_TRIAL);
+    }
+}

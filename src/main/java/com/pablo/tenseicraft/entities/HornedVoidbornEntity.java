@@ -1,5 +1,7 @@
 package com.pablo.tenseicraft.entities;
 
+import com.pablo.tenseicraft.data.ThreatRanked;
+
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.ThreatLevel;
 import net.minecraft.core.particles.ParticleTypes;
@@ -43,7 +45,7 @@ import org.jetbrains.annotations.Nullable;
  * Bestia salvaje de combate cercano que ataca exclusivamente con zarpazos desgarradores
  * de sus enormes garras y embestidas brutales con sus cuernos.
  */
-public class HornedVoidbornEntity extends Monster {
+public class HornedVoidbornEntity extends Monster implements ThreatRanked {
 
     private static final EntityDataAccessor<Integer> DATA_CHARGE_TICKS =
             SynchedEntityData.defineId(HornedVoidbornEntity.class, EntityDataSerializers.INT);
@@ -252,5 +254,11 @@ public class HornedVoidbornEntity extends Monster {
     @Override
     protected SoundEvent getDeathSound() {
         return SoundEvents.WITHER_SKELETON_DEATH;
+    }
+
+    /** Rango de Amenaza declarado: el mismo que muestra su nombre (ver ThreatRanked). */
+    @Override
+    public ThreatLevel getThreatRank() {
+        return ThreatLevel.B;
     }
 }

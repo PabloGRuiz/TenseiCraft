@@ -16,6 +16,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.fml.loading.FMLPaths;
 
 import java.io.IOException;
@@ -78,15 +79,52 @@ public final class ClientWaypointManager {
         }
     }
 
+    /**
+     * Clave única del mundo actual. En un jugador combina la carpeta de guardado y la semilla: el nombre visible
+     * («Nuevo mundo») se repite entre partidas y antes hacía que mapas y waypoints de mundos distintos se mezclaran.
+     */
     public static String getCurrentWorldKey(Minecraft mc) {
         if (mc == null) return "default";
         if (mc.isLocalServer() && mc.getSingleplayerServer() != null) {
-            return "sp_" + mc.getSingleplayerServer().getWorldData().getLevelName();
+            var server = mc.getSingleplayerServer();
+            long seed = server.getWorldData().worldGenOptions().seed();
+            return "sp_" + getSingleplayerFolderName(mc) + "_" + Long.toHexString(seed);
         }
         if (mc.getCurrentServer() != null && mc.getCurrentServer().ip != null) {
             return "mp_" + mc.getCurrentServer().ip.replace(':', '_');
         }
         return "default";
+    }
+
+    /** Carpeta de guardado del mundo de un jugador (única dentro de saves/). */
+    public static String getSingleplayerFolderName(Minecraft mc) {
+        Path root = getSingleplayerWorldRoot(mc);
+        Path name = root == null ? null : root.getFileName();
+        return name == null ? "unknown" : name.toString();
+    }
+
+    @javax.annotation.Nullable
+    public static Path getSingleplayerWorldRoot(Minecraft mc) {
+        if (mc == null || !mc.isLocalServer() || mc.getSingleplayerServer() == null) return null;
+        return mc.getSingleplayerServer().getWorldPath(LevelResource.ROOT).toAbsolutePath().normalize();
+    }
+
+    /** Clave antigua (solo el nombre visible), para trasladar una vez los waypoints guardados antes del arreglo. */
+    @javax.annotation.Nullable
+    private static String getLegacyWorldKey(Minecraft mc) {
+        if (mc == null || !mc.isLocalServer() || mc.getSingleplayerServer() == null) return null;
+        return "sp_" + mc.getSingleplayerServer().getWorldData().getLevelName();
+    }
+
+    /** Devuelve la clave actual, moviendo a ella los waypoints de la clave antigua si aún no tiene ninguno. */
+    private static String resolveWorldKey(Minecraft mc) {
+        String key = getCurrentWorldKey(mc);
+        String legacy = getLegacyWorldKey(mc);
+        if (legacy != null && !store.containsKey(key) && store.containsKey(legacy)) {
+            store.put(key, store.remove(legacy));
+            save();
+        }
+        return key;
     }
 
     public static String getCurrentDimensionId(Minecraft mc) {
@@ -96,7 +134,7 @@ public final class ClientWaypointManager {
 
     public static List<Waypoint> getWaypointsForCurrentDimension(Minecraft mc) {
         ensureLoaded();
-        String worldKey = getCurrentWorldKey(mc);
+        String worldKey = resolveWorldKey(mc);
         String dimId = getCurrentDimensionId(mc);
         List<Waypoint> all = store.getOrDefault(worldKey, List.of());
         List<Waypoint> filtered = new ArrayList<>();
@@ -110,7 +148,7 @@ public final class ClientWaypointManager {
 
     public static Waypoint addWaypoint(Minecraft mc, String name, int x, int y, int z, int colorRgb) {
         ensureLoaded();
-        String worldKey = getCurrentWorldKey(mc);
+        String worldKey = resolveWorldKey(mc);
         String dimId = getCurrentDimensionId(mc);
         String safeName = (name == null || name.isBlank()) ? "Waypoint" : name.trim();
         Waypoint wp = new Waypoint(UUID.randomUUID().toString(), safeName, x, y, z, colorRgb & 0xFFFFFF, dimId);
@@ -121,7 +159,7 @@ public final class ClientWaypointManager {
 
     public static boolean removeWaypoint(Minecraft mc, String waypointId) {
         ensureLoaded();
-        String worldKey = getCurrentWorldKey(mc);
+        String worldKey = resolveWorldKey(mc);
         List<Waypoint> list = store.get(worldKey);
         if (list == null) return false;
         boolean removed = list.removeIf(w -> w != null && waypointId.equals(w.id()));

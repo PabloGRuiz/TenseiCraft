@@ -13,6 +13,7 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -108,16 +109,8 @@ public class ConnectRealitiesSpell extends AbstractSpell {
         }
 
         // 3. Detección y activación del marco de Obsidiana Llorosa
-        boolean portalLit = AbyssPortalBlock.attemptPortalIgnition(serverLevel, entity.blockPosition(), 6);
-
-        if (entity instanceof Player player) {
-            if (portalLit) {
-                serverLevel.playSound(null, pos.x, pos.y, pos.z, SoundEvents.PORTAL_TRIGGER, SoundSource.PLAYERS, 1.4F, 0.7F);
-                player.sendSystemMessage(Component.translatable("tenseicraft.spell.connect_realities.portal_title"));
-                player.sendSystemMessage(Component.translatable("tenseicraft.spell.connect_realities.portal_desc"));
-                player.displayClientMessage(Component.translatable("tenseicraft.spell.connect_realities.portal_actionbar"), true);
-            } else if (entity instanceof net.minecraft.server.level.ServerPlayer sp
-                    && GensokyoDimensionEvents.tryHandleConnectRealitiesTeleport(sp)) {
+        if (entity instanceof ServerPlayer player && !AbyssPortalBlock.igniteNear(player, 6)) {
+            if (GensokyoDimensionEvents.tryHandleConnectRealitiesTeleport(player)) {
                 serverLevel.playSound(null, pos.x, pos.y, pos.z, SoundEvents.PORTAL_TRIGGER, SoundSource.PLAYERS, 1.4F, 1.1F);
             } else {
                 player.displayClientMessage(Component.translatable("tenseicraft.spell.connect_realities.shockwave_actionbar"), true);

@@ -4,7 +4,9 @@ import com.pablo.tenseicraft.TenseiCraftMod;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.data.StatType;
+import com.pablo.tenseicraft.data.ThreatAutoRanker;
 import com.pablo.tenseicraft.data.ThreatLevel;
+import com.pablo.tenseicraft.data.ThreatRanked;
 import com.pablo.tenseicraft.entities.BanditEntity;
 import com.pablo.tenseicraft.entities.SwordSpiritEntity;
 import com.pablo.tenseicraft.mobs.BossScalingHandler;
@@ -66,6 +68,34 @@ public class MobRankEvents {
         }
     }
 
+    /**
+     * Guarda el rango de los mobs que no pasaron por el escalado de aparición (generados con el mundo, estructuras,
+     * spawners de otros mods o partidas viejas), para que el rango no cambie después con la vida ya multiplicada.
+     */
+    @SubscribeEvent(priority = EventPriority.NORMAL)
+    public static void onEntityJoinStoreThreat(EntityJoinLevelEvent event) {
+        if (event.getLevel().isClientSide()) return;
+        if (!(event.getEntity() instanceof LivingEntity living)) return;
+        if (living instanceof ThreatRanked || !ThreatAutoRanker.isRankable(living)) return;
+        // Los mobs propios manejan su rango solos (los aventureros usan MOB_RANK para su rango del Gremio)
+        ResourceLocation typeId = BuiltInRegistries.ENTITY_TYPE.getKey(living.getType());
+        if (typeId != null && TenseiCraftMod.MOD_ID.equals(typeId.getNamespace())) return;
+        int variant = living.hasData(ModAttachments.MOB_VARIANT) ? living.getData(ModAttachments.MOB_VARIANT) : 0;
+        if (variant != 0) return;
+
+        ThreatLevel rank;
+        if (living.getPersistentData().getBoolean("RpgMobScaled") && living.hasData(ModAttachments.MOB_RANK)) {
+            // Mob de una partida vieja ya escalado: su rango base se guardó al aparecer
+            rank = ThreatAutoRanker.storedRank(living);
+        } else if (BossScalingHandler.isBoss(living)) {
+            ThreatLevel forced = ThreatAutoRanker.configOverride(living);
+            rank = forced != null ? forced : ThreatAutoRanker.bossRank(living);
+        } else {
+            rank = ThreatLevel.determineBaseThreatLevel(living);
+        }
+        ThreatAutoRanker.store(living, rank);
+    }
+
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onFinalizeSpawnScaleMobs(FinalizeSpawnEvent event) {
         if (event.getSpawnType() == MobSpawnType.CHUNK_GENERATION
@@ -91,9 +121,9 @@ public class MobRankEvents {
 
         mob.getPersistentData().putBoolean("RpgMobScaled", true);
 
-        // Alinear estadísticas mínimas acordes al rango base por capacidades del monstruo
+        // Rango base medido con las estadísticas originales (antes de escalar) y guardado para no volver a medirlo
         ThreatLevel baseRank = ThreatLevel.determineBaseThreatLevel(mob);
-        mob.setData(ModAttachments.MOB_RANK, baseRank.getRankIndex());
+        ThreatAutoRanker.store(mob, baseRank);
 
         double tier = IrregularMobHandler.computeWorldEffectiveTier(mob.level(), mob.getX(), mob.getY(), mob.getZ());
         double worldBonus = Math.min(0.25, tier * 0.06);

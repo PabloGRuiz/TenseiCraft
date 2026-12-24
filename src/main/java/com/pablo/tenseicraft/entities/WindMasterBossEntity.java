@@ -1,10 +1,13 @@
 package com.pablo.tenseicraft.entities;
 
+import com.pablo.tenseicraft.data.ThreatRanked;
+
 import com.pablo.tenseicraft.advancements.ModAdvancements;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.ThreatLevel;
 import com.pablo.tenseicraft.entities.ai.RpgCombatDuelist;
 import com.pablo.tenseicraft.entities.ai.RpgTacticalBowGoal;
+import com.pablo.tenseicraft.entities.ai.TelegraphedAttack;
 import com.pablo.tenseicraft.items.ModItems;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ItemParticleOption;
@@ -54,7 +57,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Boss: "Kaelen, Maestra del Viento"
+ * Boss: "Kaelen, Maestro del Viento"
  *
  * 3 Combat Phases:
  * Phase 1 (100% - 50% HP):
@@ -77,7 +80,7 @@ import org.jetbrains.annotations.Nullable;
  * - Triggered by hitting the friendly NPC.
  * - 300 HP, 12 Armor, 7 Attack Damage, Yellow Boss Bar, even greater challenge than the first boss!
  */
-public class WindMasterBossEntity extends Monster implements RangedAttackMob, RpgCombatDuelist {
+public class WindMasterBossEntity extends Monster implements RangedAttackMob, RpgCombatDuelist, ThreatRanked {
 
     private static final EntityDataAccessor<Integer> DATA_BOSS_PHASE =
             SynchedEntityData.defineId(WindMasterBossEntity.class, EntityDataSerializers.INT);
@@ -115,6 +118,13 @@ public class WindMasterBossEntity extends Monster implements RangedAttackMob, Rp
     private boolean isPhase2Breather = false;
     private int phase2BreatherTicks = 0;
     private boolean hasHitDuringDash = false;
+    /** Ticks de aviso antes de la embestida del patrón 3. */
+    private static final int DASH_WINDUP = 16;
+    private final TelegraphedAttack telegraph = new TelegraphedAttack(this);
+    /** Puntos y direcciones fijados al mostrar cada aviso. */
+    private final Vec3[] volleyAims = new Vec3[6];
+    private Vec3 backstabSpot = Vec3.ZERO;
+    private Vec3 dashDirection = Vec3.ZERO;
 
     // Phase 3 timer
     private int rageDashCooldown = 0;
@@ -234,12 +244,12 @@ public class WindMasterBossEntity extends Monster implements RangedAttackMob, Rp
             @Override
             public boolean canUse() {
                 // ONLY engage melee navigation when holding sword and not eating
-                return !WindMasterBossEntity.this.isHoldingBow() && !WindMasterBossEntity.this.isEating() && super.canUse();
+                return !WindMasterBossEntity.this.isHoldingBow() && !WindMasterBossEntity.this.isEating() && !WindMasterBossEntity.this.isChargingDash() && super.canUse();
             }
 
             @Override
             public boolean canContinueToUse() {
-                return !WindMasterBossEntity.this.isHoldingBow() && !WindMasterBossEntity.this.isEating() && super.canContinueToUse();
+                return !WindMasterBossEntity.this.isHoldingBow() && !WindMasterBossEntity.this.isEating() && !WindMasterBossEntity.this.isChargingDash() && super.canContinueToUse();
             }
         };
 
@@ -434,6 +444,13 @@ public class WindMasterBossEntity extends Monster implements RangedAttackMob, Rp
         }
     }
 
+    /** Cargando una embestida avisada: no persigue ni golpea hasta soltarla. */
+    private boolean isChargingDash() {
+        return this.telegraph.isRooted()
+                || (getBossPhase() == 2 && !isPhase2Breather && currentPatternIndex == 2
+                && patternTicks > 0 && patternTicks <= DASH_WINDUP);
+    }
+
     private boolean isWithinMeleeReach(LivingEntity target) {
         if (target == null) return false;
         double reach = (double) (this.getBbWidth() * 2.0F) + target.getBbWidth() + 0.6D;
@@ -443,6 +460,14 @@ public class WindMasterBossEntity extends Monster implements RangedAttackMob, Rp
     private void handlePatternOrbitBackstab(LivingEntity target) {
         patternTicks++;
         this.getLookControl().setLookAt(target, 40.0F, 40.0F);
+
+        if (patternTicks == 20) {
+            // Marca dónde caerá la estocada por la espalda (tick 40)
+            this.backstabSpot = target.position();
+            if (this.level() instanceof ServerLevel sl) {
+                TelegraphedAttack.circle(sl, this.backstabSpot, TelegraphedAttack.DANGER, 2.4D, 20);
+            }
+        }
 
         if (patternTicks <= 35) {
             // Rapid orbital dash around target
@@ -462,10 +487,10 @@ public class WindMasterBossEntity extends Monster implements RangedAttackMob, Rp
                 }
             }
         } else if (patternTicks == 36) {
-            // Teleport behind target's back
+            // Teleport behind the marked spot: leaving it dodges the backstab
             Vec3 look = target.getLookAngle();
-            Vec3 behind = target.position().subtract(look.x * 2.0, 0, look.z * 2.0);
-            this.teleportTo(behind.x, target.getY(), behind.z);
+            Vec3 behind = this.backstabSpot.subtract(look.x * 1.6, 0, look.z * 1.6);
+            this.teleportTo(behind.x, this.backstabSpot.y, behind.z);
             this.setYRot(target.getYRot());
 
             if (this.swordItem == null) this.swordItem = new ItemStack(Items.IRON_SWORD);
@@ -499,6 +524,13 @@ public class WindMasterBossEntity extends Monster implements RangedAttackMob, Rp
     private void handlePatternAerialVolley(LivingEntity target) {
         patternTicks++;
 
+        // Cada flecha (ticks 18, 25, 32, 39, 46, 53) se avisa 15 ticks antes en el punto donde caerá
+        int aimTick = patternTicks - 3;
+        if (aimTick >= 0 && aimTick % 7 == 0 && aimTick / 7 < volleyAims.length && this.level() instanceof ServerLevel sl) {
+            volleyAims[aimTick / 7] = target.position().add(0.0D, target.getBbHeight() / 3.0D, 0.0D);
+            TelegraphedAttack.target(sl, target.position(), TelegraphedAttack.DANGER, 1.4D, 19);
+        }
+
         if (patternTicks == 1) {
             // Explosive leap high into the air
             if (this.bowItem == null) this.bowItem = new ItemStack(Items.BOW);
@@ -527,7 +559,7 @@ public class WindMasterBossEntity extends Monster implements RangedAttackMob, Rp
             this.hurtMarked = true;
             this.getLookControl().setLookAt(target, 45.0F, 45.0F);
 
-            // Dense smoke & cloud footsteps holding her suspended
+            // Dense smoke & cloud footsteps holding him suspended
             if (this.level() instanceof ServerLevel sl) {
                 sl.sendParticles(ParticleTypes.SMOKE, this.getX(), this.getY() - 0.1, this.getZ(), 4, 0.25, 0.05, 0.25, 0.02);
                 sl.sendParticles(ParticleTypes.CLOUD, this.getX(), this.getY() - 0.15, this.getZ(), 3, 0.2, 0.05, 0.2, 0.03);
@@ -536,7 +568,8 @@ public class WindMasterBossEntity extends Monster implements RangedAttackMob, Rp
             // Rapid-Fire Volley: fires rapid arrows every 7 ticks! (ticks 18, 25, 32, 39, 46, 53)
             if (patternTicks == 18 || patternTicks == 25 || patternTicks == 32 || patternTicks == 39 || patternTicks == 46 || patternTicks == 53) {
                 this.swing(InteractionHand.MAIN_HAND);
-                performRangedAttack(target, 1.25F);
+                Vec3 aim = volleyAims[(patternTicks - 18) / 7];
+                if (aim != null) shootArrowAt(aim, 1.25F);
                 this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
                         SoundEvents.WIND_CHARGE_BURST.value(), SoundSource.HOSTILE, 0.9F, 1.8F);
             }
@@ -555,13 +588,28 @@ public class WindMasterBossEntity extends Monster implements RangedAttackMob, Rp
     private void handlePatternHitAndRun(LivingEntity target) {
         patternTicks++;
 
-        if (patternTicks == 1) {
+        if (patternTicks <= DASH_WINDUP) {
+            // Aviso: fija la dirección y carga quieta antes de embestir
+            if (patternTicks == 1) {
+                this.dashDirection = TelegraphedAttack.flatDirection(this.position(), target.position());
+                if (this.level() instanceof ServerLevel sl) {
+                    TelegraphedAttack.line(sl, this.position(), this.dashDirection, TelegraphedAttack.DANGER,
+                            TelegraphedAttack.dashReach(1.30D), DASH_WINDUP);
+                }
+            }
+            this.getNavigation().stop();
+            this.setDeltaMovement(0.0D, this.getDeltaMovement().y, 0.0D);
+            return;
+        }
+        int dashTicks = patternTicks - DASH_WINDUP;
+
+        if (dashTicks == 1) {
             // Frontal dash initialization
             this.hasHitDuringDash = false;
             if (this.swordItem == null) this.swordItem = new ItemStack(Items.IRON_SWORD);
             this.setItemSlot(EquipmentSlot.MAINHAND, this.swordItem);
 
-            Vec3 toTarget = target.position().subtract(this.position()).normalize().scale(1.30);
+            Vec3 toTarget = this.dashDirection.scale(1.30);
             this.setDeltaMovement(toTarget.x, 0.18, toTarget.z);
             this.hurtMarked = true;
 
@@ -570,7 +618,7 @@ public class WindMasterBossEntity extends Monster implements RangedAttackMob, Rp
             if (this.level() instanceof ServerLevel sl) {
                 sl.sendParticles(ParticleTypes.GUST, this.getX(), this.getY() + 0.3, this.getZ(), 8, 0.2, 0.1, 0.2, 0.05);
             }
-        } else if (patternTicks <= 14) {
+        } else if (dashTicks <= 14) {
             // While dashing forward: ONLY connect if she actually enters melee reach!
             this.getLookControl().setLookAt(target, 35.0F, 35.0F);
             if (!this.hasHitDuringDash && this.isWithinMeleeReach(target)) {
@@ -578,7 +626,7 @@ public class WindMasterBossEntity extends Monster implements RangedAttackMob, Rp
                 this.swing(InteractionHand.MAIN_HAND);
                 this.doHurtTarget(target);
             }
-        } else if (patternTicks == 15) {
+        } else if (dashTicks == 15) {
             // End of dash forward: if within reach hit, else whiff into empty air!
             if (!this.hasHitDuringDash) {
                 this.getLookControl().setLookAt(target, 35.0F, 35.0F);
@@ -592,7 +640,7 @@ public class WindMasterBossEntity extends Monster implements RangedAttackMob, Rp
                             SoundEvents.PLAYER_ATTACK_NODAMAGE, SoundSource.HOSTILE, 1.0F, 1.2F);
                 }
             }
-        } else if (patternTicks == 20) {
+        } else if (dashTicks == 20) {
             // Evasive backdash: jump backward away from player!
             Vec3 away = this.position().subtract(target.position()).normalize().scale(1.2);
             this.setDeltaMovement(away.x, 0.26, away.z);
@@ -603,7 +651,7 @@ public class WindMasterBossEntity extends Monster implements RangedAttackMob, Rp
             if (this.level() instanceof ServerLevel sl) {
                 sl.sendParticles(ParticleTypes.CLOUD, this.getX(), this.getY() + 0.2, this.getZ(), 10, 0.3, 0.1, 0.3, 0.05);
             }
-        } else if (patternTicks == 35) {
+        } else if (dashTicks == 35) {
             startPhase2Breather();
         }
     }
@@ -682,27 +730,34 @@ public class WindMasterBossEntity extends Monster implements RangedAttackMob, Rp
     }
 
     private void handlePhase3Tick(@Nullable LivingEntity target) {
+        if (this.telegraph.tick()) return;
         if (rageDashCooldown > 0) {
             rageDashCooldown--;
         }
 
         // Relentless dashes towards player every 2.2 seconds
         if (target != null && rageDashCooldown <= 0 && this.distanceToSqr(target) > 3.0 * 3.0) {
-            Vec3 dir = target.position().subtract(this.position()).normalize().scale(1.3);
-            this.setDeltaMovement(dir.x, 0.22, dir.z);
-            this.hurtMarked = true;
-
-            this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
-                    SoundEvents.WIND_CHARGE_BURST.value(), SoundSource.HOSTILE, 1.0F, 1.2F);
-            this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
-                    SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 1.0F, 1.1F);
-
-            if (this.level() instanceof ServerLevel sl) {
-                sl.sendParticles(ParticleTypes.GUST, this.getX(), this.getY() + 0.3, this.getZ(), 8, 0.2, 0.1, 0.2, 0.05);
-                sl.sendParticles(ParticleTypes.CLOUD, this.getX(), this.getY() + 0.2, this.getZ(), 12, 0.3, 0.1, 0.3, 0.05);
-            }
-
             rageDashCooldown = 45;
+            Vec3 dir = TelegraphedAttack.flatDirection(this.position(), target.position());
+            if (this.level() instanceof ServerLevel sl) {
+                TelegraphedAttack.line(sl, this.position(), dir, TelegraphedAttack.DANGER, TelegraphedAttack.dashReach(1.3D), 15);
+            }
+            this.telegraph.start(15, true, () -> performRageDash(dir));
+        }
+    }
+
+    private void performRageDash(Vec3 dir) {
+        this.setDeltaMovement(dir.x * 1.3D, 0.22, dir.z * 1.3D);
+        this.hurtMarked = true;
+
+        this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                SoundEvents.WIND_CHARGE_BURST.value(), SoundSource.HOSTILE, 1.0F, 1.2F);
+        this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 1.0F, 1.1F);
+
+        if (this.level() instanceof ServerLevel sl) {
+            sl.sendParticles(ParticleTypes.GUST, this.getX(), this.getY() + 0.3, this.getZ(), 8, 0.2, 0.1, 0.2, 0.05);
+            sl.sendParticles(ParticleTypes.CLOUD, this.getX(), this.getY() + 0.2, this.getZ(), 12, 0.3, 0.1, 0.3, 0.05);
         }
     }
 
@@ -732,6 +787,10 @@ public class WindMasterBossEntity extends Monster implements RangedAttackMob, Rp
 
     @Override
     public void performRangedAttack(LivingEntity target, float distanceFactor) {
+        shootArrowAt(target.position().add(0.0D, target.getBbHeight() / 3.0D, 0.0D), distanceFactor);
+    }
+
+    private void shootArrowAt(Vec3 aim, float distanceFactor) {
         if (isEating()) return;
 
         ItemStack bow = this.getMainHandItem();
@@ -740,9 +799,9 @@ public class WindMasterBossEntity extends Monster implements RangedAttackMob, Rp
         ItemStack arrowStack = new ItemStack(Items.ARROW);
         AbstractArrow arrow = ProjectileUtil.getMobArrow(this, arrowStack, distanceFactor, bow);
 
-        double dx = target.getX() - this.getX();
-        double dy = target.getY(0.3333333333333333D) - arrow.getY();
-        double dz = target.getZ() - this.getZ();
+        double dx = aim.x - this.getX();
+        double dy = aim.y - arrow.getY();
+        double dz = aim.z - this.getZ();
         double dist = Math.sqrt(dx * dx + dz * dz);
 
         arrow.shoot(dx, dy + dist * 0.18D, dz, 1.9F, 1.5F);
@@ -755,6 +814,7 @@ public class WindMasterBossEntity extends Monster implements RangedAttackMob, Rp
     public void die(DamageSource damageSource) {
         if (!this.level().isClientSide() && !defeated) {
             defeated = true;
+            com.pablo.tenseicraft.events.MobTencRewardEvents.reward(this, damageSource);
             triggerDefeatTransformation();
             return;
         }
@@ -895,5 +955,11 @@ public class WindMasterBossEntity extends Monster implements RangedAttackMob, Rp
         if (compound.contains("IsEmpowered")) {
             setEmpowered(compound.getBoolean("IsEmpowered"));
         }
+    }
+
+    /** Rango de Amenaza declarado: el mismo que muestra su nombre (ver ThreatRanked). */
+    @Override
+    public ThreatLevel getThreatRank() {
+        return isEmpowered() ? ThreatLevel.D : ThreatLevel.E;
     }
 }

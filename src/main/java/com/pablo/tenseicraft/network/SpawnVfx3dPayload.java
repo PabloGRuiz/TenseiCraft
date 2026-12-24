@@ -42,6 +42,11 @@ public record SpawnVfx3dPayload(
     public static final int TYPE_ANTIMAGIC_SLASH = 9;
     public static final int TYPE_SPELL_NULLIFY = 10;
     public static final int TYPE_NOBLE_AURA = 11;
+    public static final int TYPE_TELEGRAPH_CIRCLE = 12;
+    public static final int TYPE_TELEGRAPH_LINE = 13;
+    public static final int TYPE_TELEGRAPH_TARGET = 14;
+    public static final int TYPE_REACTION_BURST = 15;
+    public static final int TYPE_REACTION_VORTEX = 16;
 
     public static final Type<SpawnVfx3dPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "spawn_vfx_3d"));
@@ -165,6 +170,36 @@ public record SpawnVfx3dPayload(
                                      int colorRgb, float scale, int durationTicks) {
         sendToNear(level, new SpawnVfx3dPayload(
                 TYPE_NOBLE_AURA, x, y, z, 0.0F, 0.0F, 0.0F, colorRgb, scale, durationTicks));
+    }
+
+    public static void sendTelegraphCircle(ServerLevel level, double x, double y, double z,
+                                           int colorRgb, float radius, int durationTicks) {
+        sendToNear(level, new SpawnVfx3dPayload(
+                TYPE_TELEGRAPH_CIRCLE, x, y, z, 0.0F, 0.0F, 0.0F, colorRgb, radius, durationTicks));
+    }
+
+    public static void sendTelegraphLine(ServerLevel level, double x, double y, double z,
+                                         float yawDeg, int colorRgb, float length, int durationTicks) {
+        sendToNear(level, new SpawnVfx3dPayload(
+                TYPE_TELEGRAPH_LINE, x, y, z, yawDeg, 0.0F, 0.0F, colorRgb, length, durationTicks));
+    }
+
+    public static void sendTelegraphTarget(ServerLevel level, double x, double y, double z,
+                                           int colorRgb, float radius, int durationTicks) {
+        sendToNear(level, new SpawnVfx3dPayload(
+                TYPE_TELEGRAPH_TARGET, x, y, z, 0.0F, 0.0F, 0.0F, colorRgb, radius, durationTicks));
+    }
+
+    public static void sendReactionBurst(ServerLevel level, double x, double y, double z,
+                                         int colorRgb, float scale, int durationTicks) {
+        sendToNear(level, new SpawnVfx3dPayload(
+                TYPE_REACTION_BURST, x, y, z, 0.0F, 0.0F, 0.0F, colorRgb, scale, durationTicks));
+    }
+
+    public static void sendReactionVortex(ServerLevel level, double x, double y, double z,
+                                          int colorRgb, float scale, int durationTicks) {
+        sendToNear(level, new SpawnVfx3dPayload(
+                TYPE_REACTION_VORTEX, x, y, z, 0.0F, 0.0F, 0.0F, colorRgb, scale, durationTicks));
     }
 
     public static void handle(SpawnVfx3dPayload payload, IPayloadContext context) {

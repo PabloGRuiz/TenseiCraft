@@ -12,7 +12,6 @@ import com.pablo.tenseicraft.magic.SpiritualTechnique;
 import com.pablo.tenseicraft.magic.spiritual.SpiritualSpells;
 import com.pablo.tenseicraft.magic.spiritual.spells.SummonLesserSoulSpell;
 import com.pablo.tenseicraft.party.PartyManager;
-import com.pablo.tenseicraft.world.dimension.AbyssPortalBlock;
 import com.pablo.tenseicraft.world.dimension.ModDimensions;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
 import io.redspace.ironsspellbooks.api.spells.CastSource;
@@ -556,18 +555,7 @@ public record CastSpellPayload(String spellId) implements CustomPacketPayload {
             e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 2));
         }
 
-        // 3. Frame detection: check if there is an unlit Crying Obsidian portal frame nearby!
-        boolean portalLit = AbyssPortalBlock.attemptPortalIgnition(level, player.blockPosition(), 6);
-
-        if (portalLit) {
-            level.playSound(null, pos.x, pos.y, pos.z, SoundEvents.PORTAL_TRIGGER, SoundSource.PLAYERS, 1.4f, 0.7f);
-            player.sendSystemMessage(Component.translatable("tenseicraft.spell.cast.connect_realities.portal_title"));
-            player.sendSystemMessage(Component.translatable("tenseicraft.spell.cast.connect_realities.portal_desc"));
-            player.displayClientMessage(Component.translatable("tenseicraft.spell.cast.connect_realities.portal_actionbar"), true);
-        } else {
-            player.displayClientMessage(Component.translatable("tenseicraft.spell.cast.connect_realities.shockwave"), true);
-        }
-
+        // 3. El propio hechizo enciende el marco de Obsidiana Llorosa (o viaja al Gensokyo)
         if (SpiritualSpells.CONNECT_REALITIES != null) {
             triggerIronsSpellEffects(player, data, SpiritualSpells.CONNECT_REALITIES.get());
         }

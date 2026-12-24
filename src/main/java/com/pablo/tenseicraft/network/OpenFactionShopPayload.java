@@ -33,11 +33,18 @@ public record OpenFactionShopPayload(int entityId, String shopId, String npcName
 
     public static void handle(OpenFactionShopPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
+            Client.apply(payload, context);
+        });
+    }
+
+    /** Código solo de cliente, en una clase aparte para que el servidor dedicado nunca la cargue. */
+    private static final class Client {
+        static void apply(OpenFactionShopPayload payload, IPayloadContext context) {
             Minecraft mc = Minecraft.getInstance();
             if (mc.player != null) {
                 mc.setScreen(new FactionShopScreen(
                         payload.entityId(), payload.shopId(), payload.npcName()));
             }
-        });
+        }
     }
 }

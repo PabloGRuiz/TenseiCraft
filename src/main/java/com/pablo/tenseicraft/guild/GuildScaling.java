@@ -99,6 +99,8 @@ public final class GuildScaling {
     public static void setTrueMaxHealth(LivingEntity mob, double hp) {
         AttributeInstance hpInst = mob.getAttribute(Attributes.MAX_HEALTH);
         if (hpInst == null) return;
+        // Vida ya calculada para el rival: el x10 de jefe no debe aplicarse encima en el primer golpe
+        mob.getPersistentData().putBoolean(com.pablo.tenseicraft.mobs.BossScalingHandler.NBT_DESIGNED_STATS, true);
         double base = hpInst.hasModifier(MobRankEvents.MOD_GLOBAL_ENTITY_HP_3X) ? hp / 3.0 : hp;
         hpInst.setBaseValue(Math.max(1.0, base));
         mob.setHealth(mob.getMaxHealth());

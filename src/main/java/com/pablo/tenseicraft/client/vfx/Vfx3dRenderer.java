@@ -40,6 +40,12 @@ public final class Vfx3dRenderer {
             ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "textures/vfx/impact_star.png");
     private static final ResourceLocation TEX_SHARDS =
             ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "textures/vfx/shatter_shards.png");
+    private static final ResourceLocation TEX_TELEGRAPH_CIRCLE =
+            ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "textures/vfx/telegraph_circle.png");
+    private static final ResourceLocation TEX_TELEGRAPH_LINE =
+            ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "textures/vfx/telegraph_line.png");
+    private static final ResourceLocation TEX_TELEGRAPH_TARGET =
+            ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "textures/vfx/telegraph_target.png");
 
     private Vfx3dRenderer() {}
 
@@ -65,6 +71,11 @@ public final class Vfx3dRenderer {
             case SpawnVfx3dPayload.TYPE_ANTIMAGIC_SLASH -> renderAntiMagicSlash(vfx, progress, poseStack, bufferSource);
             case SpawnVfx3dPayload.TYPE_SPELL_NULLIFY -> renderSpellNullify(vfx, progress, poseStack, bufferSource);
             case SpawnVfx3dPayload.TYPE_NOBLE_AURA -> renderNobleAura(vfx, progress, r, g, b, poseStack, bufferSource);
+            case SpawnVfx3dPayload.TYPE_TELEGRAPH_CIRCLE -> renderTelegraphCircle(vfx, progress, r, g, b, poseStack, bufferSource);
+            case SpawnVfx3dPayload.TYPE_TELEGRAPH_LINE -> renderTelegraphLine(vfx, progress, r, g, b, poseStack, bufferSource);
+            case SpawnVfx3dPayload.TYPE_TELEGRAPH_TARGET -> renderTelegraphTarget(vfx, progress, r, g, b, poseStack, bufferSource);
+            case SpawnVfx3dPayload.TYPE_REACTION_BURST -> renderReactionBurst(vfx, progress, r, g, b, poseStack, bufferSource);
+            case SpawnVfx3dPayload.TYPE_REACTION_VORTEX -> renderReactionVortex(vfx, progress, r, g, b, poseStack, bufferSource);
             default -> {}
         }
 
@@ -508,6 +519,212 @@ public final class Vfx3dRenderer {
                     goldStar ? gr : r, goldStar ? gg : g, goldStar ? gb : b, starAlpha);
             poseStack.popPose();
         }
+    }
+
+    /**
+     * Calcula la claridad (0.30 .. 1.00) con la que el jugador local percibe los telegraphs de jefes,
+     * escalando con su percepción (Destreza + Espíritu + Nivel RPG).
+     */
+    private static float computePerceptionClarity() {
+        try {
+            net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+            if (mc.player == null) return 0.65F;
+            if (mc.player.isCreative() || mc.player.isSpectator()) return 1.0F;
+            com.pablo.tenseicraft.data.PlayerRpgData data =
+                    mc.player.getData(com.pablo.tenseicraft.data.ModAttachments.PLAYER_RPG_DATA);
+            if (data == null) return 0.50F;
+            int perceptionScore = data.getTotalStatPoints(mc.player, com.pablo.tenseicraft.data.StatType.DEXTERITY)
+                    + data.getTotalStatPoints(mc.player, com.pablo.tenseicraft.data.StatType.SPIRIT)
+                    + data.getRpgLevel();
+            // Empieza tenue (~0.30) en nivel bajo y llega a 1.00 súper nítido al subir percepción/nivel
+            return Mth.clamp(0.28F + (perceptionScore / 110.0F) * 0.72F, 0.28F, 1.00F);
+        } catch (Throwable ignored) {
+            return 0.75F;
+        }
+    }
+
+    /**
+     * TYPE_TELEGRAPH_CIRCLE (12): Indicador circular rúnico AoE con relleno progresivo hasta el impacto.
+     */
+    private static void renderTelegraphCircle(Vfx3dManager.ActiveVfx vfx, float p, float r, float g, float b,
+                                              PoseStack poseStack, MultiBufferSource bufferSource) {
+        float clarity = computePerceptionClarity();
+        float popIn = (p < 0.10F) ? (p / 0.10F) : 1.0F;
+        float endFade = (p > 0.94F) ? (1.0F - ((p - 0.94F) / 0.06F)) : 1.0F;
+        float flash = (p > 0.82F) ? (0.75F + 0.25F * Mth.sin(p * 75.0F)) : 1.0F;
+        float baseAlpha = Mth.clamp(popIn * endFade * clarity * flash, 0.0F, 1.0F);
+        if (baseAlpha <= 0.01F) return;
+
+        float radius = vfx.scale();
+        VertexConsumer vc = bufferSource.getBuffer(RenderType.entityTranslucentEmissive(TEX_TELEGRAPH_CIRCLE));
+
+        // 1. Aro exterior rúnico fijo marcando el radio exacto del peligro
+        poseStack.pushPose();
+        poseStack.mulPose(Axis.YP.rotationDegrees(p * 42.0F));
+        drawHorizontalQuad(vc, poseStack.last().pose(), radius, 0.06F, r, g, b, baseAlpha * 0.92F);
+        poseStack.popPose();
+
+        // 2. Disco interior progresivo que se llena de 0 -> radius avisando el instante exacto del impacto
+        float fillR = radius * Mth.clamp(p, 0.05F, 1.0F);
+        float wr = Math.min(1.0F, r * 0.55F + 0.45F);
+        float wg = Math.min(1.0F, g * 0.55F + 0.45F);
+        float wb = Math.min(1.0F, b * 0.55F + 0.45F);
+        drawHorizontalQuad(vc, poseStack.last().pose(), fillR, 0.09F, wr, wg, wb, baseAlpha * (0.45F + 0.45F * p));
+    }
+
+    /**
+     * TYPE_TELEGRAPH_LINE (13): Corredor lineal direccional con punta de flecha y barra de carga en el suelo.
+     */
+    private static void renderTelegraphLine(Vfx3dManager.ActiveVfx vfx, float p, float r, float g, float b,
+                                            PoseStack poseStack, MultiBufferSource bufferSource) {
+        float clarity = computePerceptionClarity();
+        float popIn = (p < 0.10F) ? (p / 0.10F) : 1.0F;
+        float endFade = (p > 0.94F) ? (1.0F - ((p - 0.94F) / 0.06F)) : 1.0F;
+        float baseAlpha = Mth.clamp(popIn * endFade * clarity, 0.0F, 1.0F);
+        if (baseAlpha <= 0.01F) return;
+
+        float length = Math.max(2.0F, vfx.scale());
+        float halfW = Math.max(0.85F, Math.min(1.85F, length * 0.14F));
+
+        poseStack.mulPose(Axis.YP.rotationDegrees(-vfx.yawDeg()));
+        VertexConsumer vc = bufferSource.getBuffer(RenderType.entityTranslucentEmissive(TEX_TELEGRAPH_LINE));
+        Matrix4f mat = poseStack.last().pose();
+
+        // 1. Silueta completa del corredor desde z=0 hasta z=+length (v=0 en punta +length, v=1 en base 0)
+        putDoubleHorizontalRect(vc, mat, -halfW, halfW, 0.0F, length, 0.07F, r, g, b, baseAlpha * 0.78F);
+
+        // 2. Barra interior de carga avanzando de 0 -> length
+        float fillLen = length * Mth.clamp(p, 0.06F, 1.0F);
+        float wr = Math.min(1.0F, r * 0.45F + 0.55F);
+        float wg = Math.min(1.0F, g * 0.45F + 0.55F);
+        float wb = Math.min(1.0F, b * 0.45F + 0.55F);
+        putDoubleHorizontalRect(vc, mat, -halfW * 0.72F, halfW * 0.72F, 0.0F, fillLen, 0.10F, wr, wg, wb, baseAlpha * 0.88F);
+    }
+
+    /**
+     * TYPE_TELEGRAPH_TARGET (14): Retícula cuadrada táctica que se contrae y fija sobre el punto de caída.
+     */
+    private static void renderTelegraphTarget(Vfx3dManager.ActiveVfx vfx, float p, float r, float g, float b,
+                                              PoseStack poseStack, MultiBufferSource bufferSource) {
+        float clarity = computePerceptionClarity();
+        float popIn = (p < 0.12F) ? (p / 0.12F) : 1.0F;
+        float endFade = (p > 0.94F) ? (1.0F - ((p - 0.94F) / 0.06F)) : 1.0F;
+        float flash = (p > 0.78F) ? (0.70F + 0.30F * Mth.sin(p * 85.0F)) : 1.0F;
+        float baseAlpha = Mth.clamp(popIn * endFade * clarity * flash, 0.0F, 1.0F);
+        if (baseAlpha <= 0.01F) return;
+
+        float eased = 1.0F - (float) Math.pow(1.0F - p, 2.0D);
+        float radius = vfx.scale() * Mth.lerp(eased, 1.45F, 0.95F);
+        VertexConsumer vc = bufferSource.getBuffer(RenderType.entityTranslucentEmissive(TEX_TELEGRAPH_TARGET));
+
+        // Retícula principal en el suelo
+        drawHorizontalQuad(vc, poseStack.last().pose(), radius, 0.08F, r, g, b, baseAlpha * 0.95F);
+
+        // Segunda retícula interior más brillante indicando cierre inminente
+        float wr = Math.min(1.0F, r * 0.40F + 0.60F);
+        float wg = Math.min(1.0F, g * 0.40F + 0.60F);
+        float wb = Math.min(1.0F, b * 0.40F + 0.60F);
+        drawHorizontalQuad(vc, poseStack.last().pose(), vfx.scale() * (0.45F + 0.50F * p), 0.11F, wr, wg, wb, baseAlpha * 0.72F);
+    }
+
+    /**
+     * TYPE_REACTION_BURST (15): Estallido 3D multi-capa para Reacciones Elementales.
+     */
+    private static void renderReactionBurst(Vfx3dManager.ActiveVfx vfx, float p, float r, float g, float b,
+                                            PoseStack poseStack, MultiBufferSource bufferSource) {
+        float eased = 1.0F - (float) Math.pow(1.0F - p, 2.5D);
+        float alpha = Mth.clamp(1.0F - p, 0.0F, 1.0F);
+        if (alpha <= 0.01F) return;
+
+        float scale = vfx.scale();
+        float wr = Math.min(1.0F, r * 0.30F + 0.70F);
+        float wg = Math.min(1.0F, g * 0.30F + 0.70F);
+        float wb = Math.min(1.0F, b * 0.30F + 0.70F);
+
+        // 1. Onda de choque horizontal + anillo ascendente
+        VertexConsumer ringVc = bufferSource.getBuffer(RenderType.entityTranslucentEmissive(TEX_SHOCKWAVE));
+        float ringR = scale * (0.25F + 0.95F * eased);
+        drawHorizontalQuad(ringVc, poseStack.last().pose(), ringR, 0.12F, r, g, b, alpha * 0.95F);
+        drawHorizontalQuad(ringVc, poseStack.last().pose(), ringR * 0.68F, 0.25F + p * 1.4F, wr, wg, wb, alpha * 0.85F);
+
+        // 2. Doble estrella 3D de impacto rotando
+        VertexConsumer starVc = bufferSource.getBuffer(RenderType.entityTranslucentEmissive(TEX_IMPACT));
+        float starSize = scale * (0.45F + 0.55F * eased);
+        poseStack.pushPose();
+        poseStack.translate(0.0F, 0.85F, 0.0F);
+        poseStack.mulPose(Axis.YP.rotationDegrees(p * 140.0F));
+        poseStack.pushPose();
+        poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
+        drawHorizontalQuad(starVc, poseStack.last().pose(), starSize, 0.0F, r, g, b, alpha);
+        poseStack.popPose();
+        poseStack.pushPose();
+        poseStack.mulPose(Axis.YP.rotationDegrees(90.0F));
+        poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
+        drawHorizontalQuad(starVc, poseStack.last().pose(), starSize * 0.88F, 0.0F, wr, wg, wb, alpha * 0.95F);
+        poseStack.popPose();
+        poseStack.popPose();
+
+        // 3. Pilar central breve
+        VertexConsumer vortexVc = bufferSource.getBuffer(RenderType.entityTranslucentEmissive(TEX_VORTEX));
+        drawVerticalCylinder(vortexVc, poseStack.last().pose(), scale * 0.38F * (1.0F + 0.35F * eased),
+                scale * 1.25F, -p * 3.0F, wr, wg, wb, alpha * 0.72F, 16);
+    }
+
+    /**
+     * TYPE_REACTION_VORTEX (16): Torbellino elemental 3D giratorio (Torbellino Ígneo, Ventisca, etc.).
+     */
+    private static void renderReactionVortex(Vfx3dManager.ActiveVfx vfx, float p, float r, float g, float b,
+                                             PoseStack poseStack, MultiBufferSource bufferSource) {
+        float popIn = (p < 0.14F) ? (p / 0.14F) : 1.0F;
+        float fadeOut = (p > 0.70F) ? (1.0F - ((p - 0.70F) / 0.30F)) : 1.0F;
+        float alpha = Mth.clamp(popIn * fadeOut, 0.0F, 1.0F);
+        if (alpha <= 0.01F) return;
+
+        float scale = vfx.scale();
+        float wr = Math.min(1.0F, r * 0.35F + 0.65F);
+        float wg = Math.min(1.0F, g * 0.35F + 0.65F);
+        float wb = Math.min(1.0F, b * 0.35F + 0.65F);
+
+        VertexConsumer vortexVc = bufferSource.getBuffer(RenderType.entityTranslucentEmissive(TEX_VORTEX));
+        poseStack.pushPose();
+        poseStack.mulPose(Axis.YP.rotationDegrees(p * 380.0F));
+        drawVerticalCylinder(vortexVc, poseStack.last().pose(), scale * 0.75F, scale * 1.35F, -p * 3.8F,
+                r, g, b, alpha * 0.78F, 18);
+        poseStack.popPose();
+
+        poseStack.pushPose();
+        poseStack.mulPose(Axis.YP.rotationDegrees(-p * 520.0F));
+        drawVerticalCylinder(vortexVc, poseStack.last().pose(), scale * 0.42F, scale * 1.55F, -p * 5.0F,
+                wr, wg, wb, alpha * 0.85F, 14);
+        poseStack.popPose();
+
+        // 3 anillos espirales ascendentes
+        VertexConsumer ringVc = bufferSource.getBuffer(RenderType.entityTranslucentEmissive(TEX_SHOCKWAVE));
+        for (int i = 0; i < 3; i++) {
+            float phase = (p * 1.4F + i * 0.33F) % 1.0F;
+            float y = 0.15F + phase * (scale * 1.2F);
+            float rad = scale * (0.45F + 0.55F * phase);
+            float ra = Mth.sin(phase * Mth.PI) * alpha * 0.88F;
+            drawHorizontalQuad(ringVc, poseStack.last().pose(), rad, y,
+                    i == 1 ? wr : r, i == 1 ? wg : g, i == 1 ? wb : b, ra);
+        }
+    }
+
+    private static void putDoubleHorizontalRect(VertexConsumer vc, Matrix4f mat,
+                                                float xMin, float xMax, float zMin, float zMax, float y,
+                                                float r, float g, float b, float a) {
+        putQuad(vc, mat,
+                xMin, y, zMin, 0.0F, 1.0F,
+                xMin, y, zMax, 0.0F, 0.0F,
+                xMax, y, zMax, 1.0F, 0.0F,
+                xMax, y, zMin, 1.0F, 1.0F,
+                r, g, b, a);
+        putQuad(vc, mat,
+                xMax, y, zMin, 1.0F, 1.0F,
+                xMax, y, zMax, 1.0F, 0.0F,
+                xMin, y, zMax, 0.0F, 0.0F,
+                xMin, y, zMin, 0.0F, 1.0F,
+                r, g, b, a);
     }
 
     /**

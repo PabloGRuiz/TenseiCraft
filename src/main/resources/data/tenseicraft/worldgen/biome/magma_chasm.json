@@ -8,7 +8,7 @@
     "water_color": 4159204,
     "water_fog_color": 329011,
     "mood_sound": {
-      "sound": "minecraft:ambient.nether_wastes.mood",
+      "sound": "minecraft:ambient.basalt_deltas.mood",
       "tick_delay": 6000,
       "block_search_extent": 8,
       "offset": 2.0
@@ -24,6 +24,11 @@
         "type": "minecraft:white_ash"
       },
       "probability": 0.05
+    },
+    "ambient_sound": "minecraft:ambient.basalt_deltas.loop",
+    "additions_sound": {
+      "sound": "minecraft:ambient.basalt_deltas.additions",
+      "tick_chance": 0.0111
     }
   },
   "spawners": {
@@ -34,33 +39,27 @@
     "monster": [
       {
         "type": "tenseicraft:voidborn_leech",
-        "maxCount": 6,
+        "weight": 180,
         "minCount": 3,
-        "weight": 180
+        "maxCount": 6
       },
       {
         "type": "tenseicraft:voidborn",
-        "maxCount": 3,
+        "weight": 100,
         "minCount": 1,
-        "weight": 100
+        "maxCount": 3
       },
       {
         "type": "tenseicraft:hornless_voidborn",
-        "maxCount": 3,
+        "weight": 80,
         "minCount": 1,
-        "weight": 80
-      },
-      {
-        "type": "tenseicraft:horned_voidborn",
-        "maxCount": 2,
-        "minCount": 1,
-        "weight": 60
+        "maxCount": 3
       },
       {
         "type": "tenseicraft:colossal_voidborn",
-        "maxCount": 1,
+        "weight": 30,
         "minCount": 1,
-        "weight": 25
+        "maxCount": 1
       }
     ],
     "underground_water_creature": [],
@@ -83,10 +82,15 @@
     [],
     [],
     [
-      "tenseicraft:ore_voidsteel"
+      "tenseicraft:ore_voidsteel",
+      "tenseicraft:abyss_magma_blob"
     ],
-    [],
-    [],
+    [
+      "tenseicraft:abyss_shroomlight"
+    ],
+    [
+      "tenseicraft:abyss_spring_lava"
+    ],
     [],
     []
   ]

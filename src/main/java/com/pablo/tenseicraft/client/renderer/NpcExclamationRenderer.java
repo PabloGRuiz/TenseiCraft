@@ -64,6 +64,9 @@ public class NpcExclamationRenderer {
         if (entity.distanceToSqr(localPlayer) > 1296.0D) { // 36 bloques
             return;
         }
+        if (NpcBarkRenderer.isActive(entity.getId())) {
+            return; // El globo de saludo ocupa ese lugar
+        }
 
         PlayerRpgData rpgData = localPlayer.getData(ModAttachments.PLAYER_RPG_DATA);
         if (rpgData == null) {
@@ -112,6 +115,15 @@ public class NpcExclamationRenderer {
         font.drawInBatch(glyph, x, y, mainColor, false, matrix, buffer, Font.DisplayMode.NORMAL, 0, LightTexture.FULL_BRIGHT);
 
         poseStack.popPose();
+    }
+
+    /** Estado del indicador para el jugador local (lo usa también el globo de saludo). */
+    public static int markerFor(LivingEntity entity) {
+        Player localPlayer = Minecraft.getInstance().player;
+        if (localPlayer == null) return 0;
+        PlayerRpgData rpgData = localPlayer.getData(ModAttachments.PLAYER_RPG_DATA);
+        if (rpgData == null) return 0;
+        return getMarkerState(entity, localPlayer, rpgData, localPlayer.getData(ModAttachments.PLAYER_QUEST_DATA));
     }
 
     /**
@@ -164,7 +176,12 @@ public class NpcExclamationRenderer {
         }
 
         if (entity instanceof ElderWizardNpcEntity) {
-            if (rankIdx >= AdventurerRank.D.getIndex() && !rpgData.hasCourtGrimoire()) {
+            // El rechazado ya no tiene nada que hacer con el Hechicero: es Erika quien lo buscará
+            boolean rejected = questData != null && questData.isQuestActive(com.pablo.tenseicraft.court.CourtProgress.Q_ERIKA_TRIAL);
+            if (rankIdx >= AdventurerRank.D.getIndex() && !rpgData.hasCourtGrimoire() && !rejected) {
+                return 2;
+            }
+            if (questData != null && questData.isCompleted(com.pablo.tenseicraft.court.CourtProgress.Q_FIRST_MISSIONS)) {
                 return 2;
             }
             if (rpgData.hasCourtGrimoire() && !rpgData.isCourtMantleAwarded()) {
@@ -173,6 +190,12 @@ public class NpcExclamationRenderer {
                 if (!active || done) {
                     return 2;
                 }
+            }
+            if (com.pablo.tenseicraft.court.CourtProgress.eclipseReady(rpgData, questData)
+                    && !com.pablo.tenseicraft.court.CourtProgress.eclipseDone(questData)
+                    && questData != null && !questData.isQuestActive(com.pablo.tenseicraft.court.CourtProgress.Q_ECLIPSE_LETTER)
+                    && !questData.isQuestActive(com.pablo.tenseicraft.court.CourtProgress.Q_ECLIPSE_INVASION)) {
+                return 2;
             }
             return hasFactionQuestActivity(FactionType.COURT_MAGES, rankIdx, questData);
         }

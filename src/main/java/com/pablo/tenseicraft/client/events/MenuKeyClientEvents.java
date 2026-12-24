@@ -35,7 +35,7 @@ public class MenuKeyClientEvents {
         }
 
         while (ModKeyMappings.OPEN_SKILLS_KEY.get().consumeClick()) {
-            mc.setScreen(new RpgPhysicalSkillsScreen(null));
+            mc.setScreen(new com.pablo.tenseicraft.client.gui.SkillTreeScreen());
         }
 
         while (ModKeyMappings.OPEN_POWER_CONTROL_KEY.get().consumeClick()) {

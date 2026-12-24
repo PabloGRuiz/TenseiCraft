@@ -81,10 +81,10 @@ public class CourtGrimoireItem extends SpellBook {
         if (data == null || !data.hasCourtGrimoire()) return;
 
         int affinity = data.getGrimoireAffinity();
-        int filled = Math.round(affinity / (float) GrimoireAffinity.MAX * 20);
+        int filled = Math.min(20, Math.round(affinity / (float) data.getGrimoireAffinityMax() * 20));
         String bar = "|".repeat(filled);
         String rest = "|".repeat(20 - filled);
-        tooltip.add(Component.translatable("item.tenseicraft.court_grimoire.affinity", affinity, GrimoireAffinity.MAX)
+        tooltip.add(Component.translatable("item.tenseicraft.court_grimoire.affinity", affinity, data.getGrimoireAffinityMax())
                 .withStyle(ChatFormatting.LIGHT_PURPLE));
         tooltip.add(Component.literal(" ").append(Component.literal(bar).withStyle(ChatFormatting.LIGHT_PURPLE))
                 .append(Component.literal(rest).withStyle(ChatFormatting.DARK_GRAY)));

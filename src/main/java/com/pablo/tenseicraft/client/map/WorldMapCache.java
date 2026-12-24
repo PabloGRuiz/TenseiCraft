@@ -47,7 +47,8 @@ import java.util.zip.GZIPOutputStream;
  * Caché local y persistente del mapa explorado (solo cliente).
  * <p>
  * Guarda el color de superficie ya sombreado de cada bloque (16×16 px por chunk) en regiones de 32×32 chunks,
- * comprimidas en {@code <gameDir>/tenseicraft_map/<mundo>/<dimensión>/r.<rx>.<rz>.tmap}.
+ * comprimidas en {@code <carpeta del mundo>/tenseicraft_map/<dimensión>/r.<rx>.<rz>.tmap} en un jugador
+ * (se borra junto con el mundo) y en {@code <gameDir>/tenseicraft_map/<servidor>/<dimensión>/} en multijugador.
  * <ul>
  *   <li>Muestrea los chunks cargados de forma espaciada (presupuesto fijo por tick → cero lag).</li>
  *   <li>Re-muestrea periódicamente los chunks alrededor del jugador para capturar construcciones.</li>
@@ -125,7 +126,11 @@ public final class WorldMapCache {
         flushSync();
         clearMemory();
         contextKey = key;
-        contextDir = mc.gameDirectory.toPath().resolve("tenseicraft_map").resolve(key);
+        Path worldRoot = ClientWaypointManager.getSingleplayerWorldRoot(mc);
+        String dimension = sanitize(mc.level.dimension().location().toString());
+        contextDir = (worldRoot != null)
+                ? worldRoot.resolve("tenseicraft_map").resolve(dimension)
+                : mc.gameDirectory.toPath().resolve("tenseicraft_map").resolve(key);
     }
 
     /**

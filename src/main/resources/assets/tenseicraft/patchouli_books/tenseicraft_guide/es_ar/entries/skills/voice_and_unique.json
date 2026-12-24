@@ -1,0 +1,16 @@
+{
+  "name": "La Voz del Mundo y tu Única",
+  "category": "tenseicraft:skills",
+  "icon": "minecraft:ender_eye",
+  "sortnum": 3,
+  "pages": [
+    {
+      "type": "patchouli:text",
+      "text": "Al llegar a $(d)Astralis$(0), la $(b)Voz del Mundo$(0) analiza tu alma y te concede una $(d)Habilidad Única$(0):$(br)$(li)$(5)Depredador del Vacío$(0)$(li)$(b)Mente Analítica$(0)$(li)$(c)Corazón Indomable$(0)$(br2)Despierta más poder al subir de rango; al llegar a $(l)rango C$(0) eliges una rama."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(6)$(l)Ofrenda a los dioses:$(0) desde la pestaña $(d)Única$(0) puedes pagar Tenc y la Voz sortea otra Habilidad Única distinta.$(br)Llega directo a tu rango actual; solo pierdes la rama de rango C para volver a elegirla.$(br2)Además, habla con $(6)Jake, el Viajero$(0): él despierta tu $(b)Percepción mejorada$(0)."
+    }
+  ]
+}

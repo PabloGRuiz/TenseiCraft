@@ -1,19 +1,20 @@
 modLoader="javafml"
 loaderVersion="[4,)"
 license="MIT"
-issueTrackerURL="https://change.me.to.your.issue.tracker.org"
+issueTrackerURL="https://github.com/PabloGRuiz/TenseiCraft/issues"
 
 [[mods]]
 modId="tenseicraft"
-version="1.0.6"
+version="1.0.7"
 displayName="TenseiCraft"
-updateJSONURL="https://change.me.example.invalid/updates.json"
-displayURL="https://change.me.to.your.home.page.com"
+displayURL="https://github.com/PabloGRuiz/TenseiCraft"
 logoFile="logo.png"
-credits="Creado por Pablo"
-authors="Pablo"
+credits="Creado por Reselec y Tomper0 / Made by Reselec and Tomper0"
+authors="Reselec, Tomper0"
 description='''
-TenseiCraft: Un mod RPG isekai de progresion, bendiciones divinas, gremio de aventureros, espadas espirituales, magia, dimensiones y jefes epicos para Minecraft 1.21.1.
+An isekai RPG for Minecraft 1.21.1: you arrive in Astralis as a soul from another world. Climb the Adventurer's Guild ranks, choose a Path, wield a spiritual sword or a Court grimoire, recruit companions and face epic bosses, the Abyss and Void invasions.
+
+Un RPG isekai para Minecraft 1.21.1: llegas a Astralis como un alma de otro mundo. Sube de rango en el Gremio de Aventureros, elige una Senda, empuña una espada espiritual o un grimorio de la Corte, recluta compañeros y enfrenta jefes épicos, el Abismo y las invasiones del Vacío.
 '''
 
 [[accessTransformers]]
@@ -55,4 +56,19 @@ modId="lodestone"
 type="required"
 versionRange="[1.8.0,)"
 ordering="AFTER"
+side="BOTH"
+
+# Opcionales: el mod funciona sin ellas, pero está pensado para jugarse con ellas
+[[dependencies.tenseicraft]]
+modId="bettercombat"
+type="optional"
+versionRange="*"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.tenseicraft]]
+modId="patchouli"
+type="optional"
+versionRange="*"
+ordering="NONE"
 side="BOTH"
