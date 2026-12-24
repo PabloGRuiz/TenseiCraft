@@ -70,7 +70,7 @@ El jar queda en `build/libs/tenseicraft-<versión>.jar`.
 Abrí un issue en [GitHub Issues](https://github.com/PabloGRuiz/TenseiCraft/issues).
 
 ## 📜 Créditos y licencia
-- Creado por **Pablo** y un amigo.
+- Creado por **Reselec** y **Tomper0**.
 - **Reimu Hakurei** y **Gensokyo** pertenecen a **ZUN / Team Shanghai Alice** (contenido fan no comercial).
 - La música y las voces del mod fueron generadas con IA.
 - Licencia **MIT**: ver [`LICENSE`](LICENSE).
