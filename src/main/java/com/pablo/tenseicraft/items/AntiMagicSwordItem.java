@@ -3,7 +3,7 @@ package com.pablo.tenseicraft.items;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.magic.AntiMagic;
-import com.pablo.tenseicraft.magic.GrimoireAffinity;
+import com.pablo.tenseicraft.magic.AntiMagicBlade;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
@@ -17,6 +17,7 @@ import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.item.Tiers;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.item.component.Unbreakable;
 import net.minecraft.world.level.Level;
 import net.neoforged.fml.loading.FMLEnvironment;
@@ -24,27 +25,40 @@ import net.neoforged.fml.loading.FMLEnvironment;
 import java.util.List;
 
 /**
- * Espada Antimagia ("Matademonios"): arma del camino Antimagia de la Corte (alma Irregular con
+ * Espadas Antimagia ({@link AntiMagicBlade}: la pesada "Matademonios" y la veloz "Rasgavelos"): armas del camino Antimagia de la Corte (alma Irregular con
  * menos de 10 de Espíritu). Aparece al invocar el Grimorio sin hechizos con [X] y desaparece al guardarlo.
  * <ul>
  *   <li>Siempre: corta proyectiles mágicos al blandirla, disipa los efectos beneficiosos y el maná del objetivo,
  *       daño extra contra criaturas mágicas y resistencia a la magia.</li>
- *   <li>Afinidad 300: Tajo Antimagia (clic derecho).</li>
- *   <li>Afinidad 600: Guardia Antimagia (más resistencia y radio de corte).</li>
- *   <li>Afinidad 900: Forma Oscura (agachado + clic derecho).</li>
- *   <li>Afinidad 1000: Corte del Vacío Negro (Tajo durante la Forma Oscura).</li>
+ *   <li>Clic derecho: cubrirse (-40% de daño frontal; parry perfecto con efecto propio de cada hoja ante la magia).</li>
+ *   <li>Rueda de hechizos: las técnicas de la hoja empuñada ({@link com.pablo.tenseicraft.magic.AntiMagicAbility}).</li>
+ *   <li>Afinidad 600: Guardia Antimagia (más resistencia y radio de corte) y tercera técnica.</li>
+ *   <li>Afinidad 1000: Forma Negra (x2 durante 10 s, +10 s por cada 100 hasta 2000).</li>
  * </ul>
  * La lógica de combate vive en {@link AntiMagic}.
  */
 public class AntiMagicSwordItem extends SwordItem {
 
-    public AntiMagicSwordItem() {
+    private final AntiMagicBlade blade;
+
+    public AntiMagicSwordItem(AntiMagicBlade blade, int attackDamage, float attackSpeed) {
         super(Tiers.NETHERITE, new Properties()
                 .rarity(Rarity.EPIC)
                 .fireResistant()
                 .stacksTo(1)
                 .component(DataComponents.UNBREAKABLE, new Unbreakable(false))
-                .attributes(SwordItem.createAttributes(Tiers.NETHERITE, 6, -2.8F)));
+                .attributes(SwordItem.createAttributes(Tiers.NETHERITE, attackDamage, attackSpeed)));
+        this.blade = blade;
+    }
+
+    public AntiMagicBlade getBlade() {
+        return blade;
+    }
+
+    /** No cabe en sacos ni cajas de shulker: solo existe mientras el grimorio está abierto. */
+    @Override
+    public boolean canFitInsideContainerItems() {
+        return false;
     }
 
     @Override
@@ -66,31 +80,44 @@ public class AntiMagicSwordItem extends SwordItem {
     }
 
     @Override
+    public UseAnim getUseAnimation(ItemStack stack) {
+        return UseAnim.BLOCK;
+    }
+
+    @Override
+    public int getUseDuration(ItemStack stack, LivingEntity entity) {
+        return 72000;
+    }
+
+    /** Clic derecho: cubrirse con la espada (el bloqueo y el parry viven en {@link AntiMagic#onDefend}). */
+    @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
-        if (!level.isClientSide() && player instanceof ServerPlayer sp) {
-            boolean used = player.isShiftKeyDown()
-                    ? AntiMagic.tryToggleBlackForm(sp)
-                    : AntiMagic.tryAntiMagicSlash(sp);
-            return used ? InteractionResultHolder.success(stack) : InteractionResultHolder.fail(stack);
-        }
-        return InteractionResultHolder.pass(stack);
+        player.startUsingItem(hand);
+        return InteractionResultHolder.consume(stack);
     }
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.translatable("item.tenseicraft.antimagic_sword.desc1").withStyle(ChatFormatting.DARK_GRAY));
-        tooltip.add(Component.translatable("item.tenseicraft.antimagic_sword.desc2").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable(getDescriptionId() + ".desc1").withStyle(ChatFormatting.DARK_GRAY));
+        tooltip.add(Component.translatable(getDescriptionId() + ".desc2").withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("item.tenseicraft.antimagic_sword.passive").withStyle(ChatFormatting.WHITE));
+        tooltip.add(Component.translatable("item.tenseicraft.antimagic_sword.switch").withStyle(ChatFormatting.DARK_AQUA));
+        tooltip.add(Component.translatable("item.tenseicraft.antimagic_sword.block").withStyle(ChatFormatting.GRAY));
+        tooltip.add(Component.translatable("item.tenseicraft.antimagic_sword.parry." + blade.getId()).withStyle(ChatFormatting.GRAY));
         int affinity = FMLEnvironment.dist.isClient() ? ClientAccess.localAffinity() : -1;
         if (affinity >= 0) {
-            tooltip.add(Component.translatable("item.tenseicraft.antimagic_sword.affinity", affinity, GrimoireAffinity.MAX)
-                    .withStyle(ChatFormatting.DARK_PURPLE));
+            tooltip.add(Component.translatable("item.tenseicraft.antimagic_sword.affinity", affinity,
+                    com.pablo.tenseicraft.data.PlayerRpgData.ANTIMAGIC_AFFINITY_MAX).withStyle(ChatFormatting.DARK_PURPLE));
         }
-        addAbilityLine(tooltip, affinity, AntiMagic.SLASH_AFFINITY, "item.tenseicraft.antimagic_sword.slash");
+        tooltip.add(Component.translatable("item.tenseicraft.antimagic_sword.wheel").withStyle(ChatFormatting.DARK_AQUA));
+        for (com.pablo.tenseicraft.magic.AntiMagicAbility ability : com.pablo.tenseicraft.magic.AntiMagicAbility.values()) {
+            if (ability.getBlade() == blade) {
+                addAbilityLine(tooltip, affinity, ability.getRequiredAffinity(), "spell.tenseicraft." + ability.getId());
+            }
+        }
         addAbilityLine(tooltip, affinity, AntiMagic.WARD_AFFINITY, "item.tenseicraft.antimagic_sword.ward");
         addAbilityLine(tooltip, affinity, AntiMagic.BLACK_FORM_AFFINITY, "item.tenseicraft.antimagic_sword.black_form");
-        addAbilityLine(tooltip, affinity, AntiMagic.VOID_CUT_AFFINITY, "item.tenseicraft.antimagic_sword.void_cut");
         tooltip.add(Component.translatable("item.tenseicraft.antimagic_sword.bound").withStyle(ChatFormatting.DARK_GRAY));
         super.appendHoverText(stack, context, tooltip, flag);
     }

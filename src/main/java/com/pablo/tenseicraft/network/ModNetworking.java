@@ -15,7 +15,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 @EventBusSubscriber(modid = TenseiCraftMod.MOD_ID)
 public class ModNetworking {
 
-    private static final String PROTOCOL_VERSION = "2";
+    private static final String PROTOCOL_VERSION = "3";
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
@@ -57,6 +57,8 @@ public class ModNetworking {
         registrar.playToClient(SpawnLodestoneVfxPayload.TYPE, SpawnLodestoneVfxPayload.STREAM_CODEC, SpawnLodestoneVfxPayload::handle);
         // Spawn 3D Emissive Geometric VFX (Slash Arcs, Magic Circles, Shockwaves, Pillars, Dash Bursts)
         registrar.playToClient(SpawnVfx3dPayload.TYPE, SpawnVfx3dPayload.STREAM_CODEC, SpawnVfx3dPayload::handle);
+        // Game Feel: sacudida de cámara, destello de pantalla, texto flotante 3D y glifos de marca elemental
+        registrar.playToClient(CombatFeedbackPayload.TYPE, CombatFeedbackPayload.STREAM_CODEC, CombatFeedbackPayload::handle);
 
         // Zonas de Invasión del Vacío (mapa grande + minimapa)
         registrar.playToClient(SyncVoidInvasionsPayload.TYPE, SyncVoidInvasionsPayload.STREAM_CODEC, SyncVoidInvasionsPayload::handle);
@@ -83,6 +85,15 @@ public class ModNetworking {
         registrar.playToServer(QuestActionPayload.TYPE, QuestActionPayload.STREAM_CODEC, QuestActionPayload::handle);
         // Cast Spell
         registrar.playToServer(CastSpellPayload.TYPE, CastSpellPayload.STREAM_CODEC, CastSpellPayload::handle);
+        registrar.playToServer(AntiMagicAbilityPayload.TYPE, AntiMagicAbilityPayload.STREAM_CODEC, AntiMagicAbilityPayload::handle);
+        registrar.playToServer(NpcTalkPayload.TYPE, NpcTalkPayload.STREAM_CODEC, NpcTalkPayload::handle);
+        registrar.playToClient(NpcBarkPayload.TYPE, NpcBarkPayload.STREAM_CODEC, NpcBarkPayload::handle);
+        registrar.playToServer(SkillTreeActionPayload.TYPE, SkillTreeActionPayload.STREAM_CODEC, SkillTreeActionPayload::handle);
+        registrar.playToClient(DangerWarningPayload.TYPE, DangerWarningPayload.STREAM_CODEC, DangerWarningPayload::handle);
+        registrar.playToClient(IntroCinematicPayload.TYPE, IntroCinematicPayload.STREAM_CODEC, IntroCinematicPayload::handle);
+        registrar.playToServer(IntroFinishedPayload.TYPE, IntroFinishedPayload.STREAM_CODEC, IntroFinishedPayload::handle);
+        registrar.playToClient(WorldVoiceLinePayload.TYPE, WorldVoiceLinePayload.STREAM_CODEC, WorldVoiceLinePayload::handle);
+        registrar.playToClient(BulletTimePayload.TYPE, BulletTimePayload.STREAM_CODEC, BulletTimePayload::handle);
         // Perform Dash
         registrar.playToServer(PerformDashPayload.TYPE, PerformDashPayload.STREAM_CODEC, PerformDashPayload::handle);
         // Perform Double Jump
@@ -109,6 +120,8 @@ public class ModNetworking {
         // Summon Personal Grimoire (Client -> Server, Tecla X)
         registrar.playToServer(SummonGrimoirePayload.TYPE, SummonGrimoirePayload.STREAM_CODEC, SummonGrimoirePayload::handle);
         registrar.playToServer(PerformReforgePayload.TYPE, PerformReforgePayload.STREAM_CODEC, PerformReforgePayload::handle);
+        // Reparar equipo con Megu / Yunque Mágico pagando Tencs
+        registrar.playToServer(RepairReforgedItemPayload.TYPE, RepairReforgedItemPayload.STREAM_CODEC, RepairReforgedItemPayload::handle);
         registrar.playToServer(NameSpiritualSwordPayload.TYPE, NameSpiritualSwordPayload.STREAM_CODEC, NameSpiritualSwordPayload::handle);
         // Furia Primordial Combos
         registrar.playToServer(PrimordialFuryComboPayload.TYPE, PrimordialFuryComboPayload.STREAM_CODEC, PrimordialFuryComboPayload::handle);

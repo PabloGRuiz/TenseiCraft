@@ -92,6 +92,8 @@ public class LevelCheckEvents {
 
             ModNetworking.syncToPlayer(serverPlayer);
             ModNetworking.syncMana(serverPlayer);
+            // La rueda de Iron's se arma en el cliente antes de que lleguen estos datos: se vuelve a pedir
+            com.pablo.tenseicraft.skills.SendaSpells.scheduleWheelRefresh(serverPlayer, 10);
             checkAndPromptMilestones(serverPlayer);
             MagicAdvancementEvents.checkRetroactiveAdvancement(serverPlayer);
         }
@@ -105,6 +107,8 @@ public class LevelCheckEvents {
             ModNetworking.syncToPlayer(serverPlayer);
             ModNetworking.syncMana(serverPlayer);
             ModNetworking.syncQuestsToPlayer(serverPlayer);
+            // La rueda de Iron's se arma en el cliente antes de que lleguen estos datos: se vuelve a pedir
+            com.pablo.tenseicraft.skills.SendaSpells.scheduleWheelRefresh(serverPlayer, 10);
         }
     }
 
@@ -123,6 +127,8 @@ public class LevelCheckEvents {
             ModNetworking.syncToPlayer(serverPlayer);
             ModNetworking.syncMana(serverPlayer);
             ModNetworking.syncQuestsToPlayer(serverPlayer);
+            // La rueda de Iron's se arma en el cliente antes de que lleguen estos datos: se vuelve a pedir
+            com.pablo.tenseicraft.skills.SendaSpells.scheduleWheelRefresh(serverPlayer, 10);
 
             if (!event.isEndConquered() && serverPlayer.getServer() != null) {
                 serverPlayer.getServer().execute(() -> {

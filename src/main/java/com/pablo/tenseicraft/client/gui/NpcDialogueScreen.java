@@ -1,5 +1,6 @@
 package com.pablo.tenseicraft.client.gui;
 
+import com.pablo.tenseicraft.court.CourtProgress;
 import com.pablo.tenseicraft.data.AdventurerRank;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
@@ -521,38 +522,26 @@ public class NpcDialogueScreen extends Screen {
                 PlayerQuestData clientQuestData = localPlayer != null ? localPlayer.getData(ModAttachments.PLAYER_QUEST_DATA) : null;
                 boolean isCultistActive = clientQuestData != null && clientQuestData.isQuestActive("alice_cultist_hunt");
                 boolean isCultistClaimed = clientQuestData != null && clientQuestData.isQuestClaimed("alice_cultist_hunt");
-                boolean isCultistKilled = (localPlayer != null && localPlayer.getPersistentData().getBoolean("RpgKilledCultistBoss"))
-                        || (clientQuestData != null && clientQuestData.isCompleted("alice_cultist_hunt"));
+                boolean isCultistDone = clientQuestData != null && clientQuestData.isCompleted("alice_cultist_hunt");
 
                 int thirdRowY = actionY + 48;
 
-                if (!isCultistActive && !isCultistClaimed && !isCultistKilled) {
-                    this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.alice.cultist"), b -> {
-                        ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ALICE_START_CULTIST_QUEST);
-                    }).bounds(rightColumnX, thirdRowY, 84, btnHeight)
-                    .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.alice.cultist.tooltip")))
-                    .build());
-                } else if (isCultistKilled && !isCultistClaimed) {
+                if (isCultistDone && !isCultistClaimed) {
                     this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.alice.cultist_turnin"), b -> {
                         ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ALICE_CLAIM_CULTIST_REWARD);
-                    }).bounds(rightColumnX, thirdRowY, 84, btnHeight)
+                    }).bounds(rightColumnX, thirdRowY, 145, btnHeight)
                     .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.alice.cultist_turnin.tooltip")))
                     .build());
-                } else {
-                    this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.alice.abyss_tp"), b -> {
-                        ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ALICE_TELEPORT_ABYSS);
-                        this.onClose();
-                    }).bounds(rightColumnX, thirdRowY, 84, btnHeight)
-                    .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.alice.abyss_tp.tooltip")))
+                } else if (!isCultistClaimed && !(checkData != null && checkData.hasDefeatedCultistBoss())) {
+                    // La misión la encarga Mirai: Alice solo orienta al Segador
+                    String cultistKey = isCultistActive ? "tenseicraft.social.alice.cultist_vega"
+                            : "tenseicraft.social.alice.cultist_mirai";
+                    this.addRenderableWidget(Button.builder(Component.translatable(cultistKey), b -> {
+                        ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ALICE_START_CULTIST_QUEST);
+                    }).bounds(rightColumnX, thirdRowY, 145, btnHeight)
+                    .tooltip(Tooltip.create(Component.translatable(cultistKey + ".tooltip")))
                     .build());
                 }
-
-                // Botón para recibir o renovar la técnica protectora de 20 minutos
-                this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.alice.ward"), b -> {
-                    ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ALICE_REQUEST_WARD);
-                }).bounds(rightColumnX + 87, thirdRowY, 58, btnHeight)
-                .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.alice.ward.tooltip")))
-                .build());
 
                 // Misiones de Facción de Alice (todas las facciones accesibles desde Rango de Poder D+)
                 boolean isRankDForAlice = checkData != null && checkData.getRank().getIndex() >= AdventurerRank.D.getIndex();
@@ -719,14 +708,42 @@ public class NpcDialogueScreen extends Screen {
                 boolean rogueActive = qData != null && qData.isQuestActive("court_rogue_mage_hunt");
                 boolean rogueDone = qData != null && (qData.isCompleted("court_rogue_mage_hunt") || qData.isQuestClaimed("court_rogue_mage_hunt"));
 
-                if (mantleAwarded) {
-                    Button doneBtn = Button.builder(Component.translatable("tenseicraft.social.elder_wizard.knight_official"), b -> {})
+                boolean firstMissionsActive = qData != null && qData.isQuestActive(CourtProgress.Q_FIRST_MISSIONS);
+                if (mantleAwarded && firstMissionsActive && qData.isCompleted(CourtProgress.Q_FIRST_MISSIONS)) {
+                    this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.elder_wizard.ascend"), b -> {
+                        ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ELDER_WIZARD_ASCEND);
+                    }).bounds(rightColumnX, secondRowY, 210, btnHeight)
+                    .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.elder_wizard.ascend.tooltip")))
+                    .build());
+                } else if (mantleAwarded && firstMissionsActive) {
+                    Button progBtn = Button.builder(Component.translatable("tenseicraft.social.elder_wizard.first_missions",
+                                    qData.getProgress(CourtProgress.Q_FIRST_MISSIONS), CourtProgress.CONTRACTS_FOR_ASCENSION), b -> {})
                             .bounds(rightColumnX, secondRowY, 210, btnHeight)
-                            .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.elder_wizard.knight_official.tooltip")))
+                            .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.elder_wizard.first_missions.tooltip")))
+                            .build();
+                    progBtn.active = false;
+                    this.addRenderableWidget(progBtn);
+                } else if (mantleAwarded && qData != null && qData.isQuestActive(CourtProgress.Q_ERIKA_REMATCH)) {
+                    Button rivalBtn = Button.builder(Component.translatable("tenseicraft.social.elder_wizard.rematch"), b -> {})
+                            .bounds(rightColumnX, secondRowY, 210, btnHeight)
+                            .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.elder_wizard.rematch.tooltip",
+                                    CourtProgress.RIVAL_DUEL_RANK.getName())))
+                            .build();
+                    rivalBtn.active = false;
+                    this.addRenderableWidget(rivalBtn);
+                } else if (mantleAwarded) {
+                    boolean intermediate = CourtProgress.isIntermediate(qData);
+                    Button doneBtn = Button.builder(Component.translatable(intermediate
+                                    ? "tenseicraft.social.elder_wizard.knight_intermediate"
+                                    : "tenseicraft.social.elder_wizard.knight_official"), b -> {})
+                            .bounds(rightColumnX, secondRowY, 210, btnHeight)
+                            .tooltip(Tooltip.create(Component.translatable(intermediate
+                                    ? "tenseicraft.social.elder_wizard.knight_intermediate.tooltip"
+                                    : "tenseicraft.social.elder_wizard.knight_official.tooltip")))
                             .build();
                     doneBtn.active = false;
                     this.addRenderableWidget(doneBtn);
-                } else if (rogueDone) {
+                } else if (rogueDone || CourtProgress.antiMagicMantleReady(checkData, qData)) {
                     this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.elder_wizard.claim_mantle"), b -> {
                         ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ELDER_WIZARD_CLAIM_MANTLE);
                     }).bounds(rightColumnX, secondRowY, 210, btnHeight)
@@ -747,7 +764,14 @@ public class NpcDialogueScreen extends Screen {
                     .build());
                 }
             } else if (meetsRankD) {
-                if (trialPassed) {
+                if (qData != null && qData.isQuestActive(CourtProgress.Q_ERIKA_TRIAL)) {
+                    Button rejectedBtn = Button.builder(Component.translatable("tenseicraft.social.elder_wizard.rejected"), b -> {})
+                            .bounds(rightColumnX, secondRowY, 195, btnHeight)
+                            .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.elder_wizard.rejected.tooltip")))
+                            .build();
+                    rejectedBtn.active = false;
+                    this.addRenderableWidget(rejectedBtn);
+                } else if (trialPassed) {
                     this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.elder_wizard.receive_grimoire"), b -> {
                         ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ELDER_WIZARD_RECEIVE_GRIMOIRE);
                     }).bounds(rightColumnX, secondRowY, 195, btnHeight)
@@ -778,17 +802,39 @@ public class NpcDialogueScreen extends Screen {
 
             // Encargos de Facción: Magos Fugitivos (Iron's Spells Rango A)
             int thirdRowY = actionY + 48;
+            // Orden del Eclipse: la carta urgente del Hechicero (Caballero Intermedio, aliado de Erika)
+            boolean showBreach = alreadyHasGrimoire && CourtProgress.isIntermediate(qData)
+                    && CourtProgress.isErikaAlly(qData) && !CourtProgress.eclipseDone(qData);
+            int fugitivesWidth = showBreach ? 103 : 210;
+            if (showBreach) {
+                boolean ready = CourtProgress.eclipseReady(checkData, qData);
+                boolean carrying = qData != null && (qData.isQuestActive(CourtProgress.Q_ECLIPSE_LETTER)
+                        || qData.isQuestActive(CourtProgress.Q_ECLIPSE_INVASION));
+                String eclipseKey = !ready ? "tenseicraft.social.elder_wizard.eclipse_locked"
+                        : carrying ? "tenseicraft.social.elder_wizard.eclipse_active"
+                        : "tenseicraft.social.elder_wizard.eclipse";
+                Button eclipseBtn = Button.builder(Component.translatable(eclipseKey), b -> {
+                    ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ELDER_WIZARD_VOID_BREACH);
+                }).bounds(rightColumnX + 107, thirdRowY, 103, btnHeight)
+                .tooltip(Tooltip.create(Component.translatable(eclipseKey + ".tooltip",
+                        CourtProgress.ECLIPSE_RANK.getName())))
+                .build();
+                eclipseBtn.active = ready;
+                this.addRenderableWidget(eclipseBtn);
+            }
             if (meetsRankD) {
-                this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.elder_wizard.fugitives"), b -> {
+                this.addRenderableWidget(Button.builder(Component.translatable(showBreach
+                        ? "tenseicraft.social.elder_wizard.fugitives_short"
+                        : "tenseicraft.social.elder_wizard.fugitives"), b -> {
                     if (this.minecraft != null) {
                         this.minecraft.setScreen(new RpgQuestsScreen(this));
                     }
-                }).bounds(rightColumnX, thirdRowY, 210, btnHeight)
+                }).bounds(rightColumnX, thirdRowY, fugitivesWidth, btnHeight)
                 .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.elder_wizard.fugitives.tooltip")))
                 .build());
             } else {
                 Button fugitiveLocked = Button.builder(Component.translatable("tenseicraft.social.elder_wizard.fugitives_locked"), b -> {})
-                        .bounds(rightColumnX, thirdRowY, 210, btnHeight)
+                        .bounds(rightColumnX, thirdRowY, fugitivesWidth, btnHeight)
                         .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.elder_wizard.fugitives_locked.tooltip")))
                         .build();
                 fugitiveLocked.active = false;
@@ -831,6 +877,27 @@ public class NpcDialogueScreen extends Screen {
                         .build();
                 maxBtn.active = false;
                 this.addRenderableWidget(maxBtn);
+            }
+
+            // Misión de rango B: el asedio del Cultista a Ciudad Vega
+            if (recruited) {
+                PlayerQuestData miraiQuests = localPlayerCheck != null ? localPlayerCheck.getData(ModAttachments.PLAYER_QUEST_DATA) : null;
+                boolean cultistClaimed = (miraiQuests != null && miraiQuests.isQuestClaimed("alice_cultist_hunt"))
+                        || (checkData != null && checkData.hasDefeatedCultistBoss());
+                if (!cultistClaimed) {
+                    boolean rankB = checkData != null && checkData.getRank().getIndex() >= AdventurerRank.B.getIndex();
+                    boolean active = miraiQuests != null && miraiQuests.isQuestActive("alice_cultist_hunt");
+                    String key = !rankB ? "tenseicraft.social.mirai.cultist_locked"
+                            : active ? "tenseicraft.social.mirai.cultist_active"
+                            : "tenseicraft.social.mirai.cultist";
+                    Button cultistBtn = Button.builder(Component.translatable(key), b -> {
+                        ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_MIRAI_CULTIST);
+                    }).bounds(rightColumnX, actionY + 72, 130, btnHeight)
+                    .tooltip(Tooltip.create(Component.translatable(key + ".tooltip")))
+                    .build();
+                    cultistBtn.active = rankB;
+                    this.addRenderableWidget(cultistBtn);
+                }
             }
 
             if (pendingInv > 0) {

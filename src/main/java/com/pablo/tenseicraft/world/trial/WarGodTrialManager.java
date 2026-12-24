@@ -678,6 +678,14 @@ public class WarGodTrialManager {
 
                 player.playNotifySound(SoundEvents.TOTEM_USE, SoundSource.PLAYERS, 1.0f, 1.0f);
                 player.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0f, 1.0f);
+                // La Voz del Mundo confirma el ascenso cuando termina el título (100 ticks)
+                String rankVoice = "ascenso_" + data.getRank().getName().toLowerCase(java.util.Locale.ROOT);
+                com.pablo.tenseicraft.skills.WorldVoice.announceLater(player, 105, rankVoice,
+                        Component.translatable("tenseicraft.voz." + rankVoice));
+                com.pablo.tenseicraft.skills.WorldVoice.announceLater(player, 175, "puntos_obtenidos",
+                        Component.translatable("tenseicraft.voz.puntos_obtenidos"));
+                // La Habilidad Única evoluciona con el nuevo rango
+                com.pablo.tenseicraft.skills.SkillTree.onAscended(player, 245);
             }
         }
         QuestEvents.syncMainQuests(player, true);

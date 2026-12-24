@@ -35,6 +35,10 @@ public class GuildContractManager {
     /** Vuelve a registrar un contrato de campo/Gran Encargo tras un reinicio del servidor (el registro vive en memoria). */
     public static void ensureRegistered(String questId, AdventurerRank rank) {
         if (questId == null || QuestRegistry.getQuest(questId) != null) return;
+        if (CourtContractManager.isCourtContractId(questId)) {
+            CourtContractManager.ensureRegistered(questId, rank);
+            return;
+        }
         AdventurerRank safeRank = rank != null ? rank : AdventurerRank.F;
         try {
             if (isGrandCommissionId(questId)) {

@@ -42,7 +42,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Viajero de Mundos (sin nombre por el momento: "???").
+ * Jake, el Viajero de Mundos: otro invocado que se quedó en Ciudad Vega para guiar a los recién llegados.
  * Actúa como guía inicial del jugador cerca de la entrada / spawn de la Capital Real
  * y servirá como dador de misiones principales futuras.
  */
@@ -92,6 +92,8 @@ public class WorldTravelerNpcEntity extends PathfinderMob {
 
     @Override
     protected void registerGoals() {
+        // Quieto al hablarle, saludo al acercarte y puesto de trabajo
+        com.pablo.tenseicraft.entities.ai.NpcSocial.install(this, this.goalSelector);
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(1, new OpenDoorGoal(this, true));
         this.goalSelector.addGoal(2, new LookAtPlayerGoal(this, Player.class, 10.0F));
@@ -102,6 +104,10 @@ public class WorldTravelerNpcEntity extends PathfinderMob {
     @Override
     public void aiStep() {
         super.aiStep();
+        if (!this.level().isClientSide() && this.tickCount == 1
+                && (this.getCustomName() == null || "???".equals(this.getCustomName().getString()))) {
+            applyJakeName();
+        }
         if (!this.level().isClientSide() && this.homePos != null && this.tickCount % 60 == 0) {
             double distSq = this.distanceToSqr(homePos.getX() + 0.5D, homePos.getY(), homePos.getZ() + 0.5D);
             if (distSq > 196.0D) { // > 14 bloques de la entrada de la ciudad
@@ -110,12 +116,18 @@ public class WorldTravelerNpcEntity extends PathfinderMob {
         }
     }
 
+    /** Nombre traducible; también renombra a los Viajeros guardados como "???" en partidas anteriores. */
+    private void applyJakeName() {
+        this.setCustomName(Component.translatable("entity.tenseicraft.world_traveler")
+                .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+        this.setCustomNameVisible(true);
+    }
+
     @Override
     public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty,
                                         MobSpawnType spawnType, @Nullable SpawnGroupData spawnGroupData) {
         SpawnGroupData data = super.finalizeSpawn(level, difficulty, spawnType, spawnGroupData);
-        this.setCustomName(Component.literal("???").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
-        this.setCustomNameVisible(true);
+        applyJakeName();
         this.setPersistenceRequired();
         if (this.homePos == null) {
             this.homePos = this.blockPosition().immutable();
@@ -148,12 +160,10 @@ public class WorldTravelerNpcEntity extends PathfinderMob {
                     giveStarterItem(serverPlayer, new ItemStack(Items.BREAD, 8));
                     giveStarterItem(serverPlayer, new ItemStack(Items.COOKED_BEEF, 4));
 
-                    PacketDistributor.sendToPlayer(serverPlayer, new SkillUnlockedPayload(
-                            "enhanced_perception",
-                            "tenseicraft.skill.enhanced_perception.name",
-                            "tenseicraft.skill.category.passive",
-                            "tenseicraft.skill.enhanced_perception.toast_desc"
-                    ));
+                    // La Voz del Mundo lo anuncia (texto y voz); se dibuja encima del diálogo que se abre a continuación
+                    com.pablo.tenseicraft.skills.WorldVoice.announce(serverPlayer, "habilidad_desbloqueada",
+                            Component.translatable("tenseicraft.skilltree.voice_unlocked",
+                                    Component.translatable("tenseicraft.skill.enhanced_perception.name")));
                     serverPlayer.serverLevel().sendParticles(ParticleTypes.END_ROD,
                             serverPlayer.getX(), serverPlayer.getY() + 1.1D, serverPlayer.getZ(),
                             28, 0.45D, 0.6D, 0.45D, 0.08D);
@@ -171,7 +181,7 @@ public class WorldTravelerNpcEntity extends PathfinderMob {
 
             PacketDistributor.sendToPlayer(serverPlayer, new OpenNpcDialoguePayload(
                     this.getId(),
-                    "???",
+                    "Jake",
                     "world_traveler",
                     0,
                     rpgData != null ? rpgData.getRank().getIndex() : 0,

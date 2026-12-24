@@ -1,5 +1,7 @@
 package com.pablo.tenseicraft.entities;
 
+import com.pablo.tenseicraft.court.CourtProgress;
+import com.pablo.tenseicraft.network.ModNetworking;
 import com.pablo.tenseicraft.data.AdventurerRank;
 import com.pablo.tenseicraft.data.FactionType;
 import com.pablo.tenseicraft.data.ModAttachments;
@@ -77,6 +79,8 @@ public class ElderWizardNpcEntity extends PathfinderMob {
 
     @Override
     protected void registerGoals() {
+        // Quieto al hablarle, saludo al acercarte y puesto de trabajo
+        com.pablo.tenseicraft.entities.ai.NpcSocial.install(this, this.goalSelector);
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(1, new OpenDoorGoal(this, true));
         this.goalSelector.addGoal(2, new LookAtPlayerGoal(this, Player.class, 8.0F));
@@ -108,6 +112,7 @@ public class ElderWizardNpcEntity extends PathfinderMob {
             AdventurerRank rank = data.getRank();
             boolean hasGrimoire = data.hasCourtGrimoire();
             PlayerQuestData questData = serverPlayer.getData(ModAttachments.PLAYER_QUEST_DATA);
+            migrateCourtProgress(serverPlayer, data, questData);
             boolean outcast = data.isAntiMagicMage();
             boolean trialActive = questData != null && (outcast
                     ? (questData.isQuestActive("court_outcast_trial") || questData.isQuestActive("court_outcast_grimoire"))
@@ -124,7 +129,12 @@ public class ElderWizardNpcEntity extends PathfinderMob {
 
             if (hasGrimoire) {
                 boolean mantleAwarded = data.isCourtMantleAwarded();
-                if (!mantleAwarded) {
+                String courtLine = courtStoryLine(data, questData);
+                if (courtLine != null) {
+                    dialogue = Component.translatable(courtLine, player.getName(),
+                            questData != null ? questData.getProgress(CourtProgress.Q_FIRST_MISSIONS) : 0,
+                            CourtProgress.CONTRACTS_FOR_ASCENSION, CourtProgress.RIVAL_DUEL_RANK.getName()).getString();
+                } else if (!mantleAwarded) {
                     boolean rogueActive = questData != null && questData.isQuestActive("court_rogue_mage_hunt");
                     boolean rogueDone = questData != null && (questData.isCompleted("court_rogue_mage_hunt") || questData.isQuestClaimed("court_rogue_mage_hunt"));
                     if (rogueDone) {
@@ -140,7 +150,9 @@ public class ElderWizardNpcEntity extends PathfinderMob {
                             : Component.translatable("tenseicraft.npc.elder_wizard.dialogue.has_grimoire", player.getName()).getString();
                 }
             } else if (rank.getIndex() >= AdventurerRank.D.getIndex()) {
-                if (trialCompleted) {
+                if (outcast && questData != null && questData.isQuestActive(CourtProgress.Q_ERIKA_TRIAL)) {
+                    dialogue = Component.translatable("tenseicraft.npc.elder_wizard.dialogue.rejected", player.getName()).getString();
+                } else if (trialCompleted) {
                     dialogue = Component.translatable("tenseicraft.npc.elder_wizard.dialogue.trial_passed", player.getName()).getString();
                 } else if (trialActive) {
                     dialogue = Component.translatable("tenseicraft.npc.elder_wizard.dialogue.trial_in_progress", player.getName()).getString();
@@ -175,5 +187,54 @@ public class ElderWizardNpcEntity extends PathfinderMob {
             ));
         }
         return InteractionResult.sidedSuccess(this.level().isClientSide());
+    }
+
+    /** Línea del Hechicero para las etapas nuevas de la trama de la Corte, o null si no aplica. */
+    @org.jetbrains.annotations.Nullable
+    private static String courtStoryLine(PlayerRpgData data, @org.jetbrains.annotations.Nullable PlayerQuestData qd) {
+        if (qd == null) return null;
+        if (CourtProgress.antiMagicMantleReady(data, qd)) {
+            return "tenseicraft.npc.elder_wizard.dialogue.erika_trial_done";
+        }
+        if (!data.isCourtMantleAwarded()) return null;
+        if (qd.isQuestActive(CourtProgress.Q_FIRST_MISSIONS)) {
+            return qd.isCompleted(CourtProgress.Q_FIRST_MISSIONS)
+                    ? "tenseicraft.npc.elder_wizard.dialogue.ascend_ready"
+                    : "tenseicraft.npc.elder_wizard.dialogue.first_missions";
+        }
+        if (qd.isQuestActive(CourtProgress.Q_ERIKA_REMATCH)) {
+            return "tenseicraft.npc.elder_wizard.dialogue.rematch_pending";
+        }
+        if (qd.isQuestActive(CourtProgress.Q_ECLIPSE_INVASION)) {
+            return "tenseicraft.npc.elder_wizard.dialogue.eclipse_fighting";
+        }
+        if (qd.isQuestActive(CourtProgress.Q_ECLIPSE_LETTER)) {
+            return "tenseicraft.npc.elder_wizard.dialogue.eclipse_letter_pending";
+        }
+        if (CourtProgress.eclipseReady(data, qd) && !CourtProgress.eclipseDone(qd)) {
+            return "tenseicraft.npc.elder_wizard.dialogue.eclipse_news";
+        }
+        return null;
+    }
+
+    /** Partidas anteriores a la nueva trama: se reencauzan sin perder lo logrado. */
+    private static void migrateCourtProgress(ServerPlayer player, PlayerRpgData data,
+                                             @org.jetbrains.annotations.Nullable PlayerQuestData qd) {
+        if (qd == null) return;
+        boolean changed = false;
+        // "Los Excluidos" a medias y sin grimoire: ahora es el duelo con Erika el que despierta la Antimagia
+        if (data.isAntiMagicMage() && !data.hasCourtGrimoire()
+                && (qd.isQuestActive(CourtProgress.Q_LEGACY_OUTCAST_TRIAL) || qd.isQuestActive(CourtProgress.Q_LEGACY_OUTCAST_GRIMOIRE))) {
+            qd.failQuest(CourtProgress.Q_LEGACY_OUTCAST_TRIAL);
+            qd.failQuest(CourtProgress.Q_LEGACY_OUTCAST_GRIMOIRE);
+            if (qd.acceptQuest(CourtProgress.Q_ERIKA_TRIAL)) qd.setPinnedQuestId(CourtProgress.Q_ERIKA_TRIAL);
+            changed = true;
+        }
+        // Caballeros que ya tenían el manto: empiezan sus primeras misiones
+        if (data.isCourtMantleAwarded() && !qd.isQuestActive(CourtProgress.Q_FIRST_MISSIONS)
+                && !qd.isQuestClaimed(CourtProgress.Q_FIRST_MISSIONS)) {
+            changed |= qd.acceptQuest(CourtProgress.Q_FIRST_MISSIONS);
+        }
+        if (changed) ModNetworking.syncQuestsToPlayer(player);
     }
 }

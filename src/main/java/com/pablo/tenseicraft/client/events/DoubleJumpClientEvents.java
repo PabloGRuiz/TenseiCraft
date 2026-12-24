@@ -24,6 +24,11 @@ public class DoubleJumpClientEvents {
     private static boolean canDoubleJump = false;
     private static boolean jumpKeyReleasedSinceAir = false;
 
+    /** Paso de viento: un dash en el aire vuelve a habilitar el doble salto. */
+    public static void restoreAirJump() {
+        canDoubleJump = true;
+    }
+
     @SubscribeEvent
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
@@ -105,7 +110,7 @@ public class DoubleJumpClientEvents {
         }
 
         // Upward leap impulse
-        double vy = 0.50 + Math.min(0.08, dexterity * 0.003);
+        double vy = (0.50 + Math.min(0.08, dexterity * 0.003)) * (com.pablo.tenseicraft.skills.SkillTree.level(data, com.pablo.tenseicraft.skills.SkillNode.DOUBLE_JUMP) >= 2 ? 1.2 : 1.0);
 
         // Apply instant client-side velocity (0ms latency feel)
         player.setDeltaMovement(new Vec3(vx, vy, vz));

@@ -299,6 +299,8 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
 
     @Override
     protected void registerGoals() {
+        // Quieto al hablarle, saludo al acercarte y puesto de trabajo
+        com.pablo.tenseicraft.entities.ai.NpcSocial.install(this, this.goalSelector);
         // Basic survival
         this.goalSelector.addGoal(0, new FloatGoal(this));
 

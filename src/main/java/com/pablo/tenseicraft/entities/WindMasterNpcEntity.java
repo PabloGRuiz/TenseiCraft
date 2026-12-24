@@ -98,6 +98,8 @@ public class WindMasterNpcEntity extends PathfinderMob {
 
     @Override
     protected void registerGoals() {
+        // Quieto al hablarle, saludo al acercarte y puesto de trabajo
+        com.pablo.tenseicraft.entities.ai.NpcSocial.install(this, this.goalSelector);
         this.goalSelector.addGoal(0, new FloatGoal(this));
         this.goalSelector.addGoal(1, new WaterAvoidingRandomStrollGoal(this, 0.8));
         this.goalSelector.addGoal(2, new LookAtPlayerGoal(this, Player.class, 8.0F));
@@ -196,6 +198,10 @@ public class WindMasterNpcEntity extends PathfinderMob {
                 }
             } else {
                 // Already learned Dash
+                if (com.pablo.tenseicraft.skills.SkillTree.level(data, com.pablo.tenseicraft.skills.SkillNode.DASH) >= 2
+                        && com.pablo.tenseicraft.skills.SkillTree.unlock(serverPlayer, com.pablo.tenseicraft.skills.SkillNode.WIND_STEP)) {
+                    serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.skilltree.npc.wind_step").withStyle(ChatFormatting.AQUA));
+                }
                 serverPlayer.serverLevel().playSound(null, this.getX(), this.getY(), this.getZ(),
                         SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 1.0F, 1.1F);
                 serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.npc.wind_master.rematch_prompt").withStyle(ChatFormatting.WHITE));

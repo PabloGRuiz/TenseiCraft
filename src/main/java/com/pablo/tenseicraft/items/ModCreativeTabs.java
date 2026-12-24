@@ -21,6 +21,7 @@ public class ModCreativeTabs {
                     .displayItems((parameters, output) -> {
                         output.accept(ModItems.TENC.get());
                         output.accept(ModItems.ROYAL_TENC.get());
+                        output.accept(ModItems.RIFT_SHARD.get());
                         output.accept(ModBlocks.WANTED_POSTER.get());
                         output.accept(ModBlocks.DIVINE_ALTAR.get());
                         ModItems.DIVINE_RELICS.values().forEach(relic -> output.accept(relic.get()));

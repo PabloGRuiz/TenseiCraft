@@ -24,6 +24,10 @@
         "type": "minecraft:snowflake"
       },
       "probability": 0.05
+    },
+    "additions_sound": {
+      "sound": "minecraft:ambient.soul_sand_valley.additions",
+      "tick_chance": 0.0111
     }
   },
   "spawners": {
@@ -34,33 +38,27 @@
     "monster": [
       {
         "type": "tenseicraft:voidborn_leech",
-        "maxCount": 6,
+        "weight": 180,
         "minCount": 3,
-        "weight": 180
+        "maxCount": 6
       },
       {
         "type": "tenseicraft:voidborn",
-        "maxCount": 3,
+        "weight": 100,
         "minCount": 1,
-        "weight": 100
+        "maxCount": 3
       },
       {
         "type": "tenseicraft:hornless_voidborn",
-        "maxCount": 3,
+        "weight": 80,
         "minCount": 1,
-        "weight": 80
+        "maxCount": 3
       },
       {
         "type": "tenseicraft:horned_voidborn",
-        "maxCount": 2,
+        "weight": 70,
         "minCount": 1,
-        "weight": 60
-      },
-      {
-        "type": "tenseicraft:colossal_voidborn",
-        "maxCount": 1,
-        "minCount": 1,
-        "weight": 25
+        "maxCount": 2
       }
     ],
     "underground_water_creature": [],
@@ -83,9 +81,13 @@
     [],
     [],
     [
-      "tenseicraft:ore_voidsteel"
+      "tenseicraft:ore_voidsteel",
+      "tenseicraft:abyss_ice_blob",
+      "tenseicraft:abyss_blue_ice_blob"
     ],
-    [],
+    [
+      "tenseicraft:abyss_froglight"
+    ],
     [],
     [],
     []

@@ -18,6 +18,16 @@
       "min_delay": 12000,
       "max_delay": 24000,
       "replace_current_music": false
+    },
+    "particle": {
+      "options": {
+        "type": "minecraft:mycelium"
+      },
+      "probability": 0.02
+    },
+    "additions_sound": {
+      "sound": "minecraft:ambient.cave",
+      "tick_chance": 0.0111
     }
   },
   "spawners": {
@@ -28,33 +38,27 @@
     "monster": [
       {
         "type": "tenseicraft:voidborn_leech",
-        "maxCount": 6,
+        "weight": 180,
         "minCount": 3,
-        "weight": 180
+        "maxCount": 6
       },
       {
         "type": "tenseicraft:voidborn",
-        "maxCount": 3,
+        "weight": 100,
         "minCount": 1,
-        "weight": 100
+        "maxCount": 3
       },
       {
         "type": "tenseicraft:hornless_voidborn",
-        "maxCount": 3,
+        "weight": 80,
         "minCount": 1,
-        "weight": 80
+        "maxCount": 3
       },
       {
-        "type": "tenseicraft:horned_voidborn",
-        "maxCount": 2,
+        "type": "tenseicraft:voidborn_executor",
+        "weight": 15,
         "minCount": 1,
-        "weight": 60
-      },
-      {
-        "type": "tenseicraft:colossal_voidborn",
-        "maxCount": 1,
-        "minCount": 1,
-        "weight": 25
+        "maxCount": 1
       }
     ],
     "underground_water_creature": [],
@@ -74,14 +78,23 @@
     [],
     [],
     [],
-    [],
-    [],
     [
-      "tenseicraft:ore_voidsteel"
+      "minecraft:dripstone_cluster",
+      "minecraft:large_dripstone"
     ],
     [],
+    [
+      "tenseicraft:ore_voidsteel",
+      "tenseicraft:abyss_tuff_blob"
+    ],
+    [
+      "minecraft:pointed_dripstone"
+    ],
     [],
-    [],
+    [
+      "tenseicraft:abyss_glow_lichen",
+      "tenseicraft:abyss_cave_vines"
+    ],
     []
   ]
 }

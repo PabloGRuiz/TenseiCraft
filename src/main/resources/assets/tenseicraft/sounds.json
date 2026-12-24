@@ -8,5 +8,501 @@
         "volume": 0.5
       }
     ]
+  },
+  "voz.ser_otro_mundo_detectado": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.analizando_alma": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.confirmado": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.aviso": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.revelacion_depredador_vacio": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.revelacion_mente_analitica": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.revelacion_corazon_indomable": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.ofrenda_aceptada": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.ofrenda_depredador_vacio": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.ofrenda_mente_analitica": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.ofrenda_corazon_indomable": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.ofrenda_insuficiente": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.senda_sanador": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.senda_guerrero": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.senda_guardian": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.arbol_desbloqueado": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.ascenso_e": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.ascenso_d": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.ascenso_c": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.ascenso_b": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.ascenso_a": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.evolucion_inicio": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.evolucion_completa": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.rama_frenesi": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.rama_saciedad": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.rama_diseccion": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.rama_lectura": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.rama_muralla": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.rama_venganza": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.despertar_inicio": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.despertar_soberano_abismo": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.despertar_ojo_absoluto": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.despertar_inmortal": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.habilidad_desbloqueada": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.puntos_obtenidos": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.senda_final": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.tiempo_bala": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.inmortal_activado": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "voz.soberano_manifestado": {
+    "subtitle": "subtitle.tenseicraft.voz",
+    "sounds": [
+      {
+        "name": "minecraft:block.amethyst_block.chime",
+        "type": "event",
+        "volume": 0.6,
+        "pitch": 1.4
+      }
+    ]
+  },
+  "ui.intro_text": {
+    "subtitle": "subtitle.tenseicraft.ui.intro_text",
+    "sounds": [
+      {
+        "name": "tenseicraft:ui/intro_text_1",
+        "volume": 0.7
+      },
+      {
+        "name": "tenseicraft:ui/intro_text_2",
+        "volume": 0.7
+      },
+      {
+        "name": "tenseicraft:ui/intro_text_3",
+        "volume": 0.7
+      }
+    ]
+  },
+  "music.intro_awakening": {
+    "subtitle": "subtitle.tenseicraft.music.intro_awakening",
+    "sounds": [
+      {
+        "name": "tenseicraft:music/intro_awakening",
+        "stream": true,
+        "volume": 1.0
+      }
+    ]
+  },
+  "music.erika_duel": {
+    "subtitle": "subtitle.tenseicraft.music.erika_duel",
+    "sounds": [
+      {
+        "name": "tenseicraft:music/erika_duel",
+        "stream": true,
+        "volume": 1.0
+      }
+    ]
+  },
+  "music.kaelen_duel": {
+    "subtitle": "subtitle.tenseicraft.music.kaelen_duel",
+    "sounds": [
+      {
+        "name": "tenseicraft:music/kaelen_duel",
+        "stream": true,
+        "volume": 1.0
+      }
+    ]
+  },
+  "music.kaelen_tempest_intro": {
+    "subtitle": "subtitle.tenseicraft.music.kaelen_tempest",
+    "sounds": [
+      {
+        "name": "tenseicraft:music/kaelen_tempest_intro",
+        "stream": true,
+        "volume": 1.0
+      }
+    ]
+  },
+  "music.kaelen_tempest": {
+    "subtitle": "subtitle.tenseicraft.music.kaelen_tempest",
+    "sounds": [
+      {
+        "name": "tenseicraft:music/kaelen_tempest",
+        "stream": true,
+        "volume": 1.0
+      }
+    ]
   }
 }

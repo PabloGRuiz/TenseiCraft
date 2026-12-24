@@ -54,6 +54,12 @@ public record SummonGrimoirePayload() implements CustomPacketPayload {
                 return;
             }
 
+            // Antimagia: agachado + [X] pasa a la siguiente espada del grimorio en vez de guardarlo
+            if (data.isGrimoireSummoned() && player.isShiftKeyDown()
+                    && com.pablo.tenseicraft.magic.AntiMagic.cycleBlade(player)) {
+                return;
+            }
+
             if (data.isGrimoireSummoned()) {
                 // Guardar Grimorio
                 data.setGrimoireSummoned(false);
@@ -88,8 +94,8 @@ public record SummonGrimoirePayload() implements CustomPacketPayload {
                 PacketDistributor.sendToPlayer(player, new EquipmentChangedPacket());
 
                 if (data.isAntiMagicMage()) {
-                    // Grimorio sin hechizos: de sus páginas emerge la Espada Antimagia
-                    com.pablo.tenseicraft.magic.AntiMagic.giveSword(player);
+                    // Grimorio sin magia: de sus páginas emerge la última espada elegida
+                    com.pablo.tenseicraft.magic.AntiMagic.ensureBlade(player);
                     level.playSound(null, player.blockPosition(), SoundEvents.WITHER_SKELETON_AMBIENT, SoundSource.PLAYERS, 1.0F, 0.6F);
                     level.playSound(null, player.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.6F, 0.5F);
                     com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendSpellNullify(level,

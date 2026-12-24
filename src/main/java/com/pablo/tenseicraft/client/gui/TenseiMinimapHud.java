@@ -196,7 +196,7 @@ public class TenseiMinimapHud {
     private static void renderFooterPill(GuiGraphics gui, Font font, float centerScreenX, int pillY,
                                          int x, int y, int z, PlayerRpgData rpgData, long gameTime) {
         boolean hasPerception = canSeeImportantNpcs(rpgData, gameTime);
-        boolean hasManaZone = canSeeHostileAndBosses(rpgData, gameTime);
+        boolean hasManaZone = rpgData != null && rpgData.isManaZoneActive(gameTime);
 
         String coordsText = x + "  " + y + "  " + z;
         float scale = 0.76F;
@@ -448,7 +448,8 @@ public class TenseiMinimapHud {
 
     public static boolean canSeeHostileAndBosses(PlayerRpgData data, long gameTime) {
         if (data == null) return false;
-        return data.isManaZoneActive(gameTime);
+        return data.isManaZoneActive(gameTime)
+                || com.pablo.tenseicraft.skills.SkillTree.level(data, com.pablo.tenseicraft.skills.SkillNode.PERCEPTION) >= 2;
     }
 
     public static boolean canSeeCommonEntities(PlayerRpgData data, long gameTime) {
@@ -488,6 +489,7 @@ public class TenseiMinimapHud {
         boolean showCommon = canSeeCommonEntities(rpgData, gameTime);
         Set<UUID> partyUuids = collectPartyMemberUuids();
         boolean showParty = !partyUuids.isEmpty();
+        boolean seesInvisible = com.pablo.tenseicraft.skills.SkillTree.level(rpgData, com.pablo.tenseicraft.skills.SkillNode.PERCEPTION) >= 3;
 
 
         double range = MAP_CONTENT_RADIUS - 2.0D;
@@ -497,7 +499,7 @@ public class TenseiMinimapHud {
         );
 
         List<LivingEntity> entities = level.getEntitiesOfClass(LivingEntity.class, searchBox,
-                e -> e != player && e.isAlive() && !e.isInvisible());
+                e -> e != player && e.isAlive() && (!e.isInvisible() || (seesInvisible && e.distanceToSqr(player) <= 256.0D)));
 
         float scaleToScreen = (float) DISPLAY_SIZE / (float) TEX_SIZE;
         float maxScreenRadiusSq = ((MAP_CONTENT_RADIUS - 2.5F) * scaleToScreen) * ((MAP_CONTENT_RADIUS - 2.5F) * scaleToScreen);

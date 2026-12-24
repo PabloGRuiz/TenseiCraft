@@ -71,6 +71,17 @@ public class PrimordialFuryClientEvents {
                 return;
             }
 
+            // 1b. Agacharse + Click Izq -> Rugido Primordial (solo con el nodo Combo final de la pestaña Facción)
+            if (mc.player.isShiftKeyDown() && com.pablo.tenseicraft.skills.FactionEffects.furyFinaleLevel(data) >= 1) {
+                if (now - lastComboSentTick >= 10L) {
+                    lastComboSentTick = now;
+                    leftClickHoldTicks = 0;
+                    PacketDistributor.sendToServer(
+                            new PrimordialFuryComboPayload(PrimordialFuryComboPayload.COMBO_PRIMAL_ROAR));
+                }
+                return;
+            }
+
             // 2. Correr + Click Izq -> Golpe Sísmico
             if (mc.player.isSprinting()) {
                 if (now - lastComboSentTick >= 10L) {

@@ -40,6 +40,11 @@ public record PerformDashPayload(float dirX, float dirY, float dirZ, boolean isA
         return TYPE;
     }
 
+    /** Dash II del árbol: +30% de distancia. */
+    public static double dashDistanceMultiplier(PlayerRpgData data) {
+        return com.pablo.tenseicraft.skills.SkillTree.level(data, com.pablo.tenseicraft.skills.SkillNode.DASH) >= 2 ? 1.30 : 1.0;
+    }
+
     public static void handle(PerformDashPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
             if (!(context.player() instanceof ServerPlayer player)) {
@@ -62,8 +67,13 @@ public record PerformDashPayload(float dirX, float dirY, float dirZ, boolean isA
 
             // Consume Mana (20 MP * Soul Density multiplier)
             float dashManaCost = PlayerRpgData.DASH_MANA_COST * data.getSkillManaCostMultiplier();
-            if (!data.consumeMana(player, dashManaCost)) {
+            boolean airborne = !player.onGround();
+            if (!data.isFreeAirDash(player) && !data.consumeMana(player, dashManaCost)) {
                 return;
+            }
+            // Paso de viento I: el dash en el aire te devuelve el doble salto
+            if (airborne && com.pablo.tenseicraft.skills.SkillTree.level(data, com.pablo.tenseicraft.skills.SkillNode.WIND_STEP) >= 1) {
+                data.setCanDoubleJumpAirborne(true);
             }
             ModNetworking.syncMana(player);
 
@@ -74,7 +84,7 @@ public record PerformDashPayload(float dirX, float dirY, float dirZ, boolean isA
 
             // Calculate speed scaling with Dexterity (Level 1 tactical dash)
             int dexterity = data.getTotalStatPoints(player, StatType.DEXTERITY);
-            double baseSpeed = 1.05 + Math.min(0.20, dexterity * 0.008);
+            double baseSpeed = (1.05 + Math.min(0.20, dexterity * 0.008)) * dashDistanceMultiplier(data);
 
             Vec3 dirFlat = new Vec3(rawX, 0.0, rawZ);
             if (dirFlat.lengthSqr() < 0.0001) {
@@ -91,7 +101,7 @@ public record PerformDashPayload(float dirX, float dirY, float dirZ, boolean isA
             // Apply velocity & activate I-Frames (8 ticks = 0.4s)
             player.setDeltaMovement(new Vec3(vx, vy, vz));
             player.hurtMarked = true;
-            data.triggerDash(currentTick, 8);
+            data.triggerDash(currentTick, com.pablo.tenseicraft.skills.SkillTree.level(data, com.pablo.tenseicraft.skills.SkillNode.PERFECT_DODGE) >= 2 ? 10 : 8);
             ModNetworking.syncToPlayer(player);
 
             // Server-side audiovisuals + 3D directional dash burst (3 anillos visibles en 1ª persona)

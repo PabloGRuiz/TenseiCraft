@@ -6,9 +6,11 @@ import com.pablo.tenseicraft.data.FactionType;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.network.QuestActionPayload;
+import com.pablo.tenseicraft.quests.AdventurerPath;
 import com.pablo.tenseicraft.quests.GuildContractManager;
 import com.pablo.tenseicraft.quests.PlayerQuestData;
 import com.pablo.tenseicraft.quests.Quest;
+import com.pablo.tenseicraft.quests.QuestLine;
 import com.pablo.tenseicraft.quests.QuestRegistry;
 import com.pablo.tenseicraft.quests.QuestType;
 import net.minecraft.ChatFormatting;
@@ -22,442 +24,414 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+/**
+ * Diario de Misiones.
+ * <ul>
+ *   <li><b>Principales</b>: la historia de Astralis y la trama de cada facción, por capítulos. Se llevan en paralelo
+ *   y se pueden pausar y retomar cuando se quiera.</li>
+ *   <li><b>Secundarias</b>: contratos del Gremio y de las facciones, encargos de los Heraldos, cartas y demás.
+ *   En el tablón de un NPC se ven también sus encargos disponibles.</li>
+ *   <li><b>Camino</b>: guía del Aventurero, que se completa sola.</li>
+ * </ul>
+ */
 public class RpgQuestsScreen extends Screen {
 
-    private final Screen parentScreen;
+    private static final int TAB_MAIN = 0;
+    private static final int TAB_SECONDARY = 1;
+    private static final int TAB_PATH = 2;
+
     private static final int GUI_WIDTH = 360;
     private static final int GUI_HEIGHT = 238;
     private static final int PAGE_SIZE = 4;
-    private static final int MAIN_PILLS_PER_PAGE = 3;
+    private static final int CHAPTERS_PER_PAGE = 3;
 
+    // Tarjeta narrativa de la pestaña Principales
+    private static final int CARD_Y = 80;
+    private static final int CARD_H = 100;
+
+    @Nullable
+    private final Screen parentScreen;
     private int leftPos;
     private int topPos;
-    private int selectedTab; // 0 = Historia, 1 = Gremio, 2 = Facciones
+    private int selectedTab;
+    private QuestLine selectedLine = QuestLine.STORY;
+    private int selectedChapter = -1;
+    private int chapterPage = 0;
     private int currentPage = 0;
-    private int selectedMainIndex = -1;
-    private int mainSelectorPage = 0;
     private int lastQuestSyncHash = -1;
+    /** Hay un botón (seguir / entregar) en el hueco de la pista inferior de Principales. */
+    private boolean mainActionShown = false;
 
-    public RpgQuestsScreen(Screen parentScreen) {
+    public RpgQuestsScreen(@Nullable Screen parentScreen) {
         super(Component.translatable("tenseicraft.gui.quests_title"));
         this.parentScreen = parentScreen;
-        String npcType = (parentScreen instanceof NpcDialogueScreen ds) ? ds.getNpcType() : "";
-        if ("guild_master".equals(npcType)) {
-            this.selectedTab = 1;
-        } else if ("alice".equals(npcType) || "elder_wizard".equals(npcType)) {
-            this.selectedTab = 2;
-        } else {
-            this.selectedTab = 0;
+        String npcType = npcType();
+        // Desde un NPC con tablón se abre directamente su tablón de encargos
+        this.selectedTab = ("guild_master".equals(npcType) || "alice".equals(npcType) || "elder_wizard".equals(npcType))
+                ? TAB_SECONDARY : TAB_MAIN;
+        Player player = Minecraft.getInstance().player;
+        if (player != null) {
+            this.selectedLine = defaultLine(player.getData(ModAttachments.PLAYER_QUEST_DATA));
         }
     }
+
+    private String npcType() {
+        return (this.parentScreen instanceof NpcDialogueScreen ds) ? ds.getNpcType() : "";
+    }
+
+    // =========================================================================
+    // Estado de una misión (incluye la prueba de Alice, guardada en PlayerRpgData)
+    // =========================================================================
+
+    private static boolean isActive(Quest q, @Nullable PlayerRpgData rpg, @Nullable PlayerQuestData data) {
+        return (data != null && data.isQuestActive(q.id()))
+                || ("alice_spiritual_trial".equals(q.id()) && rpg != null && rpg.isAliceQuestActive());
+    }
+
+    private static boolean isClaimed(Quest q, @Nullable PlayerRpgData rpg, @Nullable PlayerQuestData data) {
+        return (data != null && data.isQuestClaimed(q.id()))
+                || ("alice_spiritual_trial".equals(q.id()) && rpg != null && rpg.hasReceivedSpiritualSword());
+    }
+
+    private int resolveProgress(Player player, Quest quest, @Nullable PlayerRpgData rpg, @Nullable PlayerQuestData data) {
+        if (quest.type() == QuestType.COLLECT_ITEMS && quest.requiredItem() != null) {
+            return player.getInventory().countItem(quest.requiredItem());
+        } else if ("alice_spiritual_trial".equals(quest.id()) && rpg != null) {
+            return rpg.getAliceDMonstersKilled();
+        }
+        return (data != null) ? data.getProgress(quest.id()) : 0;
+    }
+
+    private static boolean lineStarted(QuestLine line, @Nullable PlayerRpgData rpg, @Nullable PlayerQuestData data) {
+        if (line == QuestLine.STORY) return true;
+        for (Quest q : line.allChapters()) {
+            if (isActive(q, rpg, data) || isClaimed(q, rpg, data)) return true;
+        }
+        return false;
+    }
+
+    /** Trama de la misión seguida en el HUD, o la Historia. */
+    private static QuestLine defaultLine(@Nullable PlayerQuestData data) {
+        if (data != null && !data.getPinnedQuestId().isEmpty()) {
+            Quest pinned = QuestRegistry.getQuest(data.getPinnedQuestId());
+            QuestLine line = pinned != null ? QuestLine.of(pinned) : null;
+            if (line != null) return line;
+        }
+        return QuestLine.STORY;
+    }
+
+    private static Component npcName(@Nullable FactionType faction) {
+        if (faction == FactionType.SPIRITUAL_REAPERS) return Component.literal("Alice");
+        if (faction == FactionType.COURT_MAGES) return Component.translatable("tenseicraft.gui.quests.npc_wizard");
+        return Component.translatable("tenseicraft.gui.quests.npc_guild");
+    }
+
+    private boolean canInteractHere(@Nullable FactionType faction) {
+        String npc = npcType();
+        if (faction == FactionType.SPIRITUAL_REAPERS) return "alice".equals(npc);
+        if (faction == FactionType.COURT_MAGES) return "elder_wizard".equals(npc);
+        return "guild_master".equals(npc);
+    }
+
+    // =========================================================================
+    // Widgets
+    // =========================================================================
 
     @Override
     protected void init() {
         super.init();
         this.leftPos = (this.width - GUI_WIDTH) / 2;
         this.topPos = (this.height - GUI_HEIGHT) / 2;
+        this.mainActionShown = false;
 
-        // 1. Barra superior unificada
         RpgUiHelper.addNavigationBar(this, this::addRenderableWidget, leftPos, topPos, GUI_WIDTH, RpgUiHelper.NavTab.QUESTS);
 
         Player player = Minecraft.getInstance().player;
         if (player == null) return;
-
         PlayerRpgData rpgData = player.getData(ModAttachments.PLAYER_RPG_DATA);
-        boolean isRegistered = rpgData != null && rpgData.isGuildRegistered();
-        AdventurerRank rank = isRegistered ? rpgData.getRank() : AdventurerRank.F;
         PlayerQuestData questData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
         this.lastQuestSyncHash = computeQuestSyncHash(questData);
 
-        // 2. Tres sub-pestañas limpias del tablón (sin diarias): Historia | Gremio (1h) | Facciones
         int tabY = topPos + 42;
-        int tabW = 82;
-        int tabGap = 4;
+        int tabW = 112;
+        int tabGap = 6;
+        addTab(TAB_MAIN, "§d§l", "tenseicraft.gui.quests.tab.main", "tenseicraft.gui.quests.tab.main_tooltip", leftPos + 10, tabY, tabW);
+        addTab(TAB_SECONDARY, "§e§l", "tenseicraft.gui.quests.tab.secondary", "tenseicraft.gui.quests.tab.secondary_tooltip",
+                leftPos + 10 + tabW + tabGap, tabY, tabW);
+        addTab(TAB_PATH, "§a§l", "tenseicraft.gui.quests.tab.path", "tenseicraft.gui.quests.tab.path_tooltip",
+                leftPos + 10 + (tabW + tabGap) * 2, tabY, tabW);
 
-        Component tab0Text = Component.literal(selectedTab == 0 ? "§d§l" : "§7").append(Component.translatable("tenseicraft.gui.quests.tab.story"));
-        this.addRenderableWidget(Button.builder(tab0Text, b -> {
-            selectedTab = 0;
-            selectedMainIndex = -1;
-            this.rebuildWidgets();
-        }).bounds(leftPos + 10, tabY, tabW, 17)
-        .tooltip(Tooltip.create(Component.translatable("tenseicraft.gui.quests.tab.story_tooltip")))
-        .build());
-
-        Component tab1Text = Component.literal(selectedTab == 1 ? "§e§l" : "§7").append(Component.translatable("tenseicraft.gui.quests.tab.guild"));
-        this.addRenderableWidget(Button.builder(tab1Text, b -> {
-            selectedTab = 1;
-            currentPage = 0;
-            this.rebuildWidgets();
-        }).bounds(leftPos + 10 + (tabW + tabGap), tabY, tabW, 17)
-        .tooltip(Tooltip.create(Component.translatable("tenseicraft.gui.quests.tab.guild_tooltip")))
-        .build());
-
-        Component tab2Text = Component.literal(selectedTab == 2 ? "§b§l" : "§7").append(Component.translatable("tenseicraft.gui.quests.tab.factions"));
-        this.addRenderableWidget(Button.builder(tab2Text, b -> {
-            selectedTab = 2;
-            currentPage = 0;
-            this.rebuildWidgets();
-        }).bounds(leftPos + 10 + (tabW + tabGap) * 2, tabY, tabW, 17)
-        .tooltip(Tooltip.create(Component.translatable("tenseicraft.gui.quests.tab.factions_tooltip")))
-        .build());
-
-        Component tab3Text = Component.literal(selectedTab == 3 ? "§a§l" : "§7").append(Component.translatable("tenseicraft.gui.quests.tab.path"));
-        this.addRenderableWidget(Button.builder(tab3Text, b -> {
-            selectedTab = 3;
-            currentPage = 0;
-            this.rebuildWidgets();
-        }).bounds(leftPos + 10 + (tabW + tabGap) * 3, tabY, tabW, 17)
-        .tooltip(Tooltip.create(Component.translatable("tenseicraft.gui.quests.tab.path_tooltip")))
-        .build());
-
-        if (selectedTab == 0) {
-            initMainStoryTab(questData);
-            return;
+        if (selectedTab == TAB_MAIN) {
+            initMainTab(player, rpgData, questData);
+        } else {
+            initListTab(player, rpgData, questData);
         }
 
-        // 3. Misiones filtradas y paginadas (Diarias / Gremio / Facciones)
-        List<Quest> displayQuests = collectDisplayQuests(player, rpgData, questData, isRegistered, rank);
-        int totalPages = Math.max(1, (int) Math.ceil(displayQuests.size() / (double) PAGE_SIZE));
+        if (this.parentScreen != null) {
+            this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.gui.back_btn"), b -> {
+                if (this.minecraft != null) {
+                    this.minecraft.setScreen(this.parentScreen);
+                }
+            }).bounds(leftPos + GUI_WIDTH - 80, topPos + GUI_HEIGHT - 24, 70, 17).build());
+        }
+    }
+
+    private void addTab(int tab, String activeStyle, String key, String tooltipKey, int x, int y, int w) {
+        Component label = Component.literal(selectedTab == tab ? activeStyle : "§7").append(Component.translatable(key));
+        Button btn = Button.builder(label, b -> {
+            selectedTab = tab;
+            currentPage = 0;
+            selectedChapter = -1;
+            this.rebuildWidgets();
+        }).bounds(x, y, w, 17).tooltip(Tooltip.create(Component.translatable(tooltipKey))).build();
+        btn.active = selectedTab != tab;
+        this.addRenderableWidget(btn);
+    }
+
+    private void initMainTab(Player player, @Nullable PlayerRpgData rpgData, @Nullable PlayerQuestData questData) {
+        // 1. Selector de trama
+        QuestLine[] lines = QuestLine.values();
+        int lineGap = 4;
+        int lineW = (GUI_WIDTH - 20 - lineGap * (lines.length - 1)) / lines.length;
+        for (int i = 0; i < lines.length; i++) {
+            QuestLine line = lines[i];
+            boolean started = lineStarted(line, rpgData, questData);
+            boolean selected = line == selectedLine;
+            String prefix = selected ? "§l" : (started ? "" : "§8🔒 ");
+            Component label = Component.literal(prefix).append(Component.translatable(line.nameKey()))
+                    .withStyle(s -> s.withColor(started ? line.getColor() : 0x777777));
+            Button btn = Button.builder(label, b -> {
+                selectedLine = line;
+                selectedChapter = -1;
+                this.rebuildWidgets();
+            }).bounds(leftPos + 10 + i * (lineW + lineGap), topPos + 62, lineW, 15)
+                    .tooltip(Tooltip.create(Component.translatable(started
+                            ? "tenseicraft.gui.quests.line_tooltip" : line.lockedHintKey())))
+                    .build();
+            btn.active = !selected;
+            this.addRenderableWidget(btn);
+        }
+
+        if (!lineStarted(selectedLine, rpgData, questData)) return;
+
+        // 2. Capítulos de la trama seleccionada
+        List<Quest> chapters = selectedLine.visibleChapters(questData);
+        if (chapters.isEmpty()) return;
+        if (selectedChapter < 0 || selectedChapter >= chapters.size()) {
+            selectedChapter = defaultChapter(chapters, rpgData, questData);
+            chapterPage = selectedChapter / CHAPTERS_PER_PAGE;
+        }
+        int totalPages = Math.max(1, (int) Math.ceil(chapters.size() / (double) CHAPTERS_PER_PAGE));
+        chapterPage = Math.max(0, Math.min(chapterPage, totalPages - 1));
+
+        int pillY = topPos + CARD_Y + CARD_H + 6;
+        int pillW = 108;
+        int pillGap = 8;
+        int start = chapterPage * CHAPTERS_PER_PAGE;
+        int end = Math.min(chapters.size(), start + CHAPTERS_PER_PAGE);
+        for (int idx = start; idx < end; idx++) {
+            final int chapterIdx = idx;
+            Quest q = chapters.get(idx);
+            boolean claimed = isClaimed(q, rpgData, questData);
+            boolean active = isActive(q, rpgData, questData);
+            boolean selected = chapterIdx == selectedChapter;
+            int px = leftPos + 10 + (idx - start) * (pillW + pillGap);
+            if (claimed || active) {
+                Component label = Component.literal((claimed ? "§a✔ " : "§d★ ") + (selected ? "§l" : ""))
+                        .append(Component.translatable("tenseicraft.gui.quests.part_label", chapterIdx + 1));
+                Button btn = Button.builder(label, b -> {
+                    selectedChapter = chapterIdx;
+                    this.rebuildWidgets();
+                }).bounds(px, pillY, pillW, 18)
+                        .tooltip(Tooltip.create(q.getTitle().copy().withStyle(claimed ? ChatFormatting.GREEN : ChatFormatting.LIGHT_PURPLE)))
+                        .build();
+                btn.active = !selected;
+                this.addRenderableWidget(btn);
+            } else {
+                Button locked = Button.builder(Component.translatable("tenseicraft.gui.quests.part_locked", chapterIdx + 1), b -> {})
+                        .bounds(px, pillY, pillW, 18)
+                        .tooltip(Tooltip.create(Component.translatable("tenseicraft.gui.quests.chapter_locked_tooltip")))
+                        .build();
+                locked.active = false;
+                this.addRenderableWidget(locked);
+            }
+        }
+
+        int bottomY = topPos + GUI_HEIGHT - 24;
+        addPager(bottomY, chapterPage > 0, chapterPage < totalPages - 1,
+                () -> chapterPage--, () -> chapterPage++);
+
+        // 3. Acción del capítulo seleccionado: entregar en su NPC o seguirlo en el HUD
+        Quest sel = chapters.get(selectedChapter);
+        boolean active = isActive(sel, rpgData, questData);
+        boolean claimed = isClaimed(sel, rpgData, questData);
+        if (!active || claimed || questData == null) return;
+        // Los capítulos de trama se entregan hablando con su NPC (el diálogo encadena el siguiente capítulo):
+        // cuando está listo no hay botón, solo la pista de a quién hablar.
+        boolean done = resolveProgress(player, sel, rpgData, questData) >= sel.targetCount();
+        if (done && !sel.isMain()) return;
+        {
+            boolean pinned = questData.isPinned(sel.id());
+            Component pinLabel = Component.literal(pinned ? "§6★ " : "§7☆ ")
+                    .append(Component.translatable(pinned ? "tenseicraft.gui.quests.pinned_btn" : "tenseicraft.gui.quests.pin_btn"));
+            this.addRenderableWidget(Button.builder(pinLabel,
+                            b -> PacketDistributor.sendToServer(new QuestActionPayload(sel.id(), QuestActionPayload.ACTION_TOGGLE_PIN)))
+                    .bounds(leftPos + 130, bottomY, 96, 17)
+                    .tooltip(Tooltip.create(Component.translatable(pinned
+                            ? "tenseicraft.gui.quests.unpin_tooltip" : "tenseicraft.gui.quests.pin_tooltip")))
+                    .build());
+        }
+        this.mainActionShown = true;
+    }
+
+    /** Capítulo en curso; si no hay, el último completado. */
+    private static int defaultChapter(List<Quest> chapters, @Nullable PlayerRpgData rpg, @Nullable PlayerQuestData data) {
+        for (int i = 0; i < chapters.size(); i++) {
+            if (isActive(chapters.get(i), rpg, data) && !isClaimed(chapters.get(i), rpg, data)) return i;
+        }
+        int last = 0;
+        for (int i = 0; i < chapters.size(); i++) {
+            if (isClaimed(chapters.get(i), rpg, data)) last = i;
+        }
+        return last;
+    }
+
+    private void addPager(int y, boolean canPrev, boolean canNext, Runnable prev, Runnable next) {
+        Button prevBtn = Button.builder(Component.literal("§e◀"), b -> {
+            prev.run();
+            this.rebuildWidgets();
+        }).bounds(leftPos + 10, y, 24, 17).build();
+        prevBtn.active = canPrev;
+        this.addRenderableWidget(prevBtn);
+        Button nextBtn = Button.builder(Component.literal("§e▶"), b -> {
+            next.run();
+            this.rebuildWidgets();
+        }).bounds(leftPos + 92, y, 24, 17).build();
+        nextBtn.active = canNext;
+        this.addRenderableWidget(nextBtn);
+    }
+
+    private void initListTab(Player player, @Nullable PlayerRpgData rpgData, @Nullable PlayerQuestData questData) {
+        boolean isRegistered = rpgData != null && rpgData.isGuildRegistered();
+        AdventurerRank rank = isRegistered ? rpgData.getRank() : AdventurerRank.F;
+        List<Quest> quests = collectListQuests(rpgData, questData, isRegistered, rank);
+        int totalPages = Math.max(1, (int) Math.ceil(quests.size() / (double) PAGE_SIZE));
         currentPage = Math.max(0, Math.min(currentPage, totalPages - 1));
 
         int startIdx = currentPage * PAGE_SIZE;
-        int endIdx = Math.min(displayQuests.size(), startIdx + PAGE_SIZE);
-        String parentNpcType = (this.parentScreen instanceof NpcDialogueScreen ds) ? ds.getNpcType() : "";
-        boolean isAtGuildMaster = "guild_master".equals(parentNpcType);
-        boolean isAtAlice = "alice".equals(parentNpcType);
-        boolean isAtWizard = "elder_wizard".equals(parentNpcType);
-
+        int endIdx = Math.min(quests.size(), startIdx + PAGE_SIZE);
         int itemY = topPos + 64;
         for (int i = startIdx; i < endIdx; i++) {
-            Quest quest = displayQuests.get(i);
-            String qId = quest.id();
-            FactionType qFaction = quest.faction() != null ? quest.faction() : FactionType.ADVENTURERS_GUILD;
-            boolean isLegacyAliceQuest = "alice_spiritual_trial".equals(qId) || "alice_cultist_hunt".equals(qId);
-            boolean isActive = (questData != null && questData.isQuestActive(qId))
-                    || ("alice_spiritual_trial".equals(qId) && rpgData != null && rpgData.isAliceQuestActive());
-            boolean isClaimed = !quest.repeatable() && ((questData != null && questData.isQuestClaimed(qId))
-                    || ("alice_spiritual_trial".equals(qId) && rpgData != null && rpgData.hasReceivedSpiritualSword()));
-
-            int currentProgress = resolveProgress(player, quest, rpgData, questData);
-            boolean isDone = currentProgress >= quest.targetCount();
-            boolean meetsRank = rank.getIndex() >= quest.requiredRank().getIndex();
-            boolean canInteractHere = switch (qFaction) {
-                case SPIRITUAL_REAPERS -> isAtAlice;
-                case COURT_MAGES -> isAtWizard;
-                default -> isAtGuildMaster;
-            };
-            Component npcLockName = switch (qFaction) {
-                case SPIRITUAL_REAPERS -> Component.literal("Alice");
-                case COURT_MAGES -> Component.translatable("tenseicraft.gui.quests.npc_wizard");
-                default -> Component.translatable("tenseicraft.gui.quests.npc_guild");
-            };
-
-            int btnX = leftPos + GUI_WIDTH - 80;
-            int btnY = itemY + 8;
-
-            if (!isClaimed) {
-                if (isActive) {
-                    boolean isPinned = questData != null && questData.isPinned(qId);
-                    this.addRenderableWidget(Button.builder(Component.literal(isPinned ? "§6★" : "§7☆"), b -> {
-                        PacketDistributor.sendToServer(new QuestActionPayload(qId, QuestActionPayload.ACTION_TOGGLE_PIN));
-                    }).bounds(btnX - 21, btnY, 17, 17)
-                    .tooltip(Tooltip.create(Component.translatable(isPinned
-                            ? "tenseicraft.gui.quests.unpin_tooltip"
-                            : "tenseicraft.gui.quests.pin_tooltip")))
-                    .build());
-
-                    if (isDone) {
-                        if (isLegacyAliceQuest) {
-                            this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.gui.quests.talk_btn"), b -> {
-                                if (this.minecraft != null && this.minecraft.player != null) {
-                                    this.minecraft.player.displayClientMessage(
-                                            Component.translatable("tenseicraft.gui.quests.alice_turnin_chat"),
-                                            false);
-                                }
-                            }).bounds(btnX, btnY, 68, 17)
-                            .tooltip(Tooltip.create(Component.translatable("tenseicraft.gui.quests.alice_village_tooltip")))
-                            .build());
-                        } else if (canInteractHere) {
-                            this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.gui.quests.deliver_btn"), b -> {
-                                PacketDistributor.sendToServer(new QuestActionPayload(qId, QuestActionPayload.ACTION_CLAIM));
-                                b.active = false;
-                            }).bounds(btnX, btnY, 68, 17)
-                            .tooltip(Tooltip.create(Component.translatable("tenseicraft.gui.quests.deliver_tooltip", npcLockName)))
-                            .build());
-                        } else {
-                            Button disabledBtn = Button.builder(Component.literal("§8🔒 ").append(npcLockName), b -> {})
-                                    .bounds(btnX, btnY, 68, 17)
-                                    .tooltip(Tooltip.create(Component.translatable("tenseicraft.gui.quests.turnin_locked_tooltip", npcLockName, npcLockName)))
-                                    .build();
-                            disabledBtn.active = false;
-                            this.addRenderableWidget(disabledBtn);
-                        }
-                    }
-                } else {
-                    if (isLegacyAliceQuest) {
-                        this.addRenderableWidget(Button.builder(Component.literal("§d✦ Alice"), b -> {
-                            if (this.minecraft != null && this.minecraft.player != null) {
-                                this.minecraft.player.displayClientMessage(
-                                        Component.translatable("tenseicraft.gui.quests.alice_accept_chat"),
-                                        false);
-                            }
-                        }).bounds(btnX, btnY, 68, 17)
-                        .tooltip(Tooltip.create(Component.translatable("tenseicraft.gui.quests.alice_start_tooltip")))
-                        .build());
-                    } else if (!meetsRank) {
-                        Button rankLockedBtn = Button.builder(Component.translatable("tenseicraft.gui.quests.rank_locked_btn", quest.requiredRank().getName()), b -> {})
-                                .bounds(btnX, btnY, 68, 17)
-                                .tooltip(Tooltip.create(Component.translatable("tenseicraft.gui.quests.rank_locked_tooltip", quest.requiredRank().getName())))
-                                .build();
-                        rankLockedBtn.active = false;
-                        this.addRenderableWidget(rankLockedBtn);
-                    } else if (canInteractHere) {
-                        this.addRenderableWidget(Button.builder(Component.literal("§e").append(Component.translatable("tenseicraft.gui.quests_start")), b -> {
-                            PacketDistributor.sendToServer(new QuestActionPayload(qId, QuestActionPayload.ACTION_ACCEPT));
-                            b.active = false;
-                        }).bounds(btnX, btnY, 68, 17)
-                        .tooltip(Tooltip.create(Component.translatable("tenseicraft.gui.quests.accept_tooltip", qFaction.getDisplayNameComponent())))
-                        .build());
-                    } else {
-                        Button disabledBtn = Button.builder(Component.literal("§8🔒 ").append(npcLockName), b -> {})
-                                .bounds(btnX, btnY, 68, 17)
-                                .tooltip(Tooltip.create(Component.translatable("tenseicraft.gui.quests.accept_locked_tooltip", npcLockName, npcLockName)))
-                                .build();
-                        disabledBtn.active = false;
-                        this.addRenderableWidget(disabledBtn);
-                    }
-                }
-            }
-
+            addCardButtons(player, quests.get(i), rpgData, questData, rank, itemY);
             itemY += 37;
         }
-
-        // 4. Controles de paginación inferiores
-        int bottomY = topPos + GUI_HEIGHT - 24;
-        Button prevBtn = Button.builder(Component.literal("§e◀"), b -> {
-            if (currentPage > 0) {
-                currentPage--;
-                this.rebuildWidgets();
-            }
-        }).bounds(leftPos + 10, bottomY, 24, 17).build();
-        prevBtn.active = currentPage > 0;
-        this.addRenderableWidget(prevBtn);
-
-        Button nextBtn = Button.builder(Component.literal("§e▶"), b -> {
-            if (currentPage < totalPages - 1) {
-                currentPage++;
-                this.rebuildWidgets();
-            }
-        }).bounds(leftPos + 92, bottomY, 24, 17).build();
-        nextBtn.active = currentPage < totalPages - 1;
-        this.addRenderableWidget(nextBtn);
-
-        if (this.parentScreen != null) {
-            this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.gui.back_btn"), b -> {
-                if (this.minecraft != null) {
-                    this.minecraft.setScreen(this.parentScreen);
-                }
-            }).bounds(leftPos + GUI_WIDTH - 80, bottomY, 70, 17).build());
-        }
+        addPager(topPos + GUI_HEIGHT - 24, currentPage > 0, currentPage < totalPages - 1,
+                () -> currentPage--, () -> currentPage++);
     }
 
-    private void initMainStoryTab(PlayerQuestData questData) {
-        List<Quest> mainQuests = QuestRegistry.getMainQuests();
-        int totalMain = mainQuests.size();
-        if (selectedMainIndex < 0 || selectedMainIndex >= totalMain) {
-            selectedMainIndex = findDefaultMainQuestIndex(mainQuests, questData);
-            mainSelectorPage = selectedMainIndex / MAIN_PILLS_PER_PAGE;
-        }
-
-        int totalSelectorPages = Math.max(1, (int) Math.ceil(totalMain / (double) MAIN_PILLS_PER_PAGE));
-        mainSelectorPage = Math.max(0, Math.min(mainSelectorPage, totalSelectorPages - 1));
-
-        // Fila selectora de capítulos en la parte inferior de la tarjeta narrativa
-        int selectorY = topPos + 178;
-        int start = mainSelectorPage * MAIN_PILLS_PER_PAGE;
-        int end = Math.min(totalMain, start + MAIN_PILLS_PER_PAGE);
-        int pillW = 108;
-        int pillGap = 8;
-
-        for (int idx = start; idx < end; idx++) {
-            final int chapterIdx = idx;
-            Quest q = mainQuests.get(idx);
-            boolean isClaimed = questData != null && questData.isQuestClaimed(q.id());
-            boolean isActive = questData != null && questData.isQuestActive(q.id());
-            boolean isSelected = (chapterIdx == selectedMainIndex);
-            int slot = idx - start;
-            int px = leftPos + 10 + slot * (pillW + pillGap);
-
-            if (isClaimed || isActive) {
-                String icon = isClaimed ? "§a✔ " : "§d★ ";
-                String color = isSelected ? "§l" : "";
-                Component label = Component.literal(icon + color).append(Component.translatable("tenseicraft.gui.quests.part_label", chapterIdx + 1));
-                Button chBtn = Button.builder(label, b -> {
-                    selectedMainIndex = chapterIdx;
-                    this.rebuildWidgets();
-                }).bounds(px, selectorY, pillW, 18)
-                .tooltip(Tooltip.create(q.getTitle().copy().withStyle(isClaimed ? ChatFormatting.GREEN : ChatFormatting.LIGHT_PURPLE)))
-                .build();
-                chBtn.active = !isSelected;
-                this.addRenderableWidget(chBtn);
-            } else {
-                Button lockedBtn = Button.builder(Component.translatable("tenseicraft.gui.quests.part_locked", chapterIdx + 1), b -> {})
-                        .bounds(px, selectorY, pillW, 18)
-                        .tooltip(Tooltip.create(Component.translatable("tenseicraft.gui.quests.chapter_locked_tooltip")))
-                        .build();
-                lockedBtn.active = false;
-                this.addRenderableWidget(lockedBtn);
-            }
-        }
-
-        // Navegación inferior si hay más de 3 capítulos
-        int bottomY = topPos + GUI_HEIGHT - 24;
-        Button prevBtn = Button.builder(Component.literal("§e◀"), b -> {
-            if (mainSelectorPage > 0) {
-                mainSelectorPage--;
-                this.rebuildWidgets();
-            }
-        }).bounds(leftPos + 10, bottomY, 24, 17).build();
-        prevBtn.active = mainSelectorPage > 0;
-        this.addRenderableWidget(prevBtn);
-
-        Button nextBtn = Button.builder(Component.literal("§e▶"), b -> {
-            if (mainSelectorPage < totalSelectorPages - 1) {
-                mainSelectorPage++;
-                this.rebuildWidgets();
-            }
-        }).bounds(leftPos + 92, bottomY, 24, 17).build();
-        nextBtn.active = mainSelectorPage < totalSelectorPages - 1;
-        this.addRenderableWidget(nextBtn);
-
-        if (!mainQuests.isEmpty() && selectedMainIndex >= 0 && selectedMainIndex < mainQuests.size()) {
-            Quest selQ = mainQuests.get(selectedMainIndex);
-            if (questData != null && questData.isQuestActive(selQ.id()) && !questData.isQuestClaimed(selQ.id())) {
-                boolean isPinned = questData.isPinned(selQ.id());
-                Component pinLabel = Component.literal(isPinned ? "§6★ " : "§7☆ ")
-                        .append(Component.translatable(isPinned ? "tenseicraft.gui.quests.pinned_btn" : "tenseicraft.gui.quests.pin_btn"));
-                this.addRenderableWidget(Button.builder(pinLabel, b -> {
-                    PacketDistributor.sendToServer(new QuestActionPayload(selQ.id(), QuestActionPayload.ACTION_TOGGLE_PIN));
-                }).bounds(leftPos + 130, bottomY, 96, 17)
-                .tooltip(Tooltip.create(Component.translatable(isPinned
-                        ? "tenseicraft.gui.quests.unpin_tooltip"
-                        : "tenseicraft.gui.quests.pin_tooltip")))
-                .build());
-            }
-        }
-
-        if (this.parentScreen != null) {
-            this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.gui.back_btn"), b -> {
-                if (this.minecraft != null) {
-                    this.minecraft.setScreen(this.parentScreen);
-                }
-            }).bounds(leftPos + GUI_WIDTH - 80, bottomY, 70, 17).build());
-        }
-    }
-
-    private int findDefaultMainQuestIndex(List<Quest> mainQuests, PlayerQuestData questData) {
-        if (mainQuests.isEmpty() || questData == null) return 0;
-        for (int i = 0; i < mainQuests.size(); i++) {
-            if (questData.isQuestActive(mainQuests.get(i).id())) {
-                return i;
-            }
-        }
-        int lastClaimed = 0;
-        for (int i = 0; i < mainQuests.size(); i++) {
-            if (questData.isQuestClaimed(mainQuests.get(i).id())) {
-                lastClaimed = i;
-            }
-        }
-        return lastClaimed;
-    }
-
-    private boolean isQuestAccepted(Quest quest, PlayerRpgData rpgData, PlayerQuestData questData) {
-        if (quest == null) return false;
+    private void addCardButtons(Player player, Quest quest, @Nullable PlayerRpgData rpgData,
+                                @Nullable PlayerQuestData questData, AdventurerRank rank, int itemY) {
         String qId = quest.id();
-        if (questData != null && questData.isQuestActive(qId)) {
-            return true;
-        }
-        return "alice_spiritual_trial".equals(qId) && rpgData != null && rpgData.isAliceQuestActive();
-    }
+        FactionType faction = quest.faction() != null ? quest.faction() : FactionType.ADVENTURERS_GUILD;
+        boolean active = isActive(quest, rpgData, questData);
+        boolean claimed = !quest.repeatable() && isClaimed(quest, rpgData, questData);
+        if (claimed) return;
+        boolean done = resolveProgress(player, quest, rpgData, questData) >= quest.targetCount();
+        boolean here = canInteractHere(faction);
+        Component npc = npcName(faction);
+        int btnX = leftPos + GUI_WIDTH - 80;
+        int btnY = itemY + 8;
 
-    private List<Quest> collectDisplayQuests(Player player, PlayerRpgData rpgData, PlayerQuestData questData,
-                                             boolean isRegistered, AdventurerRank rank) {
-        String npcType = (this.parentScreen instanceof NpcDialogueScreen ds) ? ds.getNpcType() : "";
-        boolean isAtGuildMaster = "guild_master".equals(npcType);
-        boolean isAtAlice = "alice".equals(npcType);
-        boolean isAtWizard = "elder_wizard".equals(npcType);
-
-        List<Quest> displayQuests = new ArrayList<>();
-        if (selectedTab == 3) {
-            // Camino del Aventurero: guía por capítulos (se completa sola)
-            return com.pablo.tenseicraft.quests.AdventurerPath.visibleQuests(questData, rank);
-        }
-        if (selectedTab == 2) {
-            if (isAtAlice) {
-                displayQuests.addAll(QuestRegistry.getQuestsForFaction(FactionType.SPIRITUAL_REAPERS));
-            } else if (isAtWizard) {
-                displayQuests.addAll(QuestRegistry.getQuestsForFaction(FactionType.COURT_MAGES));
-            }
-            // Todo lo que las facciones tienen en curso para el jugador: misiones dadas por diálogo
-            // (Alice, Mirai, Hechicero Anciano) y encargos de los Heraldos, estés donde estés
-            if (rpgData != null && rpgData.isAliceQuestActive() && !rpgData.hasReceivedSpiritualSword()) {
-                Quest alice = QuestRegistry.getQuest("alice_spiritual_trial");
-                if (alice != null && !displayQuests.contains(alice)) displayQuests.add(alice);
-            }
-            if (questData != null) {
-                for (String activeId : questData.getActiveQuests().keySet()) {
-                    Quest q = QuestRegistry.getQuest(activeId);
-                    if (q == null || q.isMain() || displayQuests.contains(q)) continue;
-                    FactionType f = q.faction();
-                    boolean factionQuest = f == FactionType.SPIRITUAL_REAPERS || f == FactionType.COURT_MAGES
-                            || f == FactionType.HERALDS_OF_GODS;
-                    if (!factionQuest) continue;
-                    if (isAtAlice && f != FactionType.SPIRITUAL_REAPERS) continue;
-                    if (isAtWizard && f != FactionType.COURT_MAGES) continue;
-                    displayQuests.add(q);
-                }
-            }
-        } else {
-            // Pestaña 1: Misiones del Gremio (Contratos rotativos de 1h + encargos del Gremio)
-            // Solo visibles en el tablón al hablar con el Maestro del Gremio; fuera de él, solo se ven las ya aceptadas
-            // El tablón ofrece 5 misiones distintas elegidas del pool del rango (ver GuildContractManager.getBoardOffer)
-            if (isAtGuildMaster && isRegistered) {
-                displayQuests.addAll(GuildContractManager.getBoardOffer(questData, rank));
+        if (active) {
+            boolean pinned = questData != null && questData.isPinned(qId);
+            this.addRenderableWidget(Button.builder(Component.literal(pinned ? "§6★" : "§7☆"),
+                            b -> PacketDistributor.sendToServer(new QuestActionPayload(qId, QuestActionPayload.ACTION_TOGGLE_PIN)))
+                    .bounds(btnX - 21, btnY, 17, 17)
+                    .tooltip(Tooltip.create(Component.translatable(pinned
+                            ? "tenseicraft.gui.quests.unpin_tooltip" : "tenseicraft.gui.quests.pin_tooltip")))
+                    .build());
+            if (!done) return;
+            if (here) {
+                this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.gui.quests.deliver_btn"), b -> {
+                    PacketDistributor.sendToServer(new QuestActionPayload(qId, QuestActionPayload.ACTION_CLAIM));
+                    b.active = false;
+                }).bounds(btnX, btnY, 68, 17)
+                        .tooltip(Tooltip.create(Component.translatable("tenseicraft.gui.quests.deliver_tooltip", npc)))
+                        .build());
             } else {
-                GuildContractManager.getHourlyGuildQuests(questData, rank);
+                addDisabled(Component.literal("§8🔒 ").append(npc),
+                        Component.translatable("tenseicraft.gui.quests.turnin_locked_tooltip", npc, npc), btnX, btnY);
             }
-            if (questData != null) {
-                for (String activeId : questData.getActiveQuests().keySet()) {
-                    Quest q = QuestRegistry.getQuest(activeId);
-                    if (q != null && !q.isMain()
-                            && q.faction() != FactionType.SPIRITUAL_REAPERS
-                            && q.faction() != FactionType.COURT_MAGES
-                            && q.faction() != FactionType.HERALDS_OF_GODS
-                            && !com.pablo.tenseicraft.quests.AdventurerPath.isPathQuest(q.id())
-                            && !displayQuests.contains(q)) {
-                        displayQuests.add(q);
-                    }
-                }
-            }
+            return;
         }
-        return displayQuests;
+
+        if (selectedTab == TAB_PATH) return; // los pasos del Camino se cumplen solos
+        if (rank.getIndex() < quest.requiredRank().getIndex()) {
+            addDisabled(Component.translatable("tenseicraft.gui.quests.rank_locked_btn", quest.requiredRank().getName()),
+                    Component.translatable("tenseicraft.gui.quests.rank_locked_tooltip", quest.requiredRank().getName()), btnX, btnY);
+        } else if (here) {
+            this.addRenderableWidget(Button.builder(Component.literal("§e").append(Component.translatable("tenseicraft.gui.quests_start")), b -> {
+                PacketDistributor.sendToServer(new QuestActionPayload(qId, QuestActionPayload.ACTION_ACCEPT));
+                b.active = false;
+            }).bounds(btnX, btnY, 68, 17)
+                    .tooltip(Tooltip.create(Component.translatable("tenseicraft.gui.quests.accept_tooltip", faction.getDisplayNameComponent())))
+                    .build());
+        } else {
+            addDisabled(Component.literal("§8🔒 ").append(npc),
+                    Component.translatable("tenseicraft.gui.quests.accept_locked_tooltip", npc, npc), btnX, btnY);
+        }
     }
 
-    private int resolveProgress(Player player, Quest quest, PlayerRpgData rpgData, PlayerQuestData questData) {
-        if (quest.type() == QuestType.COLLECT_ITEMS && quest.requiredItem() != null) {
-            return player.getInventory().countItem(quest.requiredItem());
-        } else if ("alice_spiritual_trial".equals(quest.id()) && rpgData != null) {
-            return rpgData.getAliceDMonstersKilled();
-        }
-        return (questData != null) ? questData.getProgress(quest.id()) : 0;
+    private void addDisabled(Component label, Component tooltip, int x, int y) {
+        Button btn = Button.builder(label, b -> {}).bounds(x, y, 68, 17).tooltip(Tooltip.create(tooltip)).build();
+        btn.active = false;
+        this.addRenderableWidget(btn);
     }
 
-    private int computeQuestSyncHash(PlayerQuestData questData) {
+    /**
+     * Secundarias: el tablón del NPC con el que hablas (si tiene) y todas tus misiones aceptadas que no son de
+     * trama. Camino: los pasos visibles del Camino del Aventurero.
+     */
+    private List<Quest> collectListQuests(@Nullable PlayerRpgData rpgData, @Nullable PlayerQuestData questData,
+                                          boolean isRegistered, AdventurerRank rank) {
+        if (selectedTab == TAB_PATH) {
+            return AdventurerPath.visibleQuests(questData, rank);
+        }
+        List<Quest> result = new ArrayList<>();
+        // Los contratos de la Corte aceptados deben existir en el registro del cliente aunque no estés con el Mago
+        com.pablo.tenseicraft.quests.CourtContractManager.getHourlyCourtQuests(questData,
+                rpgData != null ? rpgData.getRank() : AdventurerRank.F);
+        String npc = npcType();
+        if ("guild_master".equals(npc) && isRegistered) {
+            result.addAll(GuildContractManager.getBoardOffer(questData, rank));
+        } else {
+            GuildContractManager.getHourlyGuildQuests(questData, rank);
+        }
+        if ("alice".equals(npc)) {
+            result.addAll(QuestRegistry.getQuestsForFaction(FactionType.SPIRITUAL_REAPERS));
+        } else if ("elder_wizard".equals(npc)) {
+            // Tablón de la Corte: lote rotativo de 5 contratos (la trama de la Corte se lleva aparte)
+            result.addAll(com.pablo.tenseicraft.quests.CourtContractManager.getBoardOffer(questData,
+                    rpgData != null ? rpgData.getRank() : AdventurerRank.F));
+        }
+        result.removeIf(QuestLine::isStoryline);
+        if (questData != null) {
+            for (String activeId : questData.getActiveQuests().keySet()) {
+                Quest q = QuestRegistry.getQuest(activeId);
+                if (q == null || QuestLine.isStoryline(q) || AdventurerPath.isPathQuest(q.id()) || result.contains(q)) continue;
+                result.add(q);
+            }
+        }
+        return result;
+    }
+
+    private int computeQuestSyncHash(@Nullable PlayerQuestData questData) {
         if (questData == null) return 0;
         int progSum = 0;
         for (int v : questData.getActiveQuests().values()) {
@@ -473,13 +447,10 @@ public class RpgQuestsScreen extends Screen {
     public void tick() {
         super.tick();
         if (this.minecraft != null && this.minecraft.player != null) {
-            PlayerQuestData questData = this.minecraft.player.getData(ModAttachments.PLAYER_QUEST_DATA);
-            int hash = computeQuestSyncHash(questData);
+            int hash = computeQuestSyncHash(this.minecraft.player.getData(ModAttachments.PLAYER_QUEST_DATA));
             if (hash != this.lastQuestSyncHash) {
                 this.lastQuestSyncHash = hash;
-                if (selectedTab == 0) {
-                    selectedMainIndex = -1;
-                }
+                this.selectedChapter = -1;
                 this.rebuildWidgets();
             }
         }
@@ -495,266 +466,307 @@ public class RpgQuestsScreen extends Screen {
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
+    // =========================================================================
+    // Render
+    // =========================================================================
+
     @Override
     public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
     }
 
     @Override
-    public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
-        guiGraphics.fill(0, 0, this.width, this.height, 0xB8080A12);
-        RpgUiHelper.drawPanelFrame(guiGraphics, leftPos, topPos, GUI_WIDTH, GUI_HEIGHT);
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        g.fill(0, 0, this.width, this.height, 0xB8080A12);
+        RpgUiHelper.drawPanelFrame(g, leftPos, topPos, GUI_WIDTH, GUI_HEIGHT);
 
         Player player = Minecraft.getInstance().player;
         if (player == null) return;
-
         PlayerRpgData rpgData = player.getData(ModAttachments.PLAYER_RPG_DATA);
         boolean isRegistered = rpgData != null && rpgData.isGuildRegistered();
         AdventurerRank rank = (rpgData != null) ? rpgData.getRank() : AdventurerRank.F;
         PlayerQuestData questData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
 
-        // Sub-cabecera
-        String parentNpc = (this.parentScreen instanceof NpcDialogueScreen ds) ? ds.getNpcType() : "";
-        Component subHeader = switch (selectedTab) {
-            case 0 -> Component.translatable("tenseicraft.gui.quests.subheader.story");
-            case 3 -> {
-                AdventurerRank chapter = com.pablo.tenseicraft.quests.AdventurerPath.currentChapter(questData, rank);
-                int[] prog = com.pablo.tenseicraft.quests.AdventurerPath.chapterProgress(questData, chapter);
-                yield Component.translatable("tenseicraft.gui.quests.subheader.path",
-                        Component.translatable("tenseicraft.path.chapter." + chapter.getIndex()), prog[0], prog[1]);
-            }
-            case 2 -> {
-                if ("alice".equals(parentNpc)) yield Component.translatable("tenseicraft.gui.quests.subheader.alice");
-                if ("elder_wizard".equals(parentNpc)) yield Component.translatable("tenseicraft.gui.quests.subheader.wizard");
-                yield Component.translatable("tenseicraft.gui.quests.subheader.factions");
-            }
-            default -> {
-                if (questData != null) {
-                    long remSec = questData.getGuildBoardRemainingMs(System.currentTimeMillis()) / 1000L;
-                    long mins = remSec / 60L;
-                    long secs = remSec % 60L;
-                    yield Component.translatable("tenseicraft.gui.quests.subheader.guild_timed",
-                            String.format(Locale.ROOT, "%02d:%02d", mins, secs));
-                }
-                yield Component.translatable("tenseicraft.gui.quests.subheader.guild");
-            }
-        };
-        guiGraphics.drawString(this.font, subHeader, leftPos + 10, topPos + 30, 0xFFFFAA00, true);
-        Component rankBadge = isRegistered ? rank.getBadge() : Component.translatable("tenseicraft.gui.quests.unregistered_badge").withStyle(ChatFormatting.DARK_GRAY);
-        guiGraphics.drawString(this.font, rankBadge, leftPos + GUI_WIDTH - 10 - this.font.width(rankBadge), topPos + 30, 0xFFFFFFFF, false);
+        g.drawString(this.font, subHeader(questData, rank), leftPos + 10, topPos + 30, 0xFFFFAA00, true);
+        Component rankBadge = isRegistered ? rank.getBadge()
+                : Component.translatable("tenseicraft.gui.quests.unregistered_badge").withStyle(ChatFormatting.DARK_GRAY);
+        g.drawString(this.font, rankBadge, leftPos + GUI_WIDTH - 10 - this.font.width(rankBadge), topPos + 30, 0xFFFFFFFF, false);
 
-        if (selectedTab == 0) {
-            renderMainStoryTab(guiGraphics, rpgData, questData, rank);
-            super.render(guiGraphics, mouseX, mouseY, partialTick);
+        List<Component> tooltip;
+        if (selectedTab == TAB_MAIN) {
+            renderMainTab(g, player, rpgData, questData, rank);
+            tooltip = null;
+        } else {
+            tooltip = renderListTab(g, player, rpgData, questData, isRegistered, rank, mouseX, mouseY);
+        }
+
+        super.render(g, mouseX, mouseY, partialTick);
+        if (tooltip != null) {
+            g.renderComponentTooltip(this.font, tooltip, mouseX, mouseY);
+        }
+    }
+
+    private Component subHeader(@Nullable PlayerQuestData questData, AdventurerRank rank) {
+        String npc = npcType();
+        if (selectedTab == TAB_MAIN) return Component.translatable("tenseicraft.gui.quests.subheader.main");
+        if (selectedTab == TAB_PATH) {
+            AdventurerRank chapter = AdventurerPath.currentChapter(questData, rank);
+            int[] prog = AdventurerPath.chapterProgress(questData, chapter);
+            return Component.translatable("tenseicraft.gui.quests.subheader.path",
+                    Component.translatable("tenseicraft.path.chapter." + chapter.getIndex()), prog[0], prog[1]);
+        }
+        if ("alice".equals(npc)) return Component.translatable("tenseicraft.gui.quests.subheader.alice");
+        if ("elder_wizard".equals(npc)) return Component.translatable("tenseicraft.gui.quests.subheader.wizard");
+        if ("guild_master".equals(npc) && questData != null) {
+            long remSec = questData.getGuildBoardRemainingMs(System.currentTimeMillis()) / 1000L;
+            return Component.translatable("tenseicraft.gui.quests.subheader.guild_timed",
+                    String.format(Locale.ROOT, "%02d:%02d", remSec / 60L, remSec % 60L));
+        }
+        return Component.translatable("tenseicraft.gui.quests.subheader.secondary");
+    }
+
+    private void renderMainTab(GuiGraphics g, Player player, @Nullable PlayerRpgData rpgData,
+                               @Nullable PlayerQuestData questData, AdventurerRank rank) {
+        int boxX = leftPos + 10;
+        int boxY = topPos + CARD_Y;
+        int boxW = GUI_WIDTH - 20;
+        g.fill(boxX, boxY, boxX + boxW, boxY + CARD_H, 0x77161226);
+        int center = leftPos + GUI_WIDTH / 2;
+
+        if (!lineStarted(selectedLine, rpgData, questData)) {
+            g.renderOutline(boxX, boxY, boxW, CARD_H, 0xFF3E445C);
+            g.drawCenteredString(this.font, Component.translatable(selectedLine.nameKey())
+                    .withStyle(s -> s.withColor(selectedLine.getColor()).withBold(true)), center, boxY + 30, 0xFFFFFFFF);
+            List<FormattedCharSequence> hint = this.font.split(Component.translatable(selectedLine.lockedHintKey())
+                    .withStyle(ChatFormatting.GRAY), boxW - 30);
+            int y = boxY + 46;
+            for (FormattedCharSequence line : hint) {
+                g.drawCenteredString(this.font, line, center, y, 0xFFAAAAAA);
+                y += 10;
+            }
+            drawFooter(g, Component.translatable("tenseicraft.gui.quests.line_hint"));
             return;
         }
 
-        List<Quest> displayQuests = collectDisplayQuests(player, rpgData, questData, isRegistered, rank);
-        int totalPages = Math.max(1, (int) Math.ceil(displayQuests.size() / (double) PAGE_SIZE));
+        List<Quest> chapters = selectedLine.visibleChapters(questData);
+        if (chapters.isEmpty()) {
+            g.renderOutline(boxX, boxY, boxW, CARD_H, 0xFF3E445C);
+            g.drawCenteredString(this.font, Component.translatable("tenseicraft.gui.quests.empty_main"), center, boxY + 46, 0xFFAAAAAA);
+            return;
+        }
+        int idx = Math.max(0, Math.min(chapters.size() - 1, selectedChapter));
+        Quest q = chapters.get(idx);
+        boolean claimed = isClaimed(q, rpgData, questData);
+        boolean active = isActive(q, rpgData, questData);
+        g.renderOutline(boxX, boxY, boxW, CARD_H, claimed ? 0xFF55FF55 : (active ? (0xFF000000 | selectedLine.getColor()) : 0xFF3E445C));
+
+        if (!claimed && !active) {
+            g.drawCenteredString(this.font, Component.translatable("tenseicraft.gui.quests.chapter_locked"), center, boxY + 38, 0xFF888888);
+            g.drawCenteredString(this.font, Component.translatable("tenseicraft.gui.quests.chapter_locked_sub"), center, boxY + 52, 0xFF777777);
+        } else {
+            Component status = Component.translatable(claimed
+                    ? "tenseicraft.gui.quests.status_completed" : "tenseicraft.gui.quests.status_in_progress");
+            int statusW = this.font.width(status);
+            g.drawString(this.font, status, boxX + boxW - 8 - statusW, boxY + 6, 0xFFFFFFFF, false);
+            String title = RpgUiHelper.clip(this.font, q.getTitle().getString(), boxW - statusW - 22);
+            g.drawString(this.font, Component.literal(title).withStyle(s -> s.withColor(selectedLine.getColor()).withBold(true)),
+                    boxX + 8, boxY + 6, 0xFFFFFFFF, false);
+            g.hLine(boxX + 6, boxX + boxW - 6, boxY + 17, 0xFF393F56);
+
+            List<FormattedCharSequence> desc = this.font.split(q.getDescription().copy().withStyle(ChatFormatting.GRAY), boxW - 16);
+            int lineY = boxY + 21;
+            for (int l = 0; l < desc.size() && lineY <= boxY + 48; l++) {
+                g.drawString(this.font, desc.get(l), boxX + 8, lineY, 0xFFCCCCCC, false);
+                lineY += 9;
+            }
+            g.hLine(boxX + 6, boxX + boxW - 6, boxY + 60, 0xFF2D334A);
+
+            int progress = resolveProgress(player, q, rpgData, questData);
+            String objective = q.isMain() && q.objectiveKey() != null
+                    ? Component.translatable("tenseicraft.gui.quests.objective_line", q.getObjective()).getString()
+                    : Component.translatable("tenseicraft.gui.quests.progress_line",
+                    Math.min(progress, q.targetCount()), q.targetCount()).getString();
+            g.drawString(this.font, RpgUiHelper.clip(this.font, objective, boxW - 16), boxX + 8, boxY + 65, 0xFFFFFFFF, false);
+            if (!claimed && !q.isMain()) {
+                drawProgressBar(g, boxX + 8, boxY + 76, boxW - 16, progress, q.targetCount());
+            }
+            g.drawString(this.font, RpgUiHelper.clip(this.font, rewardLine(q, rpgData, rank), boxW - 16),
+                    boxX + 8, boxY + 86, 0xFFAAAAAA, false);
+        }
+
+        int totalPages = Math.max(1, (int) Math.ceil(chapters.size() / (double) CHAPTERS_PER_PAGE));
+        g.drawCenteredString(this.font, Component.translatable("tenseicraft.gui.page_label", chapterPage + 1, totalPages),
+                leftPos + 63, topPos + GUI_HEIGHT - 19, 0xFFFFFFFF);
+
+        Component hint;
+        if (active && !claimed && !q.isMain()
+                && resolveProgress(player, q, rpgData, questData) >= q.targetCount()) {
+            hint = Component.translatable("tenseicraft.gui.quests.turnin_hint", npcName(q.faction()));
+        } else if (selectedLine == QuestLine.STORY) {
+            boolean anyActive = chapters.stream().anyMatch(c -> isActive(c, rpgData, questData) && !isClaimed(c, rpgData, questData));
+            hint = Component.translatable(!anyActive && questData != null && questData.isQuestClaimed("main_03_first_blood")
+                    && !questData.isQuestClaimed("main_04_ascend_e")
+                    ? "tenseicraft.gui.quests.main_hint_sleep" : "tenseicraft.gui.quests.main_hint_auto");
+        } else {
+            hint = Component.translatable("tenseicraft.gui.quests.line_hint");
+        }
+        drawFooter(g, hint);
+    }
+
+    /** Pista inferior; si el hueco lo ocupa un botón, se desplaza a su derecha. */
+    private void drawFooter(GuiGraphics g, Component hint) {
+        int x = leftPos + (mainActionShown ? 230 : 122);
+        int maxW = (this.parentScreen != null ? leftPos + GUI_WIDTH - 84 : leftPos + GUI_WIDTH - 10) - x;
+        if (maxW < 30) return;
+        g.drawString(this.font, RpgUiHelper.clip(this.font, hint.getString(), maxW), x, topPos + GUI_HEIGHT - 19, 0xFFAAAAAA, false);
+    }
+
+    private void drawProgressBar(GuiGraphics g, int x, int y, int w, int progress, int target) {
+        float pct = Math.min(1.0f, (float) progress / Math.max(1, target));
+        g.fill(x, y, x + w, y + 5, 0xFF222530);
+        int fill = (int) (w * pct);
+        if (fill > 0) {
+            g.fill(x, y, x + fill, y + 5, pct >= 1.0f ? 0xFF55FF55 : (0xFF000000 | selectedLine.getColor()));
+        }
+        g.renderOutline(x, y, w, 5, 0xFF555555);
+    }
+
+    private String rewardLine(Quest q, @Nullable PlayerRpgData rpgData, AdventurerRank rank) {
+        if (q.isMain()) {
+            boolean blessed = rpgData != null && rpgData.hasDivineBlessingUnlocked();
+            int curLvl = (rpgData != null) ? rpgData.getRpgLevel() : 1;
+            int vanillaXp = QuestRegistry.computeMainQuestVanillaXp(rank);
+            int rpgXp = QuestRegistry.computeMainQuestRpgXp(rank, curLvl);
+            return blessed
+                    ? Component.translatable("tenseicraft.gui.quests.reward_blessed", rpgXp, rank.getName(), vanillaXp).getString()
+                    : Component.translatable("tenseicraft.gui.quests.reward_unblessed", vanillaXp).getString();
+        }
+        String standing = (q.rewardFactionStanding() > 0 && q.faction() != null)
+                ? Component.translatable("tenseicraft.gui.quests.tt_faction_standing", q.rewardFactionStanding(),
+                q.faction().getDisplayNameComponent()).getString()
+                : "";
+        ItemStack item = q.createRewardItemStack();
+        String itemNote = item.isEmpty() ? "" : " §8| §b" + item.getCount() + "x " + item.getHoverName().getString();
+        return Component.translatable("tenseicraft.gui.quests.tt_reward", q.rewardXp(), standing, itemNote).getString();
+    }
+
+    @Nullable
+    private List<Component> renderListTab(GuiGraphics g, Player player, @Nullable PlayerRpgData rpgData,
+                                          @Nullable PlayerQuestData questData, boolean isRegistered, AdventurerRank rank,
+                                          int mouseX, int mouseY) {
+        List<Quest> quests = collectListQuests(rpgData, questData, isRegistered, rank);
+        int totalPages = Math.max(1, (int) Math.ceil(quests.size() / (double) PAGE_SIZE));
         currentPage = Math.max(0, Math.min(currentPage, totalPages - 1));
+        String npc = npcType();
+        List<Component> hovered = null;
 
-        List<Component> hoveredCardTooltip = null;
-
-        if (displayQuests.isEmpty()) {
-            boolean isBoardForThisTab = (selectedTab == 1)
-                    ? "guild_master".equals(parentNpc)
-                    : (selectedTab == 2 && ("alice".equals(parentNpc) || "elder_wizard".equals(parentNpc)));
-            Component emptyMsg = selectedTab == 3
+        if (quests.isEmpty()) {
+            boolean board = "guild_master".equals(npc) || "alice".equals(npc) || "elder_wizard".equals(npc);
+            Component empty = selectedTab == TAB_PATH
                     ? Component.translatable("tenseicraft.gui.quests.empty_path")
-                    : isBoardForThisTab
-                    ? Component.translatable("tenseicraft.gui.quests.empty_category")
-                    : Component.translatable("tenseicraft.gui.quests.empty_accepted");
-            guiGraphics.drawCenteredString(this.font, emptyMsg, leftPos + GUI_WIDTH / 2, topPos + 115, 0xFFAAAAAA);
+                    : Component.translatable(board ? "tenseicraft.gui.quests.empty_category" : "tenseicraft.gui.quests.empty_accepted");
+            g.drawCenteredString(this.font, empty, leftPos + GUI_WIDTH / 2, topPos + 115, 0xFFAAAAAA);
         } else {
             int startIdx = currentPage * PAGE_SIZE;
-            int endIdx = Math.min(displayQuests.size(), startIdx + PAGE_SIZE);
+            int endIdx = Math.min(quests.size(), startIdx + PAGE_SIZE);
             int itemY = topPos + 64;
             int cardW = GUI_WIDTH - 20;
             int cardH = 34;
-
             for (int i = startIdx; i < endIdx; i++) {
-                Quest quest = displayQuests.get(i);
-                String qId = quest.id();
-                boolean isActive = (questData != null && questData.isQuestActive(qId))
-                        || ("alice_spiritual_trial".equals(qId) && rpgData != null && rpgData.isAliceQuestActive());
-                boolean isClaimed = (questData != null && questData.isQuestClaimed(qId))
-                        || ("alice_spiritual_trial".equals(qId) && rpgData != null && rpgData.hasReceivedSpiritualSword());
-
-                int currentProgress = resolveProgress(player, quest, rpgData, questData);
-                boolean isDone = currentProgress >= quest.targetCount();
-
+                Quest quest = quests.get(i);
+                boolean active = isActive(quest, rpgData, questData);
+                boolean claimed = isClaimed(quest, rpgData, questData) && !quest.repeatable();
+                int progress = resolveProgress(player, quest, rpgData, questData);
+                boolean done = progress >= quest.targetCount();
                 int cardX = leftPos + 10;
-                boolean isPinned = questData != null && questData.isPinned(qId);
-                boolean hover = mouseX >= cardX && mouseX <= cardX + cardW - ((isActive && !isClaimed) ? 95 : 74) && mouseY >= itemY && mouseY <= itemY + cardH;
+                boolean pinned = questData != null && questData.isPinned(quest.id());
+                boolean hover = mouseX >= cardX && mouseX <= cardX + cardW - ((active && !claimed) ? 95 : 74)
+                        && mouseY >= itemY && mouseY <= itemY + cardH;
 
-                int cardBg = isClaimed ? 0x26FFFFFF : (isDone ? 0x33165026 : (hover ? 0xAA172034 : 0x66101524));
-                int outline = isDone ? 0xFF55FF55 : (isPinned ? 0xFFE5A93C : (hover ? 0xFFE5A93C : 0xFF3E445C));
-                guiGraphics.fill(cardX, itemY, cardX + cardW, itemY + cardH, cardBg);
-                guiGraphics.renderOutline(cardX, itemY, cardW, cardH, outline);
+                int bg = claimed ? 0x26FFFFFF : (done && active ? 0x33165026 : (hover ? 0xAA172034 : 0x66101524));
+                int outline = done && active ? 0xFF55FF55 : ((pinned || hover) ? 0xFFE5A93C : 0xFF3E445C);
+                g.fill(cardX, itemY, cardX + cardW, itemY + cardH, bg);
+                g.renderOutline(cardX, itemY, cardW, cardH, outline);
 
-                String repStr = quest.rewardFactionStanding() > 0 && quest.faction() != null
-                        ? " §b+" + quest.rewardFactionStanding() + " " + Component.translatable(switch (quest.faction()) {
-                            case SPIRITUAL_REAPERS -> "tenseicraft.faction.reapers.short";
-                            case COURT_MAGES -> "tenseicraft.faction.court.short";
-                            case HERALDS_OF_GODS -> "tenseicraft.faction.heralds.short";
-                            case ADVENTURERS_GUILD -> "tenseicraft.faction.guild.short";
-                        }).getString()
-                        : (quest.rewardReputation() > 0 ? " §6+" + quest.rewardReputation() + " Rep" : "");
-                String rewardStr = "§e+" + quest.rewardXp() + " XP" + repStr;
-                String titleLine = "§f" + quest.getTitle().getString() + " §7(" + rewardStr + "§7)";
-                int maxTitleW = (isActive && !isClaimed) ? (cardW - 104) : (cardW - 82);
-                guiGraphics.drawString(this.font, RpgUiHelper.clip(this.font, titleLine, maxTitleW), cardX + 6, itemY + 5, 0xFFFFFFFF, false);
+                String title = factionTag(quest) + "§f" + quest.getTitle().getString() + " §7(" + shortReward(quest) + "§7)";
+                int maxTitleW = (active && !claimed) ? (cardW - 104) : (cardW - 82);
+                g.drawString(this.font, RpgUiHelper.clip(this.font, title, maxTitleW), cardX + 6, itemY + 5, 0xFFFFFFFF, false);
 
-                if (isClaimed) {
-                    guiGraphics.drawString(this.font, Component.translatable("tenseicraft.gui.quests.claimed_status"), cardX + 6, itemY + 19, 0xFF88FF88, false);
-                } else if (isActive) {
-                    float pct = Math.min(1.0f, (float) currentProgress / Math.max(1, quest.targetCount()));
-                    int barWidth = 140;
+                if (claimed) {
+                    g.drawString(this.font, Component.translatable("tenseicraft.gui.quests.claimed_status"), cardX + 6, itemY + 19, 0xFF88FF88, false);
+                } else if (active) {
                     int barX = cardX + 6;
                     int barY = itemY + 20;
-                    guiGraphics.fill(barX, barY, barX + barWidth, barY + 6, 0xFF222530);
-                    int fill = (int) (barWidth * pct);
-                    if (fill > 0) {
-                        guiGraphics.fill(barX, barY, barX + fill, barY + 6, isDone ? 0xFF55FF55 : 0xFF33AAFF);
-                    }
-                    guiGraphics.renderOutline(barX, barY, barWidth, 6, 0xFF555555);
-
-                    Component progressLabel = (quest.type() == QuestType.COLLECT_ITEMS)
-                            ? Component.translatable("tenseicraft.gui.quests.inv_progress", currentProgress, quest.targetCount())
-                            : Component.literal("§e" + currentProgress + "/" + quest.targetCount());
-                    guiGraphics.drawString(this.font, progressLabel, barX + barWidth + 8, barY - 1, 0xFFFFFFFF, false);
+                    float pct = Math.min(1.0f, (float) progress / Math.max(1, quest.targetCount()));
+                    g.fill(barX, barY, barX + 140, barY + 6, 0xFF222530);
+                    int fill = (int) (140 * pct);
+                    if (fill > 0) g.fill(barX, barY, barX + fill, barY + 6, done ? 0xFF55FF55 : 0xFF33AAFF);
+                    g.renderOutline(barX, barY, 140, 6, 0xFF555555);
+                    Component label = (quest.type() == QuestType.COLLECT_ITEMS)
+                            ? Component.translatable("tenseicraft.gui.quests.inv_progress", progress, quest.targetCount())
+                            : Component.literal("§e" + progress + "/" + quest.targetCount());
+                    g.drawString(this.font, label, barX + 148, barY - 1, 0xFFFFFFFF, false);
                 } else {
-                    guiGraphics.drawString(this.font, RpgUiHelper.clip(this.font, quest.getDescription().getString(), cardW - 82),
+                    g.drawString(this.font, RpgUiHelper.clip(this.font, quest.getDescription().getString(), cardW - 82),
                             cardX + 6, itemY + 19, 0xFFAAAAAA, false);
                 }
 
                 if (hover) {
                     List<Component> tip = new ArrayList<>();
                     tip.add(quest.getTitle().copy().withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
-                    tip.addAll(this.font.split(quest.getDescription().copy().withStyle(ChatFormatting.GRAY), 210)
-                            .stream().map(seq -> Component.literal("").append(convertSeq(seq))).toList());
-                    String itemNote = "";
-                    ItemStack rewardItem = quest.createRewardItemStack();
-                    if (!rewardItem.isEmpty()) {
-                        itemNote = " §8| §b" + rewardItem.getCount() + "x " + rewardItem.getHoverName().getString();
+                    for (FormattedCharSequence seq : this.font.split(quest.getDescription().copy().withStyle(ChatFormatting.GRAY), 210)) {
+                        tip.add(toComponent(seq));
                     }
-                    String factionTip = (quest.rewardFactionStanding() > 0 && quest.faction() != null)
-                            ? Component.translatable("tenseicraft.gui.quests.tt_faction_standing", quest.rewardFactionStanding(), quest.faction().getDisplayNameComponent()).getString()
-                            : (quest.rewardReputation() > 0 ? Component.translatable("tenseicraft.gui.quests.tt_rep", quest.rewardReputation()).getString() : "");
-                    tip.add(Component.translatable("tenseicraft.gui.quests.tt_reward", quest.rewardXp(), factionTip, itemNote));
-                    hoveredCardTooltip = tip;
+                    ItemStack item = quest.createRewardItemStack();
+                    String itemNote = item.isEmpty() ? "" : " §8| §b" + item.getCount() + "x " + item.getHoverName().getString();
+                    String standing = (quest.rewardFactionStanding() > 0 && quest.faction() != null)
+                            ? Component.translatable("tenseicraft.gui.quests.tt_faction_standing", quest.rewardFactionStanding(),
+                            quest.faction().getDisplayNameComponent()).getString()
+                            : (quest.rewardReputation() > 0
+                            ? Component.translatable("tenseicraft.gui.quests.tt_rep", quest.rewardReputation()).getString() : "");
+                    tip.add(Component.translatable("tenseicraft.gui.quests.tt_reward", quest.rewardXp(), standing, itemNote));
+                    hovered = tip;
                 }
-
                 itemY += 37;
             }
         }
 
-        String parentNpcHint = (this.parentScreen instanceof NpcDialogueScreen ds) ? ds.getNpcType() : "";
-        boolean isAtGuildMaster = "guild_master".equals(parentNpcHint);
-        Component pageLabel = Component.translatable("tenseicraft.gui.page_label", currentPage + 1, totalPages);
-        guiGraphics.drawCenteredString(this.font, pageLabel, leftPos + 63, topPos + GUI_HEIGHT - 19, 0xFFFFFFFF);
-
-        String modeHint;
-        if (selectedTab == 3) {
-            if ("alice".equals(parentNpcHint)) {
-                modeHint = Component.translatable("tenseicraft.gui.quests.hint.alice").getString();
-            } else if ("elder_wizard".equals(parentNpcHint)) {
-                modeHint = Component.translatable("tenseicraft.gui.quests.hint.wizard").getString();
-            } else {
-                modeHint = Component.translatable("tenseicraft.gui.quests.hint.factions_readonly").getString();
-            }
-        } else {
-            modeHint = Component.translatable(isAtGuildMaster
-                    ? "tenseicraft.gui.quests.hint.guild_master"
-                    : "tenseicraft.gui.quests.hint.guild_readonly").getString();
-        }
-        int maxHintW = (this.parentScreen != null) ? (GUI_WIDTH - 208) : (GUI_WIDTH - 132);
-        guiGraphics.drawString(this.font, RpgUiHelper.clip(this.font, modeHint, maxHintW),
-                leftPos + 122, topPos + GUI_HEIGHT - 19, 0xFFAAAAAA, false);
-
-        super.render(guiGraphics, mouseX, mouseY, partialTick);
-
-        if (hoveredCardTooltip != null) {
-            guiGraphics.renderComponentTooltip(this.font, hoveredCardTooltip, mouseX, mouseY);
-        }
+        g.drawCenteredString(this.font, Component.translatable("tenseicraft.gui.page_label", currentPage + 1, totalPages),
+                leftPos + 63, topPos + GUI_HEIGHT - 19, 0xFFFFFFFF);
+        String hintKey;
+        if (selectedTab == TAB_PATH) hintKey = "tenseicraft.gui.quests.hint.path";
+        else if ("guild_master".equals(npc)) hintKey = "tenseicraft.gui.quests.hint.guild_master";
+        else if ("alice".equals(npc)) hintKey = "tenseicraft.gui.quests.hint.alice";
+        else if ("elder_wizard".equals(npc)) hintKey = "tenseicraft.gui.quests.hint.wizard";
+        else hintKey = "tenseicraft.gui.quests.hint.secondary_readonly";
+        drawFooter(g, Component.translatable(hintKey));
+        return hovered;
     }
 
-    private void renderMainStoryTab(GuiGraphics guiGraphics, PlayerRpgData rpgData, PlayerQuestData questData, AdventurerRank rank) {
-        List<Quest> mainQuests = QuestRegistry.getMainQuests();
-        int totalMain = mainQuests.size();
-        int idx = Math.max(0, Math.min(totalMain - 1, selectedMainIndex));
-        int boxX = leftPos + 10;
-        int boxY = topPos + 64;
-        int boxW = GUI_WIDTH - 20;
-        int boxH = 108;
-
-        guiGraphics.fill(boxX, boxY, boxX + boxW, boxY + boxH, 0x77161226);
-
-        if (mainQuests.isEmpty()) {
-            guiGraphics.renderOutline(boxX, boxY, boxW, boxH, 0xFF3E445C);
-            guiGraphics.drawCenteredString(this.font, Component.translatable("tenseicraft.gui.quests.empty_main"), leftPos + GUI_WIDTH / 2, boxY + 46, 0xFFAAAAAA);
-            return;
-        }
-
-        Quest q = mainQuests.get(idx);
-        boolean isClaimed = questData != null && questData.isQuestClaimed(q.id());
-        boolean isActive = questData != null && questData.isQuestActive(q.id());
-
-        int border = isClaimed ? 0xFF55FF55 : (isActive ? 0xFFCC66FF : 0xFF3E445C);
-        guiGraphics.renderOutline(boxX, boxY, boxW, boxH, border);
-
-        if (!isClaimed && !isActive) {
-            guiGraphics.drawCenteredString(this.font, Component.translatable("tenseicraft.gui.quests.chapter_locked"), leftPos + GUI_WIDTH / 2, boxY + 40, 0xFF888888);
-            guiGraphics.drawCenteredString(this.font, Component.translatable("tenseicraft.gui.quests.chapter_locked_sub"), leftPos + GUI_WIDTH / 2, boxY + 54, 0xFF777777);
-        } else {
-            // Título del capítulo y estado a la derecha
-            Component statusBadge = Component.translatable(isClaimed
-                    ? "tenseicraft.gui.quests.status_completed"
-                    : "tenseicraft.gui.quests.status_in_progress");
-            int statusW = this.font.width(statusBadge);
-            guiGraphics.drawString(this.font, statusBadge, boxX + boxW - 8 - statusW, boxY + 7, 0xFFFFFFFF, false);
-
-            String titleStr = "§d§l" + q.getTitle().getString();
-            guiGraphics.drawString(this.font, RpgUiHelper.clip(this.font, titleStr, boxW - statusW - 22), boxX + 8, boxY + 7, 0xFFFFFFFF, false);
-            guiGraphics.hLine(boxX + 6, boxX + boxW - 6, boxY + 18, 0xFF393F56);
-
-            // Descripción narrativa completa en varias líneas
-            List<FormattedCharSequence> wrappedDesc = this.font.split(q.getDescription().copy().withStyle(ChatFormatting.GRAY), boxW - 16);
-            int lineY = boxY + 23;
-            for (int l = 0; l < wrappedDesc.size() && lineY <= boxY + 68; l++) {
-                guiGraphics.drawString(this.font, wrappedDesc.get(l), boxX + 8, lineY, 0xFFCCCCCC, false);
-                lineY += 9;
-            }
-
-            // Separador y bloque de Objetivo + Recompensa relativa al rango
-            guiGraphics.hLine(boxX + 6, boxX + boxW - 6, boxY + 77, 0xFF2D334A);
-            String objLine = Component.translatable("tenseicraft.gui.quests.objective_line", q.getObjective()).getString();
-            guiGraphics.drawString(this.font, RpgUiHelper.clip(this.font, objLine, boxW - 16), boxX + 8, boxY + 82, 0xFFFFFFFF, false);
-
-            boolean blessed = rpgData != null && rpgData.hasDivineBlessingUnlocked();
-            int curLvl = (rpgData != null) ? rpgData.getRpgLevel() : 1;
-            int vanillaXp = QuestRegistry.computeMainQuestVanillaXp(rank);
-            int rpgXp = QuestRegistry.computeMainQuestRpgXp(rank, curLvl);
-            String rewardPreview = blessed
-                    ? Component.translatable("tenseicraft.gui.quests.reward_blessed", rpgXp, rank.getName(), vanillaXp).getString()
-                    : Component.translatable("tenseicraft.gui.quests.reward_unblessed", vanillaXp).getString();
-            guiGraphics.drawString(this.font, RpgUiHelper.clip(this.font, rewardPreview, boxW - 16), boxX + 8, boxY + 94, 0xFFAAAAAA, false);
-        }
-
-        // Pie de página e indicación si está esperando sorpresa/desbloqueo tras completar el capítulo activo
-        int totalSelectorPages = Math.max(1, (int) Math.ceil(totalMain / (double) MAIN_PILLS_PER_PAGE));
-        Component pageLabel = Component.translatable("tenseicraft.gui.page_label", mainSelectorPage + 1, totalSelectorPages);
-        guiGraphics.drawCenteredString(this.font, pageLabel, leftPos + 63, topPos + GUI_HEIGHT - 19, 0xFFFFFFFF);
-
-        boolean hasActiveMain = mainQuests.stream().anyMatch(mq -> questData != null && questData.isQuestActive(mq.id()));
-        String hint = Component.translatable((!hasActiveMain && questData != null && questData.isQuestClaimed("main_03_first_blood") && !questData.isQuestClaimed("main_04_ascend_e"))
-                ? "tenseicraft.gui.quests.main_hint_sleep"
-                : "tenseicraft.gui.quests.main_hint_auto").getString();
-        int maxHintW = (this.parentScreen != null) ? (GUI_WIDTH - 208) : (GUI_WIDTH - 132);
-        guiGraphics.drawString(this.font, RpgUiHelper.clip(this.font, hint, maxHintW),
-                leftPos + 122, topPos + GUI_HEIGHT - 19, 0xFFAAAAAA, false);
+    private static String factionTag(Quest quest) {
+        FactionType f = quest.faction() != null ? quest.faction() : FactionType.ADVENTURERS_GUILD;
+        String color = switch (f) {
+            case SPIRITUAL_REAPERS -> "§b";
+            case COURT_MAGES -> "§6";
+            case HERALDS_OF_GODS -> "§d";
+            case ADVENTURERS_GUILD -> "§e";
+        };
+        String key = switch (f) {
+            case SPIRITUAL_REAPERS -> "tenseicraft.faction.reapers.short";
+            case COURT_MAGES -> "tenseicraft.faction.court.short";
+            case HERALDS_OF_GODS -> "tenseicraft.faction.heralds.short";
+            case ADVENTURERS_GUILD -> "tenseicraft.faction.guild.short";
+        };
+        return "§8[" + color + Component.translatable(key).getString() + "§8] ";
     }
 
-    private Component convertSeq(FormattedCharSequence seq) {
+    private static String shortReward(Quest quest) {
+        String rep = quest.rewardFactionStanding() > 0 && quest.faction() != null
+                ? " §b+" + quest.rewardFactionStanding()
+                : (quest.rewardReputation() > 0 ? " §6+" + quest.rewardReputation() + " Rep" : "");
+        return "§e+" + quest.rewardXp() + " XP" + rep;
+    }
+
+    private static Component toComponent(FormattedCharSequence seq) {
         StringBuilder sb = new StringBuilder();
         seq.accept((idx, style, codePoint) -> {
             sb.appendCodePoint(codePoint);

@@ -15,6 +15,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
@@ -41,6 +42,8 @@ import java.util.UUID;
 
 public class PlayerRpgData implements INBTSerializable<CompoundTag> {
     private final Set<String> unlockedSkills = new HashSet<>();
+    // Bestiario de Jefes: ids de BossBestiary vencidos al menos una vez (no se borra al reiniciar progreso)
+    private final Set<String> defeatedBossIds = new java.util.LinkedHashSet<>();
     private int lastNotifiedMilestone = 0;
     private int rankIndex = 0; // Default to 0 (Rank F) once registered
     private boolean isGuildRegistered = false;
@@ -106,6 +109,9 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
 
     // 360 Dash / Dodge State
     private long lastDashTick = -10000L;
+    // Dash III (árbol de habilidades): segunda carga; guarda el dash anterior
+    private long prevDashTick = -10000L;
+    private final com.pablo.tenseicraft.skills.SkillTreeData skillTree = new com.pablo.tenseicraft.skills.SkillTreeData();
     private long dashIFrameUntilTick = -100;
 
     // Bonus pending points granted via commands / rewards
@@ -208,11 +214,18 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
     private final Map<String, Integer> unlockedGrimoireSpells = new LinkedHashMap<>();
     // Afinidad del Grimorio (0..1000): desbloqueo escalonado de hechizos, Mana Zone, High Mana Zone y Ultimate
     public static final int GRIMOIRE_AFFINITY_MAX = 1000;
+    /** El camino Antimagia sigue creciendo tras los 1000: cada 100 alarga la Forma Negra (hasta 2000). */
+    /** Tope de afinidad de la Antimagia: 1000 (la duración de la Forma Negra ahora sale de la pestaña Facción). */
+    public static final int ANTIMAGIC_AFFINITY_MAX = 1000;
     private int grimoireAffinity = 0;
     private boolean grimoireAffinityMigrated = false;
     private int grimoireAffinityAnnouncedTier = 0;
     // Camino del Mago de la Corte (fijado al iniciar la iniciación)
     private CourtMagePath courtPath = CourtMagePath.NONE;
+    // Camino Antimagia: espada del grimorio elegida (ver AntiMagicBlade)
+    private String activeAntiMagicBlade = "";
+    // Forma Negra (Antimagia): x2 a las estadísticas RPG hasta este tick (no se guarda en disco)
+    private long antiMagicBlackFormUntilTick = 0L;
 
     // Mana Zone (Zona de Maná exclusiva de los Magos de la Corte)
     private boolean manaZoneUnlocked = false;
@@ -497,7 +510,27 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
 
     public void triggerDash(long currentTick, int iFrameTicks) {
         this.dashIFrameUntilTick = currentTick + iFrameTicks;
+        this.prevDashTick = this.lastDashTick;
         this.lastDashTick = currentTick;
+    }
+
+    /** Alarga la invulnerabilidad del dash sin contar como un dash nuevo. */
+    public void extendDashIFrames(long untilTick) {
+        this.dashIFrameUntilTick = Math.max(this.dashIFrameUntilTick, untilTick);
+    }
+
+    public com.pablo.tenseicraft.skills.SkillTreeData getSkillTree() {
+        return skillTree;
+    }
+
+    /** Cargas del dash: 2 con Dash III. */
+    public int getDashCharges() {
+        return com.pablo.tenseicraft.skills.SkillTree.level(this, com.pablo.tenseicraft.skills.SkillNode.DASH) >= 3 ? 2 : 1;
+    }
+
+    /** Tick contra el que se mide el enfriamiento: con 2 cargas, el dash anterior al último. */
+    private long dashCooldownReferenceTick() {
+        return getDashCharges() >= 2 ? prevDashTick : lastDashTick;
     }
 
     public static final int BASE_DASH_COOLDOWN_TICKS = 200; // 10 segundos por defecto
@@ -522,21 +555,44 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
             baseCd = Math.max(MIN_DASH_COOLDOWN_TICKS,
                     (int) Math.round(baseCd * WindBeltItem.DASH_COOLDOWN_MULTIPLIER));
         }
+        if (com.pablo.tenseicraft.skills.SkillTree.level(this, com.pablo.tenseicraft.skills.SkillNode.DASH) >= 2) {
+            baseCd = Math.max(MIN_DASH_COOLDOWN_TICKS, (int) Math.round(baseCd * 0.80));
+        }
         return baseCd;
     }
 
     public long getDashCooldownRemainingTicks(long currentTick, Player player) {
-        if (lastDashTick < 0) {
+        long ref = dashCooldownReferenceTick();
+        if (ref < 0) {
             return 0L;
         }
-        long until = lastDashTick + getDashCooldownTicks(player);
+        long until = ref + getDashCooldownTicks(player);
         return Math.max(0L, until - currentTick);
     }
 
+    /** Reduce el cooldown restante del dash multiplicándolo por {@code factor} (0.5 = a la mitad). */
+    public void scaleDashCooldown(long currentTick, Player player, double factor) {
+        long remaining = getDashCooldownRemainingTicks(currentTick, player);
+        if (remaining <= 0L) return;
+        long cut = remaining - Math.round(remaining * Math.max(0.0D, Math.min(1.0D, factor)));
+        if (getDashCharges() >= 2) {
+            this.prevDashTick -= cut;
+        } else {
+            this.lastDashTick -= cut;
+        }
+    }
+
     public boolean canDash(long currentTick, Player player) {
+        long ref = dashCooldownReferenceTick();
         return hasSkill("agility_dash")
-                && (lastDashTick < 0 || (currentTick - lastDashTick) >= getDashCooldownTicks(player))
-                && (player == null || getCurrentMana(player) >= DASH_MANA_COST);
+                && (ref < 0 || (currentTick - ref) >= getDashCooldownTicks(player))
+                && (player == null || getCurrentMana(player) >= DASH_MANA_COST || isFreeAirDash(player));
+    }
+
+    /** Paso de viento II: el dash en el aire no gasta maná. */
+    public boolean isFreeAirDash(Player player) {
+        return player != null && !player.onGround()
+                && com.pablo.tenseicraft.skills.SkillTree.level(this, com.pablo.tenseicraft.skills.SkillNode.WIND_STEP) >= 2;
     }
 
     public int getJumpCount() {
@@ -549,7 +605,7 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
 
     public boolean incrementJumpCount(Player player) {
         this.jumpCount++;
-        if (this.jumpCount >= 2000 && !hasSkill("agility_double_jump")) {
+        if (this.jumpCount >= 100 && !hasSkill("agility_double_jump")) {
             unlockedSkills.add("agility_double_jump");
             return true;
         }
@@ -1110,6 +1166,19 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         return unlockedSkills.add(skillId);
     }
 
+    public boolean hasDefeatedBoss(String bossId) {
+        return defeatedBossIds.contains(bossId);
+    }
+
+    /** @return true si es la primera vez que se registra este jefe */
+    public boolean markBossDefeated(String bossId) {
+        return defeatedBossIds.add(bossId);
+    }
+
+    public Set<String> getDefeatedBossIds() {
+        return Collections.unmodifiableSet(defeatedBossIds);
+    }
+
     public int getLastNotifiedMilestone() {
         return lastNotifiedMilestone;
     }
@@ -1634,7 +1703,17 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
             if (player != null && player.level() != null && isSpiritualResonanceActive(player.level().getGameTime())) {
                 // Resonancia Espiritual (Modo Supremo a 200 de Afinidad): ¡x2 (DUPLICACIÓN) a todas las estadísticas RPG!
                 total = total * 2;
+            } else if (player != null && player.level() != null && spiritualResonanceUntilTick > 0) {
+                // Eco (Facción): al terminar la Resonancia conservas +25% durante 10 s (II: 20 s)
+                long since = player.level().getGameTime() - spiritualResonanceUntilTick;
+                if (since >= 0 && since < com.pablo.tenseicraft.skills.FactionEffects.resonanceEchoTicks(this)) {
+                    total = (int) Math.round(total * 1.25);
+                }
             }
+        }
+        // Forma Negra (Antimagia): x2 a todas las estadísticas mientras dura (hasta x2,5 con el nodo Poder)
+        if (player != null && player.level() != null && isAntiMagicBlackFormActive(player.level().getGameTime())) {
+            total = (int) Math.round(total * com.pablo.tenseicraft.skills.FactionEffects.blackFormMultiplier(this));
         }
         return total;
     }
@@ -1924,6 +2003,7 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
 
     public void resetProgress() {
         this.unlockedSkills.clear();
+        this.skillTree.reset();
         this.lastNotifiedMilestone = 0;
         this.rankIndex = 0;
         this.guildExamClearedRank = 0;
@@ -1976,6 +2056,7 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         CompoundTag tag = new CompoundTag();
         tag.putInt("JumpCount", jumpCount);
         tag.putLong("LastDashTick", lastDashTick);
+        tag.putLong("PrevDashTick", prevDashTick);
         tag.putInt("LastNotifiedMilestone", lastNotifiedMilestone);
         tag.putInt("RankIndex", rankIndex);
         tag.putBoolean("IsGuildRegistered", isGuildRegistered);
@@ -2080,6 +2161,8 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         tag.putBoolean("GrimoireAffinityMigrated", this.grimoireAffinityMigrated);
         tag.putInt("GrimoireAffinityAnnouncedTier", this.grimoireAffinityAnnouncedTier);
         tag.putString("CourtMagePath", this.courtPath.getId());
+        tag.putString("ActiveAntiMagicBlade", this.activeAntiMagicBlade);
+        tag.putLong("AntiMagicBlackFormUntil", this.antiMagicBlackFormUntilTick);
         tag.putBoolean("ManaZoneUnlocked", this.manaZoneUnlocked);
         tag.putBoolean("CultistBossDefeated", this.cultistBossDefeated);
         tag.putLong("ManaZoneUntilTick", this.manaZoneUntilTick);
@@ -2102,6 +2185,12 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         }
         tag.put("Skills", skillList);
 
+        ListTag bossList = new ListTag();
+        for (String bossId : defeatedBossIds) {
+            bossList.add(StringTag.valueOf(bossId));
+        }
+        tag.put("DefeatedBossIds", bossList);
+
         ListTag cooldownList = new ListTag();
         for (Map.Entry<String, Long> entry : skillCooldownUntilTick.entrySet()) {
             CompoundTag cTag = new CompoundTag();
@@ -2112,6 +2201,7 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         }
         tag.put("SkillCooldowns", cooldownList);
         tag.putString("CurrentLocationName", getCurrentLocationName());
+        tag.put("SkillTree", skillTree.save());
 
         return tag;
     }
@@ -2125,6 +2215,10 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         if (tag.contains("JumpCount", Tag.TAG_INT)) {
             this.jumpCount = tag.getInt("JumpCount");
         }
+        if (tag.contains("PrevDashTick", Tag.TAG_LONG)) {
+            this.prevDashTick = tag.getLong("PrevDashTick");
+        }
+        this.skillTree.load(tag.getCompound("SkillTree"));
         if (tag.contains("LastDashTick", Tag.TAG_LONG)) {
             this.lastDashTick = tag.getLong("LastDashTick");
         }
@@ -2415,6 +2509,15 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
             }
         }
 
+        defeatedBossIds.clear();
+        ListTag bossList = tag.getList("DefeatedBossIds", Tag.TAG_STRING);
+        for (int i = 0; i < bossList.size(); i++) {
+            String bossId = bossList.getString(i);
+            if (!bossId.isEmpty()) {
+                defeatedBossIds.add(bossId);
+            }
+        }
+
         if (tag.contains("SkillCooldowns", Tag.TAG_LIST)) {
             ListTag cdList = tag.getList("SkillCooldowns", Tag.TAG_COMPOUND);
             for (int i = 0; i < cdList.size(); i++) {
@@ -2445,7 +2548,13 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
             this.manaZoneUnlocked = tag.getBoolean("ManaZoneUnlocked");
         }
         if (tag.contains("GrimoireAffinity", Tag.TAG_INT)) {
-            this.grimoireAffinity = Math.max(0, Math.min(GRIMOIRE_AFFINITY_MAX, tag.getInt("GrimoireAffinity")));
+            int rawAffinity = tag.getInt("GrimoireAffinity");
+            // Migración 1.0.7: la afinidad por encima de 1000 (antes llegaba a 2000) se devuelve en puntos de habilidad
+            if (rawAffinity > ANTIMAGIC_AFFINITY_MAX && this.skillTree.addUnlockedFlag("antimagic_affinity_refund")) {
+                int refund = Math.min(10, (rawAffinity - ANTIMAGIC_AFFINITY_MAX) / 100);
+                this.skillTree.setBonusPoints(this.skillTree.getBonusPoints() + refund);
+            }
+            this.grimoireAffinity = Math.max(0, Math.min(ANTIMAGIC_AFFINITY_MAX, rawAffinity));
         }
         if (tag.contains("GrimoireAffinityMigrated", Tag.TAG_BYTE)) {
             this.grimoireAffinityMigrated = tag.getBoolean("GrimoireAffinityMigrated");
@@ -2454,6 +2563,8 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
             this.grimoireAffinityAnnouncedTier = tag.getInt("GrimoireAffinityAnnouncedTier");
         }
         this.courtPath = CourtMagePath.byId(tag.getString("CourtMagePath"));
+        this.activeAntiMagicBlade = tag.getString("ActiveAntiMagicBlade");
+        this.antiMagicBlackFormUntilTick = tag.getLong("AntiMagicBlackFormUntil");
         if (tag.contains("CultistBossDefeated", Tag.TAG_BYTE)) {
             this.cultistBossDefeated = tag.getBoolean("CultistBossDefeated");
         }
@@ -2551,10 +2662,27 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
     }
 
     public void setGrimoireAffinity(int affinity) {
-        this.grimoireAffinity = Math.max(0, Math.min(GRIMOIRE_AFFINITY_MAX, affinity));
+        this.grimoireAffinity = Math.max(0, Math.min(getGrimoireAffinityMax(), affinity));
     }
 
-    /** Suma afinidad (acotada a 0..1000) y devuelve cuánto subió realmente. */
+    /** Tope de Afinidad del Grimorio: 1000, o 2000 en el camino Antimagia. */
+    public int getGrimoireAffinityMax() {
+        return isAntiMagicMage() ? ANTIMAGIC_AFFINITY_MAX : GRIMOIRE_AFFINITY_MAX;
+    }
+
+    public long getAntiMagicBlackFormUntilTick() {
+        return antiMagicBlackFormUntilTick;
+    }
+
+    public void setAntiMagicBlackFormUntilTick(long tick) {
+        this.antiMagicBlackFormUntilTick = Math.max(0L, tick);
+    }
+
+    public boolean isAntiMagicBlackFormActive(long currentTick) {
+        return currentTick < antiMagicBlackFormUntilTick;
+    }
+
+    /** Suma afinidad (acotada a 0..getGrimoireAffinityMax()) y devuelve cuánto subió realmente. */
     public int addGrimoireAffinity(int amount) {
         int before = this.grimoireAffinity;
         setGrimoireAffinity(before + amount);
@@ -2569,13 +2697,21 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         this.grimoireAffinityMigrated = migrated;
     }
 
-    /** Último hito de afinidad (en centenas, 0..10) ya anunciado al jugador. */
+    /** Último hito de afinidad (en centenas, 0..20) ya anunciado al jugador. */
     public int getGrimoireAffinityAnnouncedTier() {
         return grimoireAffinityAnnouncedTier;
     }
 
     public void setGrimoireAffinityAnnouncedTier(int tier) {
-        this.grimoireAffinityAnnouncedTier = Math.max(0, Math.min(10, tier));
+        this.grimoireAffinityAnnouncedTier = Math.max(0, Math.min(ANTIMAGIC_AFFINITY_MAX / 100, tier));
+    }
+
+    public String getActiveAntiMagicBlade() {
+        return activeAntiMagicBlade;
+    }
+
+    public void setActiveAntiMagicBlade(String bladeId) {
+        this.activeAntiMagicBlade = bladeId == null ? "" : bladeId;
     }
 
     public Map<String, Integer> getUnlockedGrimoireSpells() {
@@ -2590,6 +2726,7 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
 
     public void clearGrimoireSpells() {
         this.unlockedGrimoireSpells.clear();
+        this.activeAntiMagicBlade = "";
     }
 
     public String getCurrentLocationName() {

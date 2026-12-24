@@ -4,6 +4,7 @@ import com.pablo.tenseicraft.data.AdventurerRank;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.data.ThreatLevel;
+import com.pablo.tenseicraft.entities.ai.TelegraphedAttack;
 import com.pablo.tenseicraft.items.HiddenedgeSwordItem;
 import com.pablo.tenseicraft.items.ModItems;
 import net.minecraft.ChatFormatting;
@@ -85,6 +86,10 @@ public class AliceBossEntity extends Monster {
     private boolean phase2Triggered = false;
     private boolean phase3Triggered = false;
 
+    private static final double SHADOW_SHIFT_RADIUS = 2.6D;
+    private static final double PARALIZE_RADIUS = 2.2D;
+
+    private final TelegraphedAttack telegraph = new TelegraphedAttack(this);
     private int physicalBoostCooldown = 80;
     private int paralizeCooldown = 120;
     private int shadowBallCooldown = 50;
@@ -214,6 +219,7 @@ public class AliceBossEntity extends Monster {
     }
 
     private void startCinematic(int mode, int durationTicks) {
+        this.telegraph.cancel();
         this.entityData.set(DATA_CINEMATIC_MODE, mode);
         this.entityData.set(DATA_CINEMATIC_TICKS, durationTicks);
         this.eatingTicks = 0;
@@ -320,6 +326,11 @@ public class AliceBossEntity extends Monster {
             return;
         }
 
+        // Ataque pesado en carga (ya avisado en el suelo)
+        if (this.telegraph.tick()) {
+            return;
+        }
+
         // 3. Pausa táctica para comer pan (+5% HP, dando respiro al jugador)
         if (this.eatingTicks > 0) {
             this.eatingTicks--;
@@ -381,13 +392,17 @@ public class AliceBossEntity extends Monster {
             // Técnica Espiritual Nro. 3: Low Paralize
             if (paralizeCooldown <= 0 && distSq <= 484.0D && this.hasLineOfSight(targetPlayer)) {
                 paralizeCooldown = 260;
-                castLowParalize(sl, targetPlayer);
+                Vec3 spot = targetPlayer.position();
+                TelegraphedAttack.circle(sl, spot, TelegraphedAttack.ABYSS, PARALIZE_RADIUS, 18);
+                this.telegraph.start(18, false, () -> castLowParalize(sl, targetPlayer, spot));
+                return;
             }
 
             // Técnica Espiritual Nro. 5: Shadow Ball (Elemento Sombras)
             if (shadowBallCooldown <= 0 && distSq <= 900.0D && this.hasLineOfSight(targetPlayer)) {
                 shadowBallCooldown = (phase == 2) ? 55 : 48;
-                castShadowBall(sl, targetPlayer, false);
+                prepareShadowBall(sl, targetPlayer, false);
+                return;
             }
 
             // En Fase 2, si el jugador eliminó todos los clones, Alice puede re-invocar clones tras enfriamiento largo
@@ -406,20 +421,41 @@ public class AliceBossEntity extends Monster {
             // + Shadow Balls únicamente si el jugador se aleja
             if (shadowShiftCooldown <= 0 && distSq <= 625.0D && distSq >= 9.0D) {
                 shadowShiftCooldown = 110; // cada 5.5s
-                float slashDmg = (float) (this.baseDamageValue * 1.45D);
-                HiddenedgeSwordItem.performShadowShift(this, targetPlayer, slashDmg);
-                com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendDashBurst(
-                        sl, this.getX(), this.getY() + 1.0D, this.getZ(), this.getYRot(), 0.0F, 0x8822EE, 1.5F, 10);
-                com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendSlash(
-                        sl, this.getX(), this.getY() + 1.1D, this.getZ(), this.getYRot(), 0.0F, -25.0F, 0xAA33FF, 2.5F, 10);
-                broadcastToArena(sl, Component.translatable("tenseicraft.boss.alice.shadow_shift")
-                        .withStyle(ChatFormatting.DARK_PURPLE, ChatFormatting.ITALIC));
+                Vec3 spot = targetPlayer.position();
+                TelegraphedAttack.circle(sl, spot, TelegraphedAttack.ABYSS, SHADOW_SHIFT_RADIUS, 16);
+                this.telegraph.start(16, true, () -> performShadowShift(sl, targetPlayer, spot));
             } else if (shadowBallCooldown <= 0 && distSq > 81.0D && distSq <= 1024.0D && this.hasLineOfSight(targetPlayer)) {
                 // Solo dispara Shadow Balls en Fase 3 si el jugador se aleja (> 9 bloques)
                 shadowBallCooldown = 58;
-                castShadowBall(sl, targetPlayer, true);
+                prepareShadowBall(sl, targetPlayer, true);
             }
         }
+    }
+
+    /** Desplazamiento Sombrío: solo corta si el jugador sigue en el círculo marcado; si no, Alice aparece allí y falla. */
+    private void performShadowShift(ServerLevel sl, Player target, Vec3 spot) {
+        if (target.isAlive() && TelegraphedAttack.isInside(target, spot, SHADOW_SHIFT_RADIUS)) {
+            HiddenedgeSwordItem.performShadowShift(this, target, (float) (this.baseDamageValue * 1.45D));
+        } else {
+            sl.sendParticles(ParticleTypes.SQUID_INK, this.getX(), this.getY() + 1.0, this.getZ(), 18, 0.35, 0.6, 0.35, 0.06);
+            this.teleportTo(spot.x, spot.y, spot.z);
+            this.swing(InteractionHand.MAIN_HAND, true);
+            sl.playSound(null, spot.x, spot.y, spot.z, SoundEvents.ENDERMAN_TELEPORT, SoundSource.HOSTILE, 1.0F, 0.72F);
+            sl.playSound(null, spot.x, spot.y, spot.z, SoundEvents.PLAYER_ATTACK_NODAMAGE, SoundSource.HOSTILE, 1.0F, 0.9F);
+        }
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendDashBurst(
+                sl, this.getX(), this.getY() + 1.0D, this.getZ(), this.getYRot(), 0.0F, 0x8822EE, 1.5F, 10);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendSlash(
+                sl, this.getX(), this.getY() + 1.1D, this.getZ(), this.getYRot(), 0.0F, -25.0F, 0xAA33FF, 2.5F, 10);
+        broadcastToArena(sl, Component.translatable("tenseicraft.boss.alice.shadow_shift")
+                .withStyle(ChatFormatting.DARK_PURPLE, ChatFormatting.ITALIC));
+    }
+
+    private void prepareShadowBall(ServerLevel sl, LivingEntity target, boolean empowered) {
+        Vec3 aim = target.getBoundingBox().getCenter();
+        int flight = TelegraphedAttack.flightTicks(this.getEyePosition(), aim, empowered ? 1.55D : 1.30D);
+        TelegraphedAttack.target(sl, target.position(), TelegraphedAttack.ABYSS, 3.0D, 15 + flight);
+        this.telegraph.start(15, false, () -> castShadowBall(sl, aim, empowered));
     }
 
     private void handleCinematicTick(ServerLevel sl, @Nullable Player targetPlayer) {
@@ -521,8 +557,13 @@ public class AliceBossEntity extends Monster {
                 .withStyle(ChatFormatting.GOLD));
     }
 
-    private void castLowParalize(ServerLevel sl, LivingEntity target) {
+    private void castLowParalize(ServerLevel sl, LivingEntity target, Vec3 spot) {
         this.swing(InteractionHand.MAIN_HAND);
+        sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, spot.x, spot.y + 0.4, spot.z, 18, 0.9, 0.3, 0.9, 0.1);
+        if (!target.isAlive() || !TelegraphedAttack.isInside(target, spot, PARALIZE_RADIUS)) {
+            sl.playSound(null, spot.x, spot.y, spot.z, SoundEvents.ILLUSIONER_CAST_SPELL, SoundSource.HOSTILE, 0.8F, 1.7F);
+            return;
+        }
         target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 55, 5));
         target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 55, 1));
         target.setDeltaMovement(0.0, target.getDeltaMovement().y, 0.0);
@@ -538,10 +579,9 @@ public class AliceBossEntity extends Monster {
                 .withStyle(ChatFormatting.YELLOW));
     }
 
-    private void castShadowBall(ServerLevel sl, LivingEntity target, boolean empowered) {
+    private void castShadowBall(ServerLevel sl, Vec3 to, boolean empowered) {
         this.swing(InteractionHand.MAIN_HAND);
         Vec3 from = this.getEyePosition();
-        Vec3 to = target.getBoundingBox().getCenter();
         Vec3 dir = to.subtract(from).normalize();
 
         MagicSpellProjectileEntity orb = new MagicSpellProjectileEntity(
@@ -657,12 +697,12 @@ public class AliceBossEntity extends Monster {
 
         @Override
         public boolean canUse() {
-            return !alice.isInCinematic() && !alice.isEatingBread() && super.canUse();
+            return !alice.isInCinematic() && !alice.isEatingBread() && !alice.telegraph.isRooted() && super.canUse();
         }
 
         @Override
         public boolean canContinueToUse() {
-            return !alice.isInCinematic() && !alice.isEatingBread() && super.canContinueToUse();
+            return !alice.isInCinematic() && !alice.isEatingBread() && !alice.telegraph.isRooted() && super.canContinueToUse();
         }
     }
 }

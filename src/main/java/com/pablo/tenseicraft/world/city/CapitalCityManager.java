@@ -101,6 +101,7 @@ public class CapitalCityManager {
     public static final String ROLE_ALICE = "alice";
     public static final String ROLE_REDFOX = "redfox";
     public static final String ROLE_WORLD_TRAVELER = "world_traveler";
+    public static final String ROLE_ERIKA = "erika";
 
     private static final int TARGET_VILLAGERS = 28;
     private static final int TARGET_YOUNG = 18;
@@ -601,6 +602,15 @@ public class CapitalCityManager {
                 spawned++;
             }
 
+            // 4b. Erika -> pasea por el Distrito Arcano, cerca de la Torre del Mago
+            com.pablo.tenseicraft.entities.ErikaEntity erika = ensureLandmark(overworld, ROLE_ERIKA,
+                    com.pablo.tenseicraft.entities.ErikaEntity.class, ModEntities.ERIKA.get(),
+                    centerX - 40, baseY, centerZ - 10, cityBounds, forceLoadLandmarks);
+            if (erika != null) {
+                erika.setHome(erika.blockPosition());
+                spawned++;
+            }
+
             // 5b. Viajero de Mundos ("???") -> Recibiendo al jugador en la Plaza Central de Ciudad Vega
             BlockPos plazaSpawn = getCentralPlazaSpawnPos(overworld, baseY);
             WorldTravelerNpcEntity wt = ensureLandmark(overworld, ROLE_WORLD_TRAVELER, WorldTravelerNpcEntity.class,
@@ -949,13 +959,23 @@ public class CapitalCityManager {
     /** Libera el cupo cuando un residente muere, se descarta (p. ej. se convierte en zombi) o cambia de dimensión. */
     @SubscribeEvent
     public static void onResidentLeave(EntityLeaveLevelEvent event) {
-        if (!(event.getLevel() instanceof ServerLevel sl) || sl.dimension() != Level.OVERWORLD) return;
+        if (!(event.getLevel() instanceof ServerLevel sl)) return;
         Entity entity = event.getEntity();
         if (!entity.getPersistentData().contains(TAG_CITY_ROLE)) return;
         Entity.RemovalReason reason = entity.getRemovalReason();
-        if (reason != null && (reason.shouldDestroy() || reason == Entity.RemovalReason.CHANGED_DIMENSION)) {
-            getSavedData(sl).unregisterResident(entity.getUUID());
+        if (reason == null) return;
+        // Alice conserva su puesto mientras escolta a alguien en otro mundo: al terminar regresa a la ciudad
+        boolean escortTrip = reason == Entity.RemovalReason.CHANGED_DIMENSION && entity instanceof AliceNpcEntity;
+        if (sl.dimension() != Level.OVERWORLD ? !reason.shouldDestroy() : escortTrip) return;
+        if (reason.shouldDestroy() || reason == Entity.RemovalReason.CHANGED_DIMENSION) {
+            getSavedData(sl.getServer().overworld()).unregisterResident(entity.getUUID());
         }
+    }
+
+    /** Puesto de Alice en el Distrito de las Sombras. */
+    public static BlockPos getAlicePost(ServerLevel overworld) {
+        BlockPos center = resolveVegaCenter(overworld);
+        return new BlockPos(center.getX() - 40, resolveCapitalBaseY(overworld), center.getZ() + 50);
     }
 
     /** Los aldeanos de la ciudad no se reproducen: la población la controla el registro. */

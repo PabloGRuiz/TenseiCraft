@@ -1,5 +1,6 @@
 package com.pablo.tenseicraft.network;
 
+import com.pablo.tenseicraft.court.CourtProgress;
 import com.pablo.tenseicraft.TenseiCraftMod;
 import com.pablo.tenseicraft.advancements.ModAdvancements;
 import com.pablo.tenseicraft.compat.patchouli.PatchouliCompat;
@@ -29,18 +30,16 @@ import com.pablo.tenseicraft.events.MagicAdvancementEvents;
 import com.pablo.tenseicraft.events.ModAttributesHandler;
 import com.pablo.tenseicraft.events.QuestEvents;
 import com.pablo.tenseicraft.init.ModBlocks;
-import com.pablo.tenseicraft.init.ModMobEffects;
 import com.pablo.tenseicraft.items.AdventurerCardItem;
 import com.pablo.tenseicraft.items.ModItems;
 import com.pablo.tenseicraft.items.OverseerCaneItem;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
 import com.pablo.tenseicraft.items.WantedPosterItem;
 import com.pablo.tenseicraft.magic.GrimoireElementHelper;
-import com.pablo.tenseicraft.party.PartyManager;
+import com.pablo.tenseicraft.mobs.VegaBreachManager;
+import com.pablo.tenseicraft.quests.CultistHuntManager;
 import com.pablo.tenseicraft.quests.PlayerQuestData;
 import com.pablo.tenseicraft.social.NpcSocialManager;
-import com.pablo.tenseicraft.world.dimension.AbyssTeleportHelper;
-import com.pablo.tenseicraft.world.dimension.ModDimensions;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -55,7 +54,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.player.Player;
@@ -64,9 +62,7 @@ import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 public record NpcDialogueActionPayload(int entityId, int actionType) implements CustomPacketPayload {
 
@@ -91,13 +87,11 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
     public static final int ACTION_STANCE_BASE = 19;
     public static final int ACTION_STANCE_GUARD = 20;
     public static final int ACTION_GUILD_ASCEND_COMPANION = 21;
-    public static final int ACTION_ALICE_TELEPORT_ABYSS = 22;
     public static final int ACTION_ALICE_START_CULTIST_QUEST = 23;
     public static final int ACTION_ALICE_CLAIM_CULTIST_REWARD = 24;
     public static final int ACTION_OPEN_COMPANION_INVENTORY = 25;
     public static final int ACTION_ALICE_HIRE_SUPPORT = 26;
     public static final int ACTION_ALICE_BUY_REPLACEMENT_SWORD = 27;
-    public static final int ACTION_ALICE_REQUEST_WARD = 28;
     public static final int ACTION_ALICE_REROLL_SOUL_BLADE = 29;
     public static final int ACTION_MEGU_REFORGE = 30;
     public static final int ACTION_MEGU_BUY_MAGIC_ANVIL = 31;
@@ -114,11 +108,15 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
     public static final int ACTION_MIRAI_PROMOTE_SUB_LT = 42;
     public static final int ACTION_MIRAI_CLAIM_INVASIONS = 43;
     public static final int ACTION_MIRAI_RETURN_WORLD = 44;
+    public static final int ACTION_MIRAI_CULTIST = 52;
     public static final int ACTION_MEGU_OPEN_SHOP = 45;
     public static final int ACTION_ELDER_WIZARD_START_ROGUE_HUNT = 46;
     public static final int ACTION_ELDER_WIZARD_CLAIM_MANTLE = 47;
     public static final int ACTION_GUILD_RANKING = 48;
     public static final int ACTION_GUILD_SHOP = 49;
+    public static final int ACTION_ELDER_WIZARD_VOID_BREACH = 50;
+    /** Ceremonia de ascenso a Caballero Mágico Intermedio tras las primeras misiones. */
+    public static final int ACTION_ELDER_WIZARD_ASCEND = 51;
 
     public static final Type<NpcDialogueActionPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "npc_dialogue_action"));
@@ -185,6 +183,7 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                 if (adventurer.hasPendingFriendshipEvent(player)) {
                     adventurer.setEternalComrade(true);
                     adventurer.setStance(CompanionStance.FOLLOW);
+                    com.pablo.tenseicraft.party.PartyManager.addCompanion(player, adventurer, true);
                     player.serverLevel().playSound(null, adventurer.getX(), adventurer.getY(), adventurer.getZ(),
                             SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0F, 1.0F);
                     player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
@@ -230,6 +229,11 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                             SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 1.0F, 1.0F);
                 } else if (adventurer.isHired() && !adventurer.isHiredBy(player)) {
                     responseDialogue = "tenseicraft.dialogue.adventurer.hire_already_hired";
+                } else if (!adventurer.isHiredBy(player)
+                        && !com.pablo.tenseicraft.party.PartyManager.hasRoomForCompanion(player, false)) {
+                    responseDialogue = "tenseicraft.dialogue.adventurer.hire_party_full";
+                    player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 1.0F, 1.0F);
                 } else {
                     int hireCost = adventurer.getRank().getHireCost();
                     long emeraldCount = countEmeralds(player);
@@ -245,6 +249,7 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                         consumeEmeralds(player, hireCost);
 
                         adventurer.hirePaid(player); // 1 día Minecraft, renovación automática cobrando del monedero
+                        com.pablo.tenseicraft.party.PartyManager.addCompanion(player, adventurer, false);
                         adventurer.addAffinity(player, 5);
                         currentAffinity = adventurer.getAffinity(player);
 
@@ -932,25 +937,41 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                 responseDialogue = "tenseicraft.dialogue.alice.techniques_guide";
             }
             case ACTION_ALICE_START_CULTIST_QUEST -> {
-                if (!rpgData.hasReceivedSpiritualSword()) {
+                PlayerQuestData questData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
+                // Desde la 1.0.7 la misión del Cultista la encarga la Capitana Mirai
+                if (rpgData.hasReceivedSpiritualSword() && questData != null
+                        && !questData.isQuestClaimed(CultistHuntManager.QUEST_ID)
+                        && !questData.isCompleted(CultistHuntManager.QUEST_ID)) {
+                    responseDialogue = OpenNpcDialoguePayload.encodeText(questData.isQuestActive(CultistHuntManager.QUEST_ID)
+                            ? "tenseicraft.dialogue.alice.cultist_defend_vega"
+                            : "tenseicraft.dialogue.alice.cultist_ask_mirai", playerName);
+                } else if (!rpgData.hasReceivedSpiritualSword()) {
                     responseDialogue = "tenseicraft.dialogue.alice.cultist_not_initiated";
+                } else if (!CultistHuntManager.meetsRequirements(rpgData)) {
+                    responseDialogue = "tenseicraft.dialogue.alice.cultist_rank";
+                } else if (questData == null || questData.isQuestClaimed(CultistHuntManager.QUEST_ID)
+                        || questData.isCompleted(CultistHuntManager.QUEST_ID)) {
+                    responseDialogue = "tenseicraft.dialogue.alice.cultist_done";
                 } else {
-                    PlayerQuestData questData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
-                    if (questData != null) {
-                        questData.acceptQuest("alice_cultist_hunt");
-                        ModNetworking.sendQuestToast(player, "tenseicraft.quest.cultist_hunt.title", "0/1", false);
-                        ModNetworking.syncQuestsToPlayer(player);
+                    boolean retry = questData.isQuestActive(CultistHuntManager.QUEST_ID);
+                    if (!CultistHuntManager.startOrRelocate(player)) {
+                        responseDialogue = "tenseicraft.dialogue.alice.cultist_no_trail";
+                    } else {
+                        if (!retry) {
+                            ModNetworking.sendQuestToast(player, "tenseicraft.quest.cultist_hunt.title", "0/1", false);
+                        }
+                        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                                SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.8F, 1.2F);
+                        responseDialogue = OpenNpcDialoguePayload.encodeText(retry
+                                ? "tenseicraft.dialogue.alice.cultist_retry"
+                                : "tenseicraft.dialogue.alice.cultist_started", playerName);
                     }
-                    player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
-                            SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.8F, 1.2F);
-                    responseDialogue = OpenNpcDialoguePayload.encodeText("tenseicraft.dialogue.alice.cultist_started", playerName);
                 }
             }
             case ACTION_ALICE_CLAIM_CULTIST_REWARD -> {
                 PlayerQuestData questData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
-                boolean killed = player.getPersistentData().getBoolean("RpgKilledCultistBoss");
-                if (questData != null && (questData.isCompleted("alice_cultist_hunt") || killed) && !questData.isQuestClaimed("alice_cultist_hunt")) {
-                    questData.claimReward("alice_cultist_hunt", player);
+                if (questData != null && questData.claimReward(CultistHuntManager.QUEST_ID, player)) {
+                    CultistHuntManager.teachConnectRealities(player);
                     ModNetworking.syncQuestsToPlayer(player);
 
                     player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
@@ -962,59 +983,6 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                 } else {
                     responseDialogue = "tenseicraft.dialogue.alice.cultist_incomplete";
                 }
-            }
-            case ACTION_ALICE_TELEPORT_ABYSS -> {
-                if (!rpgData.hasReceivedSpiritualSword()) {
-                    responseDialogue = "tenseicraft.dialogue.alice.abyss_not_initiated";
-                } else {
-                    PlayerQuestData questData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
-                    if (questData != null && !questData.isQuestActive("alice_cultist_hunt") && !questData.isQuestClaimed("alice_cultist_hunt")) {
-                        questData.acceptQuest("alice_cultist_hunt");
-                        ModNetworking.sendQuestToast(player, "tenseicraft.quest.cultist_hunt.title", "0/1", false);
-                        ModNetworking.syncQuestsToPlayer(player);
-                    }
-
-                    List<ServerPlayer> travelers = new ArrayList<>();
-                    travelers.add(player);
-
-                    var party = PartyManager.getParty(player.getUUID());
-                    if (party != null) {
-                        for (UUID memberUuid : party.getMemberUUIDs()) {
-                            ServerPlayer member = player.serverLevel().getServer().getPlayerList().getPlayer(memberUuid);
-                            if (member != null && !member.getUUID().equals(player.getUUID()) && member.distanceToSqr(player) <= 1024.0) {
-                                travelers.add(member);
-                            }
-                        }
-                    }
-
-                    ServerLevel abyssLevel = player.getServer().getLevel(ModDimensions.ABYSS_RIFT_LEVEL);
-
-                    for (ServerPlayer traveler : travelers) {
-                        traveler.addEffect(new MobEffectInstance(
-                                ModMobEffects.ABYSSAL_WARD, 24000, 0, false, false, true
-                        ));
-                        AbyssTeleportHelper.enterAbyssRift(traveler);
-                        traveler.sendSystemMessage(Component.translatable("tenseicraft.alice.abyss_ward_applied"));
-                    }
-
-                    return;
-                }
-            }
-            case ACTION_ALICE_REQUEST_WARD -> {
-                player.addEffect(new MobEffectInstance(
-                        ModMobEffects.ABYSSAL_WARD, 24000, 0, false, false, true
-                ));
-
-                player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
-                        SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.2F, 1.5F);
-                player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
-                        SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.PLAYERS, 1.0F, 1.2F);
-                player.serverLevel().sendParticles(ParticleTypes.ENCHANTED_HIT,
-                        player.getX(), player.getY() + 1.0, player.getZ(), 35, 0.4, 0.6, 0.4, 0.15);
-                player.serverLevel().sendParticles(ParticleTypes.SOUL_FIRE_FLAME,
-                        player.getX(), player.getY() + 1.2, player.getZ(), 25, 0.3, 0.5, 0.3, 0.08);
-
-                responseDialogue = "tenseicraft.dialogue.alice.ward_granted";
             }
             case ACTION_GIFT -> {
                 ItemStack heldItem = player.getItemInHand(InteractionHand.MAIN_HAND);
@@ -1052,8 +1020,13 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                     } else {
                         responseDialogue = "tenseicraft.dialogue.alice.support_busy";
                     }
+                } else if (!com.pablo.tenseicraft.party.PartyManager.hasRoomForCompanion(player, false)) {
+                    responseDialogue = "tenseicraft.dialogue.alice.support_party_full";
+                    player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 1.0F, 1.0F);
                 } else {
                     alice.startEscort(player, 24000L); // 20 minutos (24,000 ticks)
+                    com.pablo.tenseicraft.party.PartyManager.addCompanion(player, alice, false);
                     player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                             SoundEvents.EVOKER_PREPARE_ATTACK, SoundSource.PLAYERS, 1.0F, 1.2F);
                     player.serverLevel().sendParticles(ParticleTypes.SOUL_FIRE_FLAME, alice.getX(), alice.getY() + 1.2, alice.getZ(), 30, 0.4, 0.6, 0.4, 0.1);
@@ -1633,14 +1606,14 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                     }
                     com.pablo.tenseicraft.data.CourtMagePath path = rpgData.getCourtPath();
                     if (path == com.pablo.tenseicraft.data.CourtMagePath.ANTIMAGIC) {
-                        // "Los Excluidos": sin magia que examinar, el Anciano le encomienda pruebas distintas
-                        if (!qData.isQuestActive("court_outcast_trial") && !qData.isQuestClaimed("court_outcast_trial")) {
-                            qData.acceptQuest("court_outcast_trial");
-                            qData.setPinnedQuestId("court_outcast_trial");
-                            ModNetworking.sendQuestToast(player, "tenseicraft.quest.court_outcast_trial.title", "0/8", false);
-                        }
-                        if (!qData.isQuestActive("court_outcast_grimoire") && !qData.isQuestClaimed("court_outcast_grimoire")) {
-                            qData.acceptQuest("court_outcast_grimoire");
+                        // Sin magia que examinar, el Anciano lo rechaza. Será Erika quien despierte su Antimagia.
+                        boolean legacyOutcast = qData.isQuestActive(CourtProgress.Q_LEGACY_OUTCAST_TRIAL)
+                                || qData.isQuestActive(CourtProgress.Q_LEGACY_OUTCAST_GRIMOIRE);
+                        if (!legacyOutcast && !qData.isQuestActive(CourtProgress.Q_ERIKA_TRIAL)
+                                && !qData.isQuestClaimed(CourtProgress.Q_ERIKA_TRIAL)) {
+                            qData.acceptQuest(CourtProgress.Q_ERIKA_TRIAL);
+                            qData.setPinnedQuestId(CourtProgress.Q_ERIKA_TRIAL);
+                            ModNetworking.sendQuestToast(player, "tenseicraft.quest.court_erika_trial.title", "0/1", false);
                         }
                         ModNetworking.syncQuestsToPlayer(player);
                         player.serverLevel().playSound(null, wizard.getX(), wizard.getY(), wizard.getZ(),
@@ -1773,9 +1746,36 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                     responseDialogue = "tenseicraft.dialogue.elder_wizard.rogue_hunt_started";
                 }
             }
+            case ACTION_ELDER_WIZARD_VOID_BREACH -> {
+                PlayerQuestData qData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
+                if (!rpgData.hasCourtGrimoire()) {
+                    responseDialogue = "tenseicraft.dialogue.elder_wizard.rogue_need_grimoire";
+                } else if (com.pablo.tenseicraft.court.CourtProgress.eclipseDone(qData)) {
+                    responseDialogue = "tenseicraft.dialogue.elder_wizard.eclipse_done";
+                } else if (!com.pablo.tenseicraft.court.CourtProgress.eclipseReady(rpgData, qData)) {
+                    responseDialogue = "tenseicraft.dialogue.elder_wizard.eclipse_locked";
+                } else {
+                    // La invasión de la Orden del Eclipse reemplaza a la antigua brecha del vacío
+                    responseDialogue = OpenNpcDialoguePayload.encodeText(switch (
+                            com.pablo.tenseicraft.court.EclipseInvasionManager.request(player, wizard.blockPosition())) {
+                        case STARTED -> "tenseicraft.dialogue.elder_wizard.eclipse_letter";
+                        case LETTER_ACTIVE -> "tenseicraft.dialogue.elder_wizard.eclipse_letter_again";
+                        case JOINED -> "tenseicraft.dialogue.elder_wizard.eclipse_joined";
+                        case WAIT_TOMORROW -> "tenseicraft.dialogue.elder_wizard.eclipse_tomorrow";
+                        case UNAVAILABLE -> "tenseicraft.dialogue.elder_wizard.breach_peaceful";
+                        case CITY_BUSY -> "tenseicraft.dialogue.elder_wizard.eclipse_city_busy";
+                    }, player.getName().getString());
+                    player.serverLevel().playSound(null, wizard.blockPosition(),
+                            SoundEvents.BOOK_PAGE_TURN, SoundSource.NEUTRAL, 1.0F, 0.8F);
+                }
+            }
+            case ACTION_ELDER_WIZARD_ASCEND -> responseDialogue = ascendToIntermediate(player, wizard, rpgData);
             case ACTION_ELDER_WIZARD_CLAIM_MANTLE -> {
                 PlayerQuestData qData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
-                boolean huntDone = qData != null && (qData.isCompleted("court_rogue_mage_hunt") || qData.isQuestClaimed("court_rogue_mage_hunt"));
+                // El rechazado del camino Antimagia recibe su manto tras el duelo con Erika, sin cazar al Desertor
+                boolean antiMagicReady = CourtProgress.antiMagicMantleReady(rpgData, qData);
+                boolean huntDone = antiMagicReady || (qData != null
+                        && (qData.isCompleted("court_rogue_mage_hunt") || qData.isQuestClaimed("court_rogue_mage_hunt")));
                 if (!rpgData.hasCourtGrimoire() || !huntDone) {
                     player.serverLevel().playSound(null, wizard.getX(), wizard.getY(), wizard.getZ(),
                             SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 0.9F, 0.95F);
@@ -1785,8 +1785,17 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                 } else {
                     if (qData.isQuestActive("court_rogue_mage_hunt")) {
                         qData.claimReward("court_rogue_mage_hunt", player);
-                        ModNetworking.syncQuestsToPlayer(player);
                     }
+                    if (qData.isQuestActive(CourtProgress.Q_ERIKA_TRIAL)) {
+                        qData.claimReward(CourtProgress.Q_ERIKA_TRIAL, player);
+                    }
+                    // Comienzan las primeras misiones como Caballero Mágico
+                    if (qData.acceptQuest(CourtProgress.Q_FIRST_MISSIONS)) {
+                        qData.setPinnedQuestId(CourtProgress.Q_FIRST_MISSIONS);
+                        ModNetworking.sendQuestToast(player, "tenseicraft.quest.court_first_missions.title",
+                                "0/" + CourtProgress.CONTRACTS_FOR_ASCENSION, false);
+                    }
+                    ModNetworking.syncQuestsToPlayer(player);
                     rpgData.setCourtMantleAwarded(true);
                     if (rpgData.getFactionStanding(FactionType.COURT_MAGES) < 40) {
                         rpgData.setFactionStanding(FactionType.COURT_MAGES, 40);
@@ -1910,7 +1919,7 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
 
         PacketDistributor.sendToPlayer(player, new OpenNpcDialoguePayload(
                 traveler.getId(),
-                "???",
+                "Jake",
                 "world_traveler",
                 0,
                 rpgData.getRank().getIndex(),
@@ -2085,6 +2094,27 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                 BetweenWorldsDimensionEvents.returnFromBetweenWorlds(player);
                 return;
             }
+            case ACTION_MIRAI_CULTIST -> {
+                PlayerQuestData qd = player.getData(ModAttachments.PLAYER_QUEST_DATA);
+                String qid = CultistHuntManager.QUEST_ID;
+                if (!rpgData.isMiraiRecruited()) {
+                    responseDialogue = "tenseicraft.dialogue.mirai.greeting_recruit";
+                } else if (!com.pablo.tenseicraft.quests.CultistSiegeManager.meetsRequirements(rpgData)) {
+                    responseDialogue = "tenseicraft.dialogue.mirai.cultist_rank";
+                    player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.9F, 1.0F);
+                } else if (qd.isQuestClaimed(qid) || rpgData.hasDefeatedCultistBoss()) {
+                    responseDialogue = "tenseicraft.dialogue.mirai.cultist_done";
+                } else {
+                    boolean again = qd.isQuestActive(qid);
+                    com.pablo.tenseicraft.quests.CultistSiegeManager.accept(player);
+                    player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.8F, 1.1F);
+                    responseDialogue = OpenNpcDialoguePayload.encodeText(again
+                            ? "tenseicraft.dialogue.mirai.cultist_again"
+                            : "tenseicraft.dialogue.mirai.cultist_given", player.getName().getString());
+                }
+            }
         }
 
         boolean awakened = MiraiCaptainNpcEntity.hasAwakenedSwordOrPrimordial(player, rpgData);
@@ -2117,7 +2147,50 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
      * Camino Antimagia: el Hechicero Anciano entrega el Grimorio Polvoriento recuperado de la grieta.
      * Ninguna página tiene magia; al invocarlo con [X] emerge la Espada Antimagia.
      */
-    private static String grantAntiMagicGrimoire(ServerPlayer player, PlayerRpgData rpgData, PlayerQuestData qData) {
+    /** Ceremonia de ascenso: Caballero Mágico Intermedio, y Erika pide el duelo de rivales. */
+    private static String ascendToIntermediate(ServerPlayer player, ElderWizardNpcEntity wizard, PlayerRpgData rpgData) {
+        PlayerQuestData qData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
+        if (qData == null) return "";
+        if (CourtProgress.isIntermediate(qData)) {
+            return "tenseicraft.dialogue.elder_wizard.ascend_already";
+        }
+        if (!qData.isCompleted(CourtProgress.Q_FIRST_MISSIONS)) {
+            player.serverLevel().playSound(null, wizard.getX(), wizard.getY(), wizard.getZ(),
+                    SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 0.9F, 0.95F);
+            return OpenNpcDialoguePayload.encodeText("tenseicraft.dialogue.elder_wizard.ascend_not_ready",
+                    String.valueOf(qData.getProgress(CourtProgress.Q_FIRST_MISSIONS)),
+                    String.valueOf(CourtProgress.CONTRACTS_FOR_ASCENSION));
+        }
+        qData.claimReward(CourtProgress.Q_FIRST_MISSIONS, player);
+        if (rpgData.getFactionStanding(FactionType.COURT_MAGES) < CourtProgress.INTERMEDIATE_STANDING) {
+            rpgData.setFactionStanding(FactionType.COURT_MAGES, CourtProgress.INTERMEDIATE_STANDING);
+        }
+        if (qData.acceptQuest(CourtProgress.Q_ERIKA_REMATCH)) {
+            qData.setPinnedQuestId(CourtProgress.Q_ERIKA_REMATCH);
+        }
+        ModNetworking.syncQuestsToPlayer(player);
+        ModNetworking.syncToPlayer(player);
+
+        ServerLevel sl = player.serverLevel();
+        sl.playSound(null, player.blockPosition(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.1F, 1.0F);
+        sl.playSound(null, player.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.0F, 1.1F);
+        sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, player.getX(), player.getY() + 1.1, player.getZ(), 45, 0.5, 0.7, 0.5, 0.18);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendMagicCircle(sl, player.getX(), player.getY() + 0.05, player.getZ(),
+                0.0F, 90.0F, 0xFFAA33, 2.6F, 50);
+
+        player.sendSystemMessage(Component.empty());
+        player.sendSystemMessage(Component.translatable("tenseicraft.court.ascend.title"));
+        player.sendSystemMessage(Component.translatable("tenseicraft.quest.claimed.faction_tier_up",
+                FactionType.COURT_MAGES.getDisplayNameComponent(),
+                FactionType.COURT_MAGES.getRelationTitleComponent(CourtProgress.INTERMEDIATE_STANDING)));
+        player.sendSystemMessage(Component.translatable("tenseicraft.court.ascend.erika_hint",
+                CourtProgress.RIVAL_DUEL_RANK.getName()));
+        player.sendSystemMessage(Component.empty());
+        return OpenNpcDialoguePayload.encodeText("tenseicraft.dialogue.elder_wizard.ascend_done", player.getName().getString());
+    }
+
+    /** Otorga el Grimorio Antimagia. Con qData también entrega las pruebas antiguas de "Los Excluidos" si seguían abiertas. */
+    public static String grantAntiMagicGrimoire(ServerPlayer player, PlayerRpgData rpgData, @org.jetbrains.annotations.Nullable PlayerQuestData qData) {
         if (qData != null) {
             for (String id : new String[]{"court_outcast_trial", "court_outcast_grimoire"}) {
                 if (qData.isQuestActive(id)) {

@@ -11,6 +11,10 @@
     {
       "type": "patchouli:text",
       "text": "$(5)Alice's Telepathy:$(0) as a Reaper, Alice will contact you telepathically when an invasion erupts, giving you the village, its coordinates and the distance.$(br2)Clearing an invasion grants RPG XP to everyone who helped, reputation, and a pending report for Captain Mirai. It also completes $(l)Chapter 7$(0) of the Main Story."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(5)$(l)Rift Shard:$(0) if you are neither a Reaper nor a Court Mage, clearing an invasion of $(c)level 7 or higher$(0) gives you a shard. Use it next to a Crying Obsidian frame to ignite the $(l)Abyss Portal$(0) once."
     }
   ]
 }

@@ -55,13 +55,9 @@ public class MagicAdvancementEvents {
         ModNetworking.syncToPlayer(player);
 
         // Tensura Voice of the World Screen Toast + Fanfare
-        ModNetworking.sendSkillUnlocked(
-                player,
-                SKILL_ID,
-                "tenseicraft.magic.skill.name",
-                "tenseicraft.magic.skill.category",
-                "tenseicraft.magic.skill.desc"
-        );
+        com.pablo.tenseicraft.skills.WorldVoice.announce(player, "habilidad_desbloqueada",
+                Component.translatable("tenseicraft.skilltree.voice_unlocked",
+                        Component.translatable("tenseicraft.magic.skill.name")));
 
         // Tensura Chat Announcement
         player.sendSystemMessage(Component.empty());

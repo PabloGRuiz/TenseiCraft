@@ -20,6 +20,8 @@ public record PrimordialFuryComboPayload(int comboType) implements CustomPacketP
     public static final int COMBO_AERIAL_DROP = 2;
     public static final int COMBO_ASCENDING_SLASH = 3;
     public static final int COMBO_CELESTIAL_SLASH = 4;
+    /** Combo final (nodo de Facción): agacharse + clic. */
+    public static final int COMBO_PRIMAL_ROAR = 5;
 
     public static final Type<PrimordialFuryComboPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "primordial_fury_combo"));

@@ -6,6 +6,7 @@ import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.events.MagicAdvancementEvents;
 import com.pablo.tenseicraft.items.ModItems;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
+import com.pablo.tenseicraft.magic.AntiMagicBlade;
 import com.pablo.tenseicraft.magic.GrimoireElementHelper;
 import com.pablo.tenseicraft.magic.spiritual.SpiritualSchool;
 import com.pablo.tenseicraft.magic.spiritual.SpiritualSpells;
@@ -241,7 +242,7 @@ public class IronsSpellsCompat {
             applyModifier(player, AttributeRegistry.SPELL_POWER, MOD_SOUL_DENSITY_IRONS_SPELL_PENALTY, soulPenalty, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 
             boolean manaZoneActive = rpgData != null && rpgData.isManaZoneActive(player.level().getGameTime());
-            applyModifier(player, AttributeRegistry.SPELL_POWER, MOD_MANA_ZONE_SPELL_POWER, manaZoneActive ? 0.50 : 0.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+            applyModifier(player, AttributeRegistry.SPELL_POWER, MOD_MANA_ZONE_SPELL_POWER, manaZoneActive ? com.pablo.tenseicraft.skills.FactionEffects.manaZonePower(rpgData) : 0.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 
             // Grimorio Personal activo (costo x2 de maná): Poder Mágico x2.25 -> x2.75 y
             // reducción de enfriamiento 20% -> 35%, ambos escalando con la Afinidad del Grimorio (0..1000)
@@ -346,6 +347,28 @@ public class IronsSpellsCompat {
             Player player = event.getEntity();
             if (player == null) return;
 
+            // Silenciado por la Quiebraeclipse: ni magia ni técnicas durante unos segundos
+            if (com.pablo.tenseicraft.magic.AntiMagic.isSilenced(player)) {
+                event.setCanceled(true);
+                player.displayClientMessage(Component.translatable("tenseicraft.antimagic.silenced_self")
+                        .withStyle(ChatFormatting.DARK_GRAY), true);
+                return;
+            }
+            // Técnicas de la Espada Antimagia: no son magia, se ejecutan por su propio camino
+            com.pablo.tenseicraft.magic.AntiMagicAbility ability =
+                    com.pablo.tenseicraft.magic.AntiMagicAbility.bySpellId(event.getSpellId());
+            if (ability != null) {
+                event.setCanceled(true);
+                if (player instanceof ServerPlayer sp) {
+                    com.pablo.tenseicraft.magic.AntiMagicAbilities.tryCast(sp, ability);
+                }
+                return;
+            }
+
+            // Habilidades de Senda: poder propio del ser de otro mundo, no requieren Afinidad Mágica ni Grimorio
+            String spellId = event.getSpellId();
+            if (spellId != null && (spellId.startsWith("tenseicraft:senda_") || spellId.startsWith("tenseicraft:unique_"))) return;
+
             PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
             boolean hasMagicOrGrimoire = data != null && (data.hasSkill(MagicAdvancementEvents.SKILL_ID) || data.hasCourtGrimoire());
             if (!hasMagicOrGrimoire) {
@@ -368,7 +391,22 @@ public class IronsSpellsCompat {
 
             io.redspace.ironsspellbooks.api.spells.SchoolType spellSchool = event.getSchoolType();
             io.redspace.ironsspellbooks.api.spells.SchoolType spiritualSchool = SpiritualSchool.SPIRITUAL.get();
-            // Camino Antimagia: su cuerpo no puede canalizar magia de Iron's Spells
+            // Camino Antimagia: su cuerpo no puede canalizar magia; sus páginas solo sacan espadas del grimorio
+            AntiMagicBlade blade = AntiMagicBlade.bySpellId(event.getSpellId());
+            if (blade != null) {
+                boolean fromGrimoire = event.getCastSource() == io.redspace.ironsspellbooks.api.spells.CastSource.SPELLBOOK
+                        && data.isGrimoireSummoned();
+                if (!fromGrimoire || !blade.isUnlocked(data)) {
+                    event.setCanceled(true);
+                    player.displayClientMessage(Component.translatable("tenseicraft.antimagic.draw.locked")
+                            .withStyle(ChatFormatting.DARK_GRAY), true);
+                } else if (AntiMagicBlade.of(player.getMainHandItem()) == blade) {
+                    event.setCanceled(true);
+                    player.displayClientMessage(Component.translatable("tenseicraft.antimagic.draw.already")
+                            .withStyle(ChatFormatting.GRAY), true);
+                }
+                return;
+            }
             if (data.isAntiMagicMage()) {
                 event.setCanceled(true);
                 player.displayClientMessage(
@@ -380,6 +418,24 @@ public class IronsSpellsCompat {
 
             boolean isUniversal = GrimoireElementHelper.isUniversalGrimoireSpellId(event.getSpellId());
             boolean isManaZone = GrimoireElementHelper.isManaZoneSpellId(event.getSpellId());
+
+            // Llave del Umbral: solo para quien defendió Ciudad Vega de la gran brecha
+            if (GrimoireElementHelper.isThresholdKeySpellId(event.getSpellId())
+                    && !data.getUnlockedGrimoireSpells().containsKey(event.getSpellId())) {
+                event.setCanceled(true);
+                player.displayClientMessage(Component.translatable("tenseicraft.spell.threshold_key.locked")
+                        .withStyle(ChatFormatting.RED), true);
+                return;
+            }
+
+            // Supernova de Astralis: solo para quien derrotó a Vesperion
+            if (GrimoireElementHelper.isSupernovaSpellId(event.getSpellId())
+                    && !data.getUnlockedGrimoireSpells().containsKey(event.getSpellId())) {
+                event.setCanceled(true);
+                player.displayClientMessage(Component.translatable("tenseicraft.spell.supernova_of_astralis.locked")
+                        .withStyle(ChatFormatting.RED), true);
+                return;
+            }
 
             // Ultimate del Grimorio: requiere 1000 de Afinidad del Grimorio
             if (com.pablo.tenseicraft.magic.GrimoireAffinity.isUltimateSpellId(event.getSpellId())

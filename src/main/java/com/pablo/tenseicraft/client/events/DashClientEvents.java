@@ -62,7 +62,7 @@ public class DashClientEvents {
         }
 
         float dashManaCost = PlayerRpgData.DASH_MANA_COST * data.getSkillManaCostMultiplier();
-        if (data.getCurrentMana(player) < dashManaCost) {
+        if (data.getCurrentMana(player) < dashManaCost && !data.isFreeAirDash(player)) {
             player.displayClientMessage(Component.translatable(
                     "tenseicraft.dash.no_mana", (int) Math.ceil(dashManaCost)), true);
             player.playSound(SoundEvents.VILLAGER_NO, 0.8f, 1.2f);
@@ -71,11 +71,14 @@ public class DashClientEvents {
 
         int cooldownTicks = data.getDashCooldownTicks(player);
         clientCooldownUntilTick = currentTick + cooldownTicks;
-        data.triggerDash(currentTick, 8);
+        data.triggerDash(currentTick, com.pablo.tenseicraft.skills.SkillTree.level(data, com.pablo.tenseicraft.skills.SkillNode.PERFECT_DODGE) >= 2 ? 10 : 8);
 
         // Dash Nivel 1: Evasión horizontal 360 grados (no 3D)
         int dexterity = data.getTotalStatPoints(player, StatType.DEXTERITY);
-        double baseSpeed = 1.05 + Math.min(0.20, dexterity * 0.008);
+        double baseSpeed = (1.05 + Math.min(0.20, dexterity * 0.008)) * PerformDashPayload.dashDistanceMultiplier(data);
+        if (!player.onGround() && com.pablo.tenseicraft.skills.SkillTree.level(data, com.pablo.tenseicraft.skills.SkillNode.WIND_STEP) >= 1) {
+            DoubleJumpClientEvents.restoreAirJump();
+        }
 
         float dashYaw;
         if (forward == 0.0f && left == 0.0f) {

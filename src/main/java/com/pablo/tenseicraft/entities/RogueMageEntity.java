@@ -3,8 +3,10 @@ package com.pablo.tenseicraft.entities;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.ThreatLevel;
 import com.pablo.tenseicraft.entities.ai.RpgCombatDuelist;
+import com.pablo.tenseicraft.entities.ai.TelegraphedAttack;
 import com.pablo.tenseicraft.items.ModItems;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
+import io.redspace.ironsspellbooks.api.registry.SpellRegistry;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -81,6 +83,7 @@ public class RogueMageEntity extends Monster implements RpgCombatDuelist, Grimoi
             BossEvent.BossBarOverlay.NOTCHED_10
     ).setDarkenScreen(false);
 
+    private final TelegraphedAttack telegraph = new TelegraphedAttack(this);
     private long lastAttackGameTime = 0L;
     private int parryTicks = 0;
     private List<AbstractSpell> spellPool = List.of();
@@ -274,6 +277,7 @@ public class RogueMageEntity extends Monster implements RpgCombatDuelist, Grimoi
             if (this.parryTicks > 0 && --this.parryTicks <= 0) {
                 setBlockingOrParrying(false);
             }
+            if (this.isAlive()) this.telegraph.tick();
             if (this.spellCooldown > 0) this.spellCooldown--;
             if (this.blinkCooldown > 0) this.blinkCooldown--;
             if (this.breatherCooldown > 0) this.breatherCooldown--;
@@ -455,7 +459,7 @@ public class RogueMageEntity extends Monster implements RpgCombatDuelist, Grimoi
 
         @Override
         public void tick() {
-            if (mage.breatherTicks > 0) return;
+            if (mage.breatherTicks > 0 || mage.telegraph.isCharging()) return;
             LivingEntity target = mage.getTarget();
             if (target == null || !target.isAlive()) return;
 
@@ -505,11 +509,34 @@ public class RogueMageEntity extends Monster implements RpgCombatDuelist, Grimoi
                 AbstractSpell chosen = pool.isEmpty() ? null : pool.get(mage.getRandom().nextInt(pool.size()));
                 int rankBoost = Math.max(0, mage.getAssignedThreatLevel().ordinal() - ThreatLevel.D.ordinal());
                 int spellLevel = 2 + rankBoost + mage.getRandom().nextInt(2);
-                NpcSpellCasterHelper.castSpellAtTarget(
-                        sl, mage, target, chosen, spellLevel, mage.getGrimoireElement(), mage.getSpellDamageForRank());
+                if (isSelfSpell(chosen)) {
+                    NpcSpellCasterHelper.castSpellAtTarget(
+                            sl, mage, target, chosen, spellLevel, mage.getGrimoireElement(), mage.getSpellDamageForRank());
+                } else {
+                    // Hechizo ofensivo: marca el suelo y lanza al punto fijado (menos margen cuanto mayor el rango)
+                    int windup = 18 - rankBoost;
+                    Vec3 spot = target.position();
+                    TelegraphedAttack.target(sl, spot, TelegraphedAttack.DANGER, 1.8D, windup);
+                    mage.telegraph.start(windup, true, () -> NpcSpellCasterHelper.castSpellAtTarget(
+                            sl, mage, target, chosen, spellLevel, mage.getGrimoireElement(), mage.getSpellDamageForRank(), spot));
+                }
                 mage.spellCooldown = Math.max(36, 56 - rankBoost * 5) + mage.getRandom().nextInt(24);
                 mage.setLastAttackGameTime(sl.getGameTime());
             }
+        }
+
+        /** Curas, defensas y desplazamientos: no amenazan al jugador, así que no llevan aviso. */
+        private static boolean isSelfSpell(@Nullable AbstractSpell spell) {
+            return spell != null && (spell == SpellRegistry.HEAL_SPELL.get()
+                    || spell == SpellRegistry.FORTIFY_SPELL.get()
+                    || spell == SpellRegistry.HASTE_SPELL.get()
+                    || spell == SpellRegistry.OAKSKIN_SPELL.get()
+                    || spell == SpellRegistry.SHIELD_SPELL.get()
+                    || spell == SpellRegistry.EVASION_SPELL.get()
+                    || spell == SpellRegistry.CHARGE_SPELL.get()
+                    || spell == SpellRegistry.TELEPORT_SPELL.get()
+                    || spell == SpellRegistry.FROST_STEP_SPELL.get()
+                    || spell == SpellRegistry.BLOOD_STEP_SPELL.get());
         }
     }
 }

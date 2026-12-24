@@ -319,6 +319,36 @@ public class ModEntities {
                     .clientTrackingRange(16)
                     .build("rogue_mage"));
 
+    // Erika, Caballera Mágica rival de la Corte (única por mundo, pasea por Ciudad Vega)
+    public static final Supplier<EntityType<ErikaEntity>> ERIKA =
+            ENTITIES.register("erika", () -> EntityType.Builder.of(ErikaEntity::new, MobCategory.CREATURE)
+                    .sized(0.6f, 1.8f)
+                    .eyeHeight(1.62f)
+                    .clientTrackingRange(16)
+                    .build("erika"));
+
+    // Orden del Eclipse: sectarios invasores y sus dos jefes (Magos de la Corte, Parte B)
+    public static final Supplier<EntityType<EclipseCultistEntity>> ECLIPSE_CULTIST =
+            ENTITIES.register("eclipse_cultist", () -> EntityType.Builder.of(EclipseCultistEntity::new, MobCategory.MONSTER)
+                    .sized(0.6f, 1.8f)
+                    .eyeHeight(1.62f)
+                    .clientTrackingRange(16)
+                    .build("eclipse_cultist"));
+
+    public static final Supplier<EntityType<EclipseBossEntity>> NOCTIS =
+            ENTITIES.register("noctis", () -> EntityType.Builder.<EclipseBossEntity>of(EclipseBossEntity::new, MobCategory.MONSTER)
+                    .sized(0.6f, 1.8f)
+                    .eyeHeight(1.62f)
+                    .clientTrackingRange(16)
+                    .build("noctis"));
+
+    public static final Supplier<EntityType<EclipseBossEntity>> VESPERION =
+            ENTITIES.register("vesperion", () -> EntityType.Builder.<EclipseBossEntity>of(EclipseBossEntity::new, MobCategory.MONSTER)
+                    .sized(0.6f, 1.8f)
+                    .eyeHeight(1.62f)
+                    .clientTrackingRange(16)
+                    .build("vesperion"));
+
     // Portal de mazmorra (entrada en el mundo / salida dentro de la instancia)
     public static final Supplier<EntityType<com.pablo.tenseicraft.gate.GateEntity>> GATE =
             ENTITIES.register("gate", () -> EntityType.Builder.<com.pablo.tenseicraft.gate.GateEntity>of(com.pablo.tenseicraft.gate.GateEntity::new, MobCategory.MISC)

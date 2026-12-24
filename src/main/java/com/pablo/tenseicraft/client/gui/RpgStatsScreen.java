@@ -144,6 +144,15 @@ public class RpgStatsScreen extends Screen {
                 }
             }).bounds(leftBtnX, leftBtnY, leftBtnW, 18).build());
         }
+
+        // 3. Bestiario de Jefes (justo encima del botón inferior izquierdo)
+        this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.bestiary.open_btn"), b -> {
+            if (this.minecraft != null) {
+                this.minecraft.setScreen(new BossChecklistScreen(this));
+            }
+        }).bounds(leftBtnX, leftBtnY - 19, leftBtnW, 16)
+        .tooltip(Tooltip.create(Component.translatable("tenseicraft.bestiary.open_tooltip")))
+        .build());
     }
 
     @Override

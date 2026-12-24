@@ -54,6 +54,8 @@ public class BossScalingHandler {
 
     public static final String NBT_BOSS_SCALED = "RpgBossScaled";
     public static final String NBT_ORIGINAL_HP = "RpgBossOriginalHp";
+    /** Marca de los mobs cuya vida y daño ya fijó un sistema del mod (encargos, pruebas, rivales). */
+    public static final String NBT_DESIGNED_STATS = "TenseiDesignedStats";
 
     private static final TagKey<EntityType<?>> C_BOSSES =
             TagKey.create(Registries.ENTITY_TYPE, ResourceLocation.fromNamespaceAndPath("c", "bosses"));
@@ -81,6 +83,32 @@ public class BossScalingHandler {
      * Determina si la entidad viva es un Jefe o Mini-jefe (de Cataclysm, Vanilla, TenseiCraft u otros mods).
      */
     public static boolean isBoss(LivingEntity entity) {
+        if (isNamedBoss(entity)) return true;
+        if (entity == null || entity instanceof Player
+                || entity instanceof SwordSpiritEntity || entity instanceof ShadowCloneEntity) return false;
+        if (entity instanceof TamableAnimal tamable && tamable.isTame()) return false;
+        if (isExcludedFromGenericDetection(entity)) return false;
+
+        // Detección genérica para jefes de otros mods (Vida base >= 150 y hostil)
+        if (entity instanceof Enemy || entity instanceof Monster) {
+            AttributeInstance maxHpAttr = entity.getAttribute(Attributes.MAX_HEALTH);
+            return maxHpAttr != null && maxHpAttr.getBaseValue() >= 150.0;
+        }
+        return false;
+    }
+
+    /** Partes, mascotas y proyectiles, o mods con lista propia de jefes. */
+    private static boolean isExcludedFromGenericDetection(LivingEntity entity) {
+        ResourceLocation loc = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
+        if (loc == null) return false;
+        String path = loc.getPath();
+        return path.contains("pet") || path.contains("baby") || path.contains("ministrosity")
+                || path.contains("part") || path.contains("projectile") || path.contains("effect")
+                || "cataclysm".equals(loc.getNamespace()) || "irons_spellbooks".equals(loc.getNamespace());
+    }
+
+    /** Jefe reconocido por lista o tag, sin contar monstruos que solo tienen mucha vida. */
+    public static boolean isNamedBoss(LivingEntity entity) {
         if (entity == null || entity instanceof Player) return false;
         if (entity instanceof SwordSpiritEntity
                 || entity instanceof ShadowCloneEntity) return false;
@@ -134,14 +162,6 @@ public class BossScalingHandler {
         // 4. Tags de jefes de la comunidad (c:bosses, forge:bosses, neoforge:bosses)
         if (entity.getType().is(C_BOSSES) || entity.getType().is(FORGE_BOSSES) || entity.getType().is(NEOFORGE_BOSSES)) {
             return true;
-        }
-
-        // 5. Detección genérica para jefes de otros mods (Vida base >= 150 y hostil)
-        if (entity instanceof Enemy || entity instanceof Monster) {
-            AttributeInstance maxHpAttr = entity.getAttribute(Attributes.MAX_HEALTH);
-            if (maxHpAttr != null && maxHpAttr.getBaseValue() >= 150.0) {
-                return true;
-            }
         }
 
         return false;
@@ -294,9 +314,40 @@ public class BossScalingHandler {
     /**
      * Aplica el escalado x10 de vida, potenciación de daño, armadura y resistencia al empuje.
      */
+    /**
+     * Mobs con estadísticas ya diseñadas que el x10 de jefe no debe tocar: los de mazmorras y encargos (fijan su
+     * vida tras aparecer, y el escalado diferido del primer golpe los inflaba x10) y los mobs propios de TenseiCraft
+     * que solo superan los 150 de vida base, como el Forajido o el Mago Desertor.
+     */
+    public static boolean hasDesignedStats(LivingEntity entity) {
+        if (entity.getPersistentData().getBoolean(NBT_DESIGNED_STATS)) return true;
+        if (entity.getTags().contains(com.pablo.tenseicraft.gate.GateManager.TAG_MOB)) return true;
+        if (entity.hasData(com.pablo.tenseicraft.data.ModAttachments.MOB_VARIANT)
+                && entity.getData(com.pablo.tenseicraft.data.ModAttachments.MOB_VARIANT) == ThreatLevel.FIXED_VARIANT) {
+            return true;
+        }
+        ResourceLocation loc = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
+        return loc != null && TenseiCraftMod.MOD_ID.equals(loc.getNamespace()) && !isNamedBoss(entity);
+    }
+
+    /** Deshace el x10 de vida de los mobs que se escalaron por error antes del arreglo (partidas existentes). */
+    private static void revertWrongScaling(LivingEntity entity) {
+        var tag = entity.getPersistentData();
+        if (!tag.getBoolean(NBT_BOSS_SCALED) || !tag.contains(NBT_ORIGINAL_HP)) return;
+        AttributeInstance maxHpAttr = entity.getAttribute(Attributes.MAX_HEALTH);
+        if (maxHpAttr != null) {
+            float ratio = entity.getMaxHealth() > 0.0F ? entity.getHealth() / entity.getMaxHealth() : 1.0F;
+            maxHpAttr.setBaseValue(tag.getDouble(NBT_ORIGINAL_HP));
+            entity.setHealth(Math.max(1.0F, entity.getMaxHealth() * Math.min(1.0F, ratio)));
+        }
+        tag.remove(NBT_BOSS_SCALED);
+        tag.remove(NBT_ORIGINAL_HP);
+    }
+
     public static void scaleBoss(LivingEntity entity) {
         if (entity == null || entity.level().isClientSide()) return;
         if (isFixedStatsModBoss(entity)) return;
+        if (hasDesignedStats(entity)) return;
         if (entity.getPersistentData().getBoolean(NBT_BOSS_SCALED)) return;
 
         // Marcar como escalado para garantizar idempotencia
@@ -418,6 +469,10 @@ public class BossScalingHandler {
     public static void onEntityJoinLevel(EntityJoinLevelEvent event) {
         if (event.getLevel().isClientSide()) return;
         if (!(event.getEntity() instanceof LivingEntity living)) return;
+        if (hasDesignedStats(living)) {
+            revertWrongScaling(living);
+            return;
+        }
         if (!isBoss(living)) return;
 
         scaleBoss(living);

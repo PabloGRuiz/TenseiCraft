@@ -2,6 +2,7 @@ package com.pablo.tenseicraft.entities;
 
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.ThreatLevel;
+import com.pablo.tenseicraft.entities.ai.TelegraphedAttack;
 import com.pablo.tenseicraft.items.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -63,6 +64,9 @@ public class ColossalVoidbornEntity extends Monster {
 
     private int slamCooldown = 40;
     private int throwCooldown = 50;
+    /** Punto fijado al arrancar la piedra: el lanzamiento va ahí aunque el objetivo se mueva. */
+    @Nullable
+    private Vec3 throwAim = null;
 
     // Barra de jefe opcional para el Voidborn Colosal
     private final ServerBossEvent bossEvent = (ServerBossEvent) new ServerBossEvent(
@@ -247,8 +251,8 @@ public class ColossalVoidbornEntity extends Monster {
             currentThrow--;
             setThrowTicks(currentThrow);
 
-            if (currentThrow == 10 && this.level() instanceof ServerLevel sl && target != null && target.isAlive()) {
-                executeBoulderThrow(sl, target);
+            if (currentThrow == 10 && this.level() instanceof ServerLevel sl && throwAim != null) {
+                executeBoulderThrow(sl, throwAim);
             }
             return;
         }
@@ -259,7 +263,11 @@ public class ColossalVoidbornEntity extends Monster {
 
         // Si el enemigo está cerca (<= 5.5 bloques), iniciar Golpe al Suelo
         if (slamCooldown <= 0 && distSqr <= 30.25D && this.onGround()) {
-            setSlamTicks(24);
+            // 20 ticks de aviso: el impacto ocurre cuando quedan 10
+            setSlamTicks(30);
+            if (this.level() instanceof ServerLevel sl) {
+                TelegraphedAttack.circle(sl, this.position(), TelegraphedAttack.ABYSS, slamRadius(), 20);
+            }
             slamCooldown = 85 + this.random.nextInt(35);
             this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
                     SoundEvents.RAVAGER_ROAR, SoundSource.HOSTILE, 1.4F, 0.65F);
@@ -268,9 +276,13 @@ public class ColossalVoidbornEntity extends Monster {
 
         // Si el enemigo está a media o larga distancia (4.5 a 26 bloques), arrancarle una piedra del suelo y arrojársela
         if (throwCooldown <= 0 && distSqr >= 20.25D && distSqr <= 676.0D && this.hasLineOfSight(target)) {
-            setThrowTicks(22);
+            // 18 ticks de aviso: la piedra sale cuando quedan 10
+            setThrowTicks(28);
+            throwAim = target.position().add(0.0D, target.getBbHeight() * 0.4D, 0.0D);
             throwCooldown = 70 + this.random.nextInt(35);
             if (this.level() instanceof ServerLevel sl) {
+                TelegraphedAttack.target(sl, target.position(), TelegraphedAttack.ABYSS, 2.6D,
+                        18 + TelegraphedAttack.flightTicks(this.position(), throwAim, 1.45D));
                 sl.playSound(null, this.getX(), this.getY(), this.getZ(),
                         SoundEvents.STONE_BREAK, SoundSource.HOSTILE, 1.8F, 0.6F);
                 BlockState below = sl.getBlockState(this.blockPosition().below());
@@ -279,6 +291,10 @@ public class ColossalVoidbornEntity extends Monster {
                         this.getX(), this.getY() + 0.2D, this.getZ(), 25, 0.6D, 0.2D, 0.6D, 0.12D);
             }
         }
+    }
+
+    private double slamRadius() {
+        return 5.5D + this.getBbWidth() * 0.5D;
     }
 
     private void executeGroundSlamImpact(ServerLevel sl) {
@@ -315,7 +331,8 @@ public class ColossalVoidbornEntity extends Monster {
         float slamDmg = isElite() ? 22.0F : 17.0F;
         AABB box = this.getBoundingBox().inflate(5.5D, 2.5D, 5.5D);
         for (LivingEntity nearby : sl.getEntitiesOfClass(LivingEntity.class, box,
-                e -> e != this && !(e instanceof ColossalVoidbornEntity) && e.isAlive())) {
+                e -> e != this && !(e instanceof ColossalVoidbornEntity) && e.isAlive()
+                        && TelegraphedAttack.isInside(e, this.position(), slamRadius()))) {
             nearby.hurt(this.damageSources().mobAttack(this), slamDmg);
             Vec3 knock = nearby.position().subtract(this.position()).normalize();
             nearby.setDeltaMovement(knock.x * 0.95D, 0.58D, knock.z * 0.95D);
@@ -324,16 +341,16 @@ public class ColossalVoidbornEntity extends Monster {
         }
     }
 
-    private void executeBoulderThrow(ServerLevel sl, LivingEntity target) {
+    private void executeBoulderThrow(ServerLevel sl, Vec3 aim) {
         this.swing(InteractionHand.MAIN_HAND);
         float rockDamage = isElite() ? 20.0F : 15.0F;
 
         HollowRockProjectileEntity rock = new HollowRockProjectileEntity(sl, this, rockDamage);
         rock.setPos(this.getX(), this.getEyeY() - 0.2D, this.getZ());
 
-        double dx = target.getX() - this.getX();
-        double dy = target.getY(0.4D) - rock.getY();
-        double dz = target.getZ() - this.getZ();
+        double dx = aim.x - this.getX();
+        double dy = aim.y - rock.getY();
+        double dz = aim.z - this.getZ();
         double horizDist = Math.sqrt(dx * dx + dz * dz);
 
         rock.shoot(dx, dy + horizDist * 0.18D, dz, 1.45F, 2.0F);

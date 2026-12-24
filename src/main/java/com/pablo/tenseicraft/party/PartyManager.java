@@ -5,6 +5,9 @@ import com.pablo.tenseicraft.data.AdventurerRank;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.entities.AdventurerNpcEntity;
+import com.pablo.tenseicraft.entities.AliceNpcEntity;
+import com.pablo.tenseicraft.entities.SpiritualReaperEntity;
+import com.pablo.tenseicraft.guild.GuildFieldOps;
 import com.pablo.tenseicraft.entities.TownswomanNpcEntity;
 import com.pablo.tenseicraft.network.SyncPartyPayload;
 import net.minecraft.ChatFormatting;
@@ -17,10 +20,13 @@ import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import javax.annotation.Nullable;
 import java.util.*;
 
 @EventBusSubscriber(modid = TenseiCraftMod.MOD_ID)
@@ -29,6 +35,7 @@ public class PartyManager {
     private static final Map<UUID, Party> PARTIES_BY_ID = new HashMap<>();
     private static final Map<UUID, UUID> PLAYER_TO_PARTY = new HashMap<>();
     private static final Map<UUID, UUID> PENDING_INVITES = new HashMap<>(); // targetUUID -> leaderUUID
+    private static final Map<UUID, UUID> COMPANION_TO_PARTY = new HashMap<>(); // entityUUID -> partyId
 
     public static Party getParty(UUID playerUUID) {
         UUID partyId = PLAYER_TO_PARTY.get(playerUUID);
@@ -67,12 +74,13 @@ public class PartyManager {
             return false;
         }
 
-        if (PLAYER_TO_PARTY.containsKey(target.getUUID())) {
+        Party targetParty = getParty(target.getUUID());
+        if (targetParty != null && targetParty.getMemberCount() > 1) {
             leader.sendSystemMessage(Component.translatable("tenseicraft.party.target_already_in_party", target.getName()));
             return false;
         }
 
-        if (party.getMemberCount() >= Party.MAX_MEMBERS) {
+        if (party.getTotalCount() >= Party.MAX_MEMBERS) {
             leader.sendSystemMessage(Component.translatable("tenseicraft.party.max_members_reached", Party.MAX_MEMBERS));
             return false;
         }
@@ -104,8 +112,35 @@ public class PartyManager {
             return false;
         }
 
+        // Quien estaba solo con sus compañeros NPC entra con ellos, si caben
+        Party ownParty = getParty(targetUUID);
+        if (ownParty == party) {
+            target.sendSystemMessage(Component.translatable("tenseicraft.party.already_in_party"));
+            return false;
+        }
+        List<Party.Companion> carried = new ArrayList<>();
+        if (ownParty != null) {
+            if (ownParty.getMemberCount() > 1) {
+                target.sendSystemMessage(Component.translatable("tenseicraft.party.already_in_party"));
+                return false;
+            }
+            int needed = 1 + ownParty.getCompanions().size();
+            if (party.getTotalCount() + needed > Party.MAX_MEMBERS) {
+                target.sendSystemMessage(Component.translatable("tenseicraft.party.cannot_join_companions",
+                        Party.MAX_MEMBERS, ownParty.getCompanions().size()));
+                return false;
+            }
+            carried.addAll(ownParty.getCompanions().values());
+            dissolveQuietly(ownParty, target.server);
+        }
+
         if (party.addMember(targetUUID, target.getName().getString())) {
             PLAYER_TO_PARTY.put(targetUUID, party.getPartyId());
+            party.setAutoCreated(false);
+            for (Party.Companion c : carried) {
+                party.putCompanion(c);
+                COMPANION_TO_PARTY.put(c.entityUUID(), party.getPartyId());
+            }
 
             // Notify all members
             broadcastToParty(party, target.server,
@@ -135,6 +170,7 @@ public class PartyManager {
             } else {
                 party.removeMember(playerUUID);
                 PLAYER_TO_PARTY.remove(playerUUID);
+                dropCompanionsOf(party, playerUUID);
                 UUID nextLeader = party.getMemberUUIDs().iterator().next();
                 String nextName = party.getMemberNames().getOrDefault(nextLeader,
                         Component.translatable("tenseicraft.party.leader_fallback").getString());
@@ -158,6 +194,7 @@ public class PartyManager {
         } else {
             party.removeMember(playerUUID);
             PLAYER_TO_PARTY.remove(playerUUID);
+            dropCompanionsOf(party, playerUUID);
 
             player.sendSystemMessage(Component.translatable("tenseicraft.party.left_self"));
             PacketDistributor.sendToPlayer(player, new SyncPartyPayload(false, false, "", 0, List.of()));
@@ -180,15 +217,7 @@ public class PartyManager {
         broadcastToParty(party, leader.server,
                 Component.translatable("tenseicraft.party.disbanded"));
 
-        for (UUID memberUUID : party.getMemberUUIDs()) {
-            PLAYER_TO_PARTY.remove(memberUUID);
-            ServerPlayer member = leader.server.getPlayerList().getPlayer(memberUUID);
-            if (member != null) {
-                PacketDistributor.sendToPlayer(member, new SyncPartyPayload(false, false, "", 0, List.of()));
-            }
-        }
-
-        PARTIES_BY_ID.remove(party.getPartyId());
+        dissolveQuietly(party, leader.server);
         return true;
     }
 
@@ -212,6 +241,7 @@ public class PartyManager {
                 : Component.translatable("tenseicraft.party.member_fallback"));
         if (party.removeMember(targetUUID)) {
             PLAYER_TO_PARTY.remove(targetUUID);
+            dropCompanionsOf(party, targetUUID);
 
             if (targetPlayer != null) {
                 targetPlayer.sendSystemMessage(Component.translatable("tenseicraft.party.kicked_self"));
@@ -226,6 +256,157 @@ public class PartyManager {
         }
 
         return false;
+    }
+
+    // =========================================================================
+    // Compañeros NPC dentro del grupo
+    // =========================================================================
+
+    /** Deshace un grupo sin anunciarlo por el chat (los compañeros siguen contratados). */
+    private static void dissolveQuietly(Party party, MinecraftServer server) {
+        for (UUID memberUUID : party.getMemberUUIDs()) {
+            PLAYER_TO_PARTY.remove(memberUUID);
+            ServerPlayer member = server.getPlayerList().getPlayer(memberUUID);
+            if (member != null) {
+                PacketDistributor.sendToPlayer(member, new SyncPartyPayload(false, false, "", 0, List.of()));
+            }
+        }
+        for (UUID compId : party.getCompanions().keySet()) {
+            COMPANION_TO_PARTY.remove(compId);
+        }
+        PARTIES_BY_ID.remove(party.getPartyId());
+    }
+
+    private static void dropCompanionsOf(Party party, UUID ownerUUID) {
+        for (Party.Companion c : party.removeCompanionsOf(ownerUUID)) {
+            COMPANION_TO_PARTY.remove(c.entityUUID());
+        }
+    }
+
+    /** Dueño de un compañero NPC activo (contratado, escoltando o reclutado), o null. */
+    @Nullable
+    public static UUID companionOwner(Entity entity) {
+        if (entity == null || !entity.isAlive()) return null;
+        if (entity instanceof AdventurerNpcEntity adv && adv.isHired()) return adv.getHiringPlayerUUID();
+        if (entity instanceof SpiritualReaperEntity reaper && reaper.isRecruited()) return reaper.getRecruiterUUID();
+        if (entity instanceof AliceNpcEntity alice) return alice.getEscortOwnerUUID();
+        return null;
+    }
+
+    /** El NPC de una misión de escolta del gremio o de la corte: puede ocupar la 5.ª plaza. */
+    public static boolean isEscortMissionNpc(Entity entity) {
+        return entity != null && "escort".equals(entity.getPersistentData().getString(GuildFieldOps.TAG_ROLE));
+    }
+
+    /** ¿Cabe un compañero más en el grupo de este jugador (o en el que se le crearía)? */
+    public static boolean hasRoomForCompanion(ServerPlayer owner, boolean escort) {
+        Party party = getParty(owner.getUUID());
+        return party == null || party.hasRoomForCompanion(escort);
+    }
+
+    /**
+     * Mete al compañero en el grupo del jugador; si el jugador no tenía grupo, se crea uno.
+     *
+     * @param force si es true entra aunque el grupo esté lleno (compañeros que ya estaban antes de reiniciar)
+     * @return false si no cabía
+     */
+    public static boolean addCompanion(ServerPlayer owner, LivingEntity companion, boolean force) {
+        UUID compId = companion.getUUID();
+        Party party = getParty(owner.getUUID());
+        if (party != null && party.hasCompanion(compId)) return true;
+        boolean escort = isEscortMissionNpc(companion);
+        if (party != null && !force && !party.hasRoomForCompanion(escort)) {
+            owner.sendSystemMessage(Component.translatable("tenseicraft.party.companion_full", Party.MAX_MEMBERS));
+            return false;
+        }
+        // Un compañero solo puede estar en un grupo
+        removeCompanion(compId, owner.server);
+        if (party == null) {
+            party = new Party(owner.getUUID(), owner.getName().getString());
+            party.setAutoCreated(true);
+            PARTIES_BY_ID.put(party.getPartyId(), party);
+            PLAYER_TO_PARTY.put(owner.getUUID(), party.getPartyId());
+            if (!force) {
+                owner.sendSystemMessage(Component.translatable("tenseicraft.party.auto_created", companion.getDisplayName()));
+            }
+        }
+        party.putCompanion(new Party.Companion(compId, owner.getUUID(), companion.getDisplayName().getString(), escort));
+        COMPANION_TO_PARTY.put(compId, party.getPartyId());
+        if (!force) {
+            broadcastToParty(party, owner.server, Component.translatable("tenseicraft.party.companion_joined",
+                    companion.getDisplayName(), owner.getName()));
+        }
+        syncPartyToMembers(party, owner.server);
+        return true;
+    }
+
+    /** Saca a un compañero NPC de su grupo; si el grupo automático queda solo con su jugador, se disuelve. */
+    public static void removeCompanion(UUID compId, MinecraftServer server) {
+        UUID partyId = COMPANION_TO_PARTY.remove(compId);
+        Party party = partyId == null ? null : PARTIES_BY_ID.get(partyId);
+        if (party == null) return;
+        Party.Companion c = party.removeCompanion(compId);
+        if (c != null) {
+            broadcastToParty(party, server, Component.translatable("tenseicraft.party.companion_left", c.name()));
+        }
+        if (party.isAutoCreated() && party.getMemberCount() <= 1 && party.getCompanions().isEmpty()) {
+            dissolveQuietly(party, server);
+        } else {
+            syncPartyToMembers(party, server);
+        }
+    }
+
+    @Nullable
+    private static LivingEntity findLoaded(MinecraftServer server, UUID id) {
+        for (var level : server.getAllLevels()) {
+            Entity e = level.getEntity(id);
+            if (e instanceof LivingEntity living) return living;
+        }
+        return null;
+    }
+
+    /** Quita a los compañeros que ya no siguen a nadie (contrato vencido, despedidos, muertos). */
+    private static void reconcileCompanions(Party party, MinecraftServer server) {
+        for (Party.Companion c : new ArrayList<>(party.getCompanions().values())) {
+            LivingEntity e = findLoaded(server, c.entityUUID());
+            if (e == null) continue; // Descargado (otra dimensión o lejos): se conserva
+            UUID owner = companionOwner(e);
+            if (owner == null || !owner.equals(c.ownerUUID())) {
+                removeCompanion(c.entityUUID(), server);
+            }
+        }
+    }
+
+    /** Un compañero guardado en disco vuelve a cargarse: entra en el grupo de su dueño si está conectado. */
+    @SubscribeEvent
+    public static void onCompanionJoinLevel(EntityJoinLevelEvent event) {
+        if (event.getLevel().isClientSide() || !(event.getEntity() instanceof LivingEntity living)) return;
+        UUID owner = companionOwner(living);
+        if (owner == null || COMPANION_TO_PARTY.containsKey(living.getUUID())) return;
+        ServerPlayer player = event.getLevel().getServer() == null ? null
+                : event.getLevel().getServer().getPlayerList().getPlayer(owner);
+        if (player != null) addCompanion(player, living, true);
+    }
+
+    @SubscribeEvent
+    public static void onCompanionDeath(LivingDeathEvent event) {
+        if (event.getEntity().level().isClientSide() || event.getEntity().level().getServer() == null) return;
+        if (COMPANION_TO_PARTY.containsKey(event.getEntity().getUUID())) {
+            removeCompanion(event.getEntity().getUUID(), event.getEntity().level().getServer());
+        }
+    }
+
+    /** Al conectarse, sus compañeros ya cargados vuelven a su grupo (los grupos no sobreviven a un reinicio). */
+    @SubscribeEvent
+    public static void onPlayerLogin(PlayerEvent.PlayerLoggedInEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player)) return;
+        for (var level : player.server.getAllLevels()) {
+            for (Entity e : level.getAllEntities()) {
+                if (e instanceof LivingEntity living && player.getUUID().equals(companionOwner(living))) {
+                    addCompanion(player, living, true);
+                }
+            }
+        }
     }
 
     /**
@@ -278,6 +459,13 @@ public class PartyManager {
                     }
                 }
             }
+            // Segadores reclutados y Alice escoltando
+            else if (entity instanceof SpiritualReaperEntity || entity instanceof AliceNpcEntity) {
+                UUID owner = companionOwner(entity);
+                if (owner != null && alliedPlayerUUIDs.contains(owner)) {
+                    allies.add(entity);
+                }
+            }
             // Mascotas domadas
             else if (entity instanceof TamableAnimal pet) {
                 if (pet.getOwnerUUID() != null && alliedPlayerUUIDs.contains(pet.getOwnerUUID())) {
@@ -301,6 +489,9 @@ public class PartyManager {
         }
         if (entity instanceof TownswomanNpcEntity tw && tw.isHired()) {
             return tw.getHiringPlayerUUID();
+        }
+        if (entity instanceof SpiritualReaperEntity || entity instanceof AliceNpcEntity) {
+            return companionOwner(entity);
         }
         if (entity instanceof TamableAnimal pet && pet.isTame()) {
             return pet.getOwnerUUID();
@@ -453,22 +644,34 @@ public class PartyManager {
                         rankStr
                 ));
 
-                // Escaneo espacial de acompañantes (unificado para memberInfos y cálculo de rango)
-                List<LivingEntity> nearbyCompanions = p.serverLevel().getEntitiesOfClass(
+                // Compañeros NPC del grupo que siguen a este jugador, y vasallas cercanas (no ocupan plaza)
+                List<LivingEntity> nearbyCompanions = new ArrayList<>(p.serverLevel().getEntitiesOfClass(
                         LivingEntity.class,
                         p.getBoundingBox().inflate(48),
-                        e -> (e instanceof TownswomanNpcEntity tw && tw.isHiredBy(p))
-                                || (e instanceof AdventurerNpcEntity adv && adv.isHiredBy(p))
-                );
+                        e -> e instanceof TownswomanNpcEntity tw && tw.isHiredBy(p)
+                ));
+                for (Party.Companion c : party.getCompanions().values()) {
+                    if (!c.ownerUUID().equals(memberUUID)) continue;
+                    LivingEntity loaded = findLoaded(server, c.entityUUID());
+                    if (loaded != null) {
+                        nearbyCompanions.add(loaded);
+                    } else {
+                        memberInfos.add(new PartyMemberInfo(c.entityUUID(), c.name(), 0.0f, 20.0f, 0.0f, 0.0f, true,
+                                "§7" + Component.translatable("tenseicraft.party.role.far").getString()));
+                    }
+                }
 
                 for (LivingEntity comp : nearbyCompanions) {
                     if (comp instanceof AdventurerNpcEntity adv) {
                         totalRankPoints += adv.getRank().getIndex();
                         count++;
                     }
-                    String role = Component.translatable((comp instanceof TownswomanNpcEntity)
-                            ? "tenseicraft.party.role.vassal"
-                            : "tenseicraft.party.role.escort").getString();
+                    String roleKey = comp instanceof TownswomanNpcEntity ? "tenseicraft.party.role.vassal"
+                            : isEscortMissionNpc(comp) ? "tenseicraft.party.role.escort_mission"
+                            : comp instanceof SpiritualReaperEntity ? "tenseicraft.party.role.reaper"
+                            : comp instanceof AliceNpcEntity ? "tenseicraft.party.role.support"
+                            : "tenseicraft.party.role.escort";
+                    String role = Component.translatable(roleKey).getString();
                     memberInfos.add(new PartyMemberInfo(
                             comp.getUUID(),
                             comp.getDisplayName().getString(),
@@ -551,8 +754,11 @@ public class PartyManager {
         if (event.getServer().getTickCount() % 20 != 0 || PARTIES_BY_ID.isEmpty()) return;
 
         MinecraftServer server = event.getServer();
-        for (Party party : PARTIES_BY_ID.values()) {
-            syncPartyToMembers(party, server);
+        for (Party party : new ArrayList<>(PARTIES_BY_ID.values())) {
+            reconcileCompanions(party, server);
+            if (PARTIES_BY_ID.containsKey(party.getPartyId())) {
+                syncPartyToMembers(party, server);
+            }
         }
     }
 

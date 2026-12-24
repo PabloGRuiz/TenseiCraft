@@ -111,6 +111,7 @@ public class TenseiCraftMod {
         SpiritualSchool.SCHOOLS.register(modEventBus);
         SpiritualSpells.SPELLS.register(modEventBus);
         CourtSpells.SPELLS.register(modEventBus);
+        com.pablo.tenseicraft.skills.SendaSpells.SPELLS.register(modEventBus);
         modEventBus.addListener(SpiritualAttributes::modifyEntityAttributes);
 
         // Register Common Setup (eleva el límite vanilla 1024 de MAX_HEALTH)
@@ -182,6 +183,10 @@ public class TenseiCraftMod {
         event.put(ModEntities.REDFOX_BOSS.get(), RedfoxBossEntity.createAttributes().build());
         event.put(ModEntities.MIRAI_CAPTAIN.get(), MiraiCaptainNpcEntity.createAttributes().build());
         event.put(ModEntities.ROGUE_MAGE.get(), RogueMageEntity.createAttributes().build());
+        event.put(ModEntities.ERIKA.get(), com.pablo.tenseicraft.entities.ErikaEntity.createAttributes().build());
+        event.put(ModEntities.ECLIPSE_CULTIST.get(), com.pablo.tenseicraft.entities.EclipseCultistEntity.createAttributes().build());
+        event.put(ModEntities.NOCTIS.get(), com.pablo.tenseicraft.entities.EclipseBossEntity.createAttributes().build());
+        event.put(ModEntities.VESPERION.get(), com.pablo.tenseicraft.entities.EclipseBossEntity.createAttributes().build());
     }
 
     private void registerSpawnPlacements(RegisterSpawnPlacementsEvent event) {

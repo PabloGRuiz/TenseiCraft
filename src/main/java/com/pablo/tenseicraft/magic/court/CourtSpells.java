@@ -1,5 +1,8 @@
 package com.pablo.tenseicraft.magic.court;
 
+import com.pablo.tenseicraft.magic.AntiMagicBlade;
+import com.pablo.tenseicraft.magic.court.spells.AntiMagicDrawSpell;
+import com.pablo.tenseicraft.magic.court.spells.ThresholdKeySpell;
 import com.pablo.tenseicraft.TenseiCraftMod;
 import com.pablo.tenseicraft.items.SpiritualSwordItem.BladeElement;
 import com.pablo.tenseicraft.magic.court.spells.AbyssalRendSpell;
@@ -11,6 +14,7 @@ import com.pablo.tenseicraft.magic.court.spells.LightSwordRainSpell;
 import com.pablo.tenseicraft.magic.court.spells.RoyalThunderJudgementSpell;
 import com.pablo.tenseicraft.magic.court.spells.SolarSupernovaSpell;
 import com.pablo.tenseicraft.magic.court.spells.StellarRuneBarrageSpell;
+import com.pablo.tenseicraft.magic.court.spells.SupernovaOfAstralisSpell;
 import com.pablo.tenseicraft.magic.court.spells.ThornMawSpell;
 import io.redspace.ironsspellbooks.api.registry.SpellRegistry;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
@@ -71,6 +75,42 @@ public final class CourtSpells {
     // =========================================================================
     public static final DeferredHolder<AbstractSpell, GrimoireSupremeJudgementSpell> GRIMOIRE_SUPREME_JUDGEMENT =
             SPELLS.register("grimoire_supreme_judgement", GrimoireSupremeJudgementSpell::new);
+
+    // =========================================================================
+    // RECOMPENSA DE LA BRECHA DE CIUDAD VEGA — universal, enciende el Portal del Abismo
+    // =========================================================================
+    public static final DeferredHolder<AbstractSpell, ThresholdKeySpell> THRESHOLD_KEY =
+            SPELLS.register("threshold_key", ThresholdKeySpell::new);
+
+    // =========================================================================
+    // RECOMPENSA DE VESPERION (Orden del Eclipse) — universal, la luz de Astralis
+    // =========================================================================
+    public static final DeferredHolder<AbstractSpell, SupernovaOfAstralisSpell> SUPERNOVA_OF_ASTRALIS =
+            SPELLS.register("supernova_of_astralis", SupernovaOfAstralisSpell::new);
+
+    // =========================================================================
+    // PÁGINAS DEL GRIMORIO ANTIMAGIA — cada una saca una de sus espadas
+    // =========================================================================
+    public static final DeferredHolder<AbstractSpell, AntiMagicDrawSpell> DRAW_DEMON_SLAYER =
+            SPELLS.register("draw_demon_slayer", () -> new AntiMagicDrawSpell("draw_demon_slayer", AntiMagicBlade.HEAVY));
+    public static final DeferredHolder<AbstractSpell, AntiMagicDrawSpell> DRAW_VEILRENDER =
+            SPELLS.register("draw_veilrender", () -> new AntiMagicDrawSpell("draw_veilrender", AntiMagicBlade.SWIFT));
+    public static final DeferredHolder<AbstractSpell, AntiMagicDrawSpell> DRAW_ECLIPSE_BREAKER =
+            SPELLS.register("draw_eclipse_breaker", () -> new AntiMagicDrawSpell("draw_eclipse_breaker", AntiMagicBlade.BREAKER));
+
+    // =========================================================================
+    // TÉCNICAS DE LAS ESPADAS ANTIMAGIA — la rueda muestra las de la hoja empuñada
+    // =========================================================================
+    public static final java.util.Map<com.pablo.tenseicraft.magic.AntiMagicAbility,
+            DeferredHolder<AbstractSpell, com.pablo.tenseicraft.magic.court.spells.AntiMagicAbilitySpell>> ANTIMAGIC_ABILITIES =
+            new java.util.EnumMap<>(com.pablo.tenseicraft.magic.AntiMagicAbility.class);
+
+    static {
+        for (com.pablo.tenseicraft.magic.AntiMagicAbility ability : com.pablo.tenseicraft.magic.AntiMagicAbility.values()) {
+            ANTIMAGIC_ABILITIES.put(ability, SPELLS.register(ability.getId(),
+                    () -> new com.pablo.tenseicraft.magic.court.spells.AntiMagicAbilitySpell(ability)));
+        }
+    }
 
     private CourtSpells() {}
 

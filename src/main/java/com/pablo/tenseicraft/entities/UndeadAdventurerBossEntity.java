@@ -6,6 +6,7 @@ import com.pablo.tenseicraft.data.ThreatLevel;
 import com.pablo.tenseicraft.entities.ai.RpgCombatDuelist;
 import com.pablo.tenseicraft.entities.ai.RpgDuelCombatGoal;
 import com.pablo.tenseicraft.entities.ai.RpgTacticalBowGoal;
+import com.pablo.tenseicraft.entities.ai.TelegraphedAttack;
 import com.pablo.tenseicraft.items.ModItems;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ItemParticleOption;
@@ -93,6 +94,7 @@ public class UndeadAdventurerBossEntity extends Monster implements RpgCombatDuel
 
     // Combat states & timers
     private long lastAttackGameTime = 0L;
+    private final TelegraphedAttack telegraph = new TelegraphedAttack(this);
     private int parryTicks = 0;
     private int eatTicks = 0;
     private int eatCooldown = 500; // ~25 seconds between eating windows in Phase 2
@@ -265,6 +267,7 @@ public class UndeadAdventurerBossEntity extends Monster implements RpgCombatDuel
 
     private void setupPhase2Equipment() {
         this.setBossPhase(2);
+        this.telegraph.cancel();
         this.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
         this.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
         reassessWeaponGoal();
@@ -287,6 +290,7 @@ public class UndeadAdventurerBossEntity extends Monster implements RpgCombatDuel
             stopEatingWindow();
         }
         this.setBossPhase(3);
+        this.telegraph.cancel();
         this.guardPosture = 100.0F;
         this.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.NETHERITE_SWORD));
         this.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
@@ -334,6 +338,7 @@ public class UndeadAdventurerBossEntity extends Monster implements RpgCombatDuel
 
         // --- STUNNED TICK (GUARD BROKEN) ---
         if (isStunned()) {
+            this.telegraph.cancel();
             this.stunTicks--;
             this.getNavigation().stop();
             if (this.level() instanceof ServerLevel sLevel) {
@@ -344,6 +349,11 @@ public class UndeadAdventurerBossEntity extends Monster implements RpgCombatDuel
                 setStunned(false);
                 this.guardPosture = 60.0F; // Partially recovered guard
             }
+            return;
+        }
+
+        // --- DASH WIND-UP (already telegraphed on the ground) ---
+        if (this.telegraph.tick()) {
             return;
         }
 
@@ -373,7 +383,10 @@ public class UndeadAdventurerBossEntity extends Monster implements RpgCombatDuel
                 if (--this.dashTimer <= 0) {
                     double distSq = this.distanceToSqr(target);
                     if (distSq >= 16.0 && distSq <= 256.0 && this.onGround()) {
-                        performClosingDash(target);
+                        Vec3 dir = TelegraphedAttack.flatDirection(this.position(), target.position());
+                        TelegraphedAttack.line((ServerLevel) this.level(), this.position(), dir,
+                                TelegraphedAttack.DANGER, TelegraphedAttack.dashReach(1.30D), 16);
+                        this.telegraph.start(16, true, () -> performClosingDash(dir));
                         this.dashTimer = 70 + this.getRandom().nextInt(40);
                     } else {
                         this.dashTimer = 25;
@@ -383,9 +396,8 @@ public class UndeadAdventurerBossEntity extends Monster implements RpgCombatDuel
         }
     }
 
-    private void performClosingDash(LivingEntity target) {
+    private void performClosingDash(Vec3 toTarget) {
         if (!(this.level() instanceof ServerLevel serverLevel)) return;
-        Vec3 toTarget = target.position().subtract(this.position()).normalize();
         this.setDeltaMovement(toTarget.x * 1.30, 0.22, toTarget.z * 1.30);
         this.hurtMarked = true;
 
@@ -425,7 +437,7 @@ public class UndeadAdventurerBossEntity extends Monster implements RpgCombatDuel
 
     @Override
     public boolean isCombatSuspended() {
-        return isEating() || isStunned();
+        return isEating() || isStunned() || this.telegraph.isRooted();
     }
 
     /**

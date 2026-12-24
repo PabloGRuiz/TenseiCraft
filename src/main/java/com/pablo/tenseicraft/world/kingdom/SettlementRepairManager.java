@@ -17,6 +17,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -25,7 +26,9 @@ import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
@@ -149,6 +152,51 @@ public final class SettlementRepairManager {
         if (d.entries.putIfAbsent(pos.asLong(), new Entry(state, level.getGameTime())) == null) {
             d.setDirty();
         }
+    }
+
+    /**
+     * Abre un cráter anotando cada bloque para que los vecinos lo reconstruyan. No suelta objetos y respeta
+     * cofres, puertas, camas y agua.
+     *
+     * @return bloques destruidos (0 si el lugar no es apto).
+     */
+    public static int demolish(ServerLevel level, BlockPos center, int radius) {
+        if (!isTrackedLevel(level)) return 0;
+        Data d = data(level);
+        int outer = radius + 2;
+        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-outer, -outer, -outer), center.offset(outer, outer, outer))) {
+            if (!level.getBlockState(pos).getFluidState().isEmpty()) return 0;
+        }
+        int count = 0;
+        double limit = (radius + 0.4D) * (radius + 0.4D);
+        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-radius, -radius, -radius), center.offset(radius, radius, radius))) {
+            if (pos.distSqr(center) > limit) continue;
+            BlockState above = level.getBlockState(pos.above());
+            if (above.getBlock() instanceof DoorBlock || above.getBlock() instanceof BedBlock) continue;
+            if (demolishBlock(level, d, pos.immutable())) count++;
+        }
+        if (count == 0) return 0;
+        // Antorchas, plantas y demás bloques que se quedaron sin apoyo
+        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-outer, -outer, -outer), center.offset(outer, outer, outer))) {
+            BlockState state = level.getBlockState(pos);
+            if (!state.isAir() && !state.canSurvive(level, pos) && demolishBlock(level, d, pos.immutable())) count++;
+        }
+        level.sendParticles(ParticleTypes.EXPLOSION_EMITTER, center.getX() + 0.5, center.getY() + 0.5, center.getZ() + 0.5,
+                1, 0.0, 0.0, 0.0, 0.0);
+        level.playSound(null, center, SoundEvents.GENERIC_EXPLODE.value(), SoundSource.BLOCKS, 3.0F, 0.7F);
+        return count;
+    }
+
+    private static boolean demolishBlock(ServerLevel level, Data d, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        if (!isWorthRestoring(state) || state.hasBlockEntity() || state.getDestroySpeed(level, pos) < 0.0F
+                || state.getBlock() instanceof DoorBlock || state.getBlock() instanceof BedBlock
+                || d.entries.size() >= MAX_ENTRIES || d.entries.containsKey(pos.asLong())) {
+            return false;
+        }
+        record(level, d, pos, state);
+        level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        return true;
     }
 
     /** Llamado por el mixin del fuego justo antes de que un bloque se queme. */

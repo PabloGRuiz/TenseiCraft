@@ -1,0 +1,692 @@
+{
+  "credit": "TenseiCraft Original 3D Veilrender",
+  "textures": {
+    "blade": "tenseicraft:item/antimagic_swift_sword_blade",
+    "hilt": "tenseicraft:item/antimagic_swift_sword_hilt",
+    "particle": "tenseicraft:item/antimagic_swift_sword_blade"
+  },
+  "elements": [
+    {
+      "name": "pommel",
+      "from": [
+        7.3,
+        -1.4,
+        7.3
+      ],
+      "to": [
+        8.7,
+        -0.2,
+        8.7
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            10,
+            6,
+            16
+          ],
+          "texture": "#hilt"
+        },
+        "south": {
+          "uv": [
+            0,
+            10,
+            6,
+            16
+          ],
+          "texture": "#hilt"
+        },
+        "east": {
+          "uv": [
+            0,
+            10,
+            6,
+            16
+          ],
+          "texture": "#hilt"
+        },
+        "west": {
+          "uv": [
+            0,
+            10,
+            6,
+            16
+          ],
+          "texture": "#hilt"
+        },
+        "up": {
+          "uv": [
+            0,
+            10,
+            6,
+            11
+          ],
+          "texture": "#hilt"
+        },
+        "down": {
+          "uv": [
+            0,
+            10,
+            6,
+            11
+          ],
+          "texture": "#hilt"
+        }
+      }
+    },
+    {
+      "name": "grip",
+      "from": [
+        7.5,
+        -0.2,
+        7.5
+      ],
+      "to": [
+        8.5,
+        4.4,
+        8.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            6,
+            10
+          ],
+          "texture": "#hilt"
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            6,
+            10
+          ],
+          "texture": "#hilt"
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            6,
+            10
+          ],
+          "texture": "#hilt"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            6,
+            10
+          ],
+          "texture": "#hilt"
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            6,
+            1
+          ],
+          "texture": "#hilt"
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            6,
+            1
+          ],
+          "texture": "#hilt"
+        }
+      }
+    },
+    {
+      "name": "guard",
+      "from": [
+        6.0,
+        4.4,
+        7.2
+      ],
+      "to": [
+        10.2,
+        5.2,
+        8.8
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            10,
+            16,
+            14
+          ],
+          "texture": "#hilt"
+        },
+        "south": {
+          "uv": [
+            0,
+            10,
+            16,
+            14
+          ],
+          "texture": "#hilt"
+        },
+        "east": {
+          "uv": [
+            0,
+            10,
+            16,
+            14
+          ],
+          "texture": "#hilt"
+        },
+        "west": {
+          "uv": [
+            0,
+            10,
+            16,
+            14
+          ],
+          "texture": "#hilt"
+        },
+        "up": {
+          "uv": [
+            0,
+            10,
+            16,
+            11
+          ],
+          "texture": "#hilt"
+        },
+        "down": {
+          "uv": [
+            0,
+            10,
+            16,
+            11
+          ],
+          "texture": "#hilt"
+        }
+      }
+    },
+    {
+      "name": "guard_hook",
+      "from": [
+        9.6,
+        4.6,
+        7.4
+      ],
+      "to": [
+        10.6,
+        7.0,
+        8.6
+      ],
+      "rotation": {
+        "angle": -22.5,
+        "axis": "z",
+        "origin": [
+          9.6,
+          4.8,
+          8
+        ]
+      },
+      "faces": {
+        "north": {
+          "uv": [
+            8,
+            10,
+            14,
+            16
+          ],
+          "texture": "#hilt"
+        },
+        "south": {
+          "uv": [
+            8,
+            10,
+            14,
+            16
+          ],
+          "texture": "#hilt"
+        },
+        "east": {
+          "uv": [
+            8,
+            10,
+            14,
+            16
+          ],
+          "texture": "#hilt"
+        },
+        "west": {
+          "uv": [
+            8,
+            10,
+            14,
+            16
+          ],
+          "texture": "#hilt"
+        },
+        "up": {
+          "uv": [
+            8,
+            10,
+            14,
+            11
+          ],
+          "texture": "#hilt"
+        },
+        "down": {
+          "uv": [
+            8,
+            10,
+            14,
+            11
+          ],
+          "texture": "#hilt"
+        }
+      }
+    },
+    {
+      "name": "blade_base",
+      "from": [
+        7.0,
+        5.2,
+        7.68
+      ],
+      "to": [
+        9.2,
+        10.4,
+        8.32
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            16,
+            8,
+            0,
+            16
+          ],
+          "texture": "#blade"
+        },
+        "south": {
+          "uv": [
+            0,
+            8,
+            16,
+            16
+          ],
+          "texture": "#blade"
+        },
+        "east": {
+          "uv": [
+            14,
+            8,
+            16,
+            16
+          ],
+          "texture": "#blade"
+        },
+        "west": {
+          "uv": [
+            0,
+            8,
+            2,
+            16
+          ],
+          "texture": "#blade"
+        },
+        "up": {
+          "uv": [
+            0,
+            8,
+            16,
+            9
+          ],
+          "texture": "#blade"
+        },
+        "down": {
+          "uv": [
+            0,
+            8,
+            16,
+            9
+          ],
+          "texture": "#blade"
+        }
+      }
+    },
+    {
+      "name": "blade_mid",
+      "from": [
+        7.15,
+        10.4,
+        7.72
+      ],
+      "to": [
+        9.1,
+        14.6,
+        8.28
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            16,
+            3,
+            0,
+            8
+          ],
+          "texture": "#blade"
+        },
+        "south": {
+          "uv": [
+            0,
+            3,
+            16,
+            8
+          ],
+          "texture": "#blade"
+        },
+        "east": {
+          "uv": [
+            14,
+            3,
+            16,
+            8
+          ],
+          "texture": "#blade"
+        },
+        "west": {
+          "uv": [
+            0,
+            3,
+            2,
+            8
+          ],
+          "texture": "#blade"
+        },
+        "up": {
+          "uv": [
+            0,
+            3,
+            16,
+            4
+          ],
+          "texture": "#blade"
+        },
+        "down": {
+          "uv": [
+            0,
+            3,
+            16,
+            4
+          ],
+          "texture": "#blade"
+        }
+      }
+    },
+    {
+      "name": "blade_upper",
+      "from": [
+        7.45,
+        14.6,
+        7.76
+      ],
+      "to": [
+        9.0,
+        17.4,
+        8.24
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            16,
+            1,
+            2,
+            4
+          ],
+          "texture": "#blade"
+        },
+        "south": {
+          "uv": [
+            2,
+            1,
+            16,
+            4
+          ],
+          "texture": "#blade"
+        },
+        "east": {
+          "uv": [
+            14,
+            1,
+            16,
+            4
+          ],
+          "texture": "#blade"
+        },
+        "west": {
+          "uv": [
+            0,
+            1,
+            2,
+            4
+          ],
+          "texture": "#blade"
+        },
+        "up": {
+          "uv": [
+            2,
+            1,
+            16,
+            2
+          ],
+          "texture": "#blade"
+        },
+        "down": {
+          "uv": [
+            2,
+            1,
+            16,
+            2
+          ],
+          "texture": "#blade"
+        }
+      }
+    },
+    {
+      "name": "blade_tip",
+      "from": [
+        8.0,
+        17.4,
+        7.8
+      ],
+      "to": [
+        8.9,
+        19.0,
+        8.2
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            16,
+            0,
+            8,
+            2
+          ],
+          "texture": "#blade"
+        },
+        "south": {
+          "uv": [
+            8,
+            0,
+            16,
+            2
+          ],
+          "texture": "#blade"
+        },
+        "east": {
+          "uv": [
+            14,
+            0,
+            16,
+            2
+          ],
+          "texture": "#blade"
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            2,
+            2
+          ],
+          "texture": "#blade"
+        },
+        "up": {
+          "uv": [
+            8,
+            0,
+            16,
+            1
+          ],
+          "texture": "#blade"
+        },
+        "down": {
+          "uv": [
+            8,
+            0,
+            16,
+            1
+          ],
+          "texture": "#blade"
+        }
+      }
+    }
+  ],
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [
+        0,
+        -90,
+        0
+      ],
+      "translation": [
+        0,
+        4.5,
+        1.25
+      ],
+      "scale": [
+        0.95,
+        0.95,
+        0.95
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        0,
+        90,
+        0
+      ],
+      "translation": [
+        0,
+        4.5,
+        1.25
+      ],
+      "scale": [
+        0.95,
+        0.95,
+        0.95
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        -12,
+        -85,
+        8
+      ],
+      "translation": [
+        1.8,
+        3.2,
+        -0.5
+      ],
+      "scale": [
+        0.7,
+        0.7,
+        0.7
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        -12,
+        85,
+        -8
+      ],
+      "translation": [
+        1.8,
+        3.2,
+        -0.5
+      ],
+      "scale": [
+        0.7,
+        0.7,
+        0.7
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        0,
+        45
+      ],
+      "translation": [
+        0,
+        2.5,
+        0
+      ],
+      "scale": [
+        0.5,
+        0.5,
+        0.5
+      ]
+    },
+    "gui": {
+      "rotation": [
+        0,
+        0,
+        -42
+      ],
+      "translation": [
+        -0.9,
+        -0.8,
+        0
+      ],
+      "scale": [
+        0.66,
+        0.66,
+        0.66
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        0,
+        45
+      ],
+      "translation": [
+        1.5,
+        -1.5,
+        0
+      ],
+      "scale": [
+        0.52,
+        0.52,
+        0.52
+      ]
+    }
+  }
+}

@@ -16,6 +16,10 @@
       "type": "patchouli:spotlight",
       "item": "tenseicraft:reaper_emblem",
       "text": "Prueba de tu lugar en el escuadrón. Cada Invasión del Vacío que repeles queda registrada como un informe pendiente: usa el Emblema para cobrar la recompensa en Tencs y XP RPG de la $(l)Capitana Mirai$(0)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(5)$(l)El Segador Corrupto$(0) (Rango B)$(br)Alice marca en tu mapa el escondite del $(5)Cultista$(0), un Segador que traicionó a la orden. Si se te escapa, pídele otro rastro.$(br2)Vencerlo te enseña $(d)Conectar Realidades$(0), la técnica que enciende el $(l)Portal del Abismo$(0)."
     }
   ]
 }

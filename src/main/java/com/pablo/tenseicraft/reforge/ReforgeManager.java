@@ -160,6 +160,24 @@ public final class ReforgeManager {
         return base;
     }
 
+    public static boolean canRepair(ItemStack stack) {
+        return canReforge(stack) && stack.isDamageableItem() && stack.getDamageValue() > 0;
+    }
+
+    /**
+     * Coste en Tencs de reparar un ítem por completo, según la durabilidad perdida y su rango de reforja:
+     * de 40–120 sin reforjar a 600–1200 en Catástrofe (2× para las Espadas Únicas de Espíritus).
+     */
+    public static long getRepairTencCost(ItemStack stack) {
+        if (!canRepair(stack)) return 0L;
+        double lost = Math.min(1.0D, stack.getDamageValue() / (double) Math.max(1, stack.getMaxDamage()));
+        double rank = Math.min(1.0D, (getReforgeRankOrdinal(stack) + 1) / (double) (MAX_REFORGE_RANK.ordinal() + 1));
+        double min = 40.0D * Math.pow(15.0D, rank);
+        double max = 120.0D * Math.pow(10.0D, rank);
+        long cost = Math.round((min + (max - min) * lost) / 5.0D) * 5L;
+        return stack.getItem() instanceof com.pablo.tenseicraft.items.spirit.ISpiritWeapon ? cost * 2L : cost;
+    }
+
     public static boolean isValidEquippedReforge(ItemStack stack, EquipmentSlot slot) {
         if (stack == null || stack.isEmpty() || getReforgeRankOrdinal(stack) < 0) {
             return false;

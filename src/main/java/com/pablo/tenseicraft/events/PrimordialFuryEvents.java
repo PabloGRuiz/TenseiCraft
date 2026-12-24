@@ -175,7 +175,7 @@ public class PrimordialFuryEvents {
 
         // Pausar drenado durante la cinemática de activación para no desperdiciar tiempo útil de combate
         if (!data.isPrimordialCinematicActive(gameTime)) {
-            float nextCharge = data.getPrimordialFuryCharge() - DRAIN_PER_TICK;
+            float nextCharge = data.getPrimordialFuryCharge() - com.pablo.tenseicraft.skills.FactionEffects.furyDrainPerTick(data, DRAIN_PER_TICK);
             data.setPrimordialFuryCharge(nextCharge);
         }
         player.fallDistance = 0.0F;
@@ -251,7 +251,7 @@ public class PrimordialFuryEvents {
 
         float before = data.getPrimordialFuryCharge();
         if (before < 100.0f) {
-            data.addPrimordialFuryCharge(CHARGE_PER_HIT);
+            data.addPrimordialFuryCharge(CHARGE_PER_HIT * com.pablo.tenseicraft.skills.FactionEffects.furyChargeMultiplier(data));
             notifyIfReady(player, before, data.getPrimordialFuryCharge());
             ModNetworking.syncToPlayer(player);
         }
@@ -267,7 +267,7 @@ public class PrimordialFuryEvents {
 
         float before = data.getPrimordialFuryCharge();
         if (before < 100.0f) {
-            data.addPrimordialFuryCharge(CHARGE_PER_KILL);
+            data.addPrimordialFuryCharge(CHARGE_PER_KILL * com.pablo.tenseicraft.skills.FactionEffects.furyChargeMultiplier(data));
             notifyIfReady(player, before, data.getPrimordialFuryCharge());
             ModNetworking.syncToPlayer(player);
         }
@@ -315,6 +315,9 @@ public class PrimordialFuryEvents {
         switch (comboType) {
             case PrimordialFuryComboPayload.COMBO_SEISMIC_SLAM -> performSeismicSlam(player, data);
             case PrimordialFuryComboPayload.COMBO_AERIAL_DROP -> performAerialDropStart(player);
+            case PrimordialFuryComboPayload.COMBO_PRIMAL_ROAR -> {
+                if (com.pablo.tenseicraft.skills.FactionEffects.furyFinaleLevel(data) >= 1) performPrimalRoar(player, data);
+            }
             case PrimordialFuryComboPayload.COMBO_ASCENDING_SLASH -> {
                 LAST_ASCENDING_TICK.put(player.getUUID(), now);
                 performAscendingSlash(player, data);
@@ -367,6 +370,36 @@ public class PrimordialFuryEvents {
                 target.hurtMarked = true;
             }
         }
+    }
+
+    /**
+     * COMBO 4 (Facción · Combo final): Rugido Primordial (agacharse + clic). Onda de 6 bloques alrededor;
+     * con Combo final II, además aturde a los enemigos alcanzados.
+     */
+    private static void performPrimalRoar(ServerPlayer player, PlayerRpgData data) {
+        ServerLevel sl = player.serverLevel();
+        sl.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.RAVAGER_ROAR, SoundSource.PLAYERS, 1.2f, 0.8f);
+        sl.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 0.6f, 0.7f);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendShockwave(sl, player.getX(), player.getY() + 0.2D, player.getZ(), 0xFF7A3A, 7.0F, 22);
+        sl.sendParticles(ParticleTypes.SONIC_BOOM, player.getX(), player.getY() + 1.2, player.getZ(), 1, 0, 0, 0, 0);
+        boolean stun = com.pablo.tenseicraft.skills.FactionEffects.furyFinaleLevel(data) >= 2;
+        float dmg = computeComboDamage(player, data, 18.0f);
+        List<LivingEntity> targets = sl.getEntitiesOfClass(LivingEntity.class, player.getBoundingBox().inflate(6.0, 2.5, 6.0),
+                e -> SpiritualSwordItem.isValidCombatTarget(player, e));
+        for (LivingEntity target : targets) {
+            target.hurt(player.damageSources().playerAttack(player), dmg);
+            Vec3 away = target.position().subtract(player.position());
+            Vec3 flat = new Vec3(away.x, 0.0, away.z);
+            if (flat.lengthSqr() > 1.0E-4) target.setDeltaMovement(flat.normalize().scale(0.9).add(0.0, 0.35, 0.0));
+            target.hurtMarked = true;
+            if (stun) {
+                target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 50, 5, false, false, false));
+                target.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 50, 2, false, false, false));
+                target.getPersistentData().putLong("RpgStaggerUntilTick", sl.getGameTime() + 50);
+            }
+        }
+        player.swing(player.getUsedItemHand(), true);
+        player.displayClientMessage(Component.translatable("tenseicraft.fury.combo.primal_roar"), true);
     }
 
     private static float computeComboDamage(ServerPlayer player, PlayerRpgData data, float base) {

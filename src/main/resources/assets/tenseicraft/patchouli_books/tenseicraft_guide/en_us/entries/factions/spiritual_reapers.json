@@ -16,6 +16,10 @@
       "type": "patchouli:spotlight",
       "item": "tenseicraft:reaper_emblem",
       "text": "Proof of your place in the squad. Every Void Invasion you repel is logged as a pending report: use the Emblem to claim the Tenc and RPG XP bounty from $(l)Captain Mirai$(0)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(5)$(l)The Corrupted Reaper$(0) (Rank B)$(br)Alice marks on your map the hideout of the $(5)Cultist$(0), a Reaper who betrayed the order. If he slips away, ask her for a new trail.$(br2)Defeating him teaches you $(d)Connect Realities$(0), the technique that ignites the $(l)Abyss Portal$(0)."
     }
   ]
 }

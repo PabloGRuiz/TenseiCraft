@@ -1,24 +1,22 @@
 package com.pablo.tenseicraft.events;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
-import com.pablo.tenseicraft.data.AdventurerRank;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.data.StatType;
+import com.pablo.tenseicraft.entities.AdventurerNpcEntity;
 import com.pablo.tenseicraft.entities.ColossalVoidbornEntity;
 import com.pablo.tenseicraft.entities.CultistBossEntity;
 import com.pablo.tenseicraft.entities.HornedVoidbornEntity;
 import com.pablo.tenseicraft.entities.HornlessVoidbornEntity;
 import com.pablo.tenseicraft.entities.ModEntities;
 import com.pablo.tenseicraft.entities.PelotitaEntity;
+import com.pablo.tenseicraft.entities.TownswomanNpcEntity;
 import com.pablo.tenseicraft.entities.VoidbornEntity;
 import com.pablo.tenseicraft.entities.VoidbornExecutorEntity;
 import com.pablo.tenseicraft.entities.VoidbornLeechEntity;
 import com.pablo.tenseicraft.init.ModBlocks;
-import com.pablo.tenseicraft.init.ModMobEffects;
 import com.pablo.tenseicraft.items.ModItems;
-import com.pablo.tenseicraft.quests.PlayerQuestData;
-import com.pablo.tenseicraft.world.dimension.AbyssPortalBlock;
 import com.pablo.tenseicraft.world.dimension.AbyssTeleportHelper;
 import com.pablo.tenseicraft.world.dimension.ModDimensions;
 import net.minecraft.core.BlockPos;
@@ -52,7 +50,9 @@ import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import java.util.List;
 import java.util.Set;
@@ -81,6 +81,8 @@ public class AbyssDungeonEvents {
                         && !(entity instanceof HornedVoidbornEntity)
                         && !(entity instanceof HornlessVoidbornEntity)
                         && !(entity instanceof CultistBossEntity)
+                        && !(entity instanceof com.pablo.tenseicraft.entities.EclipseBossEntity)
+                        && !(entity instanceof com.pablo.tenseicraft.entities.EclipseCultistEntity)
                         && !(entity instanceof PelotitaEntity)) {
                     event.setCanceled(true);
                 }
@@ -245,17 +247,6 @@ public class AbyssDungeonEvents {
 
         // Run check every 2 seconds (40 ticks)
         if (player.tickCount % 40 == 0) {
-            // Comprobación de Rechazo del Vacío: si expira el efecto de Inmunidad Abisal, es expulsado de inmediato
-            if (!player.isCreative() && !player.isSpectator()) {
-                boolean hasWard = player.hasEffect(ModMobEffects.ABYSSAL_WARD);
-
-                if (!hasWard) {
-                    AbyssTeleportHelper.exitAbyssRift(player);
-                    AbyssPortalBlock.executeVoidRejection(player);
-                    return;
-                }
-            }
-
             int dist = (int) Math.sqrt(player.getX() * player.getX() + player.getZ() * player.getZ());
             Component zoneComp = AbyssTeleportHelper.getZoneComponent(dist);
             Component threatComp = AbyssTeleportHelper.getThreatBadge(dist);
@@ -265,9 +256,32 @@ public class AbyssDungeonEvents {
             player.displayClientMessage(zoneText, true);
         }
 
-        // Random Cultist Boss spawn check every 10 seconds (200 ticks)
+        // Cultist Boss rematch check every 10 seconds (200 ticks)
         if (player.tickCount % 200 == 0) {
             checkCultistSpawn(player);
+        }
+    }
+
+    /** Reúne con su dueño a los contratados que se hayan quedado solos en el Abismo. */
+    @SubscribeEvent
+    public static void onServerTick(ServerTickEvent.Post event) {
+        if (event.getServer().getTickCount() % 40 != 0) return;
+        ServerLevel abyss = event.getServer().getLevel(ModDimensions.ABYSS_RIFT_LEVEL);
+        if (abyss == null) return;
+        for (Entity entity : abyss.getAllEntities()) {
+            if (entity instanceof AdventurerNpcEntity adv && adv.isHired()) {
+                AbyssTeleportHelper.rejoinOwnerIfLeftBehind(adv, adv.getHiringPlayerUUID());
+            } else if (entity instanceof TownswomanNpcEntity tw
+                    && tw.getWorkerStatus() == TownswomanNpcEntity.WorkerStatus.ESCORTING) {
+                AbyssTeleportHelper.rejoinOwnerIfLeftBehind(tw, tw.getHiringPlayerUUID());
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            AbyssTeleportHelper.onOwnerLogout(player);
         }
     }
 
@@ -292,19 +306,13 @@ public class AbyssDungeonEvents {
             return;
         }
 
-        boolean killedBefore = player.getPersistentData().getBoolean("RpgKilledCultistBoss");
-        PlayerQuestData qData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
+        // El primer combate es la misión de Alice en el Overworld; en el Abismo solo hay revanchas
         PlayerRpgData rpgData = player.getData(ModAttachments.PLAYER_RPG_DATA);
-        boolean hasQuestOrRankB = (qData != null && qData.isQuestActive("alice_cultist_hunt"))
-                || (rpgData != null && rpgData.getRank().getIndex() >= AdventurerRank.B.getIndex());
-
-        if (!hasQuestOrRankB && !killedBefore) {
-            return; // Only spawn if on the quest / Rank B+, or re-fighting
+        if (rpgData == null || !rpgData.hasDefeatedCultistBoss()) {
+            return;
         }
 
-        float spawnChance = killedBefore ? 0.03f : 0.15f;
-
-        if (player.getRandom().nextFloat() < spawnChance) {
+        if (player.getRandom().nextFloat() < 0.03f) {
             // Find valid floor position 18 to 28 blocks away from player
             double angle = player.getRandom().nextDouble() * Math.PI * 2.0;
             double radius = 18.0 + player.getRandom().nextDouble() * 10.0;

@@ -52,10 +52,10 @@ public final class RpgServerConfig {
                 .comment("Recompensa en Tencs añadida por cada aldeano o NPC amigable eliminado estando en -100 de reputación.")
                 .defineInRange("bounty_per_civilian_kill", 1000L, 100L, 100_000L);
         LEO_HUNT_REQUIRED_BOUNTY = builder
-                .comment("Recompensa mínima en Tencs para que El Verdadero Héroe Leo cace a un jugador de Rango B+.")
+                .comment("Recompensa mínima en Tencs para que Leo, el Héroe de la Humanidad, cace a un jugador de Rango B+.")
                 .defineInRange("leo_hunt_required_bounty", 100_000L, 1000L, 10_000_000L);
         LEO_HUNT_COOLDOWN_TICKS = builder
-                .comment("Tiempo de espera (en ticks, 20 = 1s) entre cacerías de El Verdadero Héroe Leo por jugador.")
+                .comment("Tiempo de espera (en ticks, 20 = 1s) entre cacerías de Leo, el Héroe de la Humanidad, por jugador.")
                 .defineInRange("leo_hunt_cooldown_ticks", 12_000L, 200L, 72_000L);
         builder.pop();
 

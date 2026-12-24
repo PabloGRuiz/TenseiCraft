@@ -43,6 +43,12 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
     private final Map<String, Integer> pathCounters = new LinkedHashMap<>();
     private long boardOfferCycle = -1L;
     private int boardOfferRank = -1;
+    // Tablón de la Corte (mismo ritmo horario, ciclo propio)
+    private long courtBoardStartMs = 0L;
+    private long courtBoardCycle = 0L;
+    private final List<String> courtBoardOffer = new ArrayList<>();
+    private long courtBoardOfferCycle = -1L;
+    private int courtBoardOfferRank = -1;
     // Estado de los Contratos de Campo del Gremio (recompensas, escoltas, investigaciones, Gran Encargo)
     private final Map<String, CompoundTag> fieldOps = new LinkedHashMap<>();
 
@@ -85,12 +91,23 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
         if (AdventurerPath.isPathQuest(pinnedQuestId)) pinnedQuestId = "";
     }
 
+    /** Solo para pruebas y migraciones: olvida que una misión se entregó. */
+    public void unclaimQuest(String questId) {
+        if (questId != null) claimedQuests.remove(questId);
+    }
+
     /** Marca una misión como cumplida y reclamada sin pasar por el flujo de entrega a un NPC. */
     public void markClaimed(String questId) {
         if (questId == null) return;
         activeQuests.remove(questId);
         claimedQuests.add(questId);
         if (questId.equals(this.pinnedQuestId)) this.pinnedQuestId = "";
+    }
+
+    /** Olvida una misión por completo, como si nunca se hubiera aceptado. Solo para pruebas. */
+    public void forget(String questId) {
+        failQuest(questId);
+        claimedQuests.remove(questId);
     }
 
     public List<String> getBoardOffer() {
@@ -110,6 +127,69 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
         this.boardOffer.addAll(ids);
         this.boardOfferCycle = cycle;
         this.boardOfferRank = rank;
+    }
+
+    public List<String> getCourtBoardOffer() {
+        return Collections.unmodifiableList(courtBoardOffer);
+    }
+
+    public long getCourtBoardOfferCycle() {
+        return courtBoardOfferCycle;
+    }
+
+    public int getCourtBoardOfferRank() {
+        return courtBoardOfferRank;
+    }
+
+    public void setCourtBoardOffer(long cycle, int rank, List<String> ids) {
+        this.courtBoardOffer.clear();
+        this.courtBoardOffer.addAll(ids);
+        this.courtBoardOfferCycle = cycle;
+        this.courtBoardOfferRank = rank;
+    }
+
+    public long getCourtBoardCycle() {
+        if (this.courtBoardCycle <= 0L) {
+            long now = System.currentTimeMillis();
+            this.courtBoardStartMs = now;
+            this.courtBoardCycle = Math.max(1L, now / GuildContractManager.CONTRACT_DURATION_MS);
+        }
+        return this.courtBoardCycle;
+    }
+
+    public long getCourtBoardRemainingMs(long nowMs) {
+        if (this.courtBoardStartMs <= 0L) return GuildContractManager.CONTRACT_DURATION_MS;
+        return Math.max(0L, GuildContractManager.CONTRACT_DURATION_MS - Math.max(0L, nowMs - this.courtBoardStartMs));
+    }
+
+    /** Pasada 1 hora real, descarta el lote de la Corte (el Ritual semanal se conserva) y rota al siguiente. */
+    public boolean checkCourtBoardExpiry(long nowMs) {
+        if (this.courtBoardStartMs <= 0L || this.courtBoardCycle <= 0L) {
+            this.courtBoardStartMs = nowMs;
+            this.courtBoardCycle = Math.max(1L, nowMs / GuildContractManager.CONTRACT_DURATION_MS);
+            return true;
+        }
+        if (nowMs - this.courtBoardStartMs >= GuildContractManager.CONTRACT_DURATION_MS) {
+            rotateCourtBoard(nowMs);
+            return true;
+        }
+        return false;
+    }
+
+    /** Solo para pruebas: trae un lote nuevo de la Corte al instante. */
+    public void forceRotateCourtBoard() {
+        getCourtBoardCycle();
+        rotateCourtBoard(System.currentTimeMillis());
+    }
+
+    private void rotateCourtBoard(long nowMs) {
+        this.activeQuests.keySet().removeIf(CourtContractManager::isHourlyCourtId);
+        this.claimedQuests.removeIf(CourtContractManager::isHourlyCourtId);
+        this.fieldOps.keySet().removeIf(CourtContractManager::isHourlyCourtId);
+        if (CourtContractManager.isHourlyCourtId(this.pinnedQuestId)) this.pinnedQuestId = "";
+        this.courtBoardCycle++;
+        this.courtBoardStartMs = nowMs;
+        this.courtBoardOffer.clear();
     }
 
     public long getGuildBoardStartMs() {
@@ -138,6 +218,11 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
      * Si expiró, limpia los contratos anteriores y rota al siguiente ciclo de 1 hora.
      */
     public boolean checkGuildBoardExpiry(long nowMs) {
+        boolean courtRotated = checkCourtBoardExpiry(nowMs);
+        return checkGuildOnlyExpiry(nowMs) || courtRotated;
+    }
+
+    private boolean checkGuildOnlyExpiry(long nowMs) {
         if (this.guildBoardStartMs <= 0L || this.guildBoardCycle <= 0L) {
             this.guildBoardStartMs = nowMs;
             this.guildBoardCycle = Math.max(1L, nowMs / GuildContractManager.CONTRACT_DURATION_MS);
@@ -221,6 +306,8 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
         this.pathCounters.clear();
         this.boardOffer.clear();
         this.boardOfferCycle = -1L;
+        this.courtBoardOffer.clear();
+        this.courtBoardOfferCycle = -1L;
     }
 
     public boolean acceptQuest(String questId) {
@@ -476,6 +563,43 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
             }
         }
 
+        // Árbol de habilidades: los contratos del tablón (Gremio o Corte) cuentan para la hazaña de Rastreo
+        if (quest.isBoardContract() || CourtContractManager.isCourtContractId(questId)) {
+            com.pablo.tenseicraft.skills.SkillTree.addDeed(player, "contracts", 1);
+        }
+
+        // Primeras misiones como Caballero Mágico: cada contrato de la Corte entregado cuenta para el ascenso
+        if (quest.faction() == FactionType.COURT_MAGES
+                && (quest.repeatable() || CourtContractManager.isCourtContractId(questId)) && !QuestLine.isStoryline(quest)
+                && addProgress(com.pablo.tenseicraft.court.CourtProgress.Q_FIRST_MISSIONS, 1)) {
+            Quest first = QuestRegistry.getQuest(com.pablo.tenseicraft.court.CourtProgress.Q_FIRST_MISSIONS);
+            int cur = getProgress(com.pablo.tenseicraft.court.CourtProgress.Q_FIRST_MISSIONS);
+            ModNetworking.sendQuestToast(player, "tenseicraft.quest.court_first_missions.title",
+                    cur + "/" + (first != null ? first.targetCount() : cur), first != null && cur >= first.targetCount());
+        }
+
+        // Tablón de la Corte: cobrar el lote entero da un bonus y trae un lote nuevo al instante
+        if (CourtContractManager.isCourtContractId(questId) && this.courtBoardOffer.contains(questId)) {
+            boolean allClaimed = true;
+            for (String cid : this.courtBoardOffer) {
+                if (!this.claimedQuests.contains(cid)) {
+                    allClaimed = false;
+                    break;
+                }
+            }
+            if (allClaimed) {
+                PlayerRpgData streakRpg = player.getData(ModAttachments.PLAYER_RPG_DATA);
+                AdventurerRank streakRank = streakRpg != null ? streakRpg.getRank() : AdventurerRank.F;
+                long bonus = CourtContractManager.streakBonusTenc(streakRank);
+                TencEconomyHelper.deposit(player, bonus);
+                player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                        "tenseicraft.quest.court_board.streak", WantedPosterItem.formatTencs(bonus)));
+                player.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.8F, 1.3F);
+                rotateCourtBoard(System.currentTimeMillis());
+                CourtContractManager.getHourlyCourtQuests(this, streakRank);
+            }
+        }
+
         // Camino del Aventurero: cuenta las misiones del Gremio entregadas
         if (!quest.isMain() && !AdventurerPath.isPathQuest(questId)
                 && (quest.faction() == null || quest.faction() == FactionType.ADVENTURERS_GUILD)) {
@@ -509,8 +633,8 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
             }
         }
 
-        // Sound effect
-        player.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0F, 1.0F);
+        // Sonido de misión cumplida (a un tercio: el sonido original es muy fuerte)
+        player.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.33F, 1.0F);
 
         if (quest.isMain()) {
             QuestEvents.syncMainQuests(player, true);
@@ -581,6 +705,13 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
         tag.put("GuildBoardOffer", offerList);
         tag.putLong("GuildBoardOfferCycle", boardOfferCycle);
         tag.putInt("GuildBoardOfferRank", boardOfferRank);
+        tag.putLong("CourtBoardStartMs", courtBoardStartMs);
+        tag.putLong("CourtBoardCycle", courtBoardCycle);
+        ListTag courtOfferList = new ListTag();
+        for (String id : courtBoardOffer) courtOfferList.add(StringTag.valueOf(id));
+        tag.put("CourtBoardOffer", courtOfferList);
+        tag.putLong("CourtBoardOfferCycle", courtBoardOfferCycle);
+        tag.putInt("CourtBoardOfferRank", courtBoardOfferRank);
         CompoundTag countersTag = new CompoundTag();
         for (Map.Entry<String, Integer> e : pathCounters.entrySet()) countersTag.putInt(e.getKey(), e.getValue());
         tag.put("PathCounters", countersTag);
@@ -639,6 +770,13 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
         for (int i = 0; i < offerList.size(); i++) this.boardOffer.add(offerList.getString(i));
         this.boardOfferCycle = tag.contains("GuildBoardOfferCycle", Tag.TAG_LONG) ? tag.getLong("GuildBoardOfferCycle") : -1L;
         this.boardOfferRank = tag.contains("GuildBoardOfferRank", Tag.TAG_INT) ? tag.getInt("GuildBoardOfferRank") : -1;
+        this.courtBoardStartMs = tag.getLong("CourtBoardStartMs");
+        this.courtBoardCycle = tag.getLong("CourtBoardCycle");
+        this.courtBoardOffer.clear();
+        ListTag courtOfferList = tag.getList("CourtBoardOffer", Tag.TAG_STRING);
+        for (int i = 0; i < courtOfferList.size(); i++) this.courtBoardOffer.add(courtOfferList.getString(i));
+        this.courtBoardOfferCycle = tag.contains("CourtBoardOfferCycle", Tag.TAG_LONG) ? tag.getLong("CourtBoardOfferCycle") : -1L;
+        this.courtBoardOfferRank = tag.contains("CourtBoardOfferRank", Tag.TAG_INT) ? tag.getInt("CourtBoardOfferRank") : -1;
         this.pathCounters.clear();
         CompoundTag countersTag = tag.getCompound("PathCounters");
         for (String k : countersTag.getAllKeys()) this.pathCounters.put(k, countersTag.getInt(k));

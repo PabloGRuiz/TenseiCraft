@@ -16,6 +16,14 @@
       "type": "patchouli:spotlight",
       "item": "tenseicraft:magic_knight_mantle",
       "text": "Official mantle of the Court Magic Knights.$(br)$(b)+200 Max Mana$(0)$(br)Iron Chestplate defense."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(5)$(l)The Great Breach$(0) (Rank B)$(br)A royal messenger warns the Elder Wizard that $(l)Vega City$(0) will be the epicenter of a great void breach. Speak with him to raise the alarm: you will have 3 minutes before a $(c)level 7 invasion$(0).$(br2)If the city falls, the townsfolk repair it and you can repeat the quest the next day."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "Clear it and your grimoire learns the $(5)Threshold Key$(0), which ignites the $(l)Abyss Portal$(0).$(br2)$(8)$(l)Anti-Magic path:$(0) you receive $(5)Veilrender$(0), a short and swift sword. Just hold it near the frame. The grimoire's pages draw your swords as if they were spells: no mana, one at a time and with a shared cooldown."
     }
   ]
 }

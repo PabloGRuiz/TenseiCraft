@@ -1,6 +1,7 @@
 package com.pablo.tenseicraft.items.spirit;
 
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
+import com.pablo.tenseicraft.magic.reactions.ElementalReactionManager;
 import com.pablo.tenseicraft.network.SpawnVfx3dPayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
@@ -68,7 +69,15 @@ public class IfritsEdgeItem extends SwordItem implements ISpiritWeapon {
                     e -> SpiritualSwordItem.isValidCombatTarget(player, e));
             for (LivingEntity target : targets) {
                 if (player.distanceTo(target) <= radius) {
-                    target.hurt(player.damageSources().inFire(), 9.0F);
+                    // inFire() no lleva atacante, así que la marca elemental se aplica aparte
+                    if (target.hurt(player.damageSources().inFire(), 9.0F)) {
+                        float bonus = ElementalReactionManager.onElementalHit(
+                                target, player, ElementalReactionManager.Element.FIRE, 9.0F);
+                        if (bonus > 0.0F) {
+                            target.invulnerableTime = 0;
+                            target.hurt(player.damageSources().inFire(), bonus);
+                        }
+                    }
                     target.igniteForSeconds(8.0F);
                     addHeatStackAndCheckDetonation(sl, player, target, 1);
                 }

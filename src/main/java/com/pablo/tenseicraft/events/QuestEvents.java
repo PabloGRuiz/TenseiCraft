@@ -77,6 +77,8 @@ public class QuestEvents {
             questData.checkGuildBoardExpiry(System.currentTimeMillis());
             AdventurerRank rank = (rpgData != null && rpgData.isGuildRegistered()) ? rpgData.getRank() : AdventurerRank.F;
             GuildContractManager.getHourlyGuildQuests(questData, rank);
+            com.pablo.tenseicraft.quests.CourtContractManager.getHourlyCourtQuests(questData,
+                    rpgData != null ? rpgData.getRank() : AdventurerRank.F);
         }
     }
 
@@ -215,6 +217,8 @@ public class QuestEvents {
                         PlayerRpgData rpgData = player.getData(ModAttachments.PLAYER_RPG_DATA);
                         AdventurerRank rank = (rpgData != null && rpgData.isGuildRegistered()) ? rpgData.getRank() : AdventurerRank.F;
                         GuildContractManager.getHourlyGuildQuests(questData, rank);
+                        com.pablo.tenseicraft.quests.CourtContractManager.getHourlyCourtQuests(questData,
+                                rpgData != null ? rpgData.getRank() : AdventurerRank.F);
                         ModNetworking.syncQuestsToPlayer(player);
                     }
                 }

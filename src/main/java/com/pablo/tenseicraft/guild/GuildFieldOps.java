@@ -90,13 +90,13 @@ public final class GuildFieldOps {
     private static final String KIND_INVESTIGATE = "investigate";
     private static final String KIND_GRAND = "grand";
 
-    private static final String K_KIND = "Kind";
-    private static final String K_STAGE = "Stage";
-    private static final String K_TARGET = "Target";
-    private static final String K_NAME = "Name";
-    private static final String K_THEME = "Theme";
+    public static final String K_KIND = "Kind";
+    public static final String K_STAGE = "Stage";
+    public static final String K_TARGET = "Target";
+    public static final String K_NAME = "Name";
+    public static final String K_THEME = "Theme";
     private static final String K_LINKED = "LinkedOwner";
-    private static final String K_LOST = "Lost";
+    public static final String K_LOST = "Lost";
 
     private static final int GRAND_WAVES = 4;
 
@@ -122,7 +122,8 @@ public final class GuildFieldOps {
         if (quest == null) return false;
         QuestType t = quest.type();
         return t == QuestType.FIELD_BOUNTY || t == QuestType.FIELD_ESCORT
-                || t == QuestType.FIELD_INVESTIGATE || t == QuestType.GRAND_COMMISSION;
+                || t == QuestType.FIELD_INVESTIGATE || t == QuestType.GRAND_COMMISSION
+                || com.pablo.tenseicraft.court.CourtFieldOps.isCourtFieldType(t);
     }
 
     /**
@@ -179,7 +180,8 @@ public final class GuildFieldOps {
                 op.putInt("Wave", 0);
             }
             default -> {
-                return false;
+                if (!com.pablo.tenseicraft.court.CourtFieldOps.isCourtFieldType(quest.type())) return false;
+                site = com.pablo.tenseicraft.court.CourtFieldOps.prepare(player, quest, op, origin, overworld);
             }
         }
         if (site == null) {
@@ -196,7 +198,9 @@ public final class GuildFieldOps {
         int dist = (int) Math.round(Math.hypot(site.getX() - origin.getX(), site.getZ() - origin.getZ()));
         String dir = compass(origin, site);
         player.sendSystemMessage(Component.empty());
-        player.sendSystemMessage(Component.translatable("tenseicraft.field." + op.getString(K_KIND) + ".briefing",
+        String briefingKind = isCourt(quest.id()) && KIND_ESCORT.equals(op.getString(K_KIND))
+                ? "court_escort" : op.getString(K_KIND);
+        player.sendSystemMessage(Component.translatable("tenseicraft.field." + briefingKind + ".briefing",
                 op.getString(K_NAME), dist, dir, site.getX(), site.getZ()).withStyle(ChatFormatting.GOLD));
         player.sendSystemMessage(Component.translatable("tenseicraft.field.map_hint").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
         player.sendSystemMessage(Component.empty());
@@ -276,7 +280,7 @@ public final class GuildFieldOps {
                 case KIND_INVESTIGATE -> tickInvestigation(player, qid, op, data);
                 case KIND_ESCORT -> tickEscort(player, qid, op);
                 case KIND_GRAND -> tickGrand(player, qid, op);
-                default -> { }
+                default -> com.pablo.tenseicraft.court.CourtFieldOps.tick(player, qid, op, data);
             }
         }
     }
@@ -369,7 +373,7 @@ public final class GuildFieldOps {
     }
 
     /** Sigue al objetivo vivo (élite o culpable). Si desapareció sin morir, lo vuelve a generar. */
-    private static void trackTarget(ServerPlayer player, CompoundTag op, BlockPos site, int respawnStage) {
+    public static void trackTarget(ServerPlayer player, CompoundTag op, BlockPos site, int respawnStage) {
         ServerLevel level = player.serverLevel();
         Entity e = op.hasUUID(K_TARGET) ? level.getEntity(op.getUUID(K_TARGET)) : null;
         if (e instanceof LivingEntity le && le.isAlive()) {
@@ -401,7 +405,8 @@ public final class GuildFieldOps {
         apprentice.setData(ModAttachments.MOB_RANK, r.getIndex());
         apprentice.finalizeSpawn(level, level.getCurrentDifficultyAt(player.blockPosition()), MobSpawnType.EVENT, null);
         apprentice.setRank(r);
-        apprentice.setCustomName(Component.translatable("tenseicraft.field.escort.npc_name", name).withStyle(ChatFormatting.GREEN));
+        apprentice.setCustomName(Component.translatable(escortKey(quest.id(), "npc_name"), name)
+                .withStyle(isCourt(quest.id()) ? ChatFormatting.LIGHT_PURPLE : ChatFormatting.GREEN));
         apprentice.setCustomNameVisible(true);
         apprentice.setPersistenceRequired();
         tag(apprentice, quest.id(), player.getUUID(), "escort");
@@ -413,12 +418,14 @@ public final class GuildFieldOps {
         if (hp != null) hp.setBaseValue(40.0 + rankIdx * 25.0 + player.getMaxHealth() * 0.5);
         apprentice.setHealth(apprentice.getMaxHealth());
         apprentice.hire(player, 3);
+        // La escolta entra en el grupo aunque ya seáis 4: ocupa la 5.ª plaza
+        com.pablo.tenseicraft.party.PartyManager.addCompanion(player, apprentice, true);
 
         op.putUUID(K_TARGET, apprentice.getUUID());
         op.putString(K_NAME, name);
         level.sendParticles(ParticleTypes.HAPPY_VILLAGER, apprentice.getX(), apprentice.getY() + 1.0, apprentice.getZ(), 12, 0.3, 0.5, 0.3, 0.05);
         player.sendSystemMessage(Component.translatable("tenseicraft.npc.adventurer.banter_format",
-                apprentice.getDisplayName(), Component.translatable("tenseicraft.field.escort.hello", player.getName())));
+                apprentice.getDisplayName(), Component.translatable(escortKey(quest.id(), "hello"), player.getName())));
         return true;
     }
 
@@ -442,6 +449,7 @@ public final class GuildFieldOps {
         op.putInt("LZ", adv.getBlockZ());
         if (!adv.isHiredBy(player)) {
             adv.hire(player, 2);
+            com.pablo.tenseicraft.party.PartyManager.addCompanion(player, adv, true);
         }
 
         double total = Math.max(1.0, Math.hypot(site.getX() - op.getInt("OX"), site.getZ() - op.getInt("OZ")));
@@ -458,7 +466,7 @@ public final class GuildFieldOps {
             adv.dismissContract();
             adv.getNavigation().stop();
             player.sendSystemMessage(Component.translatable("tenseicraft.npc.adventurer.banter_format",
-                    adv.getDisplayName(), Component.translatable("tenseicraft.field.escort.thanks", player.getName())));
+                    adv.getDisplayName(), Component.translatable(escortKey(qid, "thanks"), player.getName())));
             level.sendParticles(ParticleTypes.HAPPY_VILLAGER, adv.getX(), adv.getY() + 1.2, adv.getZ(), 20, 0.4, 0.6, 0.4, 0.05);
             level.playSound(null, adv.getX(), adv.getY(), adv.getZ(), SoundEvents.VILLAGER_CELEBRATE, SoundSource.NEUTRAL, 1.0F, 1.2F);
             PENDING_VANISH.put(adv.getUUID(), 80);
@@ -479,6 +487,13 @@ public final class GuildFieldOps {
             double a = random.nextDouble() * Math.PI * 2;
             double r = 10 + random.nextDouble() * 4;
             BlockPos pos = surface(level, BlockPos.containing(escort.getX() + Math.cos(a) * r, escort.getY(), escort.getZ() + Math.sin(a) * r));
+            if (isCourt(qid)) {
+                // A los aprendices de la Corte los embosca la Orden del Eclipse
+                Mob cultist = com.pablo.tenseicraft.court.CourtFieldOps.spawnCultist(player, qid, pos, rank,
+                        i == 0 && rank.getIndex() >= AdventurerRank.C.getIndex(), "ambush", 5.0, 0.045);
+                if (cultist != null) cultist.setTarget(escort);
+                continue;
+            }
             EntityType<? extends Mob> type = rank.getIndex() >= AdventurerRank.C.getIndex() && i == 0
                     ? ModEntities.OUTLAW.get() : ModEntities.BANDIT.get();
             Mob mob = spawnMob(level, type, pos, qid, player.getUUID(), "ambush");
@@ -567,7 +582,7 @@ public final class GuildFieldOps {
         }
     }
 
-    private static List<ServerPlayer> squadNear(ServerPlayer owner, BlockPos site, double radius) {
+    public static List<ServerPlayer> squadNear(ServerPlayer owner, BlockPos site, double radius) {
         List<ServerPlayer> out = new ArrayList<>();
         List<ServerPlayer> members = new ArrayList<>(PartyManager.getOnlinePartyMembers(owner));
         if (!members.contains(owner)) members.add(owner);
@@ -650,7 +665,7 @@ public final class GuildFieldOps {
 
     // ================================================================== Generación de criaturas
 
-    private static void tag(Entity e, String qid, UUID owner, String role) {
+    public static void tag(Entity e, String qid, UUID owner, String role) {
         CompoundTag pd = e.getPersistentData();
         pd.putString(TAG_QUEST, qid);
         pd.putUUID(TAG_OWNER, owner);
@@ -658,7 +673,7 @@ public final class GuildFieldOps {
     }
 
     @Nullable
-    private static Mob spawnMob(ServerLevel level, EntityType<? extends Mob> type, BlockPos pos, String qid, UUID owner, String role) {
+    public static Mob spawnMob(ServerLevel level, EntityType<? extends Mob> type, BlockPos pos, String qid, UUID owner, String role) {
         Mob mob = type.create(level);
         if (mob == null) return null;
         mob.moveTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, level.getRandom().nextFloat() * 360F, 0.0F);
@@ -717,7 +732,7 @@ public final class GuildFieldOps {
         return list;
     }
 
-    private static void progress(ServerPlayer owner, String qid, int amount) {
+    public static void progress(ServerPlayer owner, String qid, int amount) {
         Quest quest = QuestRegistry.getQuest(qid);
         if (quest == null) return;
         for (ServerPlayer p : recipients(owner)) {
@@ -728,7 +743,9 @@ public final class GuildFieldOps {
             boolean done = d.isCompleted(qid);
             ModNetworking.sendQuestToast(p, quest.titleKey(), cur + "/" + quest.targetCount(), done);
             if (done) {
-                com.pablo.tenseicraft.quests.AdventurerPath.count(p, quest.type() == QuestType.GRAND_COMMISSION ? "grand_commissions" : "field_contracts");
+                if (!isCourt(qid)) {
+                    com.pablo.tenseicraft.quests.AdventurerPath.count(p, quest.type() == QuestType.GRAND_COMMISSION ? "grand_commissions" : "field_contracts");
+                }
                 d.clearQuestTargetPos(qid);
                 p.sendSystemMessage(Component.translatable("tenseicraft.field.completed", quest.getTitle())
                         .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
@@ -750,7 +767,7 @@ public final class GuildFieldOps {
         }
     }
 
-    private static void fail(ServerPlayer owner, String qid, String reasonKey) {
+    public static void fail(ServerPlayer owner, String qid, String reasonKey) {
         for (ServerPlayer p : recipients(owner)) {
             PlayerQuestData d = p.getData(ModAttachments.PLAYER_QUEST_DATA);
             if (d == null || !d.isQuestActive(qid)) continue;
@@ -765,6 +782,7 @@ public final class GuildFieldOps {
     private static void cleanup(ServerPlayer player, String qid, CompoundTag op) {
         ServerBossEvent bar = GRAND_BARS.remove(player.getUUID() + "|" + qid);
         if (bar != null) bar.removeAllPlayers();
+        com.pablo.tenseicraft.court.CourtFieldOps.cleanup(player, qid);
         ServerLevel level = player.getServer() != null ? player.getServer().overworld() : null;
         if (level == null) return;
         if (op.hasUUID(K_TARGET)) {
@@ -820,7 +838,7 @@ public final class GuildFieldOps {
                         .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
             }
             case "escort" -> fail(owner, qid, "tenseicraft.field.escort.died");
-            default -> { }
+            default -> com.pablo.tenseicraft.court.CourtFieldOps.onRoleDeath(owner, qid, role, op);
         }
     }
 
@@ -847,26 +865,34 @@ public final class GuildFieldOps {
 
     // ================================================================== Utilidades
 
-    private static AdventurerRank rankOf(String qid) {
+    public static boolean isCourt(String qid) {
+        return com.pablo.tenseicraft.quests.CourtContractManager.isCourtContractId(qid);
+    }
+
+    private static String escortKey(String qid, String suffix) {
+        return (isCourt(qid) ? "tenseicraft.field.court_escort." : "tenseicraft.field.escort.") + suffix;
+    }
+
+    public static AdventurerRank rankOf(String qid) {
         Quest q = QuestRegistry.getQuest(qid);
         return q != null ? q.requiredRank() : AdventurerRank.F;
     }
 
-    private static BlockPos sitePos(CompoundTag op) {
+    public static BlockPos sitePos(CompoundTag op) {
         return new BlockPos(op.getInt("X"), op.getInt("Y"), op.getInt("Z"));
     }
 
-    private static double horizontalDistSqr(Entity e, BlockPos p) {
+    public static double horizontalDistSqr(Entity e, BlockPos p) {
         double dx = e.getX() - (p.getX() + 0.5);
         double dz = e.getZ() - (p.getZ() + 0.5);
         return dx * dx + dz * dz;
     }
 
-    private static boolean isReady(ServerLevel level, BlockPos pos) {
+    public static boolean isReady(ServerLevel level, BlockPos pos) {
         return level.isPositionEntityTicking(pos) && level.areEntitiesLoaded(ChunkPos.asLong(pos));
     }
 
-    private static BlockPos surface(ServerLevel level, BlockPos pos) {
+    public static BlockPos surface(ServerLevel level, BlockPos pos) {
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pos.getX(), pos.getZ());
         return new BlockPos(pos.getX(), Math.max(level.getMinBuildHeight() + 1, y), pos.getZ());
     }
@@ -881,7 +907,7 @@ public final class GuildFieldOps {
 
     /** Busca un punto de superficie seco a cierta distancia del origen (genera chunks: se llama solo al aceptar). */
     @Nullable
-    private static BlockPos findSite(ServerLevel level, BlockPos origin, int minDist, int maxDist) {
+    public static BlockPos findSite(ServerLevel level, BlockPos origin, int minDist, int maxDist) {
         RandomSource random = level.getRandom();
         BlockPos fallback = null;
         for (int attempt = 0; attempt < 14; attempt++) {

@@ -5,10 +5,8 @@ import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.ThreatLevel;
 import com.pablo.tenseicraft.entities.ai.RpgCombatDuelist;
 import com.pablo.tenseicraft.entities.ai.RpgDuelCombatGoal;
+import com.pablo.tenseicraft.entities.ai.TelegraphedAttack;
 import com.pablo.tenseicraft.items.ModItems;
-import com.pablo.tenseicraft.network.ModNetworking;
-import com.pablo.tenseicraft.party.PartyManager;
-import com.pablo.tenseicraft.quests.PlayerQuestData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -27,6 +25,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.DifficultyInstance;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -55,10 +54,9 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 /**
- * Final Alpha Boss: "Cultista" (Hazard Threat Level)
+ * Boss: "Cultista" (Hazard Threat Level)
  * A corrupted Spiritual Reaper seeking to resurrect the ancient demon race.
  *
  * 3 Dynamic Combat Phases:
@@ -76,12 +74,12 @@ import java.util.UUID;
  *
  * Phase 3 / Rage Mode (<= 20% HP):
  * - Enters Rage state (enhanced speed, fury particles, red boss bar).
- * - Heals back up to 50% HP (300 HP) using "Técnica Espiritual Nro. 15: High Fast Healing".
+ * - Heals back up to 50% HP using "Técnica Espiritual Nro. 15: High Fast Healing".
  * - Shadow Step: teleports behind target and delivers a heavy strike.
  * - Occasional breathers/pauses retained for balanced damage windows.
  *
  * Defeat:
- * - Broadcasts Alpha Version completion toast & title.
+ * - Teaches Connect Realities to every Reaper on the hunt quest (see CultistHuntManager).
  */
 public class CultistBossEntity extends Monster implements RpgCombatDuelist {
 
@@ -96,7 +94,7 @@ public class CultistBossEntity extends Monster implements RpgCombatDuelist {
 
     // Boss bar
     private final ServerBossEvent bossEvent = (ServerBossEvent) new ServerBossEvent(
-            Component.translatable("tenseicraft.boss.cultist.name", ThreatLevel.HAZARD.getBadge()),
+            Component.translatable("tenseicraft.boss.cultist.name", ThreatLevel.A.getBadge()),
             BossEvent.BossBarColor.PURPLE,
             BossEvent.BossBarOverlay.NOTCHED_10
     ).setDarkenScreen(true);
@@ -105,6 +103,8 @@ public class CultistBossEntity extends Monster implements RpgCombatDuelist {
     private RpgDuelCombatGoal<CultistBossEntity> meleeGoal;
 
     // Timers & Cooldowns
+    private static final double SHADOW_STEP_RADIUS = 2.6D;
+    private final TelegraphedAttack telegraph = new TelegraphedAttack(this);
     private long lastAttackGameTime = 0L;
     private int dashCooldown = 80;
     private int retargetCooldown = 100;
@@ -125,11 +125,11 @@ public class CultistBossEntity extends Monster implements RpgCombatDuelist {
 
     public static AttributeSupplier.Builder createAttributes() {
         return Monster.createMonsterAttributes()
-                .add(Attributes.MAX_HEALTH, 600.0)
+                .add(Attributes.MAX_HEALTH, 470.0) // x3 global = ~1400, a la par de Noctis
                 .add(Attributes.MOVEMENT_SPEED, 0.32)
-                .add(Attributes.ATTACK_DAMAGE, 14.0)
-                .add(Attributes.ARMOR, 16.0)
-                .add(Attributes.ARMOR_TOUGHNESS, 8.0)
+                .add(Attributes.ATTACK_DAMAGE, 12.0)
+                .add(Attributes.ARMOR, 12.0)
+                .add(Attributes.ARMOR_TOUGHNESS, 5.0)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 0.8)
                 .add(Attributes.FOLLOW_RANGE, 48.0);
     }
@@ -196,7 +196,7 @@ public class CultistBossEntity extends Monster implements RpgCombatDuelist {
 
     @Override
     public boolean isCombatSuspended() {
-        return isChanting();
+        return isChanting() || this.telegraph.isRooted();
     }
 
     @Override
@@ -219,8 +219,8 @@ public class CultistBossEntity extends Monster implements RpgCombatDuelist {
     public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty, MobSpawnType spawnType, @Nullable SpawnGroupData spawnGroupData) {
         SpawnGroupData data = super.finalizeSpawn(level, difficulty, spawnType, spawnGroupData);
 
-        this.setData(ModAttachments.MOB_RANK, ThreatLevel.HAZARD.ordinal());
-        this.setCustomName(Component.translatable("tenseicraft.boss.cultist.name", ThreatLevel.HAZARD.getBadge()));
+        this.setData(ModAttachments.MOB_RANK, ThreatLevel.A.ordinal());
+        this.setCustomName(Component.translatable("tenseicraft.boss.cultist.name", ThreatLevel.A.getBadge()));
         this.setCustomNameVisible(true);
 
         // Equip initial gear: Standard Spiritual Sword
@@ -260,14 +260,19 @@ public class CultistBossEntity extends Monster implements RpgCombatDuelist {
         float currentHp = this.getHealth();
         int currentPhase = getBossPhase();
 
-        // --- PHASE 2 TRANSITION: <= 60% HP (<= 360 HP) ---
-        if (currentPhase == 1 && currentHp <= 360.0F) {
+        // --- PHASE 2 TRANSITION: <= 60% HP ---
+        if (currentPhase == 1 && currentHp <= this.getMaxHealth() * 0.6F) {
             enterPhase2(serverLevel);
         }
 
-        // --- PHASE 3 / RAGE TRANSITION: <= 20% HP (<= 120 HP) ---
-        if (currentPhase == 2 && currentHp <= 120.0F && !healedPhase3) {
+        // --- PHASE 3 / RAGE TRANSITION: <= 20% HP ---
+        if (currentPhase == 2 && currentHp <= this.getMaxHealth() * 0.2F && !healedPhase3) {
             enterPhase3(serverLevel);
+        }
+
+        // --- HEAVY ATTACK WIND-UP (already telegraphed on the ground) ---
+        if (this.telegraph.tick()) {
+            return;
         }
 
         // --- CHANTING PAUSE TICK ("Afinidad Mágica" Vulnerability Window) ---
@@ -311,24 +316,32 @@ public class CultistBossEntity extends Monster implements RpgCombatDuelist {
         // --- GAP-CLOSING DASH (Melee Aggression) ---
         if (--this.dashCooldown <= 0 && dist >= 4.0 && dist <= 18.0) {
             this.dashCooldown = (currentPhase == 3) ? 50 + this.getRandom().nextInt(30) : 75 + this.getRandom().nextInt(40);
-            performDash(serverLevel, target);
+            Vec3 dir = TelegraphedAttack.flatDirection(this.position(), target.position());
+            TelegraphedAttack.line(serverLevel, this.position(), dir, TelegraphedAttack.ABYSS, TelegraphedAttack.dashReach(1.45D), 16);
+            this.telegraph.start(16, true, () -> performDash(serverLevel, dir));
+            return;
         }
 
         // --- RANGED HINDERING SPELLS (When target is far: > 8 blocks) ---
         if (--this.rangedSpellCooldown <= 0 && dist > 8.0) {
             this.rangedSpellCooldown = (currentPhase == 3) ? 60 + this.getRandom().nextInt(30) : 80 + this.getRandom().nextInt(40);
-            castRangedTechnique(serverLevel, target);
+            prepareRangedTechnique(serverLevel, target);
+            return;
         }
 
         // --- PHASE 3 ONLY: SHADOW STEP (Teleport Behind Target) ---
         if (currentPhase == 3 && --this.shadowStepCooldown <= 0) {
             this.shadowStepCooldown = 90 + this.getRandom().nextInt(40); // 4.5-6.5 seconds
-            performShadowStep(serverLevel, target);
+            LivingEntity victim = target;
+            Vec3 spot = target.position();
+            TelegraphedAttack.circle(serverLevel, spot, TelegraphedAttack.ABYSS, SHADOW_STEP_RADIUS, 16);
+            this.telegraph.start(16, true, () -> performShadowStep(serverLevel, victim, spot));
         }
     }
 
     private void enterPhase2(ServerLevel serverLevel) {
         setBossPhase(2);
+        this.telegraph.cancel();
 
         // Visual lightning bolt striking the Cultist
         LightningBolt lightning = EntityType.LIGHTNING_BOLT.create(serverLevel);
@@ -355,12 +368,13 @@ public class CultistBossEntity extends Monster implements RpgCombatDuelist {
         // Increase base attack damage significantly
         var dmgAttr = this.getAttribute(Attributes.ATTACK_DAMAGE);
         if (dmgAttr != null) {
-            dmgAttr.setBaseValue(22.0);
+            dmgAttr.setBaseValue(17.0);
         }
     }
 
     private void enterPhase3(ServerLevel serverLevel) {
         setBossPhase(3);
+        this.telegraph.cancel();
         this.healedPhase3 = true;
 
         // Roar and Rage visuals
@@ -376,8 +390,8 @@ public class CultistBossEntity extends Monster implements RpgCombatDuelist {
         // Chat announcement of ancient advanced technique
         broadcastChatMessage(serverLevel, Component.translatable("tenseicraft.boss.cultist.phase3_heal"));
 
-        // Heal back up to 50% HP (300 HP)
-        this.setHealth(300.0F);
+        // Heal back up to 35% HP
+        this.setHealth(this.getMaxHealth() * 0.35F);
 
         // Rage mode stat buffs: red boss bar, speed boost, max damage
         this.bossEvent.setColor(BossEvent.BossBarColor.RED);
@@ -389,7 +403,7 @@ public class CultistBossEntity extends Monster implements RpgCombatDuelist {
 
         var dmgAttr = this.getAttribute(Attributes.ATTACK_DAMAGE);
         if (dmgAttr != null) {
-            dmgAttr.setBaseValue(28.0);
+            dmgAttr.setBaseValue(20.0);
         }
     }
 
@@ -406,10 +420,7 @@ public class CultistBossEntity extends Monster implements RpgCombatDuelist {
         broadcastChatMessage(serverLevel, Component.translatable("tenseicraft.boss.cultist.chant"));
     }
 
-    private void performDash(ServerLevel serverLevel, LivingEntity target) {
-        Vec3 diff = target.position().subtract(this.position());
-        Vec3 norm = diff.normalize();
-
+    private void performDash(ServerLevel serverLevel, Vec3 norm) {
         // Propel forward
         this.setDeltaMovement(norm.x * 1.45, 0.3, norm.z * 1.45);
         this.hasImpulse = true;
@@ -423,17 +434,17 @@ public class CultistBossEntity extends Monster implements RpgCombatDuelist {
         serverLevel.sendParticles(ParticleTypes.SMOKE, this.getX(), this.getY() + 0.5, this.getZ(), 15, 0.2, 0.2, 0.2, 0.05);
     }
 
-    private void performShadowStep(ServerLevel serverLevel, LivingEntity target) {
-        // Calculate position 1.8 blocks directly behind the target
+    private void performShadowStep(ServerLevel serverLevel, LivingEntity target, Vec3 spot) {
+        // Appear 1.8 blocks behind the marked spot, not the target: leaving the circle dodges it
         Vec3 targetLook = target.getLookAngle();
-        Vec3 behind = target.position().subtract(targetLook.scale(1.8));
+        Vec3 behind = spot.subtract(targetLook.scale(1.8));
 
         // Ensure floor is solid
-        BlockPos targetFloor = BlockPos.containing(behind.x, target.getY(), behind.z);
+        BlockPos targetFloor = BlockPos.containing(behind.x, spot.y, behind.z);
         if (serverLevel.getBlockState(targetFloor).isAir() && !serverLevel.getBlockState(targetFloor.below()).isAir()) {
             behind = new Vec3(behind.x, targetFloor.getY(), behind.z);
         } else {
-            behind = new Vec3(behind.x, target.getY(), behind.z);
+            behind = new Vec3(behind.x, spot.y, behind.z);
         }
 
         // Particle effect at old position
@@ -449,14 +460,25 @@ public class CultistBossEntity extends Monster implements RpgCombatDuelist {
         serverLevel.sendParticles(ParticleTypes.CRIT, this.getX(), this.getY() + 1.0, this.getZ(), 20, 0.4, 0.4, 0.4, 0.1);
         serverLevel.playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.HOSTILE, 1.2F, 0.8F);
 
-        // Immediate melee strike
-        this.doHurtTarget(target);
+        // Melee strike, only if the target stayed inside the marked circle
+        this.swing(InteractionHand.MAIN_HAND);
+        if (target.isAlive() && TelegraphedAttack.isInside(target, spot, SHADOW_STEP_RADIUS)) {
+            this.doHurtTarget(target);
+        }
     }
 
-    private void castRangedTechnique(ServerLevel serverLevel, LivingEntity target) {
-        Vec3 toTarget = target.getEyePosition().subtract(this.getEyePosition()).normalize();
-
+    private void prepareRangedTechnique(ServerLevel serverLevel, LivingEntity target) {
         boolean useParalysis = this.getRandom().nextBoolean();
+        Vec3 aim = target.getBoundingBox().getCenter();
+        int flight = TelegraphedAttack.flightTicks(this.getEyePosition(), aim, 1.5D);
+        // The shadow ball bursts in an area; the paralysis bolt only hits what it touches
+        TelegraphedAttack.target(serverLevel, target.position(), TelegraphedAttack.ABYSS, useParalysis ? 1.3D : 3.0D, 15 + flight);
+        this.telegraph.start(15, false, () -> castRangedTechnique(serverLevel, aim, useParalysis));
+    }
+
+    private void castRangedTechnique(ServerLevel serverLevel, Vec3 aim, boolean useParalysis) {
+        Vec3 toTarget = aim.subtract(this.getEyePosition()).normalize();
+
         if (useParalysis) {
             // Paralysis Spell Projectile
             MagicSpellProjectileEntity proj = new MagicSpellProjectileEntity(
@@ -469,7 +491,7 @@ public class CultistBossEntity extends Monster implements RpgCombatDuelist {
             serverLevel.playSound(null, this.getX(), this.getY(), this.getZ(), SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.HOSTILE, 0.5F, 2.0F);
         } else {
             // Shadow Ball (Elemental Ball with umbra / shadow element)
-            float damage = (getBossPhase() == 3) ? 14.0f : 10.0f;
+            float damage = (getBossPhase() == 3) ? 11.0f : 8.0f;
             MagicSpellProjectileEntity proj = new MagicSpellProjectileEntity(
                     serverLevel, this, MagicSpellProjectileEntity.SpellType.ELEMENTAL_BALL, "umbra", damage
             );
@@ -537,7 +559,7 @@ public class CultistBossEntity extends Monster implements RpgCombatDuelist {
         // Guaranteed Boss XP drop
         ExperienceOrb.award(level, this.position(), 600);
 
-        // Alpha Finale Drops: Awakened Sword, Cultist Blade Scroll, Escape Scrolls, Tencs, Diamonds
+        // Drops: Awakened Sword, Cultist Blade Scroll, Escape Scrolls, Tencs, Diamonds
         this.spawnAtLocation(new ItemStack(ModItems.CULTIST_SPIRITUAL_SWORD.get(), 1));
         this.spawnAtLocation(new ItemStack(ModItems.CULTIST_BLADE_SCROLL.get(), 1));
         this.spawnAtLocation(new ItemStack(ModItems.ESCAPE_SCROLL.get(), 3));
@@ -545,44 +567,13 @@ public class CultistBossEntity extends Monster implements RpgCombatDuelist {
         this.spawnAtLocation(new ItemStack(Items.DIAMOND, 3 + level.getRandom().nextInt(4)));
         this.spawnAtLocation(new ItemStack(Items.NETHERITE_SCRAP, 1 + level.getRandom().nextInt(2)));
 
-        // Celebrate Alpha Completion with all players in the dimension/nearby
         for (Player player : level.getEntitiesOfClass(Player.class, this.getBoundingBox().inflate(96.0))) {
-            player.getPersistentData().putBoolean("RpgKilledCultistBoss", true);
-
-            PlayerQuestData questData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
-            if (questData != null && questData.isQuestActive("alice_cultist_hunt")) {
-                questData.setProgress("alice_cultist_hunt", 1);
-            }
-
             if (player instanceof ServerPlayer sp) {
-                var party = PartyManager.getParty(sp.getUUID());
-                if (party != null) {
-                    for (UUID memberUuid : party.getMemberUUIDs()) {
-                        ServerPlayer member = sp.serverLevel().getServer().getPlayerList().getPlayer(memberUuid);
-                        if (member != null) {
-                            member.getPersistentData().putBoolean("RpgKilledCultistBoss", true);
-                            var mQuestData = member.getData(ModAttachments.PLAYER_QUEST_DATA);
-                            if (mQuestData != null && mQuestData.isQuestActive("alice_cultist_hunt")) {
-                                mQuestData.setProgress("alice_cultist_hunt", 1);
-                                ModNetworking.syncQuestsToPlayer(member);
-                            }
-                        }
-                    }
-                }
-                ModNetworking.syncQuestsToPlayer(sp);
                 ModAdvancements.award(sp, ModAdvancements.DEFEAT_CULTIST);
                 sp.connection.send(new ClientboundSetTitlesAnimationPacket(10, 80, 20));
                 sp.connection.send(new ClientboundSetTitleTextPacket(Component.translatable("tenseicraft.boss.cultist.victory_title")));
                 sp.connection.send(new ClientboundSetSubtitleTextPacket(Component.translatable("tenseicraft.boss.cultist.victory_subtitle")));
             }
-
-            player.sendSystemMessage(Component.literal("§6====================================================="));
-            player.sendSystemMessage(Component.translatable("tenseicraft.boss.cultist.victory_chat.1"));
-            player.sendSystemMessage(Component.translatable("tenseicraft.boss.cultist.victory_chat.2"));
-            player.sendSystemMessage(Component.translatable("tenseicraft.boss.cultist.victory_chat.3"));
-            player.sendSystemMessage(Component.translatable("tenseicraft.boss.cultist.victory_chat.4"));
-            player.sendSystemMessage(Component.literal("§6====================================================="));
-
             level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.2F, 1.0F);
             level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.TOTEM_USE, SoundSource.PLAYERS, 1.0F, 1.2F);
         }
@@ -626,6 +617,13 @@ public class CultistBossEntity extends Monster implements RpgCombatDuelist {
     public void die(DamageSource damageSource) {
         this.bossEvent.removeAllPlayers();
         super.die(damageSource);
+        if (this.dead && !this.level().isClientSide()) {
+            if (com.pablo.tenseicraft.quests.CultistSiegeManager.isSiegeCultist(this)) {
+                com.pablo.tenseicraft.quests.CultistSiegeManager.onCultistDefeated(this);
+            } else {
+                com.pablo.tenseicraft.quests.CultistHuntManager.onCultistDefeated(this);
+            }
+        }
     }
 
     @Override

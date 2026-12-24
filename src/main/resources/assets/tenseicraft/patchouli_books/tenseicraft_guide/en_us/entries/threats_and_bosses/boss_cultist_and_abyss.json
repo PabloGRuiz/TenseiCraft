@@ -6,11 +6,15 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Upon reaching $(d)Rank B$(0), Alice will assign you the most dangerous mission: hunting down the $(5)Cultist$(0), a corrupted Reaper seeking to open portals for the return of the demons.$(br2)Alice will teleport your entire party into the $(l)Abyss$(0), a dark dimension swarming with irregular monsters where every kill guarantees an $(e)Escape Scroll$(0)."
+      "text": "Upon reaching $(d)Rank B$(0), Alice gives the Reapers their most dangerous mission: hunting down the $(5)Cultist$(0), a corrupted Reaper seeking the return of the demons.$(br2)His hideout is marked on your map, in the Overworld. If you flee or fall, return to the spot or ask Alice for a new trail."
     },
     {
       "type": "patchouli:text",
-      "text": "$(5)$(l)The Cultist (Hazard Boss - 600 HP):$(0)$(br)$(4)• Phase 1:$(0) Brutal melee lunges, shadow orbs, and ranged paralysis.$(br)$(5)• Phase 2 (<=60% HP):$(0) Awakens his spiritual sword into the lethal $(l)Shadowblade$(0).$(br)$(c)• Phase 3 (<=20% HP):$(0) Enters full fury mode and channels accelerated $(l)Fast Healing$(0).$(br2)Defeating him marks the culmination of the $(6)Alpha Version$(0)!"
+      "text": "$(5)$(l)The Cultist (Hazard Boss - 600 HP):$(0)$(br)$(4)• Phase 1:$(0) Brutal melee lunges, shadow orbs, and ranged paralysis.$(br)$(5)• Phase 2 (<=60% HP):$(0) Awakens his spiritual sword into the lethal $(l)Shadowblade$(0).$(br)$(c)• Phase 3 (<=20% HP):$(0) Enters full fury mode and channels accelerated $(l)Fast Healing$(0).$(br2)Defeating him teaches you $(d)Connect Realities$(0)."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(5)$(l)Entering the Abyss:$(0) build a $(l)Crying Obsidian$(0) frame (at least 2x3 inside) and ignite it:$(br)$(li)Reapers: Connect Realities.$(li)Court Mages: Threshold Key or Veilrender.$(li)No faction: Rift Shard.$(br2)Stand inside for a moment to cross. Your nearby party and your hirelings travel with you, both in and out."
     }
   ]
 }
