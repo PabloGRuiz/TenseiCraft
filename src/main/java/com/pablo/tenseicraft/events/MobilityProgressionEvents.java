@@ -39,7 +39,7 @@ public class MobilityProgressionEvents {
 
                 player.sendSystemMessage(Component.translatable("tenseicraft.mobility.double_jump_unlocked").withStyle(ChatFormatting.GREEN));
                 PacketDistributor.sendToPlayer(player, new SyncRpgDataPayload(data.serializeNBT(player.registryAccess())));
-            } else if (data.getJumpCount() % 500 == 0 && data.getJumpCount() < 2000) {
+            } else if (data.getJumpCount() % 25 == 0 && data.getJumpCount() < 100) {
                 player.sendSystemMessage(Component.translatable("tenseicraft.mobility.jump_progress", data.getJumpCount()).withStyle(ChatFormatting.GRAY));
             }
         }
