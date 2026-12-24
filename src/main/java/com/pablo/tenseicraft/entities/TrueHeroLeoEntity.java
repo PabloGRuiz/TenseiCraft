@@ -1,5 +1,7 @@
 package com.pablo.tenseicraft.entities;
 
+import com.pablo.tenseicraft.data.ThreatRanked;
+
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.data.ThreatLevel;
@@ -64,7 +66,7 @@ import java.util.UUID;
  * - Dash ofensivo, pausa ocasional para comer Manzana Dorada (+5% HP), magia Eldritch de ISB sin grimorio.
  * - Al "derrotarlo", activa su Resurrección de Ave Fénix con aura ígnea alada y vuelve al 100% de vida.
  */
-public class TrueHeroLeoEntity extends Monster {
+public class TrueHeroLeoEntity extends Monster implements ThreatRanked {
 
     private static final EntityDataAccessor<Integer> DATA_PHOENIX_STATE =
             SynchedEntityData.defineId(TrueHeroLeoEntity.class, EntityDataSerializers.INT);
@@ -566,5 +568,11 @@ public class TrueHeroLeoEntity extends Monster {
                 this.mob.doHurtTarget(target);
             }
         }
+    }
+
+    /** Rango de Amenaza declarado: el mismo que muestra su nombre (ver ThreatRanked). */
+    @Override
+    public ThreatLevel getThreatRank() {
+        return ThreatLevel.CATASTROPHE;
     }
 }

@@ -76,7 +76,9 @@ public class BossScalingHandler {
                 || entity instanceof ReimuBossEntity
                 || entity instanceof TrueHeroLeoEntity
                 || entity instanceof AliceBossEntity
-                || entity instanceof RedfoxBossEntity;
+                || entity instanceof RedfoxBossEntity
+                || entity instanceof ColossalVoidbornEntity
+                || entity instanceof VoidbornExecutorEntity;
     }
 
     /**
@@ -321,6 +323,8 @@ public class BossScalingHandler {
      */
     public static boolean hasDesignedStats(LivingEntity entity) {
         if (entity.getPersistentData().getBoolean(NBT_DESIGNED_STATS)) return true;
+        // Jefes propios con vida de diseño: los ya escalados en partidas viejas recuperan su vida al cargar
+        if (isFixedStatsModBoss(entity)) return true;
         if (entity.getTags().contains(com.pablo.tenseicraft.gate.GateManager.TAG_MOB)) return true;
         if (entity.hasData(com.pablo.tenseicraft.data.ModAttachments.MOB_VARIANT)
                 && entity.getData(com.pablo.tenseicraft.data.ModAttachments.MOB_VARIANT) == ThreatLevel.FIXED_VARIANT) {
@@ -352,6 +356,13 @@ public class BossScalingHandler {
 
         // Marcar como escalado para garantizar idempotencia
         entity.getPersistentData().putBoolean(NBT_BOSS_SCALED, true);
+
+        // El rango se mide ANTES del x10: si no, cualquier jefe de otro mod saltaba a Gran Desastre
+        if (!(entity instanceof com.pablo.tenseicraft.data.ThreatRanked)) {
+            ThreatLevel forced = com.pablo.tenseicraft.data.ThreatAutoRanker.configOverride(entity);
+            com.pablo.tenseicraft.data.ThreatAutoRanker.store(entity,
+                    forced != null ? forced : com.pablo.tenseicraft.data.ThreatAutoRanker.bossRank(entity));
+        }
 
         if (isIronsSpellbooksBoss(entity)) {
             scaleIronsSpellbooksBoss(entity);

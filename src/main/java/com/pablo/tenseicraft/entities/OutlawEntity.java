@@ -1,5 +1,7 @@
 package com.pablo.tenseicraft.entities;
 
+import com.pablo.tenseicraft.data.ThreatRanked;
+
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.data.ThreatLevel;
@@ -59,7 +61,7 @@ import java.util.List;
  * Porta su propio Grimorio flotante con elemento y hechizos aleatorios de ISB,
  * Manto de Caballero Mágico y una Espada Espiritual despertada (Primera Liberación activa).
  */
-public class OutlawEntity extends Monster implements RpgCombatDuelist, GrimoireBearer {
+public class OutlawEntity extends Monster implements RpgCombatDuelist, GrimoireBearer, ThreatRanked {
 
     private static final EntityDataAccessor<Integer> DATA_SKIN_VARIANT =
             SynchedEntityData.defineId(OutlawEntity.class, EntityDataSerializers.INT);
@@ -445,5 +447,11 @@ public class OutlawEntity extends Monster implements RpgCombatDuelist, GrimoireB
         // Combatiente estrictamente solitario: máximo 1 cada 128 bloques
         AABB area = new AABB(pos).inflate(128.0D);
         return level.getEntitiesOfClass(OutlawEntity.class, area).isEmpty();
+    }
+
+    /** Rango de Amenaza declarado: el mismo que muestra su nombre (ver ThreatRanked). */
+    @Override
+    public ThreatLevel getThreatRank() {
+        return isHazardTier() ? ThreatLevel.HAZARD : ThreatLevel.A;
     }
 }

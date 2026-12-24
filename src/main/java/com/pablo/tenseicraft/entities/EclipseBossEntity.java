@@ -1,5 +1,7 @@
 package com.pablo.tenseicraft.entities;
 
+import com.pablo.tenseicraft.data.ThreatRanked;
+
 import com.pablo.tenseicraft.court.EclipseInvasionManager;
 import com.pablo.tenseicraft.data.ThreatLevel;
 import com.pablo.tenseicraft.entities.ai.RpgCombatDuelist;
@@ -56,7 +58,7 @@ import java.util.List;
  * </ul>
  * El {@link EclipseInvasionManager} los crea, fija su vida y decide qué pasa cuando caen.
  */
-public class EclipseBossEntity extends Monster implements RpgCombatDuelist, GrimoireBearer {
+public class EclipseBossEntity extends Monster implements RpgCombatDuelist, GrimoireBearer, ThreatRanked {
 
     public static final double NOCTIS_HP = 1500.0D;
     public static final double NOCTIS_DMG = 18.0D;
@@ -431,5 +433,11 @@ public class EclipseBossEntity extends Monster implements RpgCombatDuelist, Grim
         super.readAdditionalSaveData(tag);
         inverseUsed = tag.getBoolean("InverseUsed");
         enraged = tag.getBoolean("Enraged");
+    }
+
+    /** Rango de Amenaza declarado: el mismo que muestra su nombre (ver ThreatRanked). */
+    @Override
+    public ThreatLevel getThreatRank() {
+        return threat();
     }
 }

@@ -1,5 +1,7 @@
 package com.pablo.tenseicraft.entities;
 
+import com.pablo.tenseicraft.data.ThreatRanked;
+
 import com.pablo.tenseicraft.data.ThreatLevel;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
 import com.pablo.tenseicraft.world.dimension.ModDimensions;
@@ -48,7 +50,7 @@ import org.jetbrains.annotations.Nullable;
  * - Variante Ejecutor (~10%): "Voidborn Executor" de Rango HAZARD (175-210 HP, 22-26 daño, escala 1.22x),
  *   porta su propia Espada Espiritual forjada aleatoriamente y desata sus poderes y liberaciones libremente en combate.
  */
-public class VoidbornEntity extends Monster {
+public class VoidbornEntity extends Monster implements ThreatRanked {
 
     private static final EntityDataAccessor<Boolean> IS_EXECUTOR =
             SynchedEntityData.defineId(VoidbornEntity.class, EntityDataSerializers.BOOLEAN);
@@ -501,5 +503,11 @@ public class VoidbornEntity extends Monster {
     @Override
     public float getVoicePitch() {
         return isExecutor() ? 0.40F : (isRankA() ? 0.48F : 0.55F);
+    }
+
+    /** Rango de Amenaza declarado: el mismo que muestra su nombre (ver ThreatRanked). */
+    @Override
+    public ThreatLevel getThreatRank() {
+        return isExecutor() ? ThreatLevel.HAZARD : (isRankA() ? ThreatLevel.A : ThreatLevel.B);
     }
 }

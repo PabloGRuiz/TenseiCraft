@@ -1,21 +1,6 @@
 package com.pablo.tenseicraft.data;
 
-import com.pablo.tenseicraft.entities.AliceBossEntity;
 import com.pablo.tenseicraft.entities.BanditEntity;
-import com.pablo.tenseicraft.entities.ColossalVoidbornEntity;
-import com.pablo.tenseicraft.entities.CultistBossEntity;
-import com.pablo.tenseicraft.entities.HornedVoidbornEntity;
-import com.pablo.tenseicraft.entities.HornlessVoidbornEntity;
-import com.pablo.tenseicraft.entities.OutlawEntity;
-import com.pablo.tenseicraft.entities.RedfoxBossEntity;
-import com.pablo.tenseicraft.entities.ReimuBossEntity;
-import com.pablo.tenseicraft.entities.ShadowCloneEntity;
-import com.pablo.tenseicraft.entities.TrueHeroLeoEntity;
-import com.pablo.tenseicraft.entities.UndeadAdventurerBossEntity;
-import com.pablo.tenseicraft.entities.VoidbornEntity;
-import com.pablo.tenseicraft.entities.VoidbornExecutorEntity;
-import com.pablo.tenseicraft.entities.VoidbornLeechEntity;
-import com.pablo.tenseicraft.entities.WindMasterBossEntity;
 import com.pablo.tenseicraft.events.MobRankEvents;
 import com.pablo.tenseicraft.mobs.BossScalingHandler;
 import com.pablo.tenseicraft.mobs.IrregularMobHandler;
@@ -38,13 +23,11 @@ import net.minecraft.world.entity.monster.Drowned;
 import net.minecraft.world.entity.monster.ElderGuardian;
 import net.minecraft.world.entity.monster.EnderMan;
 import net.minecraft.world.entity.monster.Endermite;
-import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.Evoker;
 import net.minecraft.world.entity.monster.Ghast;
 import net.minecraft.world.entity.monster.Guardian;
 import net.minecraft.world.entity.monster.Illusioner;
 import net.minecraft.world.entity.monster.MagmaCube;
-import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.monster.Phantom;
 import net.minecraft.world.entity.monster.Pillager;
 import net.minecraft.world.entity.monster.Ravager;
@@ -230,11 +213,6 @@ public enum ThreatLevel {
     }
 
     /**
-     * Determina el Rango de Amenaza final de cualquier entidad viva.
-     * Prioridad: Rare / Impure / Irregular > máx(rango por capacidades base, rango
-     * medido por stats).
-     */
-    /**
      * MOB_VARIANT 3 = rango fijado a mano (mobs de Portal): el rango es MOB_RANK, sin medir stats.
      * Ambos datos se sincronizan, así que cliente y servidor muestran lo mismo.
      */
@@ -245,6 +223,10 @@ public enum ThreatLevel {
         entity.setData(ModAttachments.MOB_VARIANT, FIXED_VARIANT);
     }
 
+    /**
+     * Rango de Amenaza final de cualquier entidad viva. Es la única puerta de entrada: nombres, Jade, botín, XP y
+     * escalado de jefes leen de acá. Prioridad: Raro > fijado a mano > Impuro > Irregular > rango base.
+     */
     public static ThreatLevel determineThreatLevel(LivingEntity entity) {
         if (entity == null)
             return F;
@@ -280,17 +262,19 @@ public enum ThreatLevel {
             return B;
         }
 
-        ThreatLevel fixedBoss = getFixedLoreThreat(entity);
-        if (fixedBoss != null) {
-            return fixedBoss;
-        }
-
-        ThreatLevel capabilityBase = determineBaseThreatLevel(entity);
-        ThreatLevel statMeasured = measureThreatFromStats(entity);
-        return statMeasured.ordinal() > capabilityBase.ordinal() ? statMeasured : capabilityBase;
+        return determineBaseThreatLevel(entity);
     }
 
+    /**
+     * Rango fijo por diseño: mobs propios que declaran su rango ({@link ThreatRanked}), jefes vanilla y jefes de
+     * mods con lista propia (Cataclysm, Iron's Spells). Null si el mob no tiene rango fijo.
+     */
     private static ThreatLevel getFixedLoreThreat(LivingEntity entity) {
+        if (entity instanceof ThreatRanked ranked) {
+            ThreatLevel declared = ranked.getThreatRank();
+            if (declared != null) return declared;
+        }
+
         ResourceLocation typeLoc = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
         if (typeLoc != null && "cataclysm".equals(typeLoc.getNamespace())) {
             String path = typeLoc.getPath();
@@ -312,54 +296,15 @@ public enum ThreatLevel {
             return DISASTER;
         if (entity instanceof ElderGuardian)
             return CALAMITY;
-
-        if (entity instanceof WindMasterBossEntity boss) {
-            return boss.isEmpowered() ? D : E;
-        }
-        if (entity instanceof UndeadAdventurerBossEntity)
-            return B;
-        if (entity instanceof CultistBossEntity)
-            return HAZARD;
-        if (entity instanceof ReimuBossEntity)
-            return CALAMITY;
-        if (entity instanceof TrueHeroLeoEntity)
-            return CATASTROPHE;
-        if (entity instanceof AliceBossEntity aliceBoss)
-            return aliceBoss.getAliceThreatLevel();
-        if (entity instanceof RedfoxBossEntity redfoxBoss)
-            return redfoxBoss.getRedfoxThreatLevel();
-        if (entity instanceof ShadowCloneEntity shadowClone)
-            return shadowClone.getCloneThreatLevel();
-        if (entity instanceof ColossalVoidbornEntity colossal) {
-            return colossal.isElite() ? DISASTER : CALAMITY;
-        }
-        if (entity instanceof VoidbornExecutorEntity)
-            return CALAMITY;
-        if (entity instanceof OutlawEntity outlaw) {
-            return outlaw.isHazardTier() ? HAZARD : A;
-        }
-        if (entity instanceof VoidbornLeechEntity leech) {
-            return leech.isRankB() ? B : C;
-        }
-        if (entity instanceof VoidbornEntity voidborn) {
-            if (voidborn.isExecutor())
-                return HAZARD;
-            if (voidborn.isRankA())
-                return A;
-            return B;
-        }
-        if (entity instanceof HornlessVoidbornEntity
-                || entity instanceof HornedVoidbornEntity) {
-            return B;
-        }
         return null;
     }
 
     /**
-     * Clasifica cada criatura por sus capacidades reales de combate (mecánicas,
-     * movilidad, peligro táctico).
-     * Sirve de base tanto para su rango normal + stats mínimos como para calcular
-     * promociones Raras (+2 rangos).
+     * Rango base de un mob (sin Raro / Irregular). Orden del estándar:
+     * 1. rango fijo por diseño, 2. rango ya calculado y guardado al aparecer, 3. rango forzado en la config,
+     * 4. el mayor entre la tabla de capacidades vanilla y el autoasignador por estadísticas
+     * ({@link ThreatAutoRanker}).
+     * Sirve de base para el escalado de aparición y para las promociones Raras (+2 rangos).
      */
     public static ThreatLevel determineBaseThreatLevel(LivingEntity entity) {
         if (entity == null)
@@ -370,6 +315,28 @@ public enum ThreatLevel {
             return fixed;
         }
 
+        if (ThreatAutoRanker.hasStoredRank(entity)) {
+            return ThreatAutoRanker.storedRank(entity);
+        }
+
+        ThreatLevel forced = entity.level().isClientSide() ? null : ThreatAutoRanker.configOverride(entity);
+        if (forced != null) {
+            return forced;
+        }
+
+        ThreatLevel measured = ThreatAutoRanker.measure(entity);
+        ThreatLevel capability = vanillaCapabilityThreat(entity);
+        if (capability == null) {
+            return measured;
+        }
+        return measured.ordinal() > capability.ordinal() ? measured : capability;
+    }
+
+    /**
+     * Tabla de capacidades de los mobs vanilla (mecánicas, movilidad y peligro táctico que las estadísticas no
+     * reflejan, como la explosión del Creeper). Funciona como piso: si un mob es más fuerte, el autoasignador lo sube.
+     */
+    private static ThreatLevel vanillaCapabilityThreat(LivingEntity entity) {
         // Bandits de TenseiCraft
         if (entity instanceof BanditEntity bandit) {
             return bandit.isLeader() ? C : D;
@@ -410,7 +377,7 @@ public enum ThreatLevel {
             return D;
         }
 
-        // Rango F (Enjambres pequeños, Vex, Slimes pequeños/medianos, animales pasivos)
+        // Rango F (Enjambres pequeños, Vex, Slimes pequeños/medianos)
         if (entity instanceof Silverfish || entity instanceof Endermite || entity instanceof Vex) {
             return F;
         }
@@ -433,13 +400,7 @@ public enum ThreatLevel {
                 || entity instanceof Slime) {
             return E;
         }
-
-        if (entity instanceof Enemy
-                || entity instanceof Monster) {
-            return measureThreatFromStats(entity);
-        }
-
-        return F;
+        return null;
     }
 
     public static double getNormalizedMaxHealth(LivingEntity entity) {
@@ -453,40 +414,6 @@ public enum ThreatLevel {
             }
         }
         return hp;
-    }
-
-    private static ThreatLevel measureThreatFromStats(LivingEntity entity) {
-        double hp = getNormalizedMaxHealth(entity);
-
-        double damage = 0.0;
-        AttributeInstance dmgAttr = entity.getAttribute(Attributes.ATTACK_DAMAGE);
-        if (dmgAttr != null) {
-            damage = dmgAttr.getValue();
-        }
-
-        if (hp >= GENESIS.minHp || damage >= GENESIS.minDamage)
-            return GENESIS;
-        if (hp >= CATASTROPHE.minHp || damage >= CATASTROPHE.minDamage)
-            return CATASTROPHE;
-        if (hp >= GRAND_DISASTER.minHp || damage >= GRAND_DISASTER.minDamage)
-            return GRAND_DISASTER;
-        if (hp >= DISASTER.minHp || damage >= DISASTER.minDamage)
-            return DISASTER;
-        if (hp >= CALAMITY.minHp || damage >= CALAMITY.minDamage)
-            return CALAMITY;
-        if (hp >= HAZARD.minHp || damage >= HAZARD.minDamage)
-            return HAZARD;
-        if (hp >= A.minHp || damage >= A.minDamage)
-            return A;
-        if (hp >= B.minHp || damage >= B.minDamage)
-            return B;
-        if (hp >= C.minHp || damage >= C.minDamage)
-            return C;
-        if (hp >= D.minHp || damage >= D.minDamage)
-            return D;
-        if (hp >= E.minHp || damage >= E.minDamage)
-            return E;
-        return F;
     }
 
     public int getRankIndex() {

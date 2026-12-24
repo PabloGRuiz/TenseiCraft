@@ -1,5 +1,7 @@
 package com.pablo.tenseicraft.entities;
 
+import com.pablo.tenseicraft.data.ThreatRanked;
+
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.ThreatLevel;
 import com.pablo.tenseicraft.entities.ai.RpgCombatDuelist;
@@ -66,7 +68,7 @@ import java.util.List;
  * - Lanza hechizos arcanos desde su grimorio flotante, mantiene distancia táctica y realiza pausas breves.
  * - Aparece mediante misión a ~200 bloques de distancia en una dirección aleatoria (estilo Aventurero No Muerto).
  */
-public class RogueMageEntity extends Monster implements RpgCombatDuelist, GrimoireBearer {
+public class RogueMageEntity extends Monster implements RpgCombatDuelist, GrimoireBearer, ThreatRanked {
 
     private static final EntityDataAccessor<String> DATA_ELEMENT_ID =
             SynchedEntityData.defineId(RogueMageEntity.class, EntityDataSerializers.STRING);
@@ -538,5 +540,11 @@ public class RogueMageEntity extends Monster implements RpgCombatDuelist, Grimoi
                     || spell == SpellRegistry.FROST_STEP_SPELL.get()
                     || spell == SpellRegistry.BLOOD_STEP_SPELL.get());
         }
+    }
+
+    /** Rango de Amenaza declarado: el mismo que muestra su nombre (ver ThreatRanked). */
+    @Override
+    public ThreatLevel getThreatRank() {
+        return getAssignedThreatLevel();
     }
 }

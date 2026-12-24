@@ -1,5 +1,7 @@
 package com.pablo.tenseicraft.entities;
 
+import com.pablo.tenseicraft.data.ThreatRanked;
+
 import com.pablo.tenseicraft.data.AdventurerRank;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
@@ -52,7 +54,7 @@ import java.util.UUID;
  * - Combate físico explosivo: embestidas primordiales, ondas de choque en área y liberación de Fuerza Primordial en Fase 2.
  * - Si el retador posee alma Alta o Irregular, le anticipa que volverán a verse en un futuro cercano.
  */
-public class RedfoxBossEntity extends Monster {
+public class RedfoxBossEntity extends Monster implements ThreatRanked {
 
     private static final EntityDataAccessor<Integer> DATA_PHASE =
             SynchedEntityData.defineId(RedfoxBossEntity.class, EntityDataSerializers.INT);
@@ -526,5 +528,11 @@ public class RedfoxBossEntity extends Monster {
         public boolean canContinueToUse() {
             return !redfox.isInCinematic() && !redfox.isEatingSalmon() && !redfox.telegraph.isRooted() && super.canContinueToUse();
         }
+    }
+
+    /** Rango de Amenaza declarado: el mismo que muestra su nombre (ver ThreatRanked). */
+    @Override
+    public ThreatLevel getThreatRank() {
+        return getRedfoxThreatLevel();
     }
 }

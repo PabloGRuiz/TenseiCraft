@@ -1,5 +1,7 @@
 package com.pablo.tenseicraft.entities;
 
+import com.pablo.tenseicraft.data.ThreatRanked;
+
 import com.pablo.tenseicraft.advancements.ModAdvancements;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.ThreatLevel;
@@ -68,7 +70,7 @@ import org.jetbrains.annotations.Nullable;
  *    giving players a window to drink potions/regroup or interrupt him!).
  * 3. Phase 3 (< 10% HP): Iron Bastion (Shield + Sword guard stance with Posture / Guard Break mechanic).
  */
-public class UndeadAdventurerBossEntity extends Monster implements RpgCombatDuelist, RangedAttackMob {
+public class UndeadAdventurerBossEntity extends Monster implements RpgCombatDuelist, RangedAttackMob, ThreatRanked {
 
     private static final EntityDataAccessor<Integer> DATA_COMBAT_COMBO =
             SynchedEntityData.defineId(UndeadAdventurerBossEntity.class, EntityDataSerializers.INT);
@@ -678,5 +680,11 @@ public class UndeadAdventurerBossEntity extends Monster implements RpgCombatDuel
     @Override
     public boolean removeWhenFarAway(double distanceToClosestPlayerSq) {
         return false;
+    }
+
+    /** Rango de Amenaza declarado: el mismo que muestra su nombre (ver ThreatRanked). */
+    @Override
+    public ThreatLevel getThreatRank() {
+        return ThreatLevel.B;
     }
 }

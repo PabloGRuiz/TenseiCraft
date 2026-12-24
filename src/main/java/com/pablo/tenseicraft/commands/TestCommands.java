@@ -103,6 +103,7 @@ public final class TestCommands {
                         .then(Commands.literal("tonormal").executes(ctx -> courtToNormal(ctx.getSource().getPlayerOrException())))
                         .then(Commands.literal("reset").executes(ctx -> courtReset(ctx.getSource().getPlayerOrException()))))
                 .then(dummyNode())
+                .then(Commands.literal("threat").executes(ctx -> threatInfo(ctx.getSource().getPlayerOrException())))
                 .then(Commands.literal("guild")
                         .then(Commands.literal("exam").executes(ctx -> guildExam(ctx.getSource().getPlayerOrException())))
                         .then(Commands.literal("pass").executes(ctx -> guildPass(ctx.getSource().getPlayerOrException())))
@@ -1069,5 +1070,38 @@ public final class TestCommands {
 
     private static void msg(ServerPlayer player, ChatFormatting color, String text) {
         player.sendSystemMessage(Component.literal(text).withStyle(color));
+    }
+
+    /** /tc test threat: rango del mob que estás mirando y cómo lo calculó el autoasignador. */
+    private static int threatInfo(ServerPlayer player) {
+        net.minecraft.world.phys.Vec3 eye = player.getEyePosition();
+        net.minecraft.world.phys.Vec3 look = player.getViewVector(1.0F).scale(24.0);
+        net.minecraft.world.phys.AABB box = player.getBoundingBox().expandTowards(look).inflate(1.0);
+        net.minecraft.world.phys.EntityHitResult hit = net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(
+                player, eye, eye.add(look), box, e -> e instanceof net.minecraft.world.entity.LivingEntity && e != player, 24.0 * 24.0);
+        if (hit == null || !(hit.getEntity() instanceof net.minecraft.world.entity.LivingEntity living)) {
+            player.sendSystemMessage(Component.literal("§cMirá a un mob (hasta 24 bloques)."));
+            return 0;
+        }
+        var id = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(living.getType());
+        com.pablo.tenseicraft.data.ThreatLevel finalRank = com.pablo.tenseicraft.data.ThreatLevel.determineThreatLevel(living);
+        double power = com.pablo.tenseicraft.data.ThreatAutoRanker.measurePower(living);
+        String source;
+        if (living instanceof com.pablo.tenseicraft.data.ThreatRanked) source = "declarado por el mob";
+        else if (com.pablo.tenseicraft.mobs.RareMobHandler.isRare(living)) source = "Raro";
+        else if (com.pablo.tenseicraft.mobs.IrregularMobHandler.isIrregular(living)) source = "Irregular";
+        else if (com.pablo.tenseicraft.data.ThreatAutoRanker.hasStoredRank(living)) source = "guardado al aparecer";
+        else source = "lista fija / medido ahora";
+        player.sendSystemMessage(Component.literal("§6" + id + " §7→ ").append(finalRank.getBadge()));
+        player.sendSystemMessage(Component.literal(String.format(java.util.Locale.ROOT,
+                "§7Origen: §f%s §8| §7poder actual §f%.2f §7(zombie = 1.0) → %s",
+                source, power, com.pablo.tenseicraft.data.ThreatAutoRanker.fromPower(power).getId())));
+        player.sendSystemMessage(Component.literal(String.format(java.util.Locale.ROOT,
+                "§7Vida %.0f/%.0f §8| §7daño %.1f §8| §7armadura %.1f",
+                living.getHealth(), living.getMaxHealth(),
+                living.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) != null
+                        ? living.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) : 0.0,
+                living.getArmorValue() * 1.0)));
+        return 1;
     }
 }

@@ -1,5 +1,7 @@
 package com.pablo.tenseicraft.entities;
 
+import com.pablo.tenseicraft.data.ThreatRanked;
+
 import com.pablo.tenseicraft.advancements.ModAdvancements;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.ThreatLevel;
@@ -81,7 +83,7 @@ import java.util.List;
  * Defeat:
  * - Teaches Connect Realities to every Reaper on the hunt quest (see CultistHuntManager).
  */
-public class CultistBossEntity extends Monster implements RpgCombatDuelist {
+public class CultistBossEntity extends Monster implements RpgCombatDuelist, ThreatRanked {
 
     private static final EntityDataAccessor<Integer> DATA_COMBAT_COMBO =
             SynchedEntityData.defineId(CultistBossEntity.class, EntityDataSerializers.INT);
@@ -630,5 +632,10 @@ public class CultistBossEntity extends Monster implements RpgCombatDuelist {
     public boolean removeWhenFarAway(double distanceToClosestPlayerSq) {
         return false;
     }
-}
 
+    /** Rango de Amenaza declarado: el mismo que muestra su nombre (ver ThreatRanked). */
+    @Override
+    public ThreatLevel getThreatRank() {
+        return ThreatLevel.A;
+    }
+}

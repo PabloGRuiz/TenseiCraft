@@ -2,6 +2,8 @@ package com.pablo.tenseicraft.config;
 
 import net.neoforged.neoforge.common.ModConfigSpec;
 
+import java.util.List;
+
 /**
  * Configuración de balanceo del lado servidor (tenseicraft-server.toml).
  * Permite ajustar progresión, tasas de aparición, recompensas y combate sin recompilar.
@@ -19,6 +21,7 @@ public final class RpgServerConfig {
     public static final ModConfigSpec.LongValue LEO_HUNT_COOLDOWN_TICKS;
     public static final ModConfigSpec.BooleanValue HIGH_RANK_EXPLOSIVE_ENABLED;
     public static final ModConfigSpec.DoubleValue HIGH_RANK_EXPLOSION_DAMAGE_MULTIPLIER;
+    public static final ModConfigSpec.ConfigValue<List<? extends String>> THREAT_OVERRIDES;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -45,6 +48,12 @@ public final class RpgServerConfig {
         HIGH_RANK_EXPLOSION_DAMAGE_MULTIPLIER = builder
                 .comment("Multiplicador de daño de los ataques explosivos de entidades con rango superior a A.")
                 .defineInRange("high_rank_explosion_damage_multiplier", 1.0D, 0.1D, 5.0D);
+        THREAT_OVERRIDES = builder
+                .comment("Rango de Amenaza forzado para mobs de otros mods, en vez del autoasignador.",
+                        "Formato: \"modid:mob=RANGO\" o \"modid:*=RANGO\" para todo un mod.",
+                        "Rangos: F, E, D, C, B, A, HAZARD, CALAMITY, DISASTER, GRAND_DISASTER, CATASTROPHE, GENESIS.",
+                        "Ejemplo: [\"alexsmobs:grizzly_bear=C\", \"mowziesmobs:*=B\"]")
+                .defineListAllowEmpty("threat_overrides", List.of(), () -> "modid:mob=C", o -> o instanceof String str && str.contains("="));
         builder.pop();
 
         builder.push("bounty_and_leo");
@@ -94,6 +103,10 @@ public final class RpgServerConfig {
 
     public static boolean isHighRankExplosiveEnabled() {
         return !SPEC.isLoaded() || HIGH_RANK_EXPLOSIVE_ENABLED.get();
+    }
+
+    public static List<? extends String> getThreatOverrides() {
+        return SPEC.isLoaded() ? THREAT_OVERRIDES.get() : List.of();
     }
 
     public static float getHighRankExplosionDamageMultiplier() {

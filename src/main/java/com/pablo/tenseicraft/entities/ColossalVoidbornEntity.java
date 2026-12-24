@@ -1,5 +1,7 @@
 package com.pablo.tenseicraft.entities;
 
+import com.pablo.tenseicraft.data.ThreatRanked;
+
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.ThreatLevel;
 import com.pablo.tenseicraft.entities.ai.TelegraphedAttack;
@@ -53,7 +55,7 @@ import org.jetbrains.annotations.Nullable;
  * Coloso brutal que combate golpeando el suelo con ambos puños (creando ondas sísmicas de tierra)
  * y arrancando grandes piedras del suelo para arrojárselas a sus enemigos a distancia.
  */
-public class ColossalVoidbornEntity extends Monster {
+public class ColossalVoidbornEntity extends Monster implements ThreatRanked {
 
     private static final EntityDataAccessor<Integer> DATA_SLAM_TICKS =
             SynchedEntityData.defineId(ColossalVoidbornEntity.class, EntityDataSerializers.INT);
@@ -395,5 +397,11 @@ public class ColossalVoidbornEntity extends Monster {
     @Override
     public float getVoicePitch() {
         return 0.60F;
+    }
+
+    /** Rango de Amenaza declarado: el mismo que muestra su nombre (ver ThreatRanked). */
+    @Override
+    public ThreatLevel getThreatRank() {
+        return isElite() ? ThreatLevel.HAZARD : ThreatLevel.A;
     }
 }

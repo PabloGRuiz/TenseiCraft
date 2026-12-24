@@ -59,13 +59,6 @@ Copiá el `.zip` (sin descomprimir) a la carpeta `resourcepacks` de la instancia
 ## 🌐 Multijugador
 Funciona en servidores dedicados. Instalá el mod (y sus dependencias obligatorias) **en el cliente y en el servidor**.
 
-## 🛠️ Compilar desde el código
-Requiere Java 21 JDK:
-```bash
-./gradlew build
-```
-El jar queda en `build/libs/tenseicraft-<versión>.jar`.
-
 ## 🐞 Reportar bugs
 Abrí un issue en [GitHub Issues](https://github.com/PabloGRuiz/TenseiCraft/issues).
 

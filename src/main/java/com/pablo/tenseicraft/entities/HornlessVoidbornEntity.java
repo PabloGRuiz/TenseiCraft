@@ -1,5 +1,7 @@
 package com.pablo.tenseicraft.entities;
 
+import com.pablo.tenseicraft.data.ThreatRanked;
+
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.ThreatLevel;
 import net.minecraft.core.particles.ParticleTypes;
@@ -43,7 +45,7 @@ import org.jetbrains.annotations.Nullable;
  * directamente desde sus garras y desata una Lluvia de Proyectiles desde el cielo
  * sobre la posición de la entidad a la que le hace focus.
  */
-public class HornlessVoidbornEntity extends Monster implements RangedAttackMob {
+public class HornlessVoidbornEntity extends Monster implements RangedAttackMob, ThreatRanked {
 
     private static final EntityDataAccessor<Integer> DATA_SHOOT_TICKS =
             SynchedEntityData.defineId(HornlessVoidbornEntity.class, EntityDataSerializers.INT);
@@ -284,5 +286,11 @@ public class HornlessVoidbornEntity extends Monster implements RangedAttackMob {
     @Override
     protected SoundEvent getDeathSound() {
         return SoundEvents.WITHER_SKELETON_DEATH;
+    }
+
+    /** Rango de Amenaza declarado: el mismo que muestra su nombre (ver ThreatRanked). */
+    @Override
+    public ThreatLevel getThreatRank() {
+        return ThreatLevel.B;
     }
 }

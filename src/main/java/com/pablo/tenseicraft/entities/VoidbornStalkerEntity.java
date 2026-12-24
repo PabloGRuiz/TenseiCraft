@@ -1,5 +1,7 @@
 package com.pablo.tenseicraft.entities;
 
+import com.pablo.tenseicraft.data.ThreatRanked;
+
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.ThreatLevel;
 import com.pablo.tenseicraft.events.VoidbornStalkerHorrorEvents;
@@ -52,7 +54,7 @@ import org.jetbrains.annotations.Nullable;
  *   y desvanecerse en partículas) o en modo Cazador, además de imitar sonidos terroríficos (explosión/mecha de Creeper,
  *   gruñidos graves de Dragona, etc.).
  */
-public class VoidbornStalkerEntity extends Monster {
+public class VoidbornStalkerEntity extends Monster implements ThreatRanked {
 
     private static final EntityDataAccessor<Integer> DATA_SCREAM_TICKS =
             SynchedEntityData.defineId(VoidbornStalkerEntity.class, EntityDataSerializers.INT);
@@ -514,5 +516,11 @@ public class VoidbornStalkerEntity extends Monster {
     @Override
     public float getVoicePitch() {
         return 0.48F + (this.random.nextFloat() - 0.5F) * 0.12F;
+    }
+
+    /** Rango de Amenaza declarado: el mismo que muestra su nombre (ver ThreatRanked). */
+    @Override
+    public ThreatLevel getThreatRank() {
+        return getCurrentThreatLevel();
     }
 }

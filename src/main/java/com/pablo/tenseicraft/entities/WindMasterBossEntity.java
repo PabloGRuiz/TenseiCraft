@@ -1,5 +1,7 @@
 package com.pablo.tenseicraft.entities;
 
+import com.pablo.tenseicraft.data.ThreatRanked;
+
 import com.pablo.tenseicraft.advancements.ModAdvancements;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.ThreatLevel;
@@ -78,7 +80,7 @@ import org.jetbrains.annotations.Nullable;
  * - Triggered by hitting the friendly NPC.
  * - 300 HP, 12 Armor, 7 Attack Damage, Yellow Boss Bar, even greater challenge than the first boss!
  */
-public class WindMasterBossEntity extends Monster implements RangedAttackMob, RpgCombatDuelist {
+public class WindMasterBossEntity extends Monster implements RangedAttackMob, RpgCombatDuelist, ThreatRanked {
 
     private static final EntityDataAccessor<Integer> DATA_BOSS_PHASE =
             SynchedEntityData.defineId(WindMasterBossEntity.class, EntityDataSerializers.INT);
@@ -953,5 +955,11 @@ public class WindMasterBossEntity extends Monster implements RangedAttackMob, Rp
         if (compound.contains("IsEmpowered")) {
             setEmpowered(compound.getBoolean("IsEmpowered"));
         }
+    }
+
+    /** Rango de Amenaza declarado: el mismo que muestra su nombre (ver ThreatRanked). */
+    @Override
+    public ThreatLevel getThreatRank() {
+        return isEmpowered() ? ThreatLevel.D : ThreatLevel.E;
     }
 }

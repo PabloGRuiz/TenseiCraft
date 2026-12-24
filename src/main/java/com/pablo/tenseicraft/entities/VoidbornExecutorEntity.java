@@ -1,5 +1,7 @@
 package com.pablo.tenseicraft.entities;
 
+import com.pablo.tenseicraft.data.ThreatRanked;
+
 import com.pablo.tenseicraft.data.ThreatLevel;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
 import net.minecraft.network.chat.Component;
@@ -142,5 +144,11 @@ public class VoidbornExecutorEntity extends VoidbornEntity {
                 SoundEvents.WARDEN_SONIC_BOOM, SoundSource.HOSTILE, 2.0F, 0.85F);
         sl.playSound(null, this.getX(), this.getY(), this.getZ(),
                 SoundEvents.BEACON_ACTIVATE, SoundSource.HOSTILE, 2.2F, 0.65F);
+    }
+
+    /** Rango de Amenaza declarado: el mismo que muestra su nombre (ver ThreatRanked). */
+    @Override
+    public ThreatLevel getThreatRank() {
+        return ThreatLevel.HAZARD;
     }
 }

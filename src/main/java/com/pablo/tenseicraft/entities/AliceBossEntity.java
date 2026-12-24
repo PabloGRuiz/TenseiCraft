@@ -1,5 +1,7 @@
 package com.pablo.tenseicraft.entities;
 
+import com.pablo.tenseicraft.data.ThreatRanked;
+
 import com.pablo.tenseicraft.data.AdventurerRank;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
@@ -54,7 +56,7 @@ import java.util.UUID;
  * - Elemento único: Sombras (Shadow Balls, Clones de Sombra, Hiddenedge + Desplazamiento Sombrío).
  * - 3 Fases con cinemáticas estilo Reimu + pausas periódicas comiendo pan (+5% HP).
  */
-public class AliceBossEntity extends Monster {
+public class AliceBossEntity extends Monster implements ThreatRanked {
 
     private static final EntityDataAccessor<Integer> DATA_PHASE =
             SynchedEntityData.defineId(AliceBossEntity.class, EntityDataSerializers.INT);
@@ -704,5 +706,11 @@ public class AliceBossEntity extends Monster {
         public boolean canContinueToUse() {
             return !alice.isInCinematic() && !alice.isEatingBread() && !alice.telegraph.isRooted() && super.canContinueToUse();
         }
+    }
+
+    /** Rango de Amenaza declarado: el mismo que muestra su nombre (ver ThreatRanked). */
+    @Override
+    public ThreatLevel getThreatRank() {
+        return getAliceThreatLevel();
     }
 }
