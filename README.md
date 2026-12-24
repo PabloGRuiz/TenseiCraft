@@ -79,7 +79,7 @@ Antes de comenzar a trabajar en el proyecto, asegúrate de tener instalado en tu
 ### 1. Clonar el repositorio
 Abre una terminal (PowerShell o Git Bash) en la carpeta donde guardas tus proyectos:
 ```bash
-git clone https://github.com/PabloGRuiz/minecraft-mod.git
+git clone https://github.com/PabloGRuiz/TenseiCraft.git
 cd minecraft-mod
 ```
 
@@ -153,7 +153,7 @@ git push origin feature/nombre-de-tu-tarea
 ```
 
 ### 5. Unir los cambios (Pull Request o Merge)
-Entren a [GitHub](https://github.com/PabloGRuiz/minecraft-mod) y abran una **Pull Request** para revisar los cambios juntos y unirlos a `main`.
+Entren a [GitHub](https://github.com/PabloGRuiz/TenseiCraft) y abran una **Pull Request** para revisar los cambios juntos y unirlos a `main`.
 
 ---
 

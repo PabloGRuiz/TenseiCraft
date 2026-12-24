@@ -14,7 +14,7 @@ import top.theillusivec4.curios.api.type.capability.ICurioItem;
 import java.util.List;
 
 /**
- * Cinturón de los Vientos: dropeado por Kaelen (Maestra del Viento) en su segunda versión potenciada.
+ * Cinturón de los Vientos: dropeado por Kaelen (Maestro del Viento) en su segunda versión potenciada.
  * Reduce el enfriamiento del Dash en un 20% mientras está equipado en la ranura de cinturón (Curios).
  */
 public class WindBeltItem extends Item implements ICurioItem {

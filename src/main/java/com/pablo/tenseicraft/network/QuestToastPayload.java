@@ -34,6 +34,13 @@ public record QuestToastPayload(String title, String progressText, boolean isCom
 
     public static void handle(QuestToastPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
+            Client.apply(payload, context);
+        });
+    }
+
+    /** Código solo de cliente, en una clase aparte para que el servidor dedicado nunca la cargue. */
+    private static final class Client {
+        static void apply(QuestToastPayload payload, IPayloadContext context) {
             if (FMLEnvironment.dist.isClient()) {
                 String title = (payload.title() != null && payload.title().startsWith("tenseicraft."))
                         ? I18n.get(payload.title())
@@ -43,6 +50,6 @@ public record QuestToastPayload(String title, String progressText, boolean isCom
                         : payload.progressText();
                 QuestHudClientEvents.triggerToast(title, progress, payload.isCompleted());
             }
-        });
+        }
     }
 }

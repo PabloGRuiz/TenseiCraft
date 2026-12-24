@@ -29,6 +29,13 @@ public record SyncEntitySmokePayload(int entityId, boolean active, long duration
 
     public static void handle(SyncEntitySmokePayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
+            Client.apply(payload, context);
+        });
+    }
+
+    /** Código solo de cliente, en una clase aparte para que el servidor dedicado nunca la cargue. */
+    private static final class Client {
+        static void apply(SyncEntitySmokePayload payload, IPayloadContext context) {
             if (payload.durationTicks() > 0) {
                 Minecraft mc = Minecraft.getInstance();
                 if (mc.level != null) {
@@ -37,6 +44,6 @@ public record SyncEntitySmokePayload(int entityId, boolean active, long duration
             } else {
                 HumoEffectManager.setMantleActive(payload.entityId(), payload.active());
             }
-        });
+        }
     }
 }

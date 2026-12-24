@@ -30,6 +30,13 @@ public record SyncRpgDataPayload(CompoundTag tag) implements CustomPacketPayload
 
     public static void handle(SyncRpgDataPayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
+            Client.apply(payload, context);
+        });
+    }
+
+    /** Código solo de cliente, en una clase aparte para que el servidor dedicado nunca la cargue. */
+    private static final class Client {
+        static void apply(SyncRpgDataPayload payload, IPayloadContext context) {
             Player player = context.player();
             if (player != null) {
                 PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
@@ -41,6 +48,6 @@ public record SyncRpgDataPayload(CompoundTag tag) implements CustomPacketPayload
                     }
                 }
             }
-        });
+        }
     }
 }

@@ -29,9 +29,9 @@ import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * Friendly NPC version of Kaelen that appears after her boss duel.
+ * Friendly NPC version of Kaelen that appears after his boss duel.
  * Uses standard Player Model with boss01.png skin.
- * Interacting with her unlocks Dash Level 1.
+ * Interacting with him unlocks Dash Level 1.
  */
 public class WindMasterNpcEntity extends PathfinderMob {
 
@@ -191,7 +191,7 @@ public class WindMasterNpcEntity extends PathfinderMob {
                     serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.npc.wind_master.skill_learned_2").withStyle(ChatFormatting.GRAY));
                     serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.npc.wind_master.skill_learned_3").withStyle(ChatFormatting.WHITE));
                 } else {
-                    // Has not defeated her in duel yet: Challenge the player!
+                    // Has not defeated him in duel yet: Challenge the player!
                     serverPlayer.serverLevel().playSound(null, this.getX(), this.getY(), this.getZ(),
                             SoundEvents.VILLAGER_TRADE, SoundSource.NEUTRAL, 1.0F, 1.0F);
                     serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.npc.wind_master.challenge_prompt").withStyle(ChatFormatting.WHITE));

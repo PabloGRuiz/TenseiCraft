@@ -55,7 +55,7 @@ import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * Boss: "Kaelen, Maestra del Viento"
+ * Boss: "Kaelen, Maestro del Viento"
  *
  * 3 Combat Phases:
  * Phase 1 (100% - 50% HP):
@@ -557,7 +557,7 @@ public class WindMasterBossEntity extends Monster implements RangedAttackMob, Rp
             this.hurtMarked = true;
             this.getLookControl().setLookAt(target, 45.0F, 45.0F);
 
-            // Dense smoke & cloud footsteps holding her suspended
+            // Dense smoke & cloud footsteps holding him suspended
             if (this.level() instanceof ServerLevel sl) {
                 sl.sendParticles(ParticleTypes.SMOKE, this.getX(), this.getY() - 0.1, this.getZ(), 4, 0.25, 0.05, 0.25, 0.02);
                 sl.sendParticles(ParticleTypes.CLOUD, this.getX(), this.getY() - 0.15, this.getZ(), 3, 0.2, 0.05, 0.2, 0.03);
