@@ -365,6 +365,14 @@ public class IronsSpellsCompat {
                 return;
             }
 
+            // Alma Irregular con poco Espíritu: ningún poder responde salvo las espadas Antimagia
+            if (com.pablo.tenseicraft.magic.PowerLock.isLocked(player)
+                    && AntiMagicBlade.bySpellId(event.getSpellId()) == null) {
+                event.setCanceled(true);
+                com.pablo.tenseicraft.magic.PowerLock.deny(player);
+                return;
+            }
+
             // Habilidades de Senda: poder propio del ser de otro mundo, no requieren Afinidad Mágica ni Grimorio
             String spellId = event.getSpellId();
             if (spellId != null && (spellId.startsWith("tenseicraft:senda_") || spellId.startsWith("tenseicraft:unique_"))) return;

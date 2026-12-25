@@ -100,4 +100,29 @@ public final class CourtProgress {
         return rpg != null && rpg.isAntiMagicMage() && rpg.hasCourtGrimoire() && !rpg.isCourtMantleAwarded()
                 && isDone(qd, Q_ERIKA_TRIAL);
     }
+
+    /** Distancia máxima al Hechicero Anciano para que cuente la prueba de iniciación. */
+    public static final double EXAMINER_RANGE = 15.0D;
+
+    /**
+     * Prueba de iniciación: cuenta cualquier poder propio del camino lanzado cerca del Hechicero Anciano.
+     * La Chispa Arcana para los magos comunes y Nobles, y cualquier técnica o espada del camino Antimagia
+     * (así el rechazado le demuestra que lo suyo es anular la magia, no usarla).
+     */
+    public static void tryPassInitiation(net.minecraft.server.level.ServerPlayer player) {
+        PlayerQuestData questData = player.getData(com.pablo.tenseicraft.data.ModAttachments.PLAYER_QUEST_DATA);
+        if (questData == null || !questData.isQuestActive(Q_INITIATION) || questData.isCompleted(Q_INITIATION)) return;
+        net.minecraft.server.level.ServerLevel level = player.serverLevel();
+        boolean examinerNear = !level.getEntitiesOfClass(
+                com.pablo.tenseicraft.entities.ElderWizardNpcEntity.class,
+                player.getBoundingBox().inflate(EXAMINER_RANGE),
+                e -> e.isAlive() && e.distanceToSqr(player) <= EXAMINER_RANGE * EXAMINER_RANGE).isEmpty();
+        if (!examinerNear) return;
+        questData.setProgress(Q_INITIATION, 1);
+        com.pablo.tenseicraft.network.ModNetworking.syncQuestsToPlayer(player);
+        com.pablo.tenseicraft.network.ModNetworking.sendQuestToast(player, "tenseicraft.quest.court_magic_initiation.title", "1/1", true);
+        level.playSound(null, player.getX(), player.getY(), player.getZ(),
+                net.minecraft.sounds.SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, net.minecraft.sounds.SoundSource.PLAYERS, 1.0F, 1.15F);
+        player.sendSystemMessage(net.minecraft.network.chat.Component.translatable("tenseicraft.quest.court_magic_initiation.passed"));
+    }
 }

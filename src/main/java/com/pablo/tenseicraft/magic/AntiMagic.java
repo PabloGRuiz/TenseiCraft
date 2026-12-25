@@ -731,6 +731,8 @@ public final class AntiMagic {
                 new io.redspace.ironsspellbooks.network.EquipmentChangedPacket());
         ModNetworking.syncToPlayer(player);
 
+        com.pablo.tenseicraft.court.CourtProgress.tryPassInitiation(player);
+
         ServerLevel level = player.serverLevel();
         SpawnVfx3dPayload.sendSpellNullify(level, player.getX(), player.getY() + 1.0, player.getZ(), 1.1F, 16);
         level.playSound(null, player.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.5F,

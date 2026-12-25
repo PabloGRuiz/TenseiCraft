@@ -212,6 +212,9 @@ public final class NpcSpellCasterHelper {
         com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendMagicCircle(
                 level, caster.getX(), caster.getY() + 0.08D, caster.getZ(),
                 caster.getYRot(), 0.0F, rgb, 1.85F, 28);
+        com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendCastSeal(
+                level, caster.getX(), caster.getEyeY() - 0.12D, caster.getZ(),
+                caster.getYRot(), 0.0F, rgb, 1.05F, 26);
         SpawnLodestoneVfxPayload.send(
                 level, SpawnLodestoneVfxPayload.TYPE_RING_BURST,
                 caster.getX(), caster.getY() + 1.25, caster.getZ(),

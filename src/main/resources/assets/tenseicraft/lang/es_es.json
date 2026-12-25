@@ -2795,7 +2795,7 @@
   "tenseicraft.quest.guild_board.all_completed_reset": "§6[Tablón del Gremio] §a¡Completaste todos los contratos! §eSe ha reiniciado el lote con nuevas misiones de 1 hora junto al Maestro del Gremio.",
   "tenseicraft.gui.quests.subheader.guild_timed": "📜 §6§lContratos del Gremio §8(§e%s§8)",
   "tenseicraft.quest.court_magic_initiation.title": "Prueba de la Corte: Chispa Arcana",
-  "tenseicraft.quest.court_magic_initiation.desc": "Demuestra tu magia al Hechicero Anciano: con 15+ de Espíritu y 50 de Maná, agáchate con ambas manos vacías y haz clic derecho a menos de 15 bloques de él.",
+  "tenseicraft.quest.court_magic_initiation.desc": "Demuestra tu magia al Hechicero Anciano: con 15+ de Espíritu y 50 de Maná, agáchate con ambas manos vacías y haz clic derecho a menos de 15 bloques de él. Si tu camino es la Antimagia, también sirve cualquier técnica o espada de tu grimorio.",
   "tenseicraft.quest.court_magic_initiation.passed": "§b[Prueba de los Magos de la Corte] §a¡Prueba superada! §7Vuelve a hablar con el Hechicero Anciano para recibir tu primer Grimorio y el Rango de Jerarquía §bCaballero Mágico Inferior§7.",
   "tenseicraft.quest.action.wizard_initiation_direct": "§b¡Habla directamente con el Hechicero Anciano para completar tu ceremonia de iniciación y recibir tu Grimorio!",
   "tenseicraft.magic.basic_bolt.need_spirit": "§cNecesitas al menos §b%d de Espíritu §c(tienes: %d) para lanzar el proyectil mágico básico.",
@@ -5003,5 +5003,6 @@
   "tenseicraft.npc.bark.guard.thanks.2": "¡Llegaste justo a tiempo, %s!",
   "tenseicraft.npc.bark.guard.thanks.3": "Con aventureros así da gusto patrullar.",
   "tenseicraft.npc.bark.guard.thanks.4": "Se agradece el apoyo, %s. Buen trabajo.",
-  "tenseicraft.npc.bark.guard.thanks.5": "Amenaza neutralizada. Gracias por echar una mano."
+  "tenseicraft.npc.bark.guard.thanks.5": "Amenaza neutralizada. Gracias por echar una mano.",
+  "tenseicraft.power.irregular_locked": "Tu alma Irregular ahoga todo poder con menos de %s de Espíritu: solo te responden la Antimagia y la Furia Primordial."
 }

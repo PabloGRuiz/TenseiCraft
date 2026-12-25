@@ -61,6 +61,10 @@ public record CastBasicMagicPayload() implements CustomPacketPayload {
             PlayerRpgData rpgData = player.getData(ModAttachments.PLAYER_RPG_DATA);
             if (rpgData == null) return;
 
+            if (com.pablo.tenseicraft.magic.PowerLock.isLocked(player)) {
+                com.pablo.tenseicraft.magic.PowerLock.deny(player);
+                return;
+            }
             int spirit = rpgData.getTotalStatPoints(player, StatType.SPIRIT);
             if (spirit < REQUIRED_SPIRIT) {
                 player.displayClientMessage(Component.translatable("tenseicraft.magic.basic_bolt.need_spirit", REQUIRED_SPIRIT, spirit), true);
@@ -109,23 +113,8 @@ public record CastBasicMagicPayload() implements CustomPacketPayload {
                     player.getX(), player.getEyeY() - 0.2D, player.getZ(),
                     0.0D, 0.0D, 0.0D, 0x4CC9F0, 0.6F, 10);
 
-            // Verificar prueba de iniciación de los Magos de la Corte (dentro de 15 bloques del Hechicero Anciano)
-            PlayerQuestData questData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
-            if (questData != null && questData.isQuestActive("court_magic_initiation") && !questData.isCompleted("court_magic_initiation")) {
-                List<ElderWizardNpcEntity> examiners = level.getEntitiesOfClass(
-                        ElderWizardNpcEntity.class,
-                        player.getBoundingBox().inflate(EXAMINER_RANGE),
-                        e -> e.isAlive() && e.distanceToSqr(player) <= EXAMINER_RANGE * EXAMINER_RANGE
-                );
-                if (!examiners.isEmpty()) {
-                    questData.setProgress("court_magic_initiation", 1);
-                    ModNetworking.syncQuestsToPlayer(player);
-                    ModNetworking.sendQuestToast(player, "tenseicraft.quest.court_magic_initiation.title", "1/1", true);
-                    level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                            SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0F, 1.15F);
-                    player.sendSystemMessage(Component.translatable("tenseicraft.quest.court_magic_initiation.passed"));
-                }
-            }
+            // Prueba de iniciación de los Magos de la Corte (dentro de 15 bloques del Hechicero Anciano)
+            com.pablo.tenseicraft.court.CourtProgress.tryPassInitiation(player);
         });
     }
 }

@@ -138,7 +138,7 @@ public final class Vfx3dRenderer {
         poseStack.mulPose(Axis.XP.rotationDegrees(vfx.pitchDeg()));
 
         VertexConsumer vc = bufferSource.getBuffer(RenderType.entityTranslucentEmissive(TEX_CIRCLE));
-        float radius = vfx.scale() * (0.88F + 0.16F * popIn);
+        float radius = vfx.scale() * (1.05F + 0.20F * popIn);
 
         poseStack.pushPose();
         poseStack.mulPose(Axis.YP.rotationDegrees(p * 180.0F));
@@ -156,40 +156,41 @@ public final class Vfx3dRenderer {
     }
 
     /**
-     * Sello mágico vertical flotando frente al jugador al castear (muy visible en 1ra persona).
+     * Gran círculo mágico vertical detrás de la espalda del personaje al castear (estilo anime clásico).
      */
     private static void renderCastSeal(Vfx3dManager.ActiveVfx vfx, float p, float r, float g, float b,
                                        PoseStack poseStack, MultiBufferSource bufferSource) {
-        float popIn = (p < 0.14F) ? Mth.sin((p / 0.14F) * Mth.HALF_PI) : 1.0F;
-        float fadeOut = (p > 0.68F) ? (1.0F - ((p - 0.68F) / 0.32F)) : 1.0F;
+        float popIn = (p < 0.16F) ? Mth.sin((p / 0.16F) * Mth.HALF_PI) : 1.0F;
+        float fadeOut = (p > 0.70F) ? (1.0F - ((p - 0.70F) / 0.30F)) : 1.0F;
         float alpha = Mth.clamp(popIn * fadeOut, 0.0F, 1.0F);
         if (alpha <= 0.01F) return;
 
         poseStack.mulPose(Axis.YP.rotationDegrees(-vfx.yawDeg()));
-        poseStack.mulPose(Axis.XP.rotationDegrees(vfx.pitchDeg()));
-        // Flotar a 1.18 bloques delante de los ojos (cerca para no meterse en mobs, ligeramente abajo para enmarcar la mira)
-        poseStack.translate(0.0F, -0.14F, 1.18F + p * 0.24F);
+        // Inclinación mínima para que permanezca erguido detrás de la espalda sin clavarse en el suelo
+        poseStack.mulPose(Axis.XP.rotationDegrees(vfx.pitchDeg() * 0.15F));
+        // Detrás de la espalda del personaje (-Z) y centrado a la altura del torso/hombros
+        poseStack.translate(0.0F, -0.18F, -0.78F - p * 0.18F);
         poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
 
         VertexConsumer vc = bufferSource.getBuffer(RenderType.entityTranslucentEmissive(TEX_CIRCLE));
-        float radius = vfx.scale() * (0.85F + 0.35F * popIn);
+        float radius = vfx.scale() * (1.85F + 0.55F * popIn);
 
         poseStack.pushPose();
-        poseStack.mulPose(Axis.YP.rotationDegrees(p * 240.0F));
+        poseStack.mulPose(Axis.YP.rotationDegrees(p * 200.0F));
         drawHorizontalQuad(vc, poseStack.last().pose(), radius, 0.0F, r, g, b, alpha * 0.95F);
         poseStack.popPose();
 
         poseStack.pushPose();
-        poseStack.mulPose(Axis.YP.rotationDegrees(-p * 360.0F));
+        poseStack.mulPose(Axis.YP.rotationDegrees(-p * 300.0F));
         float wr = Math.min(1.0F, r * 0.30F + 0.70F);
         float wg = Math.min(1.0F, g * 0.30F + 0.70F);
         float wb = Math.min(1.0F, b * 0.30F + 0.70F);
-        drawHorizontalQuad(vc, poseStack.last().pose(), radius * 0.62F, 0.08F, wr, wg, wb, alpha * 0.92F);
+        drawHorizontalQuad(vc, poseStack.last().pose(), radius * 0.65F, 0.08F, wr, wg, wb, alpha * 0.90F);
         poseStack.popPose();
 
-        // Anillo exterior expansivo de energía al abrir el sello
+        // Anillo exterior expansivo de energía al desplegar el círculo detrás de la espalda
         VertexConsumer ringVc = bufferSource.getBuffer(RenderType.entityTranslucentEmissive(TEX_SHOCKWAVE));
-        drawHorizontalQuad(ringVc, poseStack.last().pose(), radius * (1.10F + 0.30F * p), -0.04F, r, g, b, alpha * 0.68F);
+        drawHorizontalQuad(ringVc, poseStack.last().pose(), radius * (1.12F + 0.28F * p), -0.05F, r, g, b, alpha * 0.65F);
     }
 
     /**

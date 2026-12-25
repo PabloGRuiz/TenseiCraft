@@ -118,6 +118,7 @@ public final class AntiMagicAbilities {
             magic.getPlayerCooldowns().addCooldown(spell, cooldown);
         }
         magic.getPlayerCooldowns().syncToPlayer(player);
+        com.pablo.tenseicraft.court.CourtProgress.tryPassInitiation(player);
         return true;
     }
 

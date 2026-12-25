@@ -2795,7 +2795,7 @@
   "tenseicraft.quest.guild_board.all_completed_reset": "§6[Guild Board] §aYou completed every Guild contract! §eA fresh 1-hour contract batch is now available with the Guild Master.",
   "tenseicraft.gui.quests.subheader.guild_timed": "📜 §6§lGuild Contracts §8(§e%s§8)",
   "tenseicraft.quest.court_magic_initiation.title": "Court Mages Trial: Arcane Spark",
-  "tenseicraft.quest.court_magic_initiation.desc": "Demonstrate your magic to the Elder Wizard: with 15+ Spirit and 50 Mana, crouch with both hands empty and right-click within 15 blocks of the Elder Wizard.",
+  "tenseicraft.quest.court_magic_initiation.desc": "Demonstrate your magic to the Elder Wizard: with 15+ Spirit and 50 Mana, crouch with both hands empty and right-click within 15 blocks of the Elder Wizard. If your path is Anti-Magic, any technique or blade from your grimoire also counts.",
   "tenseicraft.quest.court_magic_initiation.passed": "§b[Court Mages Trial] §aTrial Passed! §7Return to the Elder Wizard to receive your first Grimoire and the Hierarchy Rank of §bJunior Magic Knight§7.",
   "tenseicraft.quest.action.wizard_initiation_direct": "§bTalk directly to the Elder Wizard to complete your initiation ceremony and receive your Grimoire!",
   "tenseicraft.magic.basic_bolt.need_spirit": "§cRequires at least §b%d Spirit §c(current: %d) to cast a basic magic bolt.",
@@ -5003,5 +5003,6 @@
   "tenseicraft.npc.bark.guard.thanks.2": "You arrived just in time, %s!",
   "tenseicraft.npc.bark.guard.thanks.3": "Makes patrol easy with adventurers like you.",
   "tenseicraft.npc.bark.guard.thanks.4": "Appreciate the backup, %s. Well done.",
-  "tenseicraft.npc.bark.guard.thanks.5": "Threat neutralized. Thanks for lending a hand."
+  "tenseicraft.npc.bark.guard.thanks.5": "Threat neutralized. Thanks for lending a hand.",
+  "tenseicraft.power.irregular_locked": "Your Irregular soul smothers every power below %s Spirit: only Anti-Magic and Primordial Fury answer you."
 }
