@@ -383,7 +383,14 @@ public class AliceNpcEntity extends PathfinderMob {
 
             String dialogue;
             boolean isRankD = data.getRank().getIndex() >= AdventurerRank.D.getIndex();
-            if (!data.hasReceivedSpiritualSword() && !isRankD) {
+            // Cap. 1 · Acto 3: preguntar por el Abismo (paso 2) tiene prioridad sobre la conversación normal
+            String abyssLine = com.pablo.tenseicraft.story.MainStoryEvents.onAskAboutAbyss(serverPlayer,
+                    com.pablo.tenseicraft.data.FactionType.SPIRITUAL_REAPERS);
+            if (abyssLine != null) {
+                dialogue = abyssLine;
+                this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                        SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.NEUTRAL, 0.9F, 0.8F);
+            } else if (!data.hasReceivedSpiritualSword() && !isRankD) {
                 dialogue = Component.translatable("tenseicraft.npc.alice.dialogue.rank_d_required").getString();
                 this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
                         SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.9F, 1.1F);

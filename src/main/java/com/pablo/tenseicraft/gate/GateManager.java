@@ -17,6 +17,7 @@ import com.pablo.tenseicraft.party.PartyManager;
 import com.pablo.tenseicraft.quests.PlayerQuestData;
 import com.pablo.tenseicraft.quests.Quest;
 import com.pablo.tenseicraft.quests.QuestRegistry;
+import com.pablo.tenseicraft.reforge.ReforgeManager;
 import com.pablo.tenseicraft.world.dimension.ModDimensions;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -51,7 +52,9 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -1077,6 +1080,8 @@ public final class GateManager {
      * - Pepitas de Metal Antiguo en ambos cofres, escalando con el rango (x2 en Portal Rojo).
      * - Plano de Metal Antiguo: moderado en rangos bajos, garantizado en el cofre del jefe desde C.
      * - Espada Única de Espíritu en el cofre del jefe solo desde B: 25% en B, 40% en A, garantizada en Rojo.
+     * - Equipo ya reforjado (arma, herramienta o armadura): cofre normal 22% en F a 47% en A, jefe 55% a 95%;
+     *   x1.5 en Portal Rojo (por encima del 100% puede salir una segunda pieza) y 35% de pieza extra en jefes B/A.
      */
     private static List<ItemStack> gateLoot(Gate g, boolean boss, RandomSource rnd) {
         int r = g.rank.getIndex();
@@ -1101,7 +1106,82 @@ public final class GateManager {
             float sword = g.red ? 1.0F : (r >= AdventurerRank.A.getIndex() ? 0.40F : 0.25F);
             if (rnd.nextFloat() < sword) out.add(randomSpiritSword(rnd));
         }
+
+        // Polvo Arcano (mejora de hechizos de Iron's): la fuente principal está en los Gates.
+        // Cofre normal F 4-8 ... A 19-28; jefe F 10-16 ... A 40-56; x1.5 en Portal Rojo.
+        int dust = boss ? 10 + 6 * r + rnd.nextInt(7 + 2 * r) : 4 + 3 * r + rnd.nextInt(5 + r);
+        if (g.red) dust = Math.round(dust * 1.5F);
+        net.minecraft.world.item.Item essence = com.pablo.tenseicraft.magic.SpellUpgradeHelper.getArcaneEssenceItem();
+        while (dust > 0) {
+            int n = Math.min(64, dust);
+            out.add(new ItemStack(essence, n));
+            dust -= n;
+        }
+
+        // Equipo ya reforjado: más probable y de mejor rango cuanto más alto el Gate
+        float reforged = boss ? 0.55F + 0.08F * r : 0.22F + 0.05F * r;
+        if (g.red) reforged *= 1.5F;
+        // Por encima del 100% la pieza es segura y el resto es la probabilidad de una segunda
+        int pieces = 0;
+        while (pieces < 2 && rnd.nextFloat() < reforged) {
+            out.add(reforgedLoot(r, g.red, boss, rnd));
+            pieces++;
+            reforged -= 1.0F;
+        }
+        // Jefes B/A: 35% de una pieza extra
+        if (boss && pieces > 0 && r >= AdventurerRank.B.getIndex() && rnd.nextFloat() < 0.35F) {
+            out.add(reforgedLoot(r, g.red, true, rnd));
+        }
         return out;
+    }
+
+    // Botín de equipo por franja de Gate: F/E hierro y cota de malla, D/C/B hierro y diamante, A (o Rojo B+) diamante y netherita
+    private static final Item[] GEAR_LOW = {
+            Items.IRON_SWORD, Items.IRON_AXE, Items.IRON_PICKAXE, Items.IRON_SHOVEL, Items.BOW,
+            Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_BOOTS,
+            Items.CHAINMAIL_HELMET, Items.CHAINMAIL_CHESTPLATE, Items.CHAINMAIL_LEGGINGS, Items.CHAINMAIL_BOOTS,
+            Items.SHIELD
+    };
+    private static final Item[] GEAR_MID = {
+            Items.IRON_SWORD, Items.IRON_AXE, Items.IRON_PICKAXE, Items.BOW, Items.CROSSBOW, Items.SHIELD,
+            Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS,
+            Items.DIAMOND_SWORD, Items.DIAMOND_AXE, Items.DIAMOND_PICKAXE, Items.DIAMOND_SHOVEL,
+            Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS
+    };
+    private static final Item[] GEAR_HIGH = {
+            Items.DIAMOND_SWORD, Items.DIAMOND_AXE, Items.DIAMOND_PICKAXE, Items.BOW, Items.CROSSBOW, Items.TRIDENT,
+            Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE, Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS,
+            Items.NETHERITE_SWORD, Items.NETHERITE_AXE, Items.NETHERITE_PICKAXE,
+            Items.NETHERITE_HELMET, Items.NETHERITE_CHESTPLATE, Items.NETHERITE_LEGGINGS, Items.NETHERITE_BOOTS
+    };
+
+    /**
+     * Arma, herramienta o armadura ya reforjada. El rango de reforja sale de la franja del Gate
+     * (F: F-E ... A: B-Peligro), +1 en el cofre del jefe y +1 en Portal Rojo, con tope en Calamidad.
+     * Se reforja paso a paso con {@link ReforgeManager#applySuccessfulReforge}, así que las
+     * estadísticas y los efectos se acumulan igual que si lo hubiera reforjado Megu: más rango, más efectos.
+     */
+    private static ItemStack reforgedLoot(int gateRank, boolean red, boolean boss, RandomSource rnd) {
+        boolean high = gateRank >= AdventurerRank.A.getIndex() || (red && gateRank >= AdventurerRank.B.getIndex());
+        Item[] pool = high ? GEAR_HIGH : gateRank <= AdventurerRank.E.getIndex() ? GEAR_LOW : GEAR_MID;
+        ItemStack stack = new ItemStack(pool[rnd.nextInt(pool.length)]);
+        if (!ReforgeManager.canReforge(stack)) return stack;
+
+        int min = Math.max(0, gateRank - 1);
+        int max = gateRank + 1;
+        if (boss) { min++; max++; }
+        if (red) { min++; max++; }
+        int cap = ThreatLevel.CALAMITY.ordinal();
+        max = Math.min(max, cap);
+        min = Math.min(min, max);
+        // Sesgo hacia la mitad baja del rango: los rangos altos son el premio gordo
+        int target = min + (int) Math.floor(rnd.nextDouble() * rnd.nextDouble() * (max - min + 1));
+        target = Math.min(target, max);
+
+        for (int i = 0; i <= target; i++) {
+            if (ReforgeManager.applySuccessfulReforge(stack, rnd).isEmpty()) break;
+        }
+        return stack;
     }
 
     private static ItemStack randomSpiritSword(RandomSource rnd) {

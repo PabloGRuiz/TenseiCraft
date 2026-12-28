@@ -10,6 +10,7 @@ import com.pablo.tenseicraft.quests.PlayerQuestData;
 import com.pablo.tenseicraft.quests.Quest;
 import com.pablo.tenseicraft.quests.QuestRegistry;
 import com.pablo.tenseicraft.quests.QuestType;
+import com.pablo.tenseicraft.ui.UiCategory;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -58,6 +59,12 @@ public class QuestHudClientEvents {
         GuiGraphics guiGraphics = event.getGuiGraphics();
         Font font = Minecraft.getInstance().font;
 
+        // 1. Rastreador de 1 línea: debajo del minimapa, o arriba a la derecha (y=10) si el minimapa está oculto
+        int minimapBottom = TenseiMinimapHud.getMinimapBottomY();
+        int topRightAnchorY = (minimapBottom > 0) ? (minimapBottom + 6) : 10;
+        int trackerBottomY = renderPinnedQuestTracker(guiGraphics, font, topRightAnchorY);
+
+        // 2. Toast de misión: debajo del rastreador (o en su lugar si no hay misión fijada), nunca a la izquierda del minimapa
         long elapsed = System.currentTimeMillis() - toastStartTime;
         boolean toastVisible = elapsed < 4000L && !toastTitle.isEmpty();
 
@@ -72,27 +79,28 @@ public class QuestHudClientEvents {
             int alphaInt = (int) (alpha * 255.0F);
             if (alphaInt > 4) {
                 int screenWidth = guiGraphics.guiWidth();
-                int width = 196;
+                int width = Math.min(186, screenWidth - 20);
                 int height = 28;
-                int x = TenseiMinimapHud.getMinimapLeftX(screenWidth) - width - 8;
-                int y = 10;
+                int x = screenWidth - width - 10;
+                int y = (trackerBottomY > 0) ? (trackerBottomY + 4) : topRightAnchorY;
 
                 int bgAlpha = (int) (alpha * 230.0F) << 24;
                 int borderAlpha = (int) (alpha * 255.0F) << 24;
 
+                UiCategory toastCat = toastCompleted ? UiCategory.SIDE : UiCategory.MAIN;
                 int bgColor = bgAlpha | 0x12141F;
-                int borderColor = borderAlpha | (toastCompleted ? 0x55FF55 : 0xD4AF37);
+                int borderColor = borderAlpha | (toastCat.color & 0x00FFFFFF);
 
                 guiGraphics.fill(x, y, x + width, y + height, bgColor);
                 guiGraphics.renderOutline(x, y, width, height, borderColor);
 
-                String prefix = toastCompleted ? "§a★ " : "§6📜 ";
+                String prefix = toastCompleted ? "★ " : "📜 ";
                 String resolvedTitle = resolveClientText(toastTitle);
-                String fullTitle = prefix + "§f" + resolvedTitle;
+                String fullTitle = prefix + resolvedTitle;
                 if (font.width(fullTitle) > width - 12) {
                     fullTitle = font.plainSubstrByWidth(fullTitle, width - 20) + "...";
                 }
-                guiGraphics.drawString(font, Component.literal(fullTitle), x + 6, y + 5, borderAlpha | 0xFFFFFF, false);
+                guiGraphics.drawString(font, Component.literal(fullTitle), x + 6, y + 5, borderColor, false);
 
                 String subText;
                 if ("tenseicraft.quest.toast.completed".equals(toastProgress)
@@ -110,27 +118,24 @@ public class QuestHudClientEvents {
                 if (font.width(subText) > width - 12) {
                     subText = font.plainSubstrByWidth(subText, width - 20) + "...";
                 }
-                guiGraphics.drawString(font, Component.literal(subText), x + 6, y + 16, borderAlpha | 0xAAAAAA, false);
-            } else {
-                toastVisible = false;
+                guiGraphics.drawString(font, Component.literal(subText), x + 6, y + 16, borderAlpha | (UiCategory.SERVICE.color & 0x00FFFFFF), false);
             }
         }
-
-        renderPinnedQuestTracker(guiGraphics, font, toastVisible);
     }
 
-    private static void renderPinnedQuestTracker(GuiGraphics guiGraphics, Font font, boolean toastVisible) {
+    /** Dibuja el rastreador de 1 línea y devuelve su borde inferior Y (o 0 si no se mostró). */
+    private static int renderPinnedQuestTracker(GuiGraphics guiGraphics, Font font, int startY) {
         Minecraft mc = Minecraft.getInstance();
         Player player = mc.player;
         if (player == null || mc.options.hideGui || mc.screen != null) {
-            return;
+            return 0;
         }
 
         PlayerQuestData questData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
         PlayerRpgData rpgData = player.getData(ModAttachments.PLAYER_RPG_DATA);
         String pinnedId = (questData != null) ? questData.getPinnedQuestId() : "";
         if (pinnedId == null || pinnedId.isEmpty()) {
-            return;
+            return 0;
         }
 
         Quest quest = QuestRegistry.getQuest(pinnedId);
@@ -145,67 +150,37 @@ public class QuestHudClientEvents {
             quest = QuestRegistry.getQuest(pinnedId);
         }
         if (quest == null) {
-            return;
+            return 0;
         }
 
         boolean isActive = questData.isQuestActive(pinnedId)
                 || ("alice_spiritual_trial".equals(pinnedId) && rpgData != null && rpgData.isAliceQuestActive());
         if (!isActive) {
-            return;
+            return 0;
         }
 
         int currentProgress = resolveProgress(player, quest, rpgData, questData);
         int targetCount = Math.max(1, quest.targetCount());
         boolean isDone = currentProgress >= targetCount;
 
-        String extraLine = null;
-        if (quest.isMain() && quest.getObjective() != null) {
-            extraLine = "§7" + quest.getObjective().getString();
-        } else if (quest.type() == QuestType.DELIVER_LETTER && !isDone) {
-            extraLine = findLetterTargetHint(player, pinnedId);
-        } else if (isDone && !quest.isMain()) {
-            extraLine = "§a" + I18n.get("tenseicraft.hud.pinned_quest.turn_in");
-        }
+        UiCategory cat = UiCategory.forQuestId(pinnedId);
+        String suffix = isDone ? " (?)" : (" (" + currentProgress + "/" + targetCount + ")");
+        String rawTitle = quest.getTitle().getString();
+        int maxW = Math.min(216, guiGraphics.guiWidth() / 2 - 12);
+        String prefix = "▶ ";
+        int fixedW = font.width(prefix) + font.width(suffix) + 12;
+        String clippedTitle = clip(font, rawTitle, Math.max(40, maxW - fixedW));
+        String fullText = prefix + clippedTitle + suffix;
 
-        int width = 182;
-        int height = (extraLine != null) ? 49 : 38;
+        int width = Math.min(maxW, font.width(fullText) + 12);
+        int height = 18;
         int x = guiGraphics.guiWidth() - width - 10;
-        int y = Math.max(TenseiMinimapHud.getMinimapBottomY() + 6, toastVisible ? 44 : 10);
+        int y = startY;
 
-        int bgColor = 0xCC12141F;
-        int borderColor = isDone ? 0xFF55FF55 : 0xFFD4AF37;
-
-        guiGraphics.fill(x, y, x + width, y + height, bgColor);
-        guiGraphics.renderOutline(x, y, width, height, borderColor);
-
-        String headerText = isDone
-                ? "§a✔ " + I18n.get("tenseicraft.hud.pinned_quest.ready")
-                : "§6★ " + I18n.get("tenseicraft.hud.pinned_quest.header");
-        String counterText = (isDone ? "§a" : "§e") + currentProgress + "/" + targetCount;
-        int counterW = font.width(counterText);
-
-        guiGraphics.drawString(font, Component.literal(clip(font, headerText, width - counterW - 14)), x + 6, y + 4, 0xFFFFFFFF, false);
-        guiGraphics.drawString(font, Component.literal(counterText), x + width - counterW - 6, y + 4, 0xFFFFFFFF, false);
-
-        String titleLine = "§f" + quest.getTitle().getString();
-        guiGraphics.drawString(font, Component.literal(clip(font, titleLine, width - 12)), x + 6, y + 15, 0xFFFFFFFF, false);
-
-        if (extraLine != null) {
-            guiGraphics.drawString(font, Component.literal(clip(font, extraLine, width - 12)), x + 6, y + 26, 0xFFCCCCCC, false);
-        }
-
-        int barW = width - 12;
-        int barH = 5;
-        int barX = x + 6;
-        int barY = y + height - 9;
-        float pct = Math.min(1.0F, (float) currentProgress / targetCount);
-
-        guiGraphics.fill(barX, barY, barX + barW, barY + barH, 0xFF222530);
-        int fillW = (int) (barW * pct);
-        if (fillW > 0) {
-            guiGraphics.fill(barX, barY, barX + fillW, barY + barH, isDone ? 0xFF55FF55 : 0xFF33AAFF);
-        }
-        guiGraphics.renderOutline(barX, barY, barW, barH, 0xFF555555);
+        guiGraphics.fill(x, y, x + width, y + height, 0xCC12141F);
+        guiGraphics.renderOutline(x, y, width, height, cat.border);
+        guiGraphics.drawString(font, Component.literal(fullText), x + 6, y + 5, cat.color, false);
+        return y + height;
     }
 
     private static int resolveProgress(Player player, Quest quest, PlayerRpgData rpgData, PlayerQuestData questData) {

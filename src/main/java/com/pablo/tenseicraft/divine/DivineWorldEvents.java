@@ -157,7 +157,6 @@ public final class DivineWorldEvents {
         Component header = type.god.getChatPrefix().append(Component.translatable("tenseicraft.world_event." + type.key() + ".start")
                 .withStyle(ChatFormatting.GOLD));
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            p.sendSystemMessage(Component.empty());
             p.sendSystemMessage(header);
             p.sendSystemMessage(Component.translatable("tenseicraft.world_event." + type.key() + ".desc").withStyle(ChatFormatting.GRAY));
             p.playNotifySound(SoundEvents.BEACON_ACTIVATE, SoundSource.AMBIENT, 1.0F, 0.6F);

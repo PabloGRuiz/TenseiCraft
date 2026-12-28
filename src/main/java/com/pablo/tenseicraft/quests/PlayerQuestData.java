@@ -381,6 +381,10 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
     }
 
     public boolean claimReward(String questId, ServerPlayer player) {
+        // Encargos de la Ranita Errante: solo se entregan hablando con ella (ShadowFrogQuests)
+        if (ShadowFrogQuests.isFrogQuest(questId)) {
+            return false;
+        }
         if (!isCompleted(questId, player) || isQuestClaimed(questId)) {
             return false;
         }
@@ -578,25 +582,34 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
                     cur + "/" + (first != null ? first.targetCount() : cur), first != null && cur >= first.targetCount());
         }
 
-        // Tablón de la Corte: cobrar el lote entero da un bonus y trae un lote nuevo al instante
-        if (CourtContractManager.isCourtContractId(questId) && this.courtBoardOffer.contains(questId)) {
-            boolean allClaimed = true;
-            for (String cid : this.courtBoardOffer) {
-                if (!this.claimedQuests.contains(cid)) {
-                    allClaimed = false;
-                    break;
-                }
+        // Tablón de la Corte: cobrar todos los contratos horarios del lote da bonus y trae un lote nuevo al instante
+        if (CourtContractManager.isCourtContractId(questId)) {
+            PlayerRpgData streakRpg = player.getData(ModAttachments.PLAYER_RPG_DATA);
+            AdventurerRank streakRank = streakRpg != null ? streakRpg.getRank() : AdventurerRank.F;
+            if (this.courtBoardOffer.isEmpty()) {
+                CourtContractManager.getBoardOffer(this, streakRank);
             }
-            if (allClaimed) {
-                PlayerRpgData streakRpg = player.getData(ModAttachments.PLAYER_RPG_DATA);
-                AdventurerRank streakRank = streakRpg != null ? streakRpg.getRank() : AdventurerRank.F;
-                long bonus = CourtContractManager.streakBonusTenc(streakRank);
-                TencEconomyHelper.deposit(player, bonus);
-                player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
-                        "tenseicraft.quest.court_board.streak", WantedPosterItem.formatTencs(bonus)));
-                player.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.8F, 1.3F);
-                rotateCourtBoard(System.currentTimeMillis());
-                CourtContractManager.getHourlyCourtQuests(this, streakRank);
+            if (this.courtBoardOffer.contains(questId)) {
+                boolean hasHourly = false;
+                boolean allHourlyClaimed = true;
+                for (String cid : this.courtBoardOffer) {
+                    if (CourtContractManager.isHourlyCourtId(cid)) {
+                        hasHourly = true;
+                        if (!this.claimedQuests.contains(cid)) {
+                            allHourlyClaimed = false;
+                            break;
+                        }
+                    }
+                }
+                if (hasHourly && allHourlyClaimed) {
+                    long bonus = CourtContractManager.streakBonusTenc(streakRank);
+                    TencEconomyHelper.deposit(player, bonus);
+                    player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
+                            "tenseicraft.quest.court_board.streak", WantedPosterItem.formatTencs(bonus)));
+                    player.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.8F, 1.3F);
+                    rotateCourtBoard(System.currentTimeMillis());
+                    CourtContractManager.getBoardOffer(this, streakRank);
+                }
             }
         }
 
@@ -668,7 +681,6 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
         int rpgXp = QuestRegistry.computeMainQuestRpgXp(rank, lvl);
 
         player.giveExperiencePoints(vanillaXp);
-        player.sendSystemMessage(net.minecraft.network.chat.Component.empty());
         player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
                 "tenseicraft.quest.main_completed.header", quest.getTitle()));
 
@@ -687,7 +699,6 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
             player.sendSystemMessage(net.minecraft.network.chat.Component.translatable(
                     "tenseicraft.quest.main_completed.vanilla_only", vanillaXp));
         }
-        player.sendSystemMessage(net.minecraft.network.chat.Component.empty());
 
         player.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0F, 1.0F);
         ModNetworking.sendQuestToast(player, quest.titleKey(), "tenseicraft.quest.toast.completed", true);

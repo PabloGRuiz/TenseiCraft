@@ -22,6 +22,7 @@ import com.pablo.tenseicraft.mobs.BossScalingHandler;
 import com.pablo.tenseicraft.network.SyncVoidInvasionsPayload;
 import com.pablo.tenseicraft.party.ClientPartyData;
 import com.pablo.tenseicraft.party.PartyMemberInfo;
+import com.pablo.tenseicraft.ui.UiCategory;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -557,13 +558,13 @@ public class WorldMapScreen extends Screen {
             drawRing(gui, cx, cy, radius, (0xC0 + Math.round(0x3F * pulse)) << 24 | rgb, 2);
             drawRing(gui, cx, cy, radius + 3 + Math.round(3 * pulse), (0x50 << 24) | rgb, 1);
 
-            // Ícono central: rombo grande carmesí/púrpura con núcleo y signo de alerta
+            // Ícono central: rombo grande en la familia DANGER (rojo) con núcleo y signo de alerta
             int ix = Math.round(cx);
             int iy = Math.round(cy);
-            drawDiamond(gui, ix, iy, 6, 0xFF000000 | rgb, 0xFF1A0420);
-            drawDiamond(gui, ix, iy, 3, 0xFF2A0630, 0xFF2A0630);
-            gui.fill(ix, iy - 2, ix + 1, iy + 1, 0xFFFFE6F0);
-            gui.fill(ix, iy + 2, ix + 1, iy + 3, 0xFFFFE6F0);
+            drawDiamond(gui, ix, iy, 6, 0xFF000000 | rgb, UiCategory.DANGER.border);
+            drawDiamond(gui, ix, iy, 3, UiCategory.DANGER.border, UiCategory.DANGER.border);
+            gui.fill(ix, iy - 2, ix + 1, iy + 1, 0xFFFFE6EC);
+            gui.fill(ix, iy + 2, ix + 1, iy + 3, 0xFFFFE6EC);
 
             // Etiquetas siempre visibles
             Component title = Component.translatable("tenseicraft.worldmap.invasion_label", e.level());
@@ -599,49 +600,46 @@ public class WorldMapScreen extends Screen {
         return lines;
     }
 
-    /** Leyenda compacta de iconos (esquina inferior izquierda del mapa). */
+    /** Leyenda unificada en las 4 categorías: Misiones (3 colores), Servicios, Compañeros y Peligro. */
     private void renderIconLegend(GuiGraphics gui) {
         if (addingWaypoint) return;
-        int colW = 92;
-        int rowH = 11;
-        int rows = 7;
+        int colW = 98;
+        int rowH = 13;
+        int rows = 3;
         int x0 = mapLeft + 6;
-        int y0 = mapTop + mapHeight - 6 - (14 + rows * rowH);
+        int y0 = mapTop + mapHeight - 6 - (15 + rows * rowH);
         int w = colW * 2 + 8;
-        int h = 14 + rows * rowH + 2;
-        gui.fill(x0, y0, x0 + w, y0 + h, 0xC80A0E18);
+        int h = 15 + rows * rowH + 2;
+        gui.fill(x0, y0, x0 + w, y0 + h, 0xCC0A0E18);
         gui.renderOutline(x0, y0, w, h, 0xFF475573);
         gui.drawString(this.font, Component.translatable("tenseicraft.worldmap.legend"), x0 + 5, y0 + 4, 0xFFD4AF37, false);
 
-        MapIcons.MarkerKind[] kinds = MapIcons.MarkerKind.values();
-        String[] markerKeys = {"delivery", "quest", "gate", "divine"};
-        MapIcons.NpcIcon[] npcs = {
-                MapIcons.NpcIcon.GUILD_MASTER, MapIcons.NpcIcon.BLACKSMITH, MapIcons.NpcIcon.ALICE,
-                MapIcons.NpcIcon.WIZARD, MapIcons.NpcIcon.MERCHANT, MapIcons.NpcIcon.TRAVELER,
-                MapIcons.NpcIcon.COMPANION, MapIcons.NpcIcon.GUARD
-        };
         int i = 0;
-        for (int k = 0; k < kinds.length; k++, i++) {
-            int[] p = legendSlot(i, x0, y0, colW, rowH, rows);
-            MapIcons.drawMarker(gui, kinds[k], p[0] + 5, p[1] + 4, 1);
-            legendLabel(gui, "tenseicraft.worldmap.legend." + markerKeys[k], p, kinds[k].color);
-        }
-        int[] party = legendSlot(i++, x0, y0, colW, rowH, rows);
-        MapIcons.drawPartyMember(gui, party[0] + 5, party[1] + 4, 1);
-        legendLabel(gui, "tenseicraft.worldmap.legend.party", party, 0xFF33FF77);
-        int[] boss = legendSlot(i++, x0, y0, colW, rowH, rows);
-        MapIcons.drawBoss(gui, boss[0] + 5, boss[1] + 4, 1);
-        legendLabel(gui, "tenseicraft.worldmap.legend.boss", boss, 0xFFC055FF);
-        int[] hostile = legendSlot(i++, x0, y0, colW, rowH, rows);
-        gui.fill(hostile[0] + 3, hostile[1] + 2, hostile[0] + 8, hostile[1] + 7, 0xFF2A0404);
-        gui.fill(hostile[0] + 4, hostile[1] + 3, hostile[0] + 7, hostile[1] + 6, 0xFFFF3B3B);
-        legendLabel(gui, "tenseicraft.worldmap.legend.hostile", hostile, 0xFFFF7A7A);
-        for (MapIcons.NpcIcon n : npcs) {
-            if (i >= rows * 2) break;
-            int[] p = legendSlot(i++, x0, y0, colW, rowH, rows);
-            MapIcons.drawNpc(gui, n, p[0] + 5, p[1] + 4, 1);
-            legendLabel(gui, "tenseicraft.worldmap.legend." + n.name().toLowerCase(Locale.ROOT), p, n.color);
-        }
+        // Columna 1: Misiones en los 3 colores de UiCategory
+        int[] pMain = legendSlot(i++, x0, y0, colW, rowH, rows);
+        MapIcons.drawQuestNpc(gui, com.pablo.tenseicraft.client.renderer.NpcExclamationRenderer.QuestCategory.MAIN, false, pMain[0] + 5, pMain[1] + 4, 1);
+        legendLabel(gui, UiCategory.MAIN.legendKey(), pMain, UiCategory.MAIN.color);
+
+        int[] pFac = legendSlot(i++, x0, y0, colW, rowH, rows);
+        MapIcons.drawQuestNpc(gui, com.pablo.tenseicraft.client.renderer.NpcExclamationRenderer.QuestCategory.FACTION, false, pFac[0] + 5, pFac[1] + 4, 1);
+        legendLabel(gui, UiCategory.FACTION.legendKey(), pFac, UiCategory.FACTION.color);
+
+        int[] pSide = legendSlot(i++, x0, y0, colW, rowH, rows);
+        MapIcons.drawQuestNpc(gui, com.pablo.tenseicraft.client.renderer.NpcExclamationRenderer.QuestCategory.SIDE, false, pSide[0] + 5, pSide[1] + 4, 1);
+        legendLabel(gui, UiCategory.SIDE.legendKey(), pSide, UiCategory.SIDE.color);
+
+        // Columna 2: Servicios, Compañeros y Peligro
+        int[] pSvc = legendSlot(i++, x0, y0, colW, rowH, rows);
+        MapIcons.drawNpc(gui, MapIcons.NpcIcon.GUILD_MASTER, pSvc[0] + 5, pSvc[1] + 4, 1);
+        legendLabel(gui, UiCategory.SERVICE.legendKey(), pSvc, UiCategory.SERVICE.color);
+
+        int[] pComp = legendSlot(i++, x0, y0, colW, rowH, rows);
+        MapIcons.drawPartyMember(gui, pComp[0] + 5, pComp[1] + 4, 1);
+        legendLabel(gui, UiCategory.COMPANION.legendKey(), pComp, UiCategory.COMPANION.color);
+
+        int[] pDanger = legendSlot(i++, x0, y0, colW, rowH, rows);
+        MapIcons.drawBoss(gui, pDanger[0] + 5, pDanger[1] + 4, 1);
+        legendLabel(gui, UiCategory.DANGER.legendKey(), pDanger, UiCategory.DANGER.color);
     }
 
     private static int[] legendSlot(int i, int x0, int y0, int colW, int rowH, int rows) {
@@ -744,6 +742,13 @@ public class WorldMapScreen extends Screen {
                 MapIcons.drawNpc(gui, icon, sx, sy, 2);
                 continue;
             }
+            var questMarker = com.pablo.tenseicraft.client.renderer.NpcExclamationRenderer.markerInfoFor(e);
+            if (questMarker != null) {
+                if (showNpcs) {
+                    MapIcons.drawQuestNpc(gui, questMarker.category(), questMarker.turnInReady(), sx, sy, 2);
+                }
+                continue;
+            }
             if (icon != null && icon.isImportant()) {
                 if (showNpcs) {
                     MapIcons.drawNpc(gui, icon, sx, sy, 2);
@@ -801,14 +806,17 @@ public class WorldMapScreen extends Screen {
             }
             int sx = Math.round(worldToScreenX(wx));
             int sy = Math.round(worldToScreenY(wz));
-            MapIcons.drawMarker(gui, obj.kind(), sx, sy, 2);
+            UiCategory cat = (obj.kind() == MapIcons.MarkerKind.GATE)
+                    ? UiCategory.DANGER
+                    : UiCategory.forQuestId(obj.questId());
+            MapIcons.drawMarker(gui, obj.kind(), cat, sx, sy, 2);
 
             int dist = (int) Math.round(Math.hypot(wx - player.getX(), wz - player.getZ()));
             String tag = obj.label() + " (" + dist + "m)";
             gui.pose().pushPose();
             float s = 0.80F;
             gui.pose().scale(s, s, 1.0F);
-            gui.drawCenteredString(this.font, tag, Math.round(sx / s), Math.round((sy - 15) / s), obj.kind().color);
+            gui.drawCenteredString(this.font, tag, Math.round(sx / s), Math.round((sy - 15) / s), cat.color);
             gui.pose().popPose();
         }
     }

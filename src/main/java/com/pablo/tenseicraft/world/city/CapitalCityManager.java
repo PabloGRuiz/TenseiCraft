@@ -504,14 +504,10 @@ public class CapitalCityManager {
         TenseiCraftMod.LOGGER.info("Capital Real inicial poblada al ingresar {}: {} NPCs generados (baseY={})",
                 player.getName().getString(), initialSpawned, baseY);
 
-        player.sendSystemMessage(Component.empty());
-        player.sendSystemMessage(Component.translatable("tenseicraft.capital.welcome.header"));
-        player.sendSystemMessage(Component.translatable("tenseicraft.capital.welcome.intro"));
-        player.sendSystemMessage(Component.translatable("tenseicraft.capital.welcome.district_guild"));
-        player.sendSystemMessage(Component.translatable("tenseicraft.capital.welcome.district_arcane"));
-        player.sendSystemMessage(Component.translatable("tenseicraft.capital.welcome.district_artisan"));
-        player.sendSystemMessage(Component.translatable("tenseicraft.capital.welcome.district_shadow"));
-        player.sendSystemMessage(Component.empty());
+        // Bienvenida: título + 1 línea. Los distritos ya se ven en el mapa (M).
+        com.pablo.tenseicraft.ui.ServerUi.title(player, Component.translatable("tenseicraft.capital.welcome.header"),
+                Component.translatable("tenseicraft.capital.welcome.subtitle"));
+        player.sendSystemMessage(Component.translatable("tenseicraft.capital.welcome.short"));
     }
 
     @SubscribeEvent

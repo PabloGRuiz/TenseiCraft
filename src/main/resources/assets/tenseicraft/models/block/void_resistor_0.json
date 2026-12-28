@@ -1,0 +1,48 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "tenseicraft:block/void_machine_frame",
+    "frame": "tenseicraft:block/void_machine_frame",
+    "coil": "tenseicraft:block/void_coil",
+    "dial": "tenseicraft:block/void_resistor_dial_0"
+  },
+  "elements": [
+    {
+      "name": "base",
+      "from": [2, 0, 2],
+      "to": [14, 4, 14],
+      "faces": {
+        "north": { "uv": [2, 12, 14, 16], "texture": "#frame" },
+        "south": { "uv": [2, 12, 14, 16], "texture": "#frame" },
+        "east":  { "uv": [2, 12, 14, 16], "texture": "#frame" },
+        "west":  { "uv": [2, 12, 14, 16], "texture": "#frame" },
+        "up":    { "uv": [2, 2, 14, 14], "texture": "#frame" },
+        "down":  { "uv": [2, 2, 14, 14], "texture": "#frame" }
+      }
+    },
+    {
+      "name": "resistor_coil",
+      "from": [3, 4, 5],
+      "to": [13, 10, 11],
+      "faces": {
+        "north": { "uv": [2, 4, 14, 12], "texture": "#coil" },
+        "south": { "uv": [2, 4, 14, 12], "texture": "#coil" },
+        "east":  { "uv": [5, 4, 11, 12], "texture": "#frame" },
+        "west":  { "uv": [5, 4, 11, 12], "texture": "#frame" },
+        "up":    { "uv": [2, 5, 14, 11], "texture": "#coil" }
+      }
+    },
+    {
+      "name": "level_indicator",
+      "from": [5, 10, 5],
+      "to": [11, 12, 11],
+      "faces": {
+        "north": { "uv": [4, 4, 12, 8], "texture": "#dial" },
+        "south": { "uv": [4, 4, 12, 8], "texture": "#dial" },
+        "east":  { "uv": [4, 4, 12, 8], "texture": "#dial" },
+        "west":  { "uv": [4, 4, 12, 8], "texture": "#dial" },
+        "up":    { "uv": [2, 2, 14, 14], "texture": "#dial" }
+      }
+    }
+  ]
+}

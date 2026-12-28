@@ -34,6 +34,7 @@ public class AdventurerCardScreen extends Screen {
     private static final int GUI_HEIGHT = 236;
     private int leftPos;
     private int topPos;
+    private boolean redirectToProfile;
 
     public AdventurerCardScreen(LivingEntity entity, ItemStack cardStack, Screen parentScreen) {
         super(Component.translatable("tenseicraft.gui.card.title"));
@@ -61,14 +62,10 @@ public class AdventurerCardScreen extends Screen {
         this.leftPos = (this.width - GUI_WIDTH) / 2;
         this.topPos = (this.height - GUI_HEIGHT) / 2;
 
-        LivingEntity target = resolveRenderEntity();
-        if (target == Minecraft.getInstance().player) {
-            this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.gui.card.power_control_btn"), b -> {
-                if (this.minecraft != null) {
-                    this.minecraft.setScreen(new PowerControlScreen(this));
-                }
-            }).bounds(leftPos + GUI_WIDTH - 235, topPos + GUI_HEIGHT - 25, 138, 18).build());
-        }
+        // La Tarjeta es para mirar a NPCs y a otros jugadores: la propia se ve en el Perfil (K), que ya
+        // muestra lo mismo y el Control de Poder (G). La redirección se hace en el primer tick.
+        Minecraft mc = Minecraft.getInstance();
+        this.redirectToProfile = mc.player != null && resolveRenderEntity() == mc.player;
 
         Component closeText = (this.parentScreen != null)
                 ? Component.translatable("tenseicraft.gui.back_btn")
@@ -85,11 +82,21 @@ public class AdventurerCardScreen extends Screen {
     }
 
     @Override
+    public void tick() {
+        super.tick();
+        if (this.redirectToProfile && this.minecraft != null) {
+            this.redirectToProfile = false;
+            this.minecraft.setScreen(new RpgStatsScreen(null));
+        }
+    }
+
+    @Override
     public void renderBackground(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
     }
 
     @Override
     public void render(GuiGraphics guiGraphics, int mouseX, int mouseY, float partialTick) {
+        if (this.redirectToProfile) return;
         guiGraphics.fill(0, 0, this.width, this.height, 0xB8080A12);
 
         guiGraphics.fill(leftPos, topPos, leftPos + GUI_WIDTH, topPos + GUI_HEIGHT, 0xF20D111A);

@@ -22,8 +22,17 @@ public class ModCreativeTabs {
                         output.accept(ModItems.TENC.get());
                         output.accept(ModItems.ROYAL_TENC.get());
                         output.accept(ModItems.RIFT_SHARD.get());
+                        output.accept(ModItems.VOID_DUST.get());
+                        output.accept(ModItems.CULT_CIPHER_NOTE.get());
                         output.accept(ModBlocks.WANTED_POSTER.get());
                         output.accept(ModBlocks.DIVINE_ALTAR.get());
+                        output.accept(ModItems.BASIC_STONE_GENERATOR.get());
+                        output.accept(ModItems.BASIC_WOOD_GENERATOR.get());
+                        output.accept(ModItems.VOID_ENERGY_GENERATOR.get());
+                        output.accept(ModItems.VOID_CABLE.get());
+                        output.accept(ModItems.VOID_CONNECTOR.get());
+                        output.accept(ModItems.VOID_RESISTOR.get());
+                        output.accept(ModItems.CATACOMB_DOOR.get());
                         ModItems.DIVINE_RELICS.values().forEach(relic -> output.accept(relic.get()));
                         output.accept(ModItems.TRUE_HERO_LEO_SPAWN_EGG.get());
                         output.accept(ModItems.WORLD_TRAVELER_SPAWN_EGG.get());
@@ -109,7 +118,9 @@ public class ModCreativeTabs {
                         output.accept(ModItems.PRISMATIC_STRENGTH_POTION.get());
                         output.accept(ModItems.PRISMATIC_SWIFTNESS_POTION.get());
                         output.accept(ModItems.PRISMATIC_HEALING_POTION.get());
+                        output.accept(ModItems.PRISMATIC_RECOVERY_POTION.get());
                         output.accept(ModItems.MEGU_SPAWN_EGG.get());
+                        output.accept(ModItems.ALCHEMIST_SPAWN_EGG.get());
                         output.accept(ModItems.ELDER_WIZARD_SPAWN_EGG.get());
                         output.accept(ModItems.COURT_MAGE_SPAWN_EGG.get());
                         output.accept(ModItems.SPIRITUAL_REAPER_SPAWN_EGG.get());
@@ -124,6 +135,8 @@ public class ModCreativeTabs {
                         output.accept(ModItems.CULTIST_BLADE_SCROLL.get());
                         output.accept(ModItems.ROGUE_MAGE_SPAWN_EGG.get());
                         output.accept(ModBlocks.MAGIC_ANVIL.get());
+                        output.accept(ModItems.VOIDSTEEL_BLOCK.get());
+                        output.accept(ModItems.BASE_COMPUTER.get());
                     })
                     .build());
 }

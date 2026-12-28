@@ -309,25 +309,21 @@ public final class GrimoireElementHelper {
         sl.sendParticles(ParticleTypes.END_ROD,
                 player.getX(), player.getY() + 1.1, player.getZ(), 18, 0.45, 0.5, 0.45, 0.06);
 
-        player.sendSystemMessage(Component.empty());
         player.sendSystemMessage(Component.translatable("tenseicraft.elder_wizard.mana_zone.header"));
         player.sendSystemMessage(Component.translatable("tenseicraft.elder_wizard.mana_zone.speech"));
         player.sendSystemMessage(Component.translatable("tenseicraft.elder_wizard.mana_zone.hint"));
-        player.sendSystemMessage(Component.empty());
 
         ModNetworking.sendQuestToast(player, "spell.tenseicraft.mana_zone", "tenseicraft.elder_wizard.mana_zone.toast", true);
         return true;
     }
 
     /**
-     * Lista ordenada de hechizos que el Grimorio debe mostrar para el elemento actual (máx. {@link #GRIMOIRE_SLOTS}):
-     * primero la pista de Afinidad en orden, luego Mana Zone y la Ultimate, y por último hechizos inscritos extra.
-     * Inscribe en los datos los desbloqueos que correspondan (inicial, pista y Mana Zone).
+     * Lista ordenada de TODOS los hechizos desbloqueados del Grimorio (sin filtrar por el selector
+     * de poderes activos), útil para mostrarlos en el selector y permitir reactivarlos.
      */
-    public static List<AbstractSpell> collectGrimoireSpells(PlayerRpgData data, BladeElement element) {
+    public static List<AbstractSpell> collectAllUnlockedGrimoireSpells(PlayerRpgData data, BladeElement element) {
         List<AbstractSpell> result = new ArrayList<>();
         if (data != null && data.isAntiMagicMage()) {
-            // Grimorio Antimagia: sus páginas son las técnicas de la espada empuñada (cambiar de hoja: agachado + [X])
             return com.pablo.tenseicraft.magic.AntiMagicAbility.unlockedSpells(data, AntiMagicBlade.active(data));
         }
         AbstractSpell starter = getStarterSpell(element);
@@ -378,6 +374,24 @@ public final class GrimoireElementHelper {
             result.add(0, starter);
         }
         return result.size() > GRIMOIRE_SLOTS ? new ArrayList<>(result.subList(0, GRIMOIRE_SLOTS)) : result;
+    }
+
+    /**
+     * Lista ordenada de hechizos activos que el Grimorio muestra en la rueda (filtrando los ocultados
+     * por el jugador en el selector de poderes activos).
+     */
+    public static List<AbstractSpell> collectGrimoireSpells(PlayerRpgData data, BladeElement element) {
+        List<AbstractSpell> all = collectAllUnlockedGrimoireSpells(data, element);
+        if (data == null || data.getDisabledWheelSpells().isEmpty()) {
+            return all;
+        }
+        List<AbstractSpell> active = new ArrayList<>();
+        for (AbstractSpell sp : all) {
+            if (!data.isWheelSpellDisabled(sp.getSpellId())) {
+                active.add(sp);
+            }
+        }
+        return active;
     }
 
     /**

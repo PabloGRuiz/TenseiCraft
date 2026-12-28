@@ -193,6 +193,13 @@ public class ModEntities {
                     .clientTrackingRange(10)
                     .build("megu"));
 
+    public static final Supplier<EntityType<AlchemistNpcEntity>> ALCHEMIST =
+            ENTITIES.register("alchemist", () -> EntityType.Builder.of(AlchemistNpcEntity::new, MobCategory.CREATURE)
+                    .sized(0.6f, 1.8f)
+                    .eyeHeight(1.62f)
+                    .clientTrackingRange(10)
+                    .build("alchemist"));
+
     public static final Supplier<EntityType<EnergyAttackEntity>> ENERGY_ATTACK =
             ENTITIES.register("energy_attack", () -> EntityType.Builder.<EnergyAttackEntity>of(EnergyAttackEntity::new, MobCategory.MISC)
                     .sized(0.85f, 0.35f)
@@ -348,6 +355,43 @@ public class ModEntities {
                     .eyeHeight(1.62f)
                     .clientTrackingRange(16)
                     .build("vesperion"));
+
+    // Cap. 1 · Acto 2: Líder Cultista de Grimorio (jefe Rango B del Castillo de los Cultistas)
+    public static final Supplier<EntityType<CultistLeaderEntity>> CULTIST_LEADER =
+            ENTITIES.register("cultist_leader", () -> EntityType.Builder.of(CultistLeaderEntity::new, MobCategory.MONSTER)
+                    .sized(0.6f, 1.8f)
+                    .eyeHeight(1.62f)
+                    .clientTrackingRange(16)
+                    .build("cultist_leader"));
+
+    // ----- Elemento Extra: Sombra (Ranita Errante de Vega, Mariposas Espirituales, Rana Sombría e invocaciones)
+    public static final Supplier<EntityType<ShadowFrogNpcEntity>> SHADOW_FROG_NPC =
+            ENTITIES.register("shadow_frog_npc", () -> EntityType.Builder.of(ShadowFrogNpcEntity::new, MobCategory.CREATURE)
+                    .sized(0.6f, 0.55f)
+                    .eyeHeight(0.4f)
+                    .clientTrackingRange(10)
+                    .build("shadow_frog_npc"));
+
+    public static final Supplier<EntityType<SpiritualButterflyEntity>> SPIRITUAL_BUTTERFLY =
+            ENTITIES.register("spiritual_butterfly", () -> EntityType.Builder.of(SpiritualButterflyEntity::new, MobCategory.AMBIENT)
+                    .sized(0.5f, 0.45f)
+                    .eyeHeight(0.25f)
+                    .clientTrackingRange(10)
+                    .build("spiritual_butterfly"));
+
+    public static final Supplier<EntityType<ShadowFrogBossEntity>> SHADOW_FROG_BOSS =
+            ENTITIES.register("shadow_frog_boss", () -> EntityType.Builder.of(ShadowFrogBossEntity::new, MobCategory.MONSTER)
+                    .sized(2.6f, 2.2f)
+                    .eyeHeight(1.6f)
+                    .clientTrackingRange(16)
+                    .build("shadow_frog_boss"));
+
+    public static final Supplier<EntityType<ShadowSummonEntity>> SHADOW_SUMMON =
+            ENTITIES.register("shadow_summon", () -> EntityType.Builder.of(ShadowSummonEntity::new, MobCategory.MISC)
+                    .sized(0.9f, 1.0f)
+                    .eyeHeight(0.7f)
+                    .clientTrackingRange(10)
+                    .build("shadow_summon"));
 
     // Portal de mazmorra (entrada en el mundo / salida dentro de la instancia)
     public static final Supplier<EntityType<com.pablo.tenseicraft.gate.GateEntity>> GATE =

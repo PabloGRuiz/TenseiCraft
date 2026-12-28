@@ -96,18 +96,14 @@ public class BanditAmbushManager {
             player.connection.send(new ClientboundSetTitleTextPacket(Component.translatable("tenseicraft.ambush.revenge.title")));
             player.connection.send(new ClientboundSetSubtitleTextPacket(Component.translatable("tenseicraft.ambush.revenge.subtitle")));
 
-            player.sendSystemMessage(Component.empty());
             player.sendSystemMessage(Component.translatable("tenseicraft.ambush.revenge.chat_1").withStyle(ChatFormatting.BOLD));
             player.sendSystemMessage(Component.translatable("tenseicraft.ambush.revenge.chat_2", killedYesterday));
-            player.sendSystemMessage(Component.empty());
         } else {
             player.connection.send(new ClientboundSetTitleTextPacket(Component.translatable("tenseicraft.ambush.normal.title")));
             player.connection.send(new ClientboundSetSubtitleTextPacket(Component.translatable("tenseicraft.ambush.normal.subtitle")));
 
-            player.sendSystemMessage(Component.empty());
             player.sendSystemMessage(Component.translatable("tenseicraft.ambush.normal.chat_1").withStyle(ChatFormatting.BOLD));
             player.sendSystemMessage(Component.translatable("tenseicraft.ambush.normal.chat_2"));
-            player.sendSystemMessage(Component.empty());
         }
 
         // 4. Determine group size (5 to 10 normal, 8 to 14 in revenge)
@@ -205,10 +201,8 @@ public class BanditAmbushManager {
         player.connection.send(new ClientboundSetTitleTextPacket(Component.translatable("tenseicraft.ambush.victory.title")));
         player.connection.send(new ClientboundSetSubtitleTextPacket(Component.translatable("tenseicraft.ambush.victory.subtitle")));
 
-        player.sendSystemMessage(Component.empty());
         player.sendSystemMessage(Component.translatable("tenseicraft.ambush.victory.chat_1").withStyle(ChatFormatting.BOLD));
         player.sendSystemMessage(Component.translatable("tenseicraft.ambush.victory.chat_2"));
-        player.sendSystemMessage(Component.empty());
 
         // Reputation Reward (+8 Rep)
         ReputationEvents.modifyReputation(player, 8, "tenseicraft.reputation.reason.ambush_cleared");

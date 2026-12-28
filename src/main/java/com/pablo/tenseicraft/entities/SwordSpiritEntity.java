@@ -389,14 +389,12 @@ public class SwordSpiritEntity extends Monster implements RpgCombatDuelist {
                 ModAttributesHandler.updatePlayerAttributes(summoner);
 
                 // 4. Mensajes ceremoniales y fanfarria
-                summoner.sendSystemMessage(Component.empty());
-                summoner.sendSystemMessage(Component.literal("§6§l✦━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━✦"));
-                summoner.sendSystemMessage(Component.translatable("tenseicraft.boss.sword_spirit.victory.1"));
+                // Título para el momento; en el chat queda solo lo que hay que recordar.
+                com.pablo.tenseicraft.ui.ServerUi.title(summoner,
+                        Component.translatable("tenseicraft.boss.sword_spirit.victory.1"),
+                        Component.translatable("tenseicraft.boss.sword_spirit.victory.3"));
                 summoner.sendSystemMessage(Component.translatable("tenseicraft.boss.sword_spirit.victory.2"));
-                summoner.sendSystemMessage(Component.translatable("tenseicraft.boss.sword_spirit.victory.3"));
                 summoner.sendSystemMessage(Component.translatable("tenseicraft.boss.sword_spirit.victory.4"));
-                summoner.sendSystemMessage(Component.literal("§6§l✦━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━✦"));
-                summoner.sendSystemMessage(Component.empty());
 
                 serverLevel.playSound(null, summoner.getX(), summoner.getY(), summoner.getZ(),
                         SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0f, 1.0f);

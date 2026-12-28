@@ -1,0 +1,10 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [
+    { "item": "tenseicraft:voidsteel_block" }
+  ],
+  "result": {
+    "id": "tenseicraft:voidsteel_ingot",
+    "count": 9
+  }
+}

@@ -112,6 +112,7 @@ public class TenseiCraftMod {
         SpiritualSpells.SPELLS.register(modEventBus);
         CourtSpells.SPELLS.register(modEventBus);
         com.pablo.tenseicraft.skills.SendaSpells.SPELLS.register(modEventBus);
+        com.pablo.tenseicraft.magic.shadow.ShadowSummonSpells.SPELLS.register(modEventBus);
         modEventBus.addListener(SpiritualAttributes::modifyEntityAttributes);
 
         // Register Common Setup (eleva el límite vanilla 1024 de MAX_HEALTH)
@@ -187,6 +188,12 @@ public class TenseiCraftMod {
         event.put(ModEntities.ECLIPSE_CULTIST.get(), com.pablo.tenseicraft.entities.EclipseCultistEntity.createAttributes().build());
         event.put(ModEntities.NOCTIS.get(), com.pablo.tenseicraft.entities.EclipseBossEntity.createAttributes().build());
         event.put(ModEntities.VESPERION.get(), com.pablo.tenseicraft.entities.EclipseBossEntity.createAttributes().build());
+        event.put(ModEntities.CULTIST_LEADER.get(), com.pablo.tenseicraft.entities.CultistLeaderEntity.createAttributes().build());
+        event.put(ModEntities.SHADOW_FROG_NPC.get(), com.pablo.tenseicraft.entities.ShadowFrogNpcEntity.createAttributes().build());
+        event.put(ModEntities.SPIRITUAL_BUTTERFLY.get(), com.pablo.tenseicraft.entities.SpiritualButterflyEntity.createAttributes().build());
+        event.put(ModEntities.SHADOW_FROG_BOSS.get(), com.pablo.tenseicraft.entities.ShadowFrogBossEntity.createAttributes().build());
+        event.put(ModEntities.SHADOW_SUMMON.get(), com.pablo.tenseicraft.entities.ShadowSummonEntity.createAttributes().build());
+        event.put(ModEntities.ALCHEMIST.get(), com.pablo.tenseicraft.entities.AlchemistNpcEntity.createAttributes().build());
     }
 
     private void registerSpawnPlacements(RegisterSpawnPlacementsEvent event) {

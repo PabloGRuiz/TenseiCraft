@@ -126,8 +126,13 @@ public class ElderWizardNpcEntity extends PathfinderMob {
                 GrimoireElementHelper.grantManaZone(serverPlayer, data);
             }
             String dialogue;
+            // Cap. 1 · Acto 3: preguntar por el Abismo (paso 2) tiene prioridad sobre la conversación normal
+            String abyssLine = com.pablo.tenseicraft.story.MainStoryEvents.onAskAboutAbyss(serverPlayer,
+                    FactionType.COURT_MAGES);
 
-            if (hasGrimoire) {
+            if (abyssLine != null) {
+                dialogue = abyssLine;
+            } else if (hasGrimoire) {
                 boolean mantleAwarded = data.isCourtMantleAwarded();
                 String courtLine = courtStoryLine(data, questData);
                 if (courtLine != null) {

@@ -1,7 +1,7 @@
 package com.pablo.tenseicraft.client.gui;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
-import com.pablo.tenseicraft.party.ClientPartyData;
+import com.pablo.tenseicraft.ui.UiCategory;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -18,6 +18,9 @@ import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 public class RpgXpHudClientEvents {
 
     private static final int MAX_DISPLAY_TICKS = 90; // ~4.5 seconds
+    private static final int TOP_MARGIN = 10;
+    private static final int FRAME_WIDTH = 140;
+    private static final int FRAME_HEIGHT = 26;
     private static int displayTicks = 0;
     private static int gainedXp = 0;
     private static int currentXp = 0;
@@ -43,6 +46,18 @@ public class RpgXpHudClientEvents {
         isAtCap = atCap;
         targetProgress = isAtCap ? 1.0f : Math.min(1.0f, (float) currentXp / (float) maxXp);
         displayTicks = MAX_DISPLAY_TICKS;
+    }
+
+    /**
+     * Altura ocupada por la barra de XP en la esquina superior izquierda (incluido su fundido),
+     * o 0 cuando no está visible. La usa PartyHudClientEvents para desplazarse hacia abajo sin solaparse.
+     */
+    public static int getOccupiedBottomY() {
+        Minecraft mc = Minecraft.getInstance();
+        if (displayTicks <= 0 || mc.player == null || mc.options.hideGui) {
+            return 0;
+        }
+        return TOP_MARGIN + FRAME_HEIGHT;
     }
 
     @SubscribeEvent
@@ -87,47 +102,32 @@ public class RpgXpHudClientEvents {
             return;
         }
 
-        // Smart dynamic placement: Below Party HUD if in a party, or top-left corner if solo
+        // Esquina superior izquierda fija: la Party baja suavemente cuando esta barra está visible
         int startX = 10;
-        int startY = 10;
-
-        int partyBottom = PartyHudClientEvents.getPartyHudBottom();
-        if (partyBottom > 0) {
-            startY = partyBottom + 6;
-        } else if (ClientPartyData.isInParty() && !ClientPartyData.getMembers().isEmpty()) {
-            float hudScale = (mc.getWindow().getGuiScaledHeight() < 360 || mc.getWindow().getGuiScaledWidth() < 640) ? 0.65f : 0.80f;
-            int membersCount = ClientPartyData.getMembers().size();
-            startY = (int) ((44 + 14 + (membersCount * 33)) * hudScale) + 6;
-        }
-
-        // Screen boundary protection
-        int screenH = mc.getWindow().getGuiScaledHeight();
-        if (startY + 32 > screenH - 25) {
-            startY = Math.max(10, screenH - 55);
-        }
+        int startY = TOP_MARGIN;
 
         GuiGraphics guiGraphics = event.getGuiGraphics();
         Font font = mc.font;
 
-        int frameWidth = 140;
-        int frameHeight = 26;
+        int frameWidth = FRAME_WIDTH;
+        int frameHeight = FRAME_HEIGHT;
 
         // Background box
         guiGraphics.fill(startX, startY, startX + frameWidth, startY + frameHeight, withAlpha(0xEE0E101A, alpha));
 
-        // Border outline
-        int borderColor = isAtCap ? 0xFFDA70D6 : 0xFFE5A93C;
+        // Border outline (UiCategory)
+        int borderColor = isAtCap ? UiCategory.FACTION.color : UiCategory.MAIN.color;
         guiGraphics.renderOutline(startX, startY, frameWidth, frameHeight, withAlpha(borderColor, alpha));
 
         // 1. Header Row: Level + XP gained pop
         String levelTitle = isAtCap
                 ? I18n.get("tenseicraft.hud.xp.level_cap", currentLevel)
                 : I18n.get("tenseicraft.hud.xp.level", currentLevel);
-        guiGraphics.drawString(font, Component.literal(levelTitle), startX + 4, startY + 2, withAlpha(0xFFFFAA00, alpha), false);
+        guiGraphics.drawString(font, Component.literal(levelTitle), startX + 4, startY + 2, withAlpha(UiCategory.MAIN.color, alpha), false);
 
-        String gainText = "§a+" + gainedXp + " XP";
+        String gainText = "+" + gainedXp + " XP";
         int gainW = font.width(gainText);
-        guiGraphics.drawString(font, Component.literal(gainText), startX + frameWidth - 4 - gainW, startY + 2, withAlpha(0xFF55FF55, alpha), false);
+        guiGraphics.drawString(font, Component.literal(gainText), startX + frameWidth - 4 - gainW, startY + 2, withAlpha(UiCategory.SIDE.color, alpha), false);
 
         // 2. Middle Row: Progress Bar Track
         int barX = startX + 4;
@@ -136,13 +136,13 @@ public class RpgXpHudClientEvents {
         int barH = 3;
 
         guiGraphics.fill(barX, barY, barX + barW, barY + barH, withAlpha(0xFF141724, alpha));
-        guiGraphics.renderOutline(barX, barY, barW, barH, withAlpha(0xFF2B3248, alpha));
+        guiGraphics.renderOutline(barX, barY, barW, barH, withAlpha(UiCategory.SERVICE.border, alpha));
 
         // Progress Bar Fill
         float clampedProgress = Math.max(0.0f, Math.min(1.0f, visualProgress));
         int fillW = (int) (barW * clampedProgress);
         if (fillW > 0) {
-            int barColor = isAtCap ? 0xFFDA70D6 : (clampedProgress >= 0.75f ? 0xFF2ECC71 : 0xFF00D2D3);
+            int barColor = isAtCap ? UiCategory.FACTION.color : (clampedProgress >= 0.75f ? UiCategory.SIDE.color : UiCategory.COMPANION.color);
             guiGraphics.fill(barX, barY, barX + fillW, barY + barH, withAlpha(barColor, alpha));
             guiGraphics.fill(barX, barY, barX + fillW, barY + 1, withAlpha(0xFFE8FFE8, alpha * 0.75f));
         }
@@ -150,10 +150,10 @@ public class RpgXpHudClientEvents {
         // 3. Bottom Row: Numerical Progression or Milestone Ascension prompt
         String bottomText = isAtCap
                 ? I18n.get(needsExamClient() ? "tenseicraft.hud.xp.exam_to_ascend" : "tenseicraft.hud.xp.sleep_to_ascend")
-                : String.format("§7%d / %d XP §8(§e%d%%§8)", currentXp, maxXp, (int) (clampedProgress * 100));
+                : String.format("%d / %d XP (%d%%)", currentXp, maxXp, (int) (clampedProgress * 100));
         int bottomW = font.width(bottomText);
         int bottomX = startX + (frameWidth - bottomW) / 2;
-        guiGraphics.drawString(font, Component.literal(bottomText), bottomX, startY + 16, withAlpha(0xFFAAAAAA, alpha), false);
+        guiGraphics.drawString(font, Component.literal(bottomText), bottomX, startY + 16, withAlpha(UiCategory.SERVICE.color, alpha), false);
     }
 
     private static boolean needsExamClient() {

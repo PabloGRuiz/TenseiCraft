@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "CRC",
+    "DVD",
+    "CRC"
+  ],
+  "key": {
+    "C": {
+      "item": "minecraft:copper_ingot"
+    },
+    "R": {
+      "item": "minecraft:redstone"
+    },
+    "D": {
+      "item": "tenseicraft:void_dust"
+    },
+    "V": {
+      "item": "tenseicraft:voidsteel_ingot"
+    }
+  },
+  "result": {
+    "id": "tenseicraft:void_cable",
+    "count": 8
+  }
+}

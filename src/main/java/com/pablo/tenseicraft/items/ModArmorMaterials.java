@@ -87,20 +87,20 @@ public final class ModArmorMaterials {
     public static final Holder<ArmorMaterial> ANCIENT_METAL = ARMOR_MATERIALS.register("ancient_metal", () ->
             new ArmorMaterial(
                     Util.make(new EnumMap<>(ArmorItem.Type.class), map -> {
-                        map.put(ArmorItem.Type.BOOTS, 3);
-                        map.put(ArmorItem.Type.LEGGINGS, 6);
-                        map.put(ArmorItem.Type.CHESTPLATE, 7);
-                        map.put(ArmorItem.Type.HELMET, 3);
-                        map.put(ArmorItem.Type.BODY, 8);
+                        map.put(ArmorItem.Type.BOOTS, 5);
+                        map.put(ArmorItem.Type.LEGGINGS, 9);
+                        map.put(ArmorItem.Type.CHESTPLATE, 11);
+                        map.put(ArmorItem.Type.HELMET, 5);
+                        map.put(ArmorItem.Type.BODY, 14);
                     }),
-                    14,
-                    SoundEvents.ARMOR_EQUIP_IRON,
+                    25,
+                    SoundEvents.ARMOR_EQUIP_NETHERITE,
                     () -> Ingredient.of(ModItems.ANCIENT_METAL_INGOT.get()),
                     List.of(new ArmorMaterial.Layer(
                             ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "ancient_metal")
                     )),
-                    1.5F,
-                    0.05F
+                    6.5F,
+                    0.22F
             )
     );
 

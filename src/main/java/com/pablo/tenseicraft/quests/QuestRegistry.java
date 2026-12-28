@@ -12,80 +12,70 @@ public class QuestRegistry {
     private static final Map<String, Quest> QUESTS = new LinkedHashMap<>();
 
     // =========================================================================
-    // MISIONES PRINCIPALES (HISTORIA OFICIAL DE TENSEICRAFT — INICIO EN CIUDAD VEGA)
+    // MISIONES PRINCIPALES — HISTORIA POR CAPÍTULOS Y ACTOS (MainStoryEvents)
     // =========================================================================
 
-    public static final Quest MAIN_01_TRAVELER = register(Quest.mainQuest(
-            "main_01_traveler",
-            "tenseicraft.quest.main_01_traveler.title",
-            "tenseicraft.quest.main_01_traveler.desc",
-            "tenseicraft.quest.main_01_traveler.objective",
-            1,
+    /** Cap. 1 · Acto 1: Despertar (Parte 1). 5 hitos: Jake, Gremio, Nivel 10, Kaelen + Dash, Rango E. */
+    public static final Quest STORY_CH1_ACT1_AWAKENING = register(Quest.mainQuest(
+            "story_ch1_act1_awakening",
+            "tenseicraft.quest.story_ch1_act1_awakening.title",
+            "tenseicraft.quest.story_ch1_act1_awakening.desc",
+            "tenseicraft.quest.story_ch1_act1_awakening.objective",
+            5,
             null
     ));
 
-    public static final Quest MAIN_02_GUILD = register(Quest.mainQuest(
-            "main_02_guild",
-            "tenseicraft.quest.main_02_guild.title",
-            "tenseicraft.quest.main_02_guild.desc",
-            "tenseicraft.quest.main_02_guild.objective",
+    /** Cap. 1 · Acto 2: Despertar (Parte 2). 1 paso: hablar con Jake en Ciudad Vega. */
+    public static final Quest STORY_CH1_ACT2_AWAKENING = register(Quest.mainQuest(
+            "story_ch1_act2_awakening",
+            "tenseicraft.quest.story_ch1_act2_awakening.title",
+            "tenseicraft.quest.story_ch1_act2_awakening.desc",
+            "tenseicraft.quest.story_ch1_act2_awakening.objective",
             1,
-            "main_01_traveler"
+            "story_ch1_act1_awakening"
     ));
 
-    public static final Quest MAIN_03_FIRST_BLOOD = register(Quest.mainQuest(
-            "main_03_first_blood",
-            "tenseicraft.quest.main_03_first_blood.title",
-            "tenseicraft.quest.main_03_first_blood.desc",
-            "tenseicraft.quest.main_03_first_blood.objective",
-            1,
-            "main_02_guild"
-    ));
-
-    public static final Quest MAIN_04_ASCEND_E = register(Quest.mainQuest(
-            "main_04_ascend_e",
-            "tenseicraft.quest.main_04_ascend_e.title",
-            "tenseicraft.quest.main_04_ascend_e.desc",
-            "tenseicraft.quest.main_04_ascend_e.objective",
-            1,
-            "main_03_first_blood"
-    ));
-
-    public static final Quest MAIN_05_ASCEND_D = register(Quest.mainQuest(
-            "main_05_ascend_d",
-            "tenseicraft.quest.main_05_ascend_d.title",
-            "tenseicraft.quest.main_05_ascend_d.desc",
-            "tenseicraft.quest.main_05_ascend_d.objective",
-            1,
-            "main_04_ascend_e"
-    ));
-
-    public static final Quest MAIN_06_JOIN_FACTION = register(Quest.mainQuest(
-            "main_06_join_faction",
-            "tenseicraft.quest.main_06_join_faction.title",
-            "tenseicraft.quest.main_06_join_faction.desc",
-            "tenseicraft.quest.main_06_join_faction.objective",
-            1,
-            "main_05_ascend_d"
-    ));
-
-    public static final Quest MAIN_07_VOID_OR_BOSS = register(Quest.mainQuest(
-            "main_07_void_or_boss",
-            "tenseicraft.quest.main_07_void_or_boss.title",
-            "tenseicraft.quest.main_07_void_or_boss.desc",
-            "tenseicraft.quest.main_07_void_or_boss.objective",
-            1,
-            "main_06_join_faction"
-    ));
-
-    // Two steps: 1) true awakening (First Release / Primordial Force / Mana Zone), 2) Power Rank B or higher.
-    public static final Quest MAIN_08_TRUE_AWAKENING = register(Quest.mainQuest(
-            "main_08_true_awakening",
-            "tenseicraft.quest.main_08_true_awakening.title",
-            "tenseicraft.quest.main_08_true_awakening.desc",
-            "tenseicraft.quest.main_08_true_awakening.objective",
+    /** Cap. 1 · Acto 2: Despejar las Catacumbas. 2 pasos: vencer al Soberano del Osario y cruzar el Gate Rojo. */
+    public static final Quest STORY_CH1_ACT2_CATACOMBS = register(Quest.mainQuest(
+            "story_ch1_act2_catacombs",
+            "tenseicraft.quest.story_ch1_act2_catacombs.title",
+            "tenseicraft.quest.story_ch1_act2_catacombs.desc",
+            "tenseicraft.quest.story_ch1_act2_catacombs.objective",
             2,
-            "main_07_void_or_boss"
+            "story_ch1_act2_awakening"
+    ));
+
+    /** Cap. 1 · Acto 2: El Castillo de los Cultistas. 2 pasos: vencer al Líder Cultista y entregar la Nota a Jake. */
+    public static final Quest STORY_CH1_ACT2_CULTIST_CASTLE = register(Quest.mainQuest(
+            "story_ch1_act2_cultist_castle",
+            "tenseicraft.quest.story_ch1_act2_cultist_castle.title",
+            "tenseicraft.quest.story_ch1_act2_cultist_castle.desc",
+            "tenseicraft.quest.story_ch1_act2_cultist_castle.objective",
+            2,
+            "story_ch1_act2_catacombs"
+    ));
+
+    /**
+     * Cap. 1 · Acto 3: Despertar (Parte 3). 3 pasos: hablar con Jake, preguntar a Alice o a Rufus y ascender a Rango A
+     * para preguntarle a tu Dios (la audiencia lo completa). Se salta solo si ya tienes acceso al Abismo por facción.
+     */
+    public static final Quest STORY_CH1_ACT3_ABYSS_ROUTE = register(Quest.mainQuest(
+            "story_ch1_act3_abyss_route",
+            "tenseicraft.quest.story_ch1_act3_abyss_route.title",
+            "tenseicraft.quest.story_ch1_act3_abyss_route.desc",
+            "tenseicraft.quest.story_ch1_act3_abyss_route.objective",
+            3,
+            "story_ch1_act2_cultist_castle"
+    ));
+
+    /** Cap. 2 · Acto 1: Misterios del Abismo. 1 paso: conseguir tu primer mineral de Voidsteel. */
+    public static final Quest STORY_CH2_ACT1_ABYSS_MYSTERIES = register(Quest.mainQuest(
+            "story_ch2_act1_abyss_mysteries",
+            "tenseicraft.quest.story_ch2_act1_abyss_mysteries.title",
+            "tenseicraft.quest.story_ch2_act1_abyss_mysteries.desc",
+            "tenseicraft.quest.story_ch2_act1_abyss_mysteries.objective",
+            1,
+            "story_ch1_act3_abyss_route"
     ));
 
     public static int computeMainQuestRpgXp(AdventurerRank rank, int currentLevel) {
@@ -515,14 +505,32 @@ public class QuestRegistry {
     ));
 
     // =========================================================================
-    // MISIONES DE FACCIÓN: SEGADORES ESPIRITUALES (Alice — Rango de Poder D+)
+    // MISIONES DE FACCIÓN: SEGADORES ESPIRITUALES (Alice)
+    // Antes de Rango B todo es caza de Voidborns en el Overworld (superficie / Invasiones del Vacío):
+    // QuestEvents cuenta los "reaper_surface_*" solo fuera del Abismo. Los "reaper_abyss_*" piden Rango B.
     // =========================================================================
+
+    public static final Quest REAPER_SURFACE_VOIDBORN_PATROL = register(Quest.factionQuest(
+            "reaper_surface_voidborn_patrol",
+            "tenseicraft.quest.reaper_surface_voidborn_patrol.title",
+            "tenseicraft.quest.reaper_surface_voidborn_patrol.desc",
+            FactionType.SPIRITUAL_REAPERS, AdventurerRank.D, QuestType.KILL_SPECIFIC_MOB,
+            8, "any_voidborn", 1400, ModItems.TENC.get(), 45, 25, true
+    ));
+
+    public static final Quest REAPER_SURFACE_ELITE_HUNT = register(Quest.factionQuest(
+            "reaper_surface_elite_hunt",
+            "tenseicraft.quest.reaper_surface_elite_hunt.title",
+            "tenseicraft.quest.reaper_surface_elite_hunt.desc",
+            FactionType.SPIRITUAL_REAPERS, AdventurerRank.C, QuestType.KILL_SPECIFIC_MOB,
+            2, "elite_voidborn", 2200, ModItems.RESONANT_SOUL_CRYSTAL.get(), 2, 40, true
+    ));
 
     public static final Quest REAPER_ABYSS_VOIDBORN_SWEEP = register(Quest.factionQuest(
             "reaper_abyss_voidborn_sweep",
             "tenseicraft.quest.reaper_abyss_voidborn_sweep.title",
             "tenseicraft.quest.reaper_abyss_voidborn_sweep.desc",
-            FactionType.SPIRITUAL_REAPERS, AdventurerRank.D, QuestType.KILL_ABYSS_VOIDBORN,
+            FactionType.SPIRITUAL_REAPERS, AdventurerRank.B, QuestType.KILL_ABYSS_VOIDBORN,
             6, "any_voidborn", 1800, ModItems.TENC.get(), 60, 30, true
     ));
 
@@ -530,7 +538,7 @@ public class QuestRegistry {
             "reaper_abyss_elite_hunt",
             "tenseicraft.quest.reaper_abyss_elite_hunt.title",
             "tenseicraft.quest.reaper_abyss_elite_hunt.desc",
-            FactionType.SPIRITUAL_REAPERS, AdventurerRank.D, QuestType.KILL_ABYSS_VOIDBORN,
+            FactionType.SPIRITUAL_REAPERS, AdventurerRank.B, QuestType.KILL_ABYSS_VOIDBORN,
             3, "elite_voidborn", 2800, ModItems.RADIANT_SOUL_GEM.get(), 1, 45, true
     ));
 
@@ -538,7 +546,7 @@ public class QuestRegistry {
             "reaper_abyss_colossal_purge",
             "tenseicraft.quest.reaper_abyss_colossal_purge.title",
             "tenseicraft.quest.reaper_abyss_colossal_purge.desc",
-            FactionType.SPIRITUAL_REAPERS, AdventurerRank.D, QuestType.KILL_ABYSS_VOIDBORN,
+            FactionType.SPIRITUAL_REAPERS, AdventurerRank.B, QuestType.KILL_ABYSS_VOIDBORN,
             1, "boss_voidborn", 4500, ModItems.TENC.get(), 120, 70, true
     ));
 
@@ -734,6 +742,30 @@ public class QuestRegistry {
             1, "awaken_sword_or_primordial", 1200, ModItems.TENC.get(), 180, 0, false
     ));
 
+    // =========================================================================
+    // RANITA ERRANTE DE CIUDAD VEGA (Elemento Extra: Sombra) — ver ShadowFrogQuests
+    // Facción "Heraldos" solo para que ningún NPC de facción (Gremio, Alice, Mago) muestre su marcador;
+    // se entregan únicamente hablando con la ranita (PlayerQuestData.claimReward las rechaza).
+    // =========================================================================
+
+    public static final Quest SHADOW_FROG_DUST_1 = register(shadowFrogDust("shadow_frog_dust_1", 6, 150));
+    public static final Quest SHADOW_FROG_DUST_2 = register(shadowFrogDust("shadow_frog_dust_2", 14, 300));
+    public static final Quest SHADOW_FROG_DUST_3 = register(shadowFrogDust("shadow_frog_dust_3", 24, 500));
+    public static final Quest SHADOW_FROG_TRIAL = register(new Quest(
+            "shadow_frog_trial",
+            "tenseicraft.quest.shadow_frog_trial.title",
+            "tenseicraft.quest.shadow_frog_trial.desc",
+            null, AdventurerRank.F, QuestType.KILL_SPECIFIC_MOB, 1, 0, 1000,
+            null, 0, 0, null, false, false, "shadow_frog_dust_3",
+            FactionType.HERALDS_OF_GODS, 0, "shadow_frog_boss", false));
+
+    private static Quest shadowFrogDust(String id, int count, int xp) {
+        return new Quest(id, "tenseicraft.quest." + id + ".title", "tenseicraft.quest." + id + ".desc",
+                null, AdventurerRank.F, QuestType.COLLECT_ITEMS, count, 0, xp,
+                null, 0, 0, ModItems.VOID_DUST.get(), false, false, null,
+                FactionType.HERALDS_OF_GODS, 0, null, false);
+    }
+
     public static Quest register(Quest quest) {
         QUESTS.put(quest.id(), quest);
         return quest;
@@ -770,6 +802,7 @@ public class QuestRegistry {
                     && q.faction() != FactionType.COURT_MAGES
                     && q.faction() != FactionType.HERALDS_OF_GODS
                     && !AdventurerPath.isPathQuest(q.id())
+                    && !q.id().startsWith("shadow_frog_")
                     && rank.getIndex() >= q.requiredRank().getIndex()) {
                 result.add(q);
             }

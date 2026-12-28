@@ -57,7 +57,9 @@ public record BuyFactionItemPayload(int entityId, String shopId, String offerId)
                     || (FactionShopCatalog.SHOP_SPIRITUAL_REAPERS.equals(payload.shopId()) && npc instanceof SpiritualReaperEntity)
                     || (FactionShopCatalog.SHOP_MEGU_FORGE.equals(payload.shopId()) && npc instanceof MeguNpcEntity)
                     || (FactionShopCatalog.SHOP_ADVENTURERS_GUILD.equals(payload.shopId())
-                        && npc instanceof com.pablo.tenseicraft.entities.GuildMasterNpcEntity);
+                        && npc instanceof com.pablo.tenseicraft.entities.GuildMasterNpcEntity)
+                    || (FactionShopCatalog.SHOP_ALCHEMIST.equals(payload.shopId())
+                        && npc instanceof com.pablo.tenseicraft.entities.AlchemistNpcEntity);
             if (!validNpc) return;
 
             PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);

@@ -1,0 +1,96 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "tenseicraft:block/catacomb_door_frame",
+    "frame": "tenseicraft:block/catacomb_door_frame",
+    "iron": "tenseicraft:block/catacomb_door_iron",
+    "rune": "tenseicraft:block/catacomb_door_rune"
+  },
+  "elements": [
+    {
+      "name": "door_leaf",
+      "from": [2, 1, 5],
+      "to": [14, 15, 11],
+      "faces": {
+        "north": { "uv": [2, 1, 14, 15], "texture": "#iron" },
+        "south": { "uv": [2, 1, 14, 15], "texture": "#iron" },
+        "east": { "uv": [5, 1, 11, 15], "texture": "#iron" },
+        "west": { "uv": [5, 1, 11, 15], "texture": "#iron" },
+        "up": { "uv": [2, 5, 14, 11], "texture": "#iron" },
+        "down": { "uv": [2, 5, 14, 11], "texture": "#iron" }
+      }
+    },
+    {
+      "name": "frame_left",
+      "from": [0, 0, 3],
+      "to": [2.5, 16, 13],
+      "faces": {
+        "north": { "uv": [0, 0, 3, 16], "texture": "#frame" },
+        "south": { "uv": [13, 0, 16, 16], "texture": "#frame" },
+        "west": { "uv": [3, 0, 13, 16], "texture": "#frame" },
+        "east": { "uv": [3, 0, 13, 16], "texture": "#frame" },
+        "up": { "uv": [0, 3, 3, 13], "texture": "#frame" },
+        "down": { "uv": [0, 3, 3, 13], "texture": "#frame" }
+      }
+    },
+    {
+      "name": "frame_right",
+      "from": [13.5, 0, 3],
+      "to": [16, 16, 13],
+      "faces": {
+        "north": { "uv": [13, 0, 16, 16], "texture": "#frame" },
+        "south": { "uv": [0, 0, 3, 16], "texture": "#frame" },
+        "west": { "uv": [3, 0, 13, 16], "texture": "#frame" },
+        "east": { "uv": [3, 0, 13, 16], "texture": "#frame" },
+        "up": { "uv": [13, 3, 16, 13], "texture": "#frame" },
+        "down": { "uv": [13, 3, 16, 13], "texture": "#frame" }
+      }
+    },
+    {
+      "name": "frame_top",
+      "from": [2.5, 13.5, 3],
+      "to": [13.5, 16, 13],
+      "faces": {
+        "north": { "uv": [2, 0, 14, 3], "texture": "#frame" },
+        "south": { "uv": [2, 0, 14, 3], "texture": "#frame" },
+        "up": { "uv": [2, 3, 14, 13], "texture": "#frame" },
+        "down": { "uv": [2, 3, 14, 13], "texture": "#frame" }
+      }
+    },
+    {
+      "name": "frame_bottom",
+      "from": [2.5, 0, 3],
+      "to": [13.5, 1.5, 13],
+      "faces": {
+        "north": { "uv": [2, 14, 14, 16], "texture": "#frame" },
+        "south": { "uv": [2, 14, 14, 16], "texture": "#frame" },
+        "up": { "uv": [2, 3, 14, 13], "texture": "#frame" },
+        "down": { "uv": [2, 3, 14, 13], "texture": "#frame" }
+      }
+    },
+    {
+      "name": "rune_seal_front",
+      "from": [4.5, 4.5, 4.5],
+      "to": [11.5, 11.5, 5],
+      "faces": {
+        "north": { "uv": [0, 0, 16, 16], "texture": "#rune" },
+        "east": { "uv": [14, 0, 16, 16], "texture": "#rune" },
+        "west": { "uv": [0, 0, 2, 16], "texture": "#rune" },
+        "up": { "uv": [0, 0, 16, 2], "texture": "#rune" },
+        "down": { "uv": [0, 14, 16, 16], "texture": "#rune" }
+      }
+    },
+    {
+      "name": "rune_seal_back",
+      "from": [4.5, 4.5, 11],
+      "to": [11.5, 11.5, 11.5],
+      "faces": {
+        "south": { "uv": [0, 0, 16, 16], "texture": "#rune" },
+        "east": { "uv": [14, 0, 16, 16], "texture": "#rune" },
+        "west": { "uv": [0, 0, 2, 16], "texture": "#rune" },
+        "up": { "uv": [0, 0, 16, 2], "texture": "#rune" },
+        "down": { "uv": [0, 14, 16, 16], "texture": "#rune" }
+      }
+    }
+  ]
+}

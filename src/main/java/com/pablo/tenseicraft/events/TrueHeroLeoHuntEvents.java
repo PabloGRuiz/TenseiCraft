@@ -124,9 +124,7 @@ public class TrueHeroLeoHuntEvents {
                 WantedPosterItem.formatTencs(data.getBounty())
         );
         for (ServerPlayer other : sl.getServer().getPlayerList().getPlayers()) {
-            other.sendSystemMessage(Component.empty());
             other.sendSystemMessage(chatAlert);
-            other.sendSystemMessage(Component.empty());
         }
         return true;
     }

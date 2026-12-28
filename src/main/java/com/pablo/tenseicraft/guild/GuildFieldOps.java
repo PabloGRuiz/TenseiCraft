@@ -197,13 +197,11 @@ public final class GuildFieldOps {
 
         int dist = (int) Math.round(Math.hypot(site.getX() - origin.getX(), site.getZ() - origin.getZ()));
         String dir = compass(origin, site);
-        player.sendSystemMessage(Component.empty());
         String briefingKind = isCourt(quest.id()) && KIND_ESCORT.equals(op.getString(K_KIND))
                 ? "court_escort" : op.getString(K_KIND);
         player.sendSystemMessage(Component.translatable("tenseicraft.field." + briefingKind + ".briefing",
                 op.getString(K_NAME), dist, dir, site.getX(), site.getZ()).withStyle(ChatFormatting.GOLD));
         player.sendSystemMessage(Component.translatable("tenseicraft.field.map_hint").withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
-        player.sendSystemMessage(Component.empty());
         return true;
     }
 

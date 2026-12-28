@@ -261,13 +261,11 @@ public final class VegaBreachManager {
             GrimoireElementHelper.equipPersonalGrimoire(player, data); // la página nueva aparece al momento
         }
         ModNetworking.syncToPlayer(player);
-        player.sendSystemMessage(Component.empty());
         player.sendSystemMessage(Component.translatable("tenseicraft.vega_breach.reward.header"));
         player.sendSystemMessage(Component.translatable(antiMagic
                 ? "tenseicraft.vega_breach.reward.blade"
                 : "tenseicraft.vega_breach.reward.spell"));
         player.sendSystemMessage(Component.translatable("tenseicraft.vega_breach.reward.hint"));
-        player.sendSystemMessage(Component.empty());
     }
 
     private static void fail(ServerLevel overworld) {

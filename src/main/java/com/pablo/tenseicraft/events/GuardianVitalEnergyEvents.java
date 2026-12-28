@@ -116,13 +116,11 @@ public class GuardianVitalEnergyEvents {
                         SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.1F, 1.35F);
                 owner.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.7F, 1.45F);
 
-                owner.sendSystemMessage(Component.empty());
                 if (seedsDropped == 1) {
                     owner.sendSystemMessage(Component.translatable("tenseicraft.guardian.vital_max.single", guardianName));
                 } else {
                     owner.sendSystemMessage(Component.translatable("tenseicraft.guardian.vital_max.multi", guardianName, seedsDropped));
                 }
-                owner.sendSystemMessage(Component.empty());
 
                 if (seedsDropped == 1) {
                     owner.displayClientMessage(

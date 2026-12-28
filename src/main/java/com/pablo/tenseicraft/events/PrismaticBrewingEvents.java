@@ -49,23 +49,28 @@ public class PrismaticBrewingEvents {
         // 4. Poción Prismática + Sandía Reluciente -> Poción Prismática de Curación (20% Vida Máx.)
         addSimpleMix(builder, ModItems.PRISMATIC_POTION, () -> Items.GLISTERING_MELON_SLICE, ModItems.PRISMATIC_HEALING_POTION);
 
+        // 4b. Poción Prismática + Lágrima de Ghast -> Poción Prismática de Recuperación (Regeneración II/III)
+        addSimpleMix(builder, ModItems.PRISMATIC_POTION, () -> Items.GHAST_TEAR, ModItems.PRISMATIC_RECOVERY_POTION);
+
         // 5. Poción Prismática + Frasco con Hechizo (XP vanilla) -> Frasco de Experiencia RPG Universal
         addSimpleMix(builder, ModItems.PRISMATIC_POTION, () -> Items.EXPERIENCE_BOTTLE, ModItems.RPG_EXPERIENCE_BOTTLE);
 
-        // 6. Redstone: extender duración (3:00 -> 8:00) en Fuerza / Rapidez Prismática sin mejoras previas
+        // 6. Redstone: extender duración en Fuerza / Rapidez / Recuperación Prismática sin mejoras previas
         addCustomRecipe(builder,
                 input -> (input.is(ModItems.PRISMATIC_STRENGTH_POTION.get())
-                        || input.is(ModItems.PRISMATIC_SWIFTNESS_POTION.get()))
+                        || input.is(ModItems.PRISMATIC_SWIFTNESS_POTION.get())
+                        || input.is(ModItems.PRISMATIC_RECOVERY_POTION.get()))
                         && PrismaticPotionItem.getTier(input) == 0
                         && !PrismaticPotionItem.isExtended(input),
                 ing -> ing.is(Items.REDSTONE),
                 input -> PrismaticPotionItem.withExtended(input, true));
 
-        // 7. Polvo de Glowstone: potenciar a Nivel II (+40% / 40% Vida) en Fuerza / Rapidez / Curación Prismática sin mejoras previas
+        // 7. Polvo de Glowstone: potenciar a Nivel II en Fuerza / Rapidez / Curación / Recuperación Prismática
         addCustomRecipe(builder,
                 input -> (input.is(ModItems.PRISMATIC_STRENGTH_POTION.get())
                         || input.is(ModItems.PRISMATIC_SWIFTNESS_POTION.get())
-                        || input.is(ModItems.PRISMATIC_HEALING_POTION.get()))
+                        || input.is(ModItems.PRISMATIC_HEALING_POTION.get())
+                        || input.is(ModItems.PRISMATIC_RECOVERY_POTION.get()))
                         && PrismaticPotionItem.getTier(input) == 0
                         && !PrismaticPotionItem.isExtended(input),
                 ing -> ing.is(Items.GLOWSTONE_DUST),

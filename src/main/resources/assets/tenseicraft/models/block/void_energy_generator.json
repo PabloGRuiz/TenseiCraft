@@ -1,0 +1,92 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "tenseicraft:block/void_machine_frame",
+    "frame": "tenseicraft:block/void_machine_frame",
+    "side": "tenseicraft:block/void_gen_side",
+    "core": "tenseicraft:block/void_core_off"
+  },
+  "elements": [
+    {
+      "name": "casing_bottom",
+      "from": [0, 0, 0],
+      "to": [16, 4, 16],
+      "faces": {
+        "north": { "uv": [0, 12, 16, 16], "texture": "#frame" },
+        "south": { "uv": [0, 12, 16, 16], "texture": "#frame" },
+        "east":  { "uv": [0, 12, 16, 16], "texture": "#frame" },
+        "west":  { "uv": [0, 12, 16, 16], "texture": "#frame" },
+        "up":    { "uv": [0, 0, 16, 16], "texture": "#frame" },
+        "down":  { "uv": [0, 0, 16, 16], "texture": "#frame" }
+      }
+    },
+    {
+      "name": "casing_top",
+      "from": [0, 12, 0],
+      "to": [16, 16, 16],
+      "faces": {
+        "north": { "uv": [0, 0, 16, 4], "texture": "#frame" },
+        "south": { "uv": [0, 0, 16, 4], "texture": "#frame" },
+        "east":  { "uv": [0, 0, 16, 4], "texture": "#frame" },
+        "west":  { "uv": [0, 0, 16, 4], "texture": "#frame" },
+        "up":    { "uv": [0, 0, 16, 16], "texture": "#side" },
+        "down":  { "uv": [0, 0, 16, 16], "texture": "#frame" }
+      }
+    },
+    {
+      "name": "reactor_core",
+      "from": [2, 4, 2],
+      "to": [14, 12, 14],
+      "faces": {
+        "north": { "uv": [2, 4, 14, 12], "texture": "#core" },
+        "south": { "uv": [2, 4, 14, 12], "texture": "#core" },
+        "east":  { "uv": [2, 4, 14, 12], "texture": "#core" },
+        "west":  { "uv": [2, 4, 14, 12], "texture": "#core" }
+      }
+    },
+    {
+      "name": "pillar_nw",
+      "from": [0, 4, 0],
+      "to": [3, 12, 3],
+      "faces": {
+        "north": { "uv": [0, 4, 3, 12], "texture": "#side" },
+        "south": { "uv": [0, 4, 3, 12], "texture": "#side" },
+        "east":  { "uv": [0, 4, 3, 12], "texture": "#side" },
+        "west":  { "uv": [0, 4, 3, 12], "texture": "#side" }
+      }
+    },
+    {
+      "name": "pillar_ne",
+      "from": [13, 4, 0],
+      "to": [16, 12, 3],
+      "faces": {
+        "north": { "uv": [13, 4, 16, 12], "texture": "#side" },
+        "south": { "uv": [13, 4, 16, 12], "texture": "#side" },
+        "east":  { "uv": [13, 4, 16, 12], "texture": "#side" },
+        "west":  { "uv": [13, 4, 16, 12], "texture": "#side" }
+      }
+    },
+    {
+      "name": "pillar_sw",
+      "from": [0, 4, 13],
+      "to": [3, 12, 16],
+      "faces": {
+        "north": { "uv": [0, 4, 3, 12], "texture": "#side" },
+        "south": { "uv": [0, 4, 3, 12], "texture": "#side" },
+        "east":  { "uv": [0, 4, 3, 12], "texture": "#side" },
+        "west":  { "uv": [0, 4, 3, 12], "texture": "#side" }
+      }
+    },
+    {
+      "name": "pillar_se",
+      "from": [13, 4, 13],
+      "to": [16, 12, 16],
+      "faces": {
+        "north": { "uv": [13, 4, 16, 12], "texture": "#side" },
+        "south": { "uv": [13, 4, 16, 12], "texture": "#side" },
+        "east":  { "uv": [13, 4, 16, 12], "texture": "#side" },
+        "west":  { "uv": [13, 4, 16, 12], "texture": "#side" }
+      }
+    }
+  ]
+}

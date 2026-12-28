@@ -29,6 +29,9 @@ public final class TenseiMusicClient {
     private static final float INTRO_AFTER = 0.9F;
 
     @Nullable private static Track intro;
+    /** Tema de la intro en bucle y más bajo, de fondo para los diálogos de los dioses en el Espacio Astral. */
+    @Nullable private static Track astral;
+    private static final float ASTRAL_VOLUME = 0.6F;
     @Nullable private static Track erika;
     @Nullable private static Track kaelen;
     /** 0 = sin duelo, 1 = primer duelo, 2 = revancha (intro), 3 = revancha (bucle). */
@@ -55,6 +58,22 @@ public final class TenseiMusicClient {
         else intro.target = INTRO_AFTER;
     }
 
+    /** La llama {@code AstralDialogueScreen} al abrirse. */
+    public static void startAstralTheme() {
+        if (playing(astral)) {
+            astral.fading = false; // se reabrió un diálogo mientras se apagaba el anterior
+            return;
+        }
+        if (playing(intro)) intro.fadeOut(0.05F);
+        astral = new Track(ModSounds.INTRO_MUSIC.get(), true, ASTRAL_VOLUME, 0.03F);
+        Minecraft.getInstance().getSoundManager().play(astral);
+    }
+
+    /** La llama {@code AstralDialogueScreen} al cerrarse: fundido de salida suave. */
+    public static void stopAstralTheme() {
+        if (astral != null) astral.fadeOut(0.03F);
+    }
+
     private static boolean playing(@Nullable Track t) {
         return t != null && !t.isStopped() && Minecraft.getInstance().getSoundManager().isActive(t);
     }
@@ -66,6 +85,10 @@ public final class TenseiMusicClient {
             if (intro != null && !(mc.screen instanceof IntroCinematicScreen)) {
                 mc.getSoundManager().stop(intro);
                 intro = null;
+            }
+            if (astral != null) {
+                mc.getSoundManager().stop(astral);
+                astral = null;
             }
             if (erika != null) {
                 mc.getSoundManager().stop(erika);
@@ -99,8 +122,9 @@ public final class TenseiMusicClient {
         }
         tickKaelen(mc);
         if (intro != null && !playing(intro)) intro = null;
+        if (astral != null && !playing(astral)) astral = null;
 
-        if (playing(intro) || playing(erika) || playing(kaelen)) mc.getMusicManager().stopPlaying();
+        if (playing(intro) || playing(astral) || playing(erika) || playing(kaelen)) mc.getMusicManager().stopPlaying();
     }
 
     /**

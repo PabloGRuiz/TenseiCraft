@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "DVD",
+    "IAI",
+    "DVD"
+  ],
+  "key": {
+    "D": {
+      "item": "minecraft:polished_deepslate"
+    },
+    "V": {
+      "item": "tenseicraft:voidsteel_ingot"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "A": {
+      "item": "tenseicraft:void_dust"
+    }
+  },
+  "result": {
+    "id": "tenseicraft:void_energy_generator",
+    "count": 1
+  }
+}

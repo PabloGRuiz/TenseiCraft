@@ -17,8 +17,10 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -31,7 +33,11 @@ public final class WorldVoice {
     private record Pending(UUID player, long atTick, String voiceId, Component text) {}
 
     private static final List<Pending> QUEUE = new ArrayList<>();
+    private static final Map<UUID, Long> LAST_LINE_TICK = new HashMap<>();
     private static long serverTick;
+
+    /** Lo que dura en pantalla una línea de la Voz, con margen: mientras tanto no conviene pisarla. */
+    public static final int LINE_BUSY_TICKS = 120;
 
     private WorldVoice() {}
 
@@ -55,7 +61,23 @@ public final class WorldVoice {
         }
     }
 
+    /**
+     * ¿La Voz está hablándole a este jugador (línea reciente en pantalla o frases encadenadas pendientes)?
+     * Sirve para que los avisos de fondo no interrumpan un anuncio importante.
+     */
+    public static boolean isBusy(ServerPlayer player) {
+        Long last = LAST_LINE_TICK.get(player.getUUID());
+        if (last != null && serverTick - last < LINE_BUSY_TICKS) return true;
+        synchronized (QUEUE) {
+            for (Pending p : QUEUE) {
+                if (p.player().equals(player.getUUID())) return true;
+            }
+        }
+        return false;
+    }
+
     private static void play(ServerPlayer player, String voiceId, Component text) {
+        LAST_LINE_TICK.put(player.getUUID(), serverTick);
         Component line = Component.literal("《 ").withStyle(ChatFormatting.DARK_AQUA)
                 .append(text.copy().withStyle(ChatFormatting.AQUA))
                 .append(Component.literal(" 》").withStyle(ChatFormatting.DARK_AQUA));

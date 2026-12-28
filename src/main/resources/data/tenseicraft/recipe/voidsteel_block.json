@@ -1,0 +1,15 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "###",
+    "###",
+    "###"
+  ],
+  "key": {
+    "#": { "item": "tenseicraft:voidsteel_ingot" }
+  },
+  "result": {
+    "id": "tenseicraft:voidsteel_block",
+    "count": 1
+  }
+}

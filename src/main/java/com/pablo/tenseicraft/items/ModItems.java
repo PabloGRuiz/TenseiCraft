@@ -270,22 +270,26 @@ public class ModItems {
     public static final DeferredItem<Item> RPG_EXPERIENCE_BOTTLE = ITEMS.register("rpg_experience_bottle",
             () -> new RpgExperienceBottleItem(new Item.Properties().stacksTo(16).rarity(Rarity.EPIC)));
 
-    // Sistema de Pociones Prismáticas (envase cristalino distinto, vuelve a frasco común tras consumirse)
+    // Sistema de Pociones Prismáticas (apilables hasta 16; envase cristalino vuelve a frasco común tras consumirse)
     public static final DeferredItem<Item> PRISMATIC_POTION = ITEMS.register("prismatic_potion",
             () -> new PrismaticPotionItem(PrismaticPotionItem.PrismaticType.BASE,
-                    new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON)));
+                    new Item.Properties().stacksTo(16).rarity(Rarity.UNCOMMON)));
 
     public static final DeferredItem<Item> PRISMATIC_STRENGTH_POTION = ITEMS.register("prismatic_strength_potion",
             () -> new PrismaticPotionItem(PrismaticPotionItem.PrismaticType.STRENGTH,
-                    new Item.Properties().stacksTo(1).rarity(Rarity.RARE)));
+                    new Item.Properties().stacksTo(16).rarity(Rarity.RARE)));
 
     public static final DeferredItem<Item> PRISMATIC_SWIFTNESS_POTION = ITEMS.register("prismatic_swiftness_potion",
             () -> new PrismaticPotionItem(PrismaticPotionItem.PrismaticType.SWIFTNESS,
-                    new Item.Properties().stacksTo(1).rarity(Rarity.RARE)));
+                    new Item.Properties().stacksTo(16).rarity(Rarity.RARE)));
 
     public static final DeferredItem<Item> PRISMATIC_HEALING_POTION = ITEMS.register("prismatic_healing_potion",
             () -> new PrismaticPotionItem(PrismaticPotionItem.PrismaticType.HEALING,
-                    new Item.Properties().stacksTo(1).rarity(Rarity.RARE)));
+                    new Item.Properties().stacksTo(16).rarity(Rarity.RARE)));
+
+    public static final DeferredItem<Item> PRISMATIC_RECOVERY_POTION = ITEMS.register("prismatic_recovery_potion",
+            () -> new PrismaticPotionItem(PrismaticPotionItem.PrismaticType.RECOVERY,
+                    new Item.Properties().stacksTo(16).rarity(Rarity.RARE)));
 
     // Huevo generador de Megu (Artesana y Herrera de Reforjas)
     public static final DeferredItem<Item> MEGU_SPAWN_EGG = ITEMS.register("megu_spawn_egg",
@@ -293,6 +297,14 @@ public class ModItems {
                     ModEntities.MEGU,
                     0x2B2321, // Marrón carbón oscuro
                     0x55C271, // Verde jade
+                    new Item.Properties()));
+
+    // Huevo generador del Alquimista de Ciudad Vega
+    public static final DeferredItem<Item> ALCHEMIST_SPAWN_EGG = ITEMS.register("alchemist_spawn_egg",
+            () -> new DeferredSpawnEggItem(
+                    ModEntities.ALCHEMIST,
+                    0x1E5645, // Verde alquímico profundo
+                    0xB8F2E6, // Brillo prismático menta
                     new Item.Properties()));
 
     // Grimorio Personal de los Hechiceros de la Corte (estilo Black Clover)
@@ -490,23 +502,23 @@ public class ModItems {
     public static final DeferredItem<Item> ANCIENT_METAL_HELMET = ITEMS.register("ancient_metal_helmet",
             () -> new net.minecraft.world.item.ArmorItem(ModArmorMaterials.ANCIENT_METAL,
                     net.minecraft.world.item.ArmorItem.Type.HELMET,
-                    new Item.Properties().rarity(Rarity.RARE)
-                            .durability(net.minecraft.world.item.ArmorItem.Type.HELMET.getDurability(28))));
+                    new Item.Properties().rarity(Rarity.EPIC).fireResistant()
+                            .durability(net.minecraft.world.item.ArmorItem.Type.HELMET.getDurability(60))));
     public static final DeferredItem<Item> ANCIENT_METAL_CHESTPLATE = ITEMS.register("ancient_metal_chestplate",
             () -> new net.minecraft.world.item.ArmorItem(ModArmorMaterials.ANCIENT_METAL,
                     net.minecraft.world.item.ArmorItem.Type.CHESTPLATE,
-                    new Item.Properties().rarity(Rarity.RARE)
-                            .durability(net.minecraft.world.item.ArmorItem.Type.CHESTPLATE.getDurability(28))));
+                    new Item.Properties().rarity(Rarity.EPIC).fireResistant()
+                            .durability(net.minecraft.world.item.ArmorItem.Type.CHESTPLATE.getDurability(60))));
     public static final DeferredItem<Item> ANCIENT_METAL_LEGGINGS = ITEMS.register("ancient_metal_leggings",
             () -> new net.minecraft.world.item.ArmorItem(ModArmorMaterials.ANCIENT_METAL,
                     net.minecraft.world.item.ArmorItem.Type.LEGGINGS,
-                    new Item.Properties().rarity(Rarity.RARE)
-                            .durability(net.minecraft.world.item.ArmorItem.Type.LEGGINGS.getDurability(28))));
+                    new Item.Properties().rarity(Rarity.EPIC).fireResistant()
+                            .durability(net.minecraft.world.item.ArmorItem.Type.LEGGINGS.getDurability(60))));
     public static final DeferredItem<Item> ANCIENT_METAL_BOOTS = ITEMS.register("ancient_metal_boots",
             () -> new net.minecraft.world.item.ArmorItem(ModArmorMaterials.ANCIENT_METAL,
                     net.minecraft.world.item.ArmorItem.Type.BOOTS,
-                    new Item.Properties().rarity(Rarity.RARE)
-                            .durability(net.minecraft.world.item.ArmorItem.Type.BOOTS.getDurability(28))));
+                    new Item.Properties().rarity(Rarity.EPIC).fireResistant()
+                            .durability(net.minecraft.world.item.ArmorItem.Type.BOOTS.getDurability(60))));
 
     public static final DeferredItem<Item> ANCIENT_METAL_SWORD = ITEMS.register("ancient_metal_sword",
             () -> new net.minecraft.world.item.SwordItem(ANCIENT_METAL_TIER,
@@ -535,6 +547,38 @@ public class ModItems {
 
     // Fragmento de Brecha: enciende una vez el Portal del Abismo (jugadores sin facción)
     public static final DeferredItem<Item> RIFT_SHARD = ITEMS.register("rift_shard", RiftShardItem::new);
+
+    // Polvo del Vacío: lo sueltan las Mariposas Espirituales; la Ranita Errante de Vega lo pide en sus encargos
+    // Cap. 1 · Acto 2: la suelta el Líder Cultista; se entrega a Jake para abrir el Acto 3
+    public static final DeferredItem<Item> CULT_CIPHER_NOTE = ITEMS.register("cult_cipher_note",
+            () -> new CultCipherNoteItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC)));
+
+    public static final DeferredItem<Item> VOID_DUST = ITEMS.register("void_dust",
+            () -> new Item(new Item.Properties().stacksTo(64).rarity(Rarity.UNCOMMON)));
+
+    // Generador Básico de Piedra: el bloque lo registra ModBlocks.BASIC_STONE_GENERATOR (BLOCKS.register, sin helper)
+    public static final DeferredItem<Item> BASIC_STONE_GENERATOR = ITEMS.register("basic_stone_generator",
+            () -> new net.minecraft.world.item.BlockItem(ModBlocks.BASIC_STONE_GENERATOR.get(), new Item.Properties()));
+
+    // Energía del Vacío (EV/s): los bloques los registra ModBlocks (BLOCKS.register, sin helper)
+    public static final DeferredItem<Item> BASIC_WOOD_GENERATOR = ITEMS.register("basic_wood_generator",
+            () -> new net.minecraft.world.item.BlockItem(ModBlocks.BASIC_WOOD_GENERATOR.get(), new Item.Properties()));
+    public static final DeferredItem<Item> VOID_ENERGY_GENERATOR = ITEMS.register("void_energy_generator",
+            () -> new net.minecraft.world.item.BlockItem(ModBlocks.VOID_ENERGY_GENERATOR.get(), new Item.Properties().rarity(Rarity.UNCOMMON)));
+    public static final DeferredItem<Item> VOID_CABLE = ITEMS.register("void_cable",
+            () -> new net.minecraft.world.item.BlockItem(ModBlocks.VOID_CABLE.get(), new Item.Properties()));
+    public static final DeferredItem<Item> VOID_CONNECTOR = ITEMS.register("void_connector",
+            () -> new net.minecraft.world.item.BlockItem(ModBlocks.VOID_CONNECTOR.get(), new Item.Properties()));
+    public static final DeferredItem<Item> VOID_RESISTOR = ITEMS.register("void_resistor",
+            () -> new net.minecraft.world.item.BlockItem(ModBlocks.VOID_RESISTOR.get(), new Item.Properties()));
+    public static final DeferredItem<Item> VOIDSTEEL_BLOCK = ITEMS.register("voidsteel_block",
+            () -> new net.minecraft.world.item.BlockItem(ModBlocks.VOIDSTEEL_BLOCK.get(), new Item.Properties().rarity(Rarity.RARE)));
+    public static final DeferredItem<Item> BASE_COMPUTER = ITEMS.register("base_computer",
+            () -> new net.minecraft.world.item.BlockItem(ModBlocks.BASE_COMPUTER.get(), new Item.Properties().rarity(Rarity.UNCOMMON)));
+
+    // Gran Puerta de las Catacumbas: el bloque lo registra ModBlocks.CATACOMB_DOOR (BLOCKS.register, sin helper)
+    public static final DeferredItem<Item> CATACOMB_DOOR = ITEMS.register("catacomb_door",
+            () -> new net.minecraft.world.item.BlockItem(ModBlocks.CATACOMB_DOOR.get(), new Item.Properties().rarity(Rarity.RARE)));
 
     // Reliquias Divinas (una por dios, se ganan en la Prueba de la Reliquia)
     public static final java.util.Map<com.pablo.tenseicraft.data.GreekGod, DeferredItem<Item>> DIVINE_RELICS = registerRelics();

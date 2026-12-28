@@ -98,12 +98,10 @@ public class AliceVisitingSpawner {
         level.playSound(null, spawnPos, SoundEvents.BEACON_ACTIVATE, SoundSource.NEUTRAL, 0.8F, 1.5F);
 
         // 6. Mensaje en chat al jugador
-        player.sendSystemMessage(Component.empty());
         player.sendSystemMessage(Component.translatable("tenseicraft.spawner.alice.arrival")
                 .withStyle(ChatFormatting.ITALIC));
         player.sendSystemMessage(Component.translatable("tenseicraft.spawner.alice.hint")
                 .withStyle(ChatFormatting.DARK_GRAY));
-        player.sendSystemMessage(Component.empty());
 
         return true;
     }

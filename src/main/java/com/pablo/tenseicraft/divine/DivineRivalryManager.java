@@ -234,7 +234,6 @@ public final class DivineRivalryManager {
         DUELS.put(p.getUUID(), d);
         HERALD_TO_PLAYER.put(herald.getUUID(), p.getUUID());
 
-        p.sendSystemMessage(Component.empty());
         p.sendSystemMessage(rivalGod.getChatPrefix().append(Component.translatable(
                 provoked ? "tenseicraft.rivalry.challenge_provoked" : "tenseicraft.rivalry.challenge",
                 data.getPatronGod().getDisplayNameComponent()).withStyle(ChatFormatting.RED)));
@@ -245,7 +244,6 @@ public final class DivineRivalryManager {
                 .withClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, "/tc god duel decline"))
                 .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, Component.translatable("tenseicraft.rivalry.decline_hover"))));
         p.sendSystemMessage(accept.append(Component.literal("   ")).append(decline));
-        p.sendSystemMessage(Component.empty());
         level.playSound(null, at, SoundEvents.RAID_HORN.value(), SoundSource.HOSTILE, 0.6F, 1.6F);
         return true;
     }

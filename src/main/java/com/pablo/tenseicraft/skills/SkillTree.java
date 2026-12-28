@@ -29,7 +29,8 @@ public final class SkillTree {
 
     // ------------------------------------------------------------------ niveles
 
-    public static int level(@Nullable PlayerRpgData data, SkillNode node) {
+    /** Nivel real almacenado del nodo (ignora si el jugador lo desactivó temporalmente). */
+    public static int rawLevel(@Nullable PlayerRpgData data, SkillNode node) {
         if (data == null) return 0;
         if (node.isMastery()) {
             MasteryPerk perk = node.getMasteryPerk();
@@ -38,6 +39,35 @@ public final class SkillTree {
         int stored = data.getSkillTree().getLevel(node.getId());
         if (stored == 0 && node.grantsFreeLevel() && isUnlocked(data, node)) return 1;
         return stored;
+    }
+
+    /** Nivel efectivo del nodo en combate/HUD: devuelve 0 si el jugador desactivó esta habilidad pasiva. */
+    public static int level(@Nullable PlayerRpgData data, SkillNode node) {
+        if (data == null) return 0;
+        if (isToggleablePassive(node) && data.getSkillTree().isDisabled(node.getId())) return 0;
+        return rawLevel(data, node);
+    }
+
+    /** Indica si un nodo del árbol puede activarse/desactivarse manualmente (todas las habilidades no-hechizo). */
+    public static boolean isToggleablePassive(@Nullable SkillNode node) {
+        if (node == null) return false;
+        // Las activas/finales de Senda ya se gestionan en el Selector de Poderes Activos
+        return node.getKind() != SkillNode.Kind.ACTIVE && node.getKind() != SkillNode.Kind.FINAL;
+    }
+
+    public static boolean isDisabled(@Nullable PlayerRpgData data, @Nullable SkillNode node) {
+        return data != null && node != null && isToggleablePassive(node)
+                && data.getSkillTree().isDisabled(node.getId());
+    }
+
+    public static boolean togglePassive(ServerPlayer player, SkillNode node) {
+        PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
+        if (data == null || !isToggleablePassive(node) || rawLevel(data, node) <= 0) return false;
+        boolean nowDisabled = data.getSkillTree().toggleDisabled(node.getId());
+        ModNetworking.syncToPlayer(player);
+        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.PLAYERS, 0.5F, nowDisabled ? 0.8F : 1.25F);
+        return true;
     }
 
     public static int level(@Nullable Player player, SkillNode node) {
@@ -84,7 +114,7 @@ public final class SkillTree {
         int spent = 0;
         for (SkillNode node : SkillNode.values()) {
             if (node.getSenda() == null || node.getSenda() != senda(data)) continue;
-            int lv = level(data, node);
+            int lv = rawLevel(data, node);
             int free = node.grantsFreeLevel() && isUnlocked(data, node) ? 1 : 0;
             for (int l = free + 1; l <= lv; l++) spent += SkillNode.costOf(l);
         }
@@ -236,7 +266,7 @@ public final class SkillTree {
         int spent = 0;
         for (SkillNode node : SkillNode.values()) {
             if (node.isMastery()) continue;
-            int lv = level(data, node);
+            int lv = rawLevel(data, node);
             int free = node.grantsFreeLevel() && isUnlocked(data, node) ? 1 : 0;
             for (int l = free + 1; l <= lv; l++) spent += SkillNode.costOf(l);
         }
@@ -258,7 +288,7 @@ public final class SkillTree {
     @Nullable
     public static String blockReason(PlayerRpgData data, SkillNode node) {
         if (!data.getSkillTree().isAwakened()) return "not_awakened";
-        int lv = level(data, node);
+        int lv = rawLevel(data, node);
         if (lv >= node.getMaxLevel()) return "maxed";
         if (node.isMastery()) {
             return data.getMasteryPoints() < 1 ? "no_mastery_points" : null;
@@ -269,7 +299,7 @@ public final class SkillTree {
         }
         if (!isUnlocked(data, node)) return "locked";
         SkillNode req = node.getRequiredNode();
-        if (req != null && level(data, req) < node.getRequiredLevel()) return "requires";
+        if (req != null && rawLevel(data, req) < node.getRequiredLevel()) return "requires";
         if (data.getRank().getIndex() < node.rankRequiredFor(lv + 1)) return "rank";
         if (availablePoints(data) < SkillNode.costOf(lv + 1)) return "points";
         return null;
@@ -278,7 +308,7 @@ public final class SkillTree {
     public static boolean upgrade(ServerPlayer player, SkillNode node) {
         PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
         if (data == null || blockReason(data, node) != null) return false;
-        int next = level(data, node) + 1;
+        int next = rawLevel(data, node) + 1;
         if (node.isMastery()) {
             MasteryPerk perk = node.getMasteryPerk();
             if (perk == null || !data.spendMasteryPoint(perk)) return false;

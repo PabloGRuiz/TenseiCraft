@@ -41,6 +41,36 @@ public record SkillTreeActionPayload(String nodeId) implements CustomPacketPaylo
                 SkillTree.makeOffering(player);
                 return;
             }
+            if (payload.nodeId().startsWith("toggle_node:")) {
+                SkillNode target = SkillNode.byId(payload.nodeId().substring("toggle_node:".length()));
+                if (target != null) SkillTree.togglePassive(player, target);
+                return;
+            }
+            if (payload.nodeId().startsWith("upgrade_spell:")) {
+                var data = player.getData(com.pablo.tenseicraft.data.ModAttachments.PLAYER_RPG_DATA);
+                if (data == null) return;
+                String spellId = payload.nodeId().substring("upgrade_spell:".length());
+                com.pablo.tenseicraft.magic.SpellUpgradeHelper.channelOneEssence(player, data, spellId);
+                return;
+            }
+            if (payload.nodeId().startsWith("toggle_power:") || payload.nodeId().equals("enable_all_powers")) {
+                var data = player.getData(com.pablo.tenseicraft.data.ModAttachments.PLAYER_RPG_DATA);
+                if (data == null) return;
+                if (payload.nodeId().equals("enable_all_powers")) {
+                    data.clearDisabledWheelSpells();
+                } else {
+                    data.toggleWheelSpell(payload.nodeId().substring("toggle_power:".length()));
+                }
+                if (data.hasCourtGrimoire() && data.isGrimoireSummoned()) {
+                    var rebuilt = com.pablo.tenseicraft.magic.GrimoireElementHelper.buildGrimoireStack(player, data);
+                    io.redspace.ironsspellbooks.api.util.Utils.setPlayerSpellbookStack(player, rebuilt);
+                    net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(
+                            player, new io.redspace.ironsspellbooks.network.EquipmentChangedPacket());
+                }
+                ModNetworking.syncToPlayer(player);
+                SkillTree.refreshSpellWheel(player);
+                return;
+            }
             SkillNode node = SkillNode.byId(payload.nodeId());
             if (node != null) SkillTree.upgrade(player, node);
         });

@@ -300,7 +300,6 @@ public class VoidInvasionManager {
             PlayerRpgData rpg = sp.getData(ModAttachments.PLAYER_RPG_DATA);
             if (rpg != null && rpg.hasReceivedSpiritualSword()) {
                 sp.playNotifySound(SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0F, 1.25F);
-                sp.sendSystemMessage(Component.empty());
                 sp.sendSystemMessage(Component.translatable("tenseicraft.void_invasion.alice_telepathy.header")
                         .withStyle(ChatFormatting.DARK_PURPLE, ChatFormatting.BOLD));
                 sp.sendSystemMessage(Component.translatable(
@@ -309,7 +308,6 @@ public class VoidInvasionManager {
                         .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.ITALIC));
                 sp.sendSystemMessage(Component.translatable("tenseicraft.void_invasion.map_hint")
                         .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
-                sp.sendSystemMessage(Component.empty());
             } else if (dist <= BOSSBAR_ADD_RADIUS * 2.0D) {
                 sp.sendSystemMessage(Component.translatable(
                         "tenseicraft.void_invasion.nearby_alert", level, villageName, centerPos.getX(), centerPos.getZ())
@@ -714,12 +712,10 @@ public class VoidInvasionManager {
             if (rpg != null && rpg.hasReceivedSpiritualSword()) {
                 rpg.recordVoidInvasionVictory(inv.level);
                 ModNetworking.syncToPlayer(sp);
-                sp.sendSystemMessage(Component.empty());
                 sp.sendSystemMessage(Component.translatable(
                         "tenseicraft.void_invasion.victory.reaper_log",
                         inv.level, rpg.getPendingInvasionReports())
                         .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
-                sp.sendSystemMessage(Component.empty());
             } else if (rpg != null && rpg.hasDivineBlessingUnlocked()) {
                 int helperXp = 180 * inv.level;
                 rpg.addRpgXp(sp, helperXp);

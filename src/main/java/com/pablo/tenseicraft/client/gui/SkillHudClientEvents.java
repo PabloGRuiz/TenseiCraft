@@ -6,6 +6,7 @@ import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.quests.PlayerQuestData;
 import com.pablo.tenseicraft.skills.SkillNode;
 import com.pablo.tenseicraft.skills.SkillTree;
+import com.pablo.tenseicraft.ui.UiCategory;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -89,7 +90,7 @@ public final class SkillHudClientEvents {
             int x = cx + (int) Math.round(Math.sin(rad) * r);
             int y = cy - (int) Math.round(Math.cos(rad) * r);
             boolean blink = (elapsed / 200) % 2 == 0;
-            int color = blink ? 0xFFFF3030 : 0xFFAA1010;
+            int color = blink ? UiCategory.DANGER.color : UiCategory.DANGER.border;
             g.drawCenteredString(font, "⚠", x, y - 4, color);
             g.drawCenteredString(font, arrowFor(angle), x, y + 6, color);
         }
@@ -126,6 +127,8 @@ public final class SkillHudClientEvents {
             int dist = (int) Math.sqrt(player.distanceToSqr(target.getX() + 0.5, player.getY(), target.getZ() + 0.5));
             text = text + " " + dist + "m";
         }
-        g.drawCenteredString(font, text, cx, 14, 0xFFE8C860);
+        int bossBottom = SkillUnlockedToastClient.getBossBarBottomY();
+        int trackY = (bossBottom > 0) ? (bossBottom + 4) : 14;
+        g.drawCenteredString(font, text, cx, trackY, UiCategory.forQuestId(pinned).color);
     }
 }

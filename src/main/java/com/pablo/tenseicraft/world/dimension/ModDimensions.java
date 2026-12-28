@@ -28,6 +28,15 @@ public class ModDimensions {
     public static final ResourceKey<Level> BETWEEN_WORLDS_LEVEL = ResourceKey.create(Registries.DIMENSION, BETWEEN_WORLDS_ID);
     public static final ResourceKey<DimensionType> BETWEEN_WORLDS_TYPE = ResourceKey.create(Registries.DIMENSION_TYPE, BETWEEN_WORLDS_ID);
 
+    // Catacumbas de Ciudad Vega: mazmorra aislada de 3 pisos bajo la Cripta de Vega
+    public static final ResourceLocation CATACOMBS_ID = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "catacombs");
+    public static final ResourceKey<Level> CATACOMBS_KEY = ResourceKey.create(Registries.DIMENSION, CATACOMBS_ID);
+    public static final ResourceKey<DimensionType> CATACOMBS_TYPE = ResourceKey.create(Registries.DIMENSION_TYPE, CATACOMBS_ID);
+
+    public static boolean isCatacombs(Level level) {
+        return level != null && level.dimension().equals(CATACOMBS_KEY);
+    }
+
     public static boolean isAbyssRift(Level level) {
         return level != null && level.dimension().equals(ABYSS_RIFT_LEVEL);
     }

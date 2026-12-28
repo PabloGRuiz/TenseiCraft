@@ -131,11 +131,9 @@ public record BuySpiritualSkillPayload(String skillId) implements CustomPacketPa
             player.serverLevel().sendParticles(ParticleTypes.ENCHANTED_HIT,
                     player.getX(), player.getY() + 1.2, player.getZ(), 40, 0.5, 0.6, 0.5, 0.2);
 
-            player.sendSystemMessage(Component.empty());
             player.sendSystemMessage(Component.translatable("tenseicraft.spiritual.shop.purchased_alice", tech.getDisplayNameComponent()));
             player.sendSystemMessage(Component.translatable("tenseicraft.spiritual.shop.purchased_sequence", tech.getSequenceDisplay(), (int) tech.getManaCost()));
             player.sendSystemMessage(Component.translatable("tenseicraft.spiritual.shop.purchased_scroll"));
-            player.sendSystemMessage(Component.empty());
         });
     }
 }

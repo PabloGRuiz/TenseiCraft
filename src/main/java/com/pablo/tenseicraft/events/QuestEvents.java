@@ -74,118 +74,44 @@ public class QuestEvents {
         PlayerQuestData questData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
         PlayerRpgData rpgData = player.getData(ModAttachments.PLAYER_RPG_DATA);
         if (questData != null && player.level() != null) {
-            questData.checkGuildBoardExpiry(System.currentTimeMillis());
+            long now = System.currentTimeMillis();
+            questData.checkGuildBoardExpiry(now);
+            questData.checkCourtBoardExpiry(now);
             AdventurerRank rank = (rpgData != null && rpgData.isGuildRegistered()) ? rpgData.getRank() : AdventurerRank.F;
             GuildContractManager.getHourlyGuildQuests(questData, rank);
-            com.pablo.tenseicraft.quests.CourtContractManager.getHourlyCourtQuests(questData,
+            com.pablo.tenseicraft.quests.CourtContractManager.getBoardOffer(questData,
                     rpgData != null ? rpgData.getRank() : AdventurerRank.F);
         }
     }
 
+    private static final String[] LEGACY_MAIN_IDS = {
+            "main_01_traveler", "main_02_guild", "main_03_first_blood", "main_04_ascend_e",
+            "main_05_ascend_d", "main_06_join_faction", "main_07_void_or_boss", "main_08_true_awakening"
+    };
+
+    /**
+     * Limpia cualquier misión principal antigua (main_01..main_08) de mundos previos.
+     * La historia principal oficial por Capítulos y Actos la gestiona {@link com.pablo.tenseicraft.story.MainStoryEvents}.
+     */
     public static void syncMainQuests(ServerPlayer player, boolean notifyNewChapter) {
         if (player == null) return;
         PlayerQuestData questData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
-        PlayerRpgData rpgData = player.getData(ModAttachments.PLAYER_RPG_DATA);
-        if (questData == null || rpgData == null) return;
+        if (questData == null) return;
 
-        var mainQuests = QuestRegistry.getMainQuests();
         boolean changed = false;
-        boolean shouldNotify = notifyNewChapter;
-
-        for (int pass = 0; pass < mainQuests.size(); pass++) {
-            boolean chained = false;
-            for (Quest q : mainQuests) {
-                if (questData.isQuestClaimed(q.id())) {
-                    continue;
-                }
-                String prereq = q.prerequisiteId();
-                if (prereq != null && !questData.isQuestClaimed(prereq)) {
-                    break;
-                }
-                if (!isMainQuestUnlocked(player, rpgData, q.id())) {
-                    break;
-                }
-
-                if (!questData.isQuestActive(q.id())) {
-                    questData.acceptQuest(q.id());
-                    changed = true;
-                    if (shouldNotify) {
-                        player.sendSystemMessage(Component.translatable("tenseicraft.quest.new_main.title", q.getTitle()));
-                        player.sendSystemMessage(Component.translatable("tenseicraft.quest.new_main.objective", q.getObjective()));
-                        ModNetworking.sendQuestToast(player, resolveToastTitleKey(q), "tenseicraft.quest.objective_toast", false);
-                    }
-                }
-
-                int target = Math.max(1, q.targetCount());
-                int computed = Math.min(target, computeMainQuestProgress(player, rpgData, q.id()));
-                int previous = questData.getProgress(q.id());
-
-                if (computed >= target) {
-                    if (questData.completeMainQuestAuto(q.id(), player)) {
-                        changed = true;
-                        shouldNotify = true;
-                        chained = true;
-                    }
-                } else if (computed > previous) {
-                    questData.setProgress(q.id(), computed);
-                    changed = true;
-                    ModNetworking.sendQuestToast(player, resolveToastTitleKey(q), computed + "/" + target, false);
-                }
-                break;
+        String pinned = questData.getPinnedQuestId();
+        for (String legacyId : LEGACY_MAIN_IDS) {
+            if (questData.isQuestActive(legacyId) && questData.failQuest(legacyId)) {
+                changed = true;
             }
-            if (!chained) {
-                break;
+            if (legacyId.equals(pinned)) {
+                questData.setPinnedQuestId("");
+                changed = true;
             }
         }
-
         if (changed) {
             ModNetworking.syncQuestsToPlayer(player);
         }
-    }
-
-    private static boolean isMainQuestUnlocked(ServerPlayer player, PlayerRpgData rpgData, String questId) {
-        return switch (questId) {
-            case "main_01_traveler" -> true;
-            case "main_02_guild" -> true;
-            case "main_03_first_blood" -> true;
-            case "main_04_ascend_e" -> rpgData.hasDivineBlessingUnlocked();
-            case "main_05_ascend_d" -> rpgData.hasDivineBlessingUnlocked();
-            case "main_06_join_faction", "main_07_void_or_boss", "main_08_true_awakening" ->
-                    rpgData.hasDivineBlessingUnlocked() && rpgData.getRank().getIndex() >= AdventurerRank.D.getIndex();
-            default -> true;
-        };
-    }
-
-    private static int computeMainQuestProgress(ServerPlayer player, PlayerRpgData rpgData, String questId) {
-        return switch (questId) {
-            case "main_01_traveler" -> rpgData.hasMetWorldTraveler() ? 1 : 0;
-            case "main_02_guild" -> rpgData.isGuildRegistered() ? 1 : 0;
-            case "main_03_first_blood" -> rpgData.hasKilledFirstMonster() ? 1 : 0;
-            case "main_04_ascend_e" -> rpgData.getRank().getIndex() >= AdventurerRank.E.getIndex() ? 1 : 0;
-            case "main_05_ascend_d" -> rpgData.getRank().getIndex() >= AdventurerRank.D.getIndex() ? 1 : 0;
-            case "main_06_join_faction" -> (rpgData.hasReceivedSpiritualSword() || rpgData.hasCourtGrimoire()) ? 1 : 0;
-            case "main_07_void_or_boss" -> {
-                // persistentData is lost on death: migrate the legacy flag into the attachment when seen.
-                if (!rpgData.hasDefeatedCultistBoss() && player.getPersistentData().getBoolean("RpgKilledCultistBoss")) {
-                    rpgData.setCultistBossDefeated(true);
-                }
-                boolean done = rpgData.getVoidInvasionsCleared() > 0
-                        || rpgData.hasDefeatedCultistBoss()
-                        || rpgData.isCourtMantleAwarded();
-                yield done ? 1 : 0;
-            }
-            case "main_08_true_awakening" -> {
-                int steps = 0;
-                if (MiraiCaptainNpcEntity.hasAwakenedSwordOrPrimordial(player, rpgData) || rpgData.hasManaZoneUnlocked()) {
-                    steps++;
-                }
-                if (rpgData.getRank().getIndex() >= AdventurerRank.B.getIndex()) {
-                    steps++;
-                }
-                yield steps;
-            }
-            default -> 0;
-        };
     }
 
     @SubscribeEvent
@@ -213,12 +139,19 @@ public class QuestEvents {
                 KingdomVillageManager.checkPlayerLocation(player);
                 PlayerQuestData questData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
                 if (questData != null && player.level() != null) {
-                    if (questData.checkGuildBoardExpiry(System.currentTimeMillis())) {
+                    long now = System.currentTimeMillis();
+                    boolean guildExpired = questData.checkGuildBoardExpiry(now);
+                    boolean courtExpired = questData.checkCourtBoardExpiry(now);
+                    if (guildExpired || courtExpired) {
                         PlayerRpgData rpgData = player.getData(ModAttachments.PLAYER_RPG_DATA);
                         AdventurerRank rank = (rpgData != null && rpgData.isGuildRegistered()) ? rpgData.getRank() : AdventurerRank.F;
-                        GuildContractManager.getHourlyGuildQuests(questData, rank);
-                        com.pablo.tenseicraft.quests.CourtContractManager.getHourlyCourtQuests(questData,
-                                rpgData != null ? rpgData.getRank() : AdventurerRank.F);
+                        if (guildExpired) {
+                            GuildContractManager.getHourlyGuildQuests(questData, rank);
+                        }
+                        if (courtExpired) {
+                            com.pablo.tenseicraft.quests.CourtContractManager.getBoardOffer(questData,
+                                    rpgData != null ? rpgData.getRank() : AdventurerRank.F);
+                        }
                         ModNetworking.syncQuestsToPlayer(player);
                     }
                 }
@@ -315,7 +248,9 @@ public class QuestEvents {
                         && (quest.faction() == null || quest.faction() == FactionType.ADVENTURERS_GUILD)
                         && !"alice_spiritual_trial".equals(questId)
                         && !"alice_cultist_hunt".equals(questId);
-                if (!isDirectKiller && !isGuildSharedQuest) {
+                // El reto de la Ranita Errante cuenta para toda la Party que pelea contra la Rana Sombría
+                boolean isSharedFrogTrial = com.pablo.tenseicraft.quests.ShadowFrogQuests.Q_TRIAL.equals(questId);
+                if (!isDirectKiller && !isGuildSharedQuest && !isSharedFrogTrial) {
                     continue;
                 }
 
@@ -341,6 +276,11 @@ public class QuestEvents {
                     } else if ("reaper_squad_voidborns".equals(questId)
                             && VoidInvasionManager.isAnyVoidborn(victim)) {
                         matched = true;
+                    } else if (questId.startsWith("reaper_surface_")
+                            && victim.level().dimension() == net.minecraft.world.level.Level.OVERWORLD
+                            && matchesVoidbornTarget(victim, quest.targetMobId())) {
+                        // Encargos de Segadores previos a Rango B: Voidborns del Overworld (superficie / Invasiones)
+                        matched = true;
                     } else if ("court_outcast_trial".equals(questId)
                             && VoidInvasionManager.isAnyVoidborn(victim)
                             && !(event.getSource() instanceof io.redspace.ironsspellbooks.damage.SpellDamageSource)
@@ -353,6 +293,13 @@ public class QuestEvents {
                         memberQuestData.clearQuestTargetPos(questId);
                         member.sendSystemMessage(Component.translatable("tenseicraft.quest.court_rogue_mage.defeated_report")
                                 .withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+                    } else if (com.pablo.tenseicraft.quests.ShadowFrogQuests.Q_TRIAL.equals(questId)
+                            && victim instanceof com.pablo.tenseicraft.entities.ShadowFrogBossEntity) {
+                        // Reto de la Ranita Errante: vencida su sombra, hay que volver a hablar con ella
+                        matched = true;
+                        memberQuestData.clearQuestTargetPos(questId);
+                        member.sendSystemMessage(Component.translatable("tenseicraft.quest.shadow_frog_trial.defeated_report")
+                                .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
                     } else if ((questId.startsWith("daily_bandit_") || questId.startsWith("guild_bandit_"))
                             && (victim instanceof BanditEntity || victim instanceof AbstractIllager)) {
                         matched = true;
@@ -379,10 +326,8 @@ public class QuestEvents {
                             member.sendSystemMessage(Component.translatable("tenseicraft.quest.alice_trial.progress", cur));
                             if (completed) {
                                 memberRpgData.setAliceQuestCompleted(true);
-                                member.sendSystemMessage(Component.empty());
                                 member.sendSystemMessage(Component.translatable("tenseicraft.quest.alice_trial.completed_header").withStyle(ChatFormatting.BOLD));
                                 member.sendSystemMessage(Component.translatable("tenseicraft.quest.alice_trial.completed_desc"));
-                                member.sendSystemMessage(Component.empty());
                                 member.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0f, 1.0f);
                             }
                             ModNetworking.syncToPlayer(member);

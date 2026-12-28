@@ -20,6 +20,8 @@ import com.pablo.tenseicraft.entities.ElderWizardNpcEntity;
 import com.pablo.tenseicraft.entities.GuildMasterNpcEntity;
 import com.pablo.tenseicraft.entities.MeguNpcEntity;
 import com.pablo.tenseicraft.entities.MiraiCaptainNpcEntity;
+import com.pablo.tenseicraft.entities.ShadowFrogNpcEntity;
+import com.pablo.tenseicraft.entities.WindMasterNpcEntity;
 import com.pablo.tenseicraft.entities.RedfoxEntity;
 import com.pablo.tenseicraft.entities.ReimuNpcEntity;
 import com.pablo.tenseicraft.entities.RogueMageEntity;
@@ -117,6 +119,15 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
     public static final int ACTION_ELDER_WIZARD_VOID_BREACH = 50;
     /** Ceremonia de ascenso a Caballero Mágico Intermedio tras las primeras misiones. */
     public static final int ACTION_ELDER_WIZARD_ASCEND = 51;
+    public static final int ACTION_FROG_INTERACT = 53;
+    public static final int ACTION_FROG_CHAT = 54;
+    public static final int ACTION_KAELEN_LEARN_DASH = 55;
+    public static final int ACTION_KAELEN_DUEL = 56;
+    public static final int ACTION_KAELEN_CHAT = 57;
+    public static final int ACTION_STORY_RECRUIT = 58;
+    public static final int ACTION_STORY_DISMISS = 59;
+    /** Botón "Tienda" del Alquimista de Vega: abre SHOP_ALCHEMIST. */
+    public static final int ACTION_ALCHEMIST_SHOP = 60;
 
     public static final Type<NpcDialogueActionPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "npc_dialogue_action"));
@@ -166,8 +177,209 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                 handleWorldTravelerAction(player, traveler, payload.actionType());
             } else if (entity instanceof MiraiCaptainNpcEntity mirai) {
                 handleMiraiAction(player, mirai, payload.actionType());
+            } else if (entity instanceof ShadowFrogNpcEntity frog) {
+                handleShadowFrogAction(player, frog, payload.actionType());
+            } else if (entity instanceof WindMasterNpcEntity kaelen) {
+                handleWindMasterAction(player, kaelen, payload.actionType());
+            } else if (entity instanceof com.pablo.tenseicraft.entities.ErikaEntity erika) {
+                handleErikaAction(player, erika, payload.actionType());
+            } else if (entity instanceof com.pablo.tenseicraft.entities.AlchemistNpcEntity alchemist) {
+                handleAlchemistAction(player, alchemist, payload.actionType());
             }
         });
+    }
+
+    private static void handleAlchemistAction(ServerPlayer player,
+                                              com.pablo.tenseicraft.entities.AlchemistNpcEntity alchemist, int action) {
+        ServerLevel level = player.serverLevel();
+        switch (action) {
+            case ACTION_ALCHEMIST_SHOP -> alchemist.openShop(player);
+            case ACTION_CHAT -> {
+                alchemist.addAffinity(player, 2);
+                level.playSound(null, alchemist.getX(), alchemist.getY(), alchemist.getZ(),
+                        SoundEvents.BREWING_STAND_BREW, SoundSource.NEUTRAL, 0.7F, 1.35F);
+                level.sendParticles(ParticleTypes.WITCH,
+                        alchemist.getX(), alchemist.getY() + 1.4, alchemist.getZ(), 6, 0.25, 0.25, 0.25, 0.02);
+                alchemist.openDialogue(player, "tenseicraft.dialogue.alchemist.chat_" + (player.getRandom().nextInt(4) + 1));
+            }
+            case ACTION_GIFT -> {
+                ItemStack held = player.getItemInHand(InteractionHand.MAIN_HAND);
+                boolean rare = !held.isEmpty() && (held.is(Items.GHAST_TEAR) || held.is(Items.DRAGON_BREATH)
+                        || held.is(Items.PHANTOM_MEMBRANE) || held.is(Items.RABBIT_FOOT)
+                        || held.is(Items.GOLDEN_CARROT) || held.is(Items.TURTLE_SCUTE));
+                boolean common = !held.isEmpty() && (held.is(Items.NETHER_WART) || held.is(Items.BLAZE_POWDER)
+                        || held.is(Items.GLOWSTONE_DUST) || held.is(Items.REDSTONE) || held.is(Items.SUGAR)
+                        || held.is(Items.GLISTERING_MELON_SLICE) || held.is(Items.SPIDER_EYE)
+                        || held.is(Items.AMETHYST_SHARD) || held.is(Items.GLASS_BOTTLE));
+                String reply;
+                if (rare || common) {
+                    if (!player.isCreative()) held.shrink(1);
+                    alchemist.addAffinity(player, rare ? 12 : 6);
+                    level.playSound(null, alchemist.getX(), alchemist.getY(), alchemist.getZ(),
+                            SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.NEUTRAL, 1.0F, 1.4F);
+                    level.sendParticles(ParticleTypes.HEART,
+                            alchemist.getX(), alchemist.getY() + 1.3, alchemist.getZ(), 5, 0.3, 0.3, 0.3, 0.04);
+                    reply = rare ? "tenseicraft.dialogue.alchemist.gift_high" : "tenseicraft.dialogue.alchemist.gift_standard";
+                } else {
+                    level.playSound(null, alchemist.getX(), alchemist.getY(), alchemist.getZ(),
+                            SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.9F, 1.1F);
+                    reply = "tenseicraft.dialogue.alchemist.gift_other";
+                }
+                alchemist.openDialogue(player, reply);
+            }
+            default -> {
+                // Acción no aplicable al Alquimista: se ignora
+            }
+        }
+    }
+
+    private static void handleShadowFrogAction(ServerPlayer player, ShadowFrogNpcEntity frog, int action) {
+        if (action == ACTION_FROG_INTERACT) {
+            com.pablo.tenseicraft.quests.ShadowFrogQuests.onInteract(player, frog);
+            frog.openDialogue(player, null);
+        } else if (action == ACTION_FROG_CHAT) {
+            player.serverLevel().playSound(null, frog.getX(), frog.getY(), frog.getZ(),
+                    SoundEvents.FROG_AMBIENT, SoundSource.NEUTRAL, 0.9F, 1.45F);
+            String chat = Component.translatable("tenseicraft.shadow_frog.idle." + player.getRandom().nextInt(3)).getString();
+            frog.openDialogue(player, chat);
+        }
+    }
+
+    private static void handleWindMasterAction(ServerPlayer player, WindMasterNpcEntity kaelen, int action) {
+        if (action == ACTION_KAELEN_LEARN_DASH) {
+            if (kaelen.teachDash(player)) {
+                kaelen.openDialogue(player, Component.translatable("tenseicraft.npc.wind_master.skill_learned_1").getString());
+            } else {
+                kaelen.openDialogue(player, null);
+            }
+        } else if (action == ACTION_KAELEN_DUEL) {
+            kaelen.triggerRematch(player);
+        } else if (action == ACTION_CHAT || action == ACTION_KAELEN_CHAT) {
+            if (kaelen.canChatDaily(player)) {
+                kaelen.recordChatDaily(player);
+                int gain = 3 + player.getRandom().nextInt(3); // +3..+5
+                kaelen.addAffinity(player, gain);
+                NpcSocialManager.spawnAffinityEffects(kaelen, false);
+                player.serverLevel().playSound(null, kaelen.getX(), kaelen.getY(), kaelen.getZ(),
+                        SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 0.85F, 1.15F);
+                String line = Component.translatable("tenseicraft.social.kaelen.chat." + player.getRandom().nextInt(3)).getString();
+                kaelen.openDialogue(player, line);
+            } else {
+                kaelen.openDialogue(player, Component.translatable("tenseicraft.social.kaelen.chat_cooldown").getString());
+            }
+        } else if (action == ACTION_GIFT) {
+            ItemStack held = player.getItemInHand(InteractionHand.MAIN_HAND);
+            if (held.isEmpty()) {
+                kaelen.openDialogue(player, Component.translatable("tenseicraft.social.gift_empty").getString());
+                return;
+            }
+            com.pablo.tenseicraft.entities.StoryCompanion.GiftReaction react =
+                    com.pablo.tenseicraft.entities.StoryCompanion.evaluateKaelenGift(held);
+            if (!player.isCreative()) held.shrink(1);
+            switch (react) {
+                case LOVED -> {
+                    kaelen.addAffinity(player, 8);
+                    NpcSocialManager.spawnAffinityEffects(kaelen, true);
+                    player.serverLevel().playSound(null, kaelen.getX(), kaelen.getY(), kaelen.getZ(),
+                            SoundEvents.PLAYER_LEVELUP, SoundSource.NEUTRAL, 0.7F, 1.3F);
+                    kaelen.openDialogue(player, Component.translatable("tenseicraft.social.kaelen.gift_loved").getString());
+                }
+                case DISLIKED -> {
+                    kaelen.addAffinity(player, -5);
+                    player.serverLevel().playSound(null, kaelen.getX(), kaelen.getY(), kaelen.getZ(),
+                            SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.9F, 0.9F);
+                    kaelen.openDialogue(player, Component.translatable("tenseicraft.social.kaelen.gift_disliked").getString());
+                }
+                default -> {
+                    kaelen.addAffinity(player, 2);
+                    NpcSocialManager.spawnAffinityEffects(kaelen, false);
+                    kaelen.openDialogue(player, Component.translatable("tenseicraft.social.kaelen.gift_neutral").getString());
+                }
+            }
+        } else if (action == ACTION_STORY_RECRUIT) {
+            if (kaelen.getAffinity(player) < com.pablo.tenseicraft.entities.StoryCompanion.RECRUIT_AFFINITY_THRESHOLD) {
+                kaelen.openDialogue(player, Component.translatable("tenseicraft.story_companion.need_affinity").getString());
+            } else if (!kaelen.recruitCompanion(player)) {
+                kaelen.openDialogue(player, Component.translatable("tenseicraft.dialogue.adventurer.hire_party_full").getString());
+            } else {
+                player.serverLevel().playSound(null, kaelen.getX(), kaelen.getY(), kaelen.getZ(),
+                        SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.85F, 1.2F);
+                kaelen.openDialogue(player, Component.translatable("tenseicraft.social.kaelen.recruited").getString());
+            }
+        } else if (action == ACTION_STORY_DISMISS) {
+            if (kaelen.isRecruitedBy(player)) {
+                kaelen.dismissCompanion(player);
+                kaelen.openDialogue(player, Component.translatable("tenseicraft.social.kaelen.dismissed").getString());
+            }
+        }
+    }
+
+    private static void handleErikaAction(ServerPlayer player, com.pablo.tenseicraft.entities.ErikaEntity erika, int action) {
+        if (action == ACTION_CHAT) {
+            if (erika.canChatDaily(player)) {
+                erika.recordChatDaily(player);
+                int gain = 3 + player.getRandom().nextInt(3); // +3..+5
+                erika.addAffinity(player, gain);
+                NpcSocialManager.spawnAffinityEffects(erika, false);
+                player.serverLevel().playSound(null, erika.getX(), erika.getY(), erika.getZ(),
+                        SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 0.85F, 1.2F);
+                String line = Component.translatable("tenseicraft.social.erika.chat." + player.getRandom().nextInt(3)).getString();
+                erika.openDialogue(player, line);
+            } else {
+                erika.openDialogue(player, Component.translatable("tenseicraft.social.erika.chat_cooldown").getString());
+            }
+        } else if (action == ACTION_GIFT) {
+            ItemStack held = player.getItemInHand(InteractionHand.MAIN_HAND);
+            if (held.isEmpty()) {
+                erika.openDialogue(player, Component.translatable("tenseicraft.social.gift_empty").getString());
+                return;
+            }
+            com.pablo.tenseicraft.entities.StoryCompanion.GiftReaction react =
+                    com.pablo.tenseicraft.entities.StoryCompanion.evaluateErikaGift(held);
+            if (!player.isCreative()) held.shrink(1);
+            switch (react) {
+                case LOVED -> {
+                    erika.addAffinity(player, 8);
+                    NpcSocialManager.spawnAffinityEffects(erika, true);
+                    player.serverLevel().playSound(null, erika.getX(), erika.getY(), erika.getZ(),
+                            SoundEvents.PLAYER_LEVELUP, SoundSource.NEUTRAL, 0.7F, 1.35F);
+                    erika.openDialogue(player, Component.translatable("tenseicraft.social.erika.gift_loved").getString());
+                }
+                case FLOWER_TSUNDERE -> {
+                    erika.addAffinity(player, -5);
+                    com.pablo.tenseicraft.entities.StoryCompanion.triggerErikaTsundereSlap(erika, player);
+                    player.sendSystemMessage(Component.translatable("tenseicraft.social.erika.gift_flower_tsundere")
+                            .withStyle(ChatFormatting.RED));
+                    erika.openDialogue(player, Component.translatable("tenseicraft.social.erika.gift_flower_tsundere").getString());
+                }
+                case DISLIKED -> {
+                    erika.addAffinity(player, -5);
+                    player.serverLevel().playSound(null, erika.getX(), erika.getY(), erika.getZ(),
+                            SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.9F, 0.9F);
+                    erika.openDialogue(player, Component.translatable("tenseicraft.social.erika.gift_disliked").getString());
+                }
+                default -> {
+                    erika.addAffinity(player, 2);
+                    NpcSocialManager.spawnAffinityEffects(erika, false);
+                    erika.openDialogue(player, Component.translatable("tenseicraft.social.erika.gift_neutral").getString());
+                }
+            }
+        } else if (action == ACTION_STORY_RECRUIT) {
+            if (erika.getAffinity(player) < com.pablo.tenseicraft.entities.StoryCompanion.RECRUIT_AFFINITY_THRESHOLD) {
+                erika.openDialogue(player, Component.translatable("tenseicraft.story_companion.need_affinity").getString());
+            } else if (!erika.recruitCompanion(player)) {
+                erika.openDialogue(player, Component.translatable("tenseicraft.dialogue.adventurer.hire_party_full").getString());
+            } else {
+                player.serverLevel().playSound(null, erika.getX(), erika.getY(), erika.getZ(),
+                        SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.85F, 1.25F);
+                erika.openDialogue(player, Component.translatable("tenseicraft.social.erika.recruited").getString());
+            }
+        } else if (action == ACTION_STORY_DISMISS) {
+            if (erika.isRecruitedBy(player)) {
+                erika.dismissCompanion(player);
+                erika.openDialogue(player, Component.translatable("tenseicraft.social.erika.dismissed").getString());
+            }
+        }
     }
 
     private static void handleAdventurerAction(ServerPlayer player, AdventurerNpcEntity adventurer, int action) {
@@ -380,9 +592,28 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                 responseDialogue = result.responseDialogue();
             }
             case ACTION_HIRE_WORKER -> {
-                responseDialogue = "tenseicraft.dialogue.townswoman.hire_worker_unavailable";
-                player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
-                        SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.9F, 1.0F);
+                final int hireCost = 5;
+                if (townswoman.isHiredWorker() && !townswoman.isHiredBy(player)) {
+                    responseDialogue = "tenseicraft.dialogue.townswoman.hire_already_hired";
+                    player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                            SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.9F, 1.0F);
+                } else if (!townswoman.isHiredWorker()) {
+                    long tencs = countEmeralds(player);
+                    if (tencs < hireCost && !player.isCreative()) {
+                        responseDialogue = "tenseicraft.dialogue.townswoman.hire_no_tencs";
+                        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                                SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.9F, 1.0F);
+                    } else {
+                        consumeEmeralds(player, hireCost);
+                        townswoman.hireAsWorker(player);
+                        townswoman.addAffinity(player, 5);
+                        currentAffinity = townswoman.getAffinity(player);
+                        NpcSocialManager.spawnAffinityEffects(townswoman, true);
+                        responseDialogue = "tenseicraft.dialogue.townswoman.hire_success";
+                        player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                                SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 1.0F, 1.1F);
+                    }
+                }
             }
             case ACTION_ARRIVE_BASE -> {
                 if (townswoman.isHiredBy(player) && townswoman.getWorkerStatus() == TownswomanNpcEntity.WorkerStatus.ESCORTING) {
@@ -665,14 +896,9 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                     player.serverLevel().sendParticles(ParticleTypes.TOTEM_OF_UNDYING,
                             player.getX(), player.getY() + 1.0, player.getZ(), 20, 0.3, 0.4, 0.3, 0.1);
 
-                    player.sendSystemMessage(Component.empty());
                     player.sendSystemMessage(Component.translatable("tenseicraft.guild.register.welcome"));
                     player.sendSystemMessage(Component.translatable("tenseicraft.guild.register.rank", currentRank.getBadge()));
                     player.sendSystemMessage(Component.translatable("tenseicraft.guild.register.card"));
-                    player.sendSystemMessage(Component.translatable("tenseicraft.guild.register.overhead"));
-                    player.sendSystemMessage(Component.translatable("tenseicraft.guild.register.quests"));
-                    player.sendSystemMessage(Component.translatable("tenseicraft.guild.register.ascend"));
-                    player.sendSystemMessage(Component.empty());
 
                     if (currentRank.getIndex() > AdventurerRank.F.getIndex()) {
                         String rankSub = OpenNpcDialoguePayload.encodeSub("tenseicraft.rank.badge", currentRank.getName());
@@ -1120,11 +1346,7 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
 
                     player.displayClientMessage(Component.translatable("tenseicraft.alice.reroll.actionbar", styleComp, elemComp, releaseComp, varComp), true);
                     player.sendSystemMessage(Component.translatable("tenseicraft.alice.reroll.title"));
-                    player.sendSystemMessage(Component.translatable("tenseicraft.alice.reroll.style", styleComp));
-                    player.sendSystemMessage(Component.translatable("tenseicraft.alice.reroll.element", elemComp));
-                    player.sendSystemMessage(Component.translatable("tenseicraft.alice.reroll.release", releaseComp));
-                    player.sendSystemMessage(Component.translatable("tenseicraft.alice.reroll.resonance", resComp));
-                    player.sendSystemMessage(Component.translatable("tenseicraft.alice.reroll.variant", varComp));
+                    player.sendSystemMessage(Component.translatable("tenseicraft.alice.reroll.summary", styleComp, elemComp, releaseComp, resComp, varComp));
                     player.sendSystemMessage(Component.translatable("tenseicraft.alice.reroll.note"));
 
                     responseDialogue = OpenNpcDialoguePayload.encodeText(
@@ -1265,18 +1487,11 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
     }
 
     private static void sendAliceTeachingsMessage(ServerPlayer player) {
-        player.sendSystemMessage(Component.empty());
         player.sendSystemMessage(Component.translatable("tenseicraft.alice.teachings.header"));
+        // La lista completa (secuencias, cánticos y coste) está en H › Técnicas aprendidas.
         player.sendSystemMessage(Component.translatable("tenseicraft.alice.teachings.intro"));
-        player.sendSystemMessage(Component.translatable("tenseicraft.alice.teachings.tech_1"));
-        player.sendSystemMessage(Component.translatable("tenseicraft.alice.teachings.tech_2"));
-        player.sendSystemMessage(Component.translatable("tenseicraft.alice.teachings.tech_3"));
-        player.sendSystemMessage(Component.translatable("tenseicraft.alice.teachings.tech_4"));
-        player.sendSystemMessage(Component.translatable("tenseicraft.alice.teachings.tech_5"));
-        player.sendSystemMessage(Component.translatable("tenseicraft.alice.teachings.tech_6"));
-        player.sendSystemMessage(Component.translatable("tenseicraft.alice.teachings.tech_10"));
-        player.sendSystemMessage(Component.translatable("tenseicraft.alice.teachings.footer"));
-        player.sendSystemMessage(Component.empty());
+        player.sendSystemMessage(Component.translatable("tenseicraft.alice.teachings.where",
+                net.minecraft.network.chat.Component.keybind("key.tenseicraft.open_skills")));
     }
 
     private static void handleRedfoxAction(ServerPlayer player, RedfoxEntity redfox, int action) {
@@ -1323,10 +1538,8 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                     sl.sendParticles(ParticleTypes.END_ROD, player.getX(), player.getY() + 1.1, player.getZ(), 35, 0.5, 0.7, 0.5, 0.12);
 
                     // Aviso del sistema (fuera del diálogo inmersivo del NPC)
-                    player.sendSystemMessage(Component.empty());
                     player.sendSystemMessage(Component.translatable("tenseicraft.redfox.primordial_awakened.title"));
                     player.sendSystemMessage(Component.translatable("tenseicraft.redfox.primordial_awakened.hint"));
-                    player.sendSystemMessage(Component.empty());
 
                     dialogue = "tenseicraft.dialogue.redfox.train_success";
                 } else {
@@ -1694,13 +1907,10 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                             ? Component.translatable(starterSpell.getComponentId()).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)
                             : Component.translatable("tenseicraft.elder_wizard.ceremony.starter_spell_fallback");
 
-                    player.sendSystemMessage(Component.empty());
                     player.sendSystemMessage(Component.translatable("tenseicraft.elder_wizard.ceremony.title"));
-                    player.sendSystemMessage(Component.translatable("tenseicraft.elder_wizard.ceremony.element", elemComp));
-                    player.sendSystemMessage(Component.translatable("tenseicraft.elder_wizard.ceremony.spell", spellComp));
+                    player.sendSystemMessage(Component.translatable("tenseicraft.elder_wizard.ceremony.summary", elemComp, spellComp));
                     player.sendSystemMessage(Component.translatable("tenseicraft.elder_wizard.ceremony.rank_granted"));
                     player.sendSystemMessage(Component.translatable("tenseicraft.elder_wizard.ceremony.hint"));
-                    player.sendSystemMessage(Component.empty());
 
                     responseDialogue = (rankCSpell != null)
                             ? OpenNpcDialoguePayload.encodeText("tenseicraft.dialogue.elder_wizard.grimoire_granted_rank_c", rpgData.getRank().getName())
@@ -1813,10 +2023,8 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                         player.drop(mantle, false);
                     }
                     if (noble) {
-                        player.sendSystemMessage(Component.empty());
                         player.sendSystemMessage(Component.translatable("tenseicraft.court.noble.mantle_header"));
                         player.sendSystemMessage(Component.translatable("tenseicraft.court.noble.mantle_desc"));
-                        player.sendSystemMessage(Component.empty());
                         com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendNobleAura(player.serverLevel(),
                                 player.getX(), player.getY() + 0.05, player.getZ(), 0xFFE7A0, 1.6F, 40);
                     }
@@ -2178,14 +2386,12 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
         com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendMagicCircle(sl, player.getX(), player.getY() + 0.05, player.getZ(),
                 0.0F, 90.0F, 0xFFAA33, 2.6F, 50);
 
-        player.sendSystemMessage(Component.empty());
         player.sendSystemMessage(Component.translatable("tenseicraft.court.ascend.title"));
         player.sendSystemMessage(Component.translatable("tenseicraft.quest.claimed.faction_tier_up",
                 FactionType.COURT_MAGES.getDisplayNameComponent(),
                 FactionType.COURT_MAGES.getRelationTitleComponent(CourtProgress.INTERMEDIATE_STANDING)));
         player.sendSystemMessage(Component.translatable("tenseicraft.court.ascend.erika_hint",
                 CourtProgress.RIVAL_DUEL_RANK.getName()));
-        player.sendSystemMessage(Component.empty());
         return OpenNpcDialoguePayload.encodeText("tenseicraft.dialogue.elder_wizard.ascend_done", player.getName().getString());
     }
 
@@ -2218,11 +2424,9 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
         com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendSpellNullify(sl,
                 player.getX(), player.getY() + 1.0, player.getZ(), 1.8F, 24);
 
-        player.sendSystemMessage(Component.empty());
         player.sendSystemMessage(Component.translatable("tenseicraft.court.antimagic.ceremony.title"));
         player.sendSystemMessage(Component.translatable("tenseicraft.court.antimagic.ceremony.desc"));
         player.sendSystemMessage(Component.translatable("tenseicraft.court.antimagic.ceremony.hint"));
-        player.sendSystemMessage(Component.empty());
         return OpenNpcDialoguePayload.encodeText("tenseicraft.dialogue.elder_wizard.grimoire_granted_antimagic",
                 player.getName().getString());
     }

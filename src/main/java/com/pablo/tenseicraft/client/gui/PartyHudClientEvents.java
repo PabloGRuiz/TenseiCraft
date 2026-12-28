@@ -6,6 +6,7 @@ import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.party.ClientPartyData;
 import com.pablo.tenseicraft.party.PartyMemberInfo;
+import com.pablo.tenseicraft.ui.UiCategory;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -13,6 +14,7 @@ import net.minecraft.network.chat.Component;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 
@@ -21,7 +23,9 @@ import java.util.List;
 @EventBusSubscriber(modid = TenseiCraftMod.MOD_ID, value = Dist.CLIENT)
 public class PartyHudClientEvents {
 
+    private static final int BASE_TOP_Y = 10;
     private static int lastHudBottom = 0;
+    private static float smoothTopY = BASE_TOP_Y;
 
     public static int getPartyHudBottom() {
         Minecraft mc = Minecraft.getInstance();
@@ -29,6 +33,21 @@ public class PartyHudClientEvents {
             return 0;
         }
         return lastHudBottom;
+    }
+
+    @SubscribeEvent
+    public static void onClientTick(ClientTickEvent.Post event) {
+        int xpBottom = RpgXpHudClientEvents.getOccupiedBottomY();
+        float targetY = (xpBottom > 0) ? (xpBottom + 4.0f) : BASE_TOP_Y;
+        // Baja de inmediato si la XP aparece (cero solapamiento), y vuelve a subir suavemente al desaparecer
+        if (targetY > smoothTopY) {
+            smoothTopY = targetY;
+        } else {
+            smoothTopY += (targetY - smoothTopY) * 0.22f;
+            if (Math.abs(targetY - smoothTopY) < 0.25f) {
+                smoothTopY = targetY;
+            }
+        }
     }
 
     @SubscribeEvent
@@ -55,28 +74,39 @@ public class PartyHudClientEvents {
         Font font = mc.font;
 
         float hudScale = 0.80f;
-        if (mc.getWindow().getGuiScaledHeight() < 360 || mc.getWindow().getGuiScaledWidth() < 640) {
+        if (guiGraphics.guiHeight() < 360 || guiGraphics.guiWidth() < 640) {
             hudScale = 0.65f;
         }
+
+        // Garantiza que nunca se solape con la barra de XP RPG (incluyendo el primer frame antes del tick)
+        int xpBottom = RpgXpHudClientEvents.getOccupiedBottomY();
+        float effectiveTopY = (xpBottom > 0) ? Math.max(smoothTopY, xpBottom + 4.0f) : smoothTopY;
 
         guiGraphics.pose().pushPose();
         guiGraphics.pose().scale(hudScale, hudScale, 1.0f);
 
         int startX = 10;
-        int startY = 44;
+        int headerY = Math.round(effectiveTopY / hudScale);
+        int startY = headerY + 14;
 
         // Título del grupo con rango promedio
         AdventurerRank pRank = ClientPartyData.getPartyRank();
-        String leaderTitle = "§6✦ " + ClientPartyData.getLeaderName() + " " + pRank.getBadge().getString() + " §8(" + members.size() + "/4)";
+        String leaderTitle = "✦ " + ClientPartyData.getLeaderName() + " " + pRank.getBadge().getString() + " (" + members.size() + "/4)";
         int textW = font.width(leaderTitle);
         int frameWidth = Math.max(145, textW + 8);
 
-        guiGraphics.fill(startX, startY - 14, startX + frameWidth, startY - 2, 0xEE0E101A);
-        guiGraphics.renderOutline(startX, startY - 14, frameWidth, 12, 0xFFE5A93C);
-        guiGraphics.drawString(font, Component.literal(leaderTitle), startX + 4, startY - 12, 0xFFFFAA00, false);
+        guiGraphics.fill(startX, headerY, startX + frameWidth, headerY + 12, 0xEE0E101A);
+        guiGraphics.renderOutline(startX, headerY, frameWidth, 12, UiCategory.COMPANION.color);
+        guiGraphics.drawString(font, Component.literal(leaderTitle), startX + 4, headerY + 2, UiCategory.COMPANION.color, false);
 
         int currentY = startY;
         java.util.UUID healTarget = com.pablo.tenseicraft.client.events.HealTargetClientEvents.getSelected();
+
+        java.util.Set<java.util.UUID> memberIds = new java.util.HashSet<>();
+        for (PartyMemberInfo m : members) {
+            memberIds.add(m.uuid());
+        }
+        var petsByOwner = ClientPartyPets.collectByOwners(mc, memberIds);
 
         for (PartyMemberInfo info : members) {
             boolean isSelf = info.uuid().equals(mc.player.getUUID());
@@ -138,8 +168,29 @@ public class PartyHudClientEvents {
                 guiGraphics.fill(barX, barY, barX + fillW, barY + barH, barColor);
             }
 
-            // Barra de maná (si aplica)
-            if (hasMana) {
+            // Barra de maná (o barra de reanimación de 10 s si es un compañero de historia caído)
+            boolean isDownedCompanion = info.isNpc() && info.roleOrRank() != null
+                    && (info.roleOrRank().startsWith("§c") || info.roleOrRank().contains("CAÍDO") || info.roleOrRank().contains("DOWNED"));
+            if (isDownedCompanion) {
+                int revBarY = currentY + 18;
+                int revBarH = 4;
+                float revMax = maxMana > 0.0f ? maxMana : 200.0f;
+                float revPct = Math.max(0.0f, Math.min(1.0f, curMana / revMax));
+                int revFillW = (int) (barW * revPct);
+
+                guiGraphics.fill(barX, revBarY, barX + barW, revBarY + revBarH, 0xFF220A0A);
+                if (revFillW > 0) {
+                    guiGraphics.fill(barX, revBarY, barX + revFillW, revBarY + revBarH, 0xFF4ADE80);
+                }
+                String revTxt;
+                if (curMana > 0.0f) {
+                    float secsLeft = Math.max(0.0f, (revMax - curMana) / 20.0f);
+                    revTxt = String.format("§a+%d%% (%.1fs)", (int) (revPct * 100), secsLeft);
+                } else {
+                    revTxt = Component.translatable("tenseicraft.party.downed_hint").getString();
+                }
+                guiGraphics.drawString(font, Component.literal(revTxt), startX + 4, currentY + 23, 0xFFFF7777, false);
+            } else if (hasMana) {
                 int manaBarY = currentY + 18;
                 int manaBarH = 3;
                 float manaPct = Math.max(0.0f, Math.min(1.0f, curMana / maxMana));
@@ -155,6 +206,54 @@ public class PartyHudClientEvents {
             }
 
             currentY += boxH + 2;
+
+            // Sub-barras estilo WoW/MMORPG para mascotas e invocaciones de este integrante
+            List<ClientPartyPets.PetInfo> ownerPets = petsByOwner.get(info.uuid());
+            if (ownerPets != null && !ownerPets.isEmpty()) {
+                int petIndent = 10;
+                int petX = startX + petIndent;
+                int petW = frameWidth - petIndent;
+                int shown = 0;
+                for (ClientPartyPets.PetInfo pet : ownerPets) {
+                    if (shown++ >= 3) break;
+                    int petH = pet.isTimed() ? 16 : 14;
+                    int borderCol = pet.shadowSummon() ? 0xFF8A3EE0 : 0xFF3FA87E;
+                    int bgCol = pet.shadowSummon() ? 0xDD171026 : 0xDD101F1C;
+
+                    guiGraphics.fill(petX, currentY, petX + petW, currentY + petH, bgCol);
+                    guiGraphics.renderOutline(petX, currentY, petW, petH, borderCol);
+
+                    String rightTxt = pet.isTimed()
+                            ? ("§d" + pet.remainingSeconds() + "s")
+                            : String.format("§7%d%%", (int) (pet.healthRatio() * 100));
+                    int rightW = font.width(rightTxt);
+                    String petLabel = (pet.shadowSummon() ? "§d↳ " : "§a↳ ") + pet.name();
+                    int maxPetNameW = petW - 8 - rightW;
+                    if (font.width(petLabel) > maxPetNameW && maxPetNameW > 12) {
+                        petLabel = font.plainSubstrByWidth(petLabel, maxPetNameW - 6) + "..";
+                    }
+                    guiGraphics.drawString(font, Component.literal(petLabel), petX + 3, currentY + 1, 0xFFE8D8FF, false);
+                    guiGraphics.drawString(font, Component.literal(rightTxt), petX + petW - 3 - rightW, currentY + 1, 0xFFCCCCCC, false);
+
+                    int pBarX = petX + 3;
+                    int pBarW = petW - 6;
+                    int pBarY = currentY + 10;
+                    guiGraphics.fill(pBarX, pBarY, pBarX + pBarW, pBarY + 2, 0xFF1A0A14);
+                    int pFill = (int) (pBarW * pet.healthRatio());
+                    if (pFill > 0) {
+                        guiGraphics.fill(pBarX, pBarY, pBarX + pFill, pBarY + 2, pet.shadowSummon() ? 0xFFB066FF : 0xFF42D68A);
+                    }
+                    if (pet.isTimed()) {
+                        int tFill = (int) (pBarW * pet.durationRatio());
+                        guiGraphics.fill(pBarX, pBarY + 3, pBarX + pBarW, pBarY + 4, 0xFF120820);
+                        if (tFill > 0) {
+                            guiGraphics.fill(pBarX, pBarY + 3, pBarX + tFill, pBarY + 4, 0xFF66B8FF);
+                        }
+                    }
+                    currentY += petH + 1;
+                }
+                currentY += 1;
+            }
         }
 
         lastHudBottom = (int) (currentY * hudScale);

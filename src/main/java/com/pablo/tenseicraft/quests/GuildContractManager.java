@@ -253,7 +253,7 @@ public class GuildContractManager {
     }
 
     /** Cantidad de misiones que ofrece el tablón del Gremio en cada ciclo. */
-    public static final int BOARD_SIZE = 5;
+    public static final int BOARD_SIZE = 10;
 
     /**
      * Tablón del Gremio: de todo el pool disponible para el rango (contratos del ciclo + encargos y misiones del Gremio)
@@ -287,8 +287,8 @@ public class GuildContractManager {
             if (!isTimedGuildContractId(q.id()) && !pool.contains(q)) pool.add(q);
         }
         if (questData != null) {
-            pool.removeIf(q -> questData.isQuestActive(q.id())
-                    || (questData.isQuestClaimed(q.id()) && !(q.repeatable() || isHourlyResetGuildQuest(q.id()))));
+            // NO excluir misiones ya activas del lote actual: el pool de 10 permanece fijo hasta completarse o reiniciarse
+            pool.removeIf(q -> questData.isQuestClaimed(q.id()) && !(q.repeatable() || isHourlyResetGuildQuest(q.id())));
             pool.removeIf(q -> isHourlyResetGuildQuest(q.id()) && questData.isQuestClaimed(q.id()));
         }
         pool.sort(java.util.Comparator.comparing(Quest::id));

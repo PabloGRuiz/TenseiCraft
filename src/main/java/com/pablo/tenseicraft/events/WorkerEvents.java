@@ -12,13 +12,18 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 @EventBusSubscriber(modid = TenseiCraftMod.MOD_ID)
 public class WorkerEvents {
 
+    /**
+     * Clic izquierdo con el Bastón del Patrón: no rompe bloques y recuerda el paso actual del asistente.
+     * Se cancela en ambos lados para que el cliente tampoco prediga la rotura.
+     */
     @SubscribeEvent
     public static void onLeftClickBlock(PlayerInteractEvent.LeftClickBlock event) {
         ItemStack held = event.getItemStack();
-        if (held.is(ModItems.OVERSEER_CANE.get()) && event.getEntity() instanceof ServerPlayer player) {
-            OverseerCaneItem.handleLeftClick(player, held, event.getPos(), event.getLevel().getBlockState(event.getPos()));
-            event.setCanceled(true); // Don't break blocks when configuring with the cane
+        if (!held.is(ModItems.OVERSEER_CANE.get())) return;
+        event.setCanceled(true);
+        if (event.getEntity() instanceof ServerPlayer player
+                && event.getAction() == PlayerInteractEvent.LeftClickBlock.Action.START) {
+            OverseerCaneItem.showStepHint(player, held);
         }
     }
 }
-

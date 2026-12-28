@@ -134,12 +134,10 @@ public class BanditAmbushEvents {
             if (player.serverLevel().random.nextFloat() < ambushChance) {
                 data.setPendingAmbushToday(true);
                 if (killedYesterday >= 2) {
-                    player.sendSystemMessage(Component.empty());
                     player.sendSystemMessage(
                             Component.translatable("tenseicraft.ambush.revenge_warning", killedYesterday)
                                     .withStyle(ChatFormatting.RED)
                     );
-                    player.sendSystemMessage(Component.empty());
                 }
             } else {
                 data.setPendingAmbushToday(false);

@@ -27,34 +27,68 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Pantalla del árbol de habilidades (tecla H). */
+/**
+ * Pantalla del árbol de habilidades (tecla H).
+ * Rework simplificado en solo 3 apartados:
+ *  1) Generales: lienzo gigante arrastrable con todas las ramificaciones (Movimiento, Combate, Percepción y Facción).
+ *  2) Senda: elección y árbol de Senda (Sanador / Guerrero / Guardián).
+ *  3) Habilidad Única: evolución, rama de rango C y Ofrenda.
+ */
 public class SkillTreeScreen extends Screen {
 
-    private static final int GUI_WIDTH = 396;
-    private static final int NODE = 26;
-    private static final int COL_STEP = 72;
-    private static final int ROW_STEP = 56;
-    private static final int GRID_W = 228;
-    private static final Map<SkillNode, Boolean> TEXTURE_PRESENT = new HashMap<>();
-    private static SkillBranch lastBranch = SkillBranch.MOVEMENT;
+    private enum ViewTab {
+        GENERAL,
+        SENDA,
+        UNIQUE
+    }
 
-    private int guiHeight = 280;
+    private static final int NODE = 26;
+    private static final int COL_STEP = 56;
+    private static final int ROW_STEP = 48;
+    private static final int SENDA_COL_STEP = 72;
+    private static final int SENDA_ROW_STEP = 54;
+
+    private static final int MAX_PAN_X = 210;
+    private static final int MAX_PAN_Y = 175;
+
+    private static final Map<SkillNode, Boolean> TEXTURE_PRESENT = new HashMap<>();
+    private static final Map<String, Boolean> ICON_PRESENT = new HashMap<>();
+    private static ViewTab lastTab = ViewTab.GENERAL;
+
+    private int guiWidth = 412;
+    private int guiHeight = 284;
+    private int gridW = 244;
     private int leftPos;
     private int topPos;
-    private SkillBranch branch = lastBranch;
+
+    private ViewTab currentTab = lastTab;
     @Nullable private SkillNode selected;
+
+    // Panning del árbol gigante (pestaña Generales)
+    private float panX = 0f;
+    private float panY = 0f;
+    private boolean draggingCanvas = false;
+    private boolean draggedMoved = false;
+    private double dragStartX;
+    private double dragStartY;
+    private float panStartX;
+    private float panStartY;
+
     private Button upgradeButton;
-    private final Map<SkillBranch, Button> branchButtons = new EnumMap<>(SkillBranch.class);
+    private Button togglePassiveButton;
+    private Button centerTreeButton;
+    private final Map<ViewTab, Button> tabButtons = new EnumMap<>(ViewTab.class);
     private final Map<com.pablo.tenseicraft.skills.Senda, Button> sendaButtons =
             new EnumMap<>(com.pablo.tenseicraft.skills.Senda.class);
     @Nullable private com.pablo.tenseicraft.skills.Senda pendingSenda;
+
     // Pestaña Única: rama de rango C y Ofrenda (doble clic para confirmar)
     private final Map<String, Button> uniqueBranchButtons = new HashMap<>();
     private Button offeringButton;
     @Nullable private String pendingBranch;
     private boolean pendingOffering;
 
-    // Scroll del panel derecho (descripciones largas en pantallas chicas)
+    // Scroll del panel derecho
     private int panelScroll;
     private int panelMaxScroll;
     private int panelTop;
@@ -74,36 +108,58 @@ public class SkillTreeScreen extends Screen {
     @Override
     protected void init() {
         super.init();
-        guiHeight = Math.min(300, Math.max(244, this.height - 20));
-        leftPos = (this.width - GUI_WIDTH) / 2;
+        guiWidth = Math.min(416, Math.max(360, this.width - 16));
+        guiHeight = Math.min(304, Math.max(244, this.height - 20));
+        gridW = Math.round(guiWidth * 0.59f);
+        leftPos = (this.width - guiWidth) / 2;
         topPos = (this.height - guiHeight) / 2;
 
-        RpgUiHelper.addNavigationBar(this, this::addRenderableWidget, leftPos, topPos, GUI_WIDTH, RpgUiHelper.NavTab.SKILLS);
+        RpgUiHelper.addNavigationBar(this, this::addRenderableWidget, leftPos, topPos, guiWidth, RpgUiHelper.NavTab.SKILLS);
 
-        SkillBranch[] branches = SkillBranch.values();
-        int gap = 3;
-        int bw = (GUI_WIDTH - 16 - gap * (branches.length - 1)) / branches.length;
-        branchButtons.clear();
-        for (int i = 0; i < branches.length; i++) {
-            SkillBranch b = branches[i];
-            Button btn = Button.builder(Component.literal(RpgUiHelper.clip(font, b.getName().getString(), bw - 6)), x -> {
-                branch = b;
-                lastBranch = b;
+        // Solo 3 pestañas limpias: Generales | Senda | Habilidad Única
+        ViewTab[] tabs = ViewTab.values();
+        int gap = 4;
+        int bw = (guiWidth - 16 - gap * (tabs.length - 1)) / tabs.length;
+        tabButtons.clear();
+        for (int i = 0; i < tabs.length; i++) {
+            ViewTab t = tabs[i];
+            Component label = switch (t) {
+                case GENERAL -> Component.translatable("tenseicraft.skilltree.tab.general");
+                case SENDA   -> SkillBranch.SENDA.getName();
+                case UNIQUE  -> SkillBranch.UNIQUE.getName();
+            };
+            Button btn = Button.builder(Component.literal(RpgUiHelper.clip(font, label.getString(), bw - 6)), x -> {
+                currentTab = t;
+                lastTab = t;
                 selected = null;
                 refreshButtons();
-            }).bounds(leftPos + 8 + i * (bw + gap), topPos + 31, bw, 16).build();
-            branchButtons.put(b, btn);
+            }).bounds(leftPos + 8 + i * (bw + gap), topPos + 31, bw, 17).build();
+            tabButtons.put(t, btn);
             addRenderableWidget(btn);
         }
 
-        int panelX = leftPos + 8 + GRID_W + 8;
-        int panelW = leftPos + GUI_WIDTH - 8 - panelX;
+        // Botón rápido para centrar el árbol gigante en la pestaña Generales
+        centerTreeButton = Button.builder(Component.translatable("tenseicraft.skilltree.btn.center"), b -> {
+            panX = 0f;
+            panY = 0f;
+        }).bounds(gridLeft() + gridW - 50, gridTop() + 4, 46, 14).build();
+        addRenderableWidget(centerTreeButton);
+
+        int pX = panelX();
+        int pW = panelW();
+        togglePassiveButton = Button.builder(Component.empty(), b -> {
+            if (selected != null) {
+                PacketDistributor.sendToServer(new SkillTreeActionPayload("toggle_node:" + selected.getId()));
+            }
+        }).bounds(pX + 6, topPos + guiHeight - 66, pW - 12, 17).build();
+        addRenderableWidget(togglePassiveButton);
+
         upgradeButton = Button.builder(Component.translatable("tenseicraft.skilltree.upgrade"), b -> {
             if (selected != null) PacketDistributor.sendToServer(new SkillTreeActionPayload(selected.getId()));
-        }).bounds(panelX + 6, topPos + guiHeight - 46, panelW - 12, 18).build();
+        }).bounds(pX + 6, topPos + guiHeight - 46, pW - 12, 18).build();
         addRenderableWidget(upgradeButton);
 
-        // Elección de Senda (solo se ven en la pestaña Senda mientras no hay una elegida)
+        // Elección de Senda
         sendaButtons.clear();
         int cardTop = gridTop() + 22;
         for (com.pablo.tenseicraft.skills.Senda s : com.pablo.tenseicraft.skills.Senda.values()) {
@@ -114,7 +170,7 @@ public class SkillTreeScreen extends Screen {
                 } else {
                     pendingSenda = s;
                 }
-            }).bounds(gridLeft() + GRID_W - 70, cardTop + s.ordinal() * 52 + 14, 62, 16).build();
+            }).bounds(gridLeft() + gridW - 70, cardTop + s.ordinal() * 52 + 14, 62, 16).build();
             sendaButtons.put(s, btn);
             addRenderableWidget(btn);
         }
@@ -122,7 +178,7 @@ public class SkillTreeScreen extends Screen {
         // Habilidad Única: rama de rango C y Ofrenda
         uniqueBranchButtons.clear();
         int ugx = gridLeft(), ugBottom = topPos + guiHeight - 28;
-        int half = (GRID_W - 16) / 2;
+        int half = (gridW - 16) / 2;
         for (String ab : new String[]{"a", "b"}) {
             Button btn = Button.builder(Component.empty(), b -> {
                 if (ab.equals(pendingBranch)) {
@@ -144,22 +200,37 @@ public class SkillTreeScreen extends Screen {
                 pendingOffering = true;
                 pendingBranch = null;
             }
-        }).bounds(ugx + 6, ugBottom - 22, GRID_W - 12, 18).build();
+        }).bounds(ugx + 6, ugBottom - 22, gridW - 12, 18).build();
         addRenderableWidget(offeringButton);
 
+        // Barra inferior de accesos rápidos
         addRenderableWidget(Button.builder(Component.translatable("tenseicraft.skilltree.techniques_btn"),
                 b -> Minecraft.getInstance().setScreen(new RpgPhysicalSkillsScreen(this)))
-                .bounds(leftPos + 8, topPos + guiHeight - 22, 130, 16).build());
+                .bounds(leftPos + 8, topPos + guiHeight - 22, 126, 16).build());
+
+        addRenderableWidget(Button.builder(Component.translatable("tenseicraft.skilltree.active_powers_btn"),
+                b -> Minecraft.getInstance().setScreen(new ActivePowersScreen(this)))
+                .bounds(leftPos + 138, topPos + guiHeight - 22, 118, 16).build());
+
+        PlayerRpgData grimoireData = data();
+        if (grimoireData != null && grimoireData.hasCourtGrimoire() && !grimoireData.isAntiMagicMage()) {
+            addRenderableWidget(Button.builder(Component.translatable("tenseicraft.gui.spell_upgrade.open_btn"),
+                    b -> Minecraft.getInstance().setScreen(new SpellUpgradeScreen(this)))
+                    .bounds(leftPos + 260, topPos + guiHeight - 22, guiWidth - 268, 16).build());
+        }
 
         refreshButtons();
     }
 
     private void refreshButtons() {
-        for (Map.Entry<SkillBranch, Button> e : branchButtons.entrySet()) {
-            e.getValue().active = e.getKey() != branch;
+        for (Map.Entry<ViewTab, Button> e : tabButtons.entrySet()) {
+            e.getValue().active = e.getKey() != currentTab;
         }
         PlayerRpgData data = data();
-        boolean choosing = branch == SkillBranch.SENDA && data != null && data.getSkillTree().isAwakened()
+        boolean awakened = data != null && data.getSkillTree().isAwakened();
+        centerTreeButton.visible = currentTab == ViewTab.GENERAL && awakened;
+
+        boolean choosing = currentTab == ViewTab.SENDA && awakened
                 && SkillTree.senda(data) == null && data.hasMetWorldTraveler();
         for (Map.Entry<com.pablo.tenseicraft.skills.Senda, Button> e : sendaButtons.entrySet()) {
             e.getValue().visible = choosing;
@@ -169,7 +240,7 @@ public class SkillTreeScreen extends Screen {
         if (!choosing) pendingSenda = null;
 
         com.pablo.tenseicraft.skills.UniqueSkill u = SkillTree.unique(data);
-        boolean uniqueTab = branch == SkillBranch.UNIQUE && u != null && data.getSkillTree().isAwakened();
+        boolean uniqueTab = currentTab == ViewTab.UNIQUE && u != null && awakened;
         boolean needBranch = uniqueTab && data.getRank().getIndex() >= com.pablo.tenseicraft.skills.UniqueSkill.TIER_BRANCH
                 && data.getSkillTree().getUniqueBranch().isEmpty();
         for (Map.Entry<String, Button> e : uniqueBranchButtons.entrySet()) {
@@ -189,8 +260,19 @@ public class SkillTreeScreen extends Screen {
         } else {
             pendingOffering = false;
         }
-        upgradeButton.visible = selected != null;
+
+        upgradeButton.visible = selected != null && currentTab != ViewTab.UNIQUE;
         upgradeButton.active = selected != null && data != null && SkillTree.blockReason(data, selected) == null;
+
+        boolean canToggle = selected != null && currentTab != ViewTab.UNIQUE && data != null
+                && SkillTree.isToggleablePassive(selected)
+                && SkillTree.rawLevel(data, selected) > 0;
+        togglePassiveButton.visible = canToggle;
+        if (canToggle) {
+            boolean off = SkillTree.isDisabled(data, selected);
+            togglePassiveButton.setMessage(Component.translatable(
+                    off ? "tenseicraft.skilltree.toggle.off" : "tenseicraft.skilltree.toggle.on"));
+        }
     }
 
     @Override
@@ -208,22 +290,54 @@ public class SkillTreeScreen extends Screen {
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
     }
 
-    // ------------------------------------------------------------------ geometría de la grilla
+    // ------------------------------------------------------------------ geometría
 
     private int gridLeft() { return leftPos + 8; }
-    private int gridTop() { return topPos + 70; }
+    private int gridTop() { return topPos + 68; }
+    private int gridHeight() { return topPos + guiHeight - 28 - gridTop(); }
+    private int panelX() { return gridLeft() + gridW + 8; }
+    private int panelW() { return leftPos + guiWidth - 8 - panelX(); }
 
+    /** Centro del lienzo gigante en coordenadas de pantalla (aplicando panX/panY). */
+    private int canvasCenterX() { return gridLeft() + gridW / 2 + Math.round(panX); }
+    private int canvasCenterY() { return gridTop() + gridHeight() / 2 + Math.round(panY); }
+
+    /** Posición X en pantalla de un nodo según la pestaña activa. */
     private int nodeX(SkillNode n) {
-        int used = COL_STEP * 2 + NODE;
-        return gridLeft() + (GRID_W - used) / 2 + n.getColumn() * COL_STEP;
+        if (currentTab == ViewTab.SENDA) {
+            int used = SENDA_COL_STEP * 2 + NODE;
+            return gridLeft() + (gridW - used) / 2 + n.getColumn() * SENDA_COL_STEP;
+        }
+        int cx = canvasCenterX();
+        return switch (n.getBranch()) {
+            // Arriba-Izquierda: Movimiento
+            case MOVEMENT   -> cx - 178 + n.getColumn() * COL_STEP;
+            // Arriba-Derecha: Combate
+            case COMBAT     -> cx + 40 + n.getColumn() * COL_STEP;
+            // Abajo-Izquierda: Percepción
+            case PERCEPTION -> cx - 178 + n.getColumn() * COL_STEP;
+            // Abajo-Derecha: Facción (solo si tiene técnicas desbloqueadas)
+            case FACTION    -> cx + 40 + n.getColumn() * COL_STEP;
+            default         -> cx;
+        };
     }
 
+    /** Posición Y en pantalla de un nodo según la pestaña activa. */
     private int nodeY(SkillNode n) {
-        return gridTop() + 14 + rowOf(n) * ROW_STEP;
+        if (currentTab == ViewTab.SENDA) {
+            return gridTop() + 18 + n.getRow() * SENDA_ROW_STEP;
+        }
+        int cy = canvasCenterY();
+        return switch (n.getBranch()) {
+            case MOVEMENT   -> cy - 138 + n.getRow() * ROW_STEP;
+            case COMBAT     -> cy - 138 + n.getRow() * ROW_STEP;
+            case PERCEPTION -> cy + 36 + n.getRow() * ROW_STEP;
+            case FACTION    -> cy + 36 + factionRowOf(n) * ROW_STEP;
+            default         -> cy;
+        };
     }
 
-    /** En Facción la fila depende de qué técnicas tienes (solo se muestran esas, sin huecos). */
-    private int rowOf(SkillNode n) {
+    private int factionRowOf(SkillNode n) {
         if (n.getFactionTech() == null) return n.getRow();
         PlayerRpgData d = data();
         int row = 0;
@@ -234,22 +348,43 @@ public class SkillTreeScreen extends Screen {
         return row;
     }
 
-    private List<SkillNode> nodesOf(SkillBranch b) {
+    private List<SkillNode> visibleNodes() {
         List<SkillNode> list = new ArrayList<>();
-        com.pablo.tenseicraft.skills.Senda senda = SkillTree.senda(data());
-        for (SkillNode n : SkillNode.values()) {
-            if (n.getBranch() != b) continue;
-            if (b == SkillBranch.SENDA && (senda == null || n.getSenda() != senda)) continue;
-            if (b == SkillBranch.FACTION && (data() == null || n.getFactionTech() == null || !n.getFactionTech().has(data()))) continue;
-            list.add(n);
+        PlayerRpgData d = data();
+        if (currentTab == ViewTab.SENDA) {
+            com.pablo.tenseicraft.skills.Senda senda = SkillTree.senda(d);
+            if (senda == null) return list;
+            for (SkillNode n : SkillNode.values()) {
+                if (n.getBranch() == SkillBranch.SENDA && n.getSenda() == senda) list.add(n);
+            }
+            return list;
+        }
+        if (currentTab == ViewTab.GENERAL) {
+            for (SkillNode n : SkillNode.values()) {
+                SkillBranch b = n.getBranch();
+                if (b == SkillBranch.MOVEMENT || b == SkillBranch.COMBAT || b == SkillBranch.PERCEPTION) {
+                    list.add(n);
+                } else if (b == SkillBranch.FACTION && d != null && n.getFactionTech() != null && n.getFactionTech().has(d)) {
+                    list.add(n);
+                }
+            }
         }
         return list;
     }
 
-    private int panelX() { return gridLeft() + GRID_W + 8; }
-    private int panelW() { return leftPos + GUI_WIDTH - 8 - panelX(); }
+    private boolean hasAnyFactionNode(List<SkillNode> nodes) {
+        for (SkillNode n : nodes) {
+            if (n.getBranch() == SkillBranch.FACTION) return true;
+        }
+        return false;
+    }
 
-    /** Empieza el contenido desplazable del panel derecho, recortado entre top y bottom. */
+    private boolean isInsideGrid(double mx, double my) {
+        return mx >= gridLeft() && mx < gridLeft() + gridW && my >= gridTop() && my < gridTop() + gridHeight();
+    }
+
+    // ------------------------------------------------------------------ scroll & drag
+
     private void beginPanel(GuiGraphics g, int top, int bottom) {
         panelTop = top;
         panelBottom = bottom;
@@ -259,7 +394,6 @@ public class SkillTreeScreen extends Screen {
         g.pose().translate(0, -panelScroll, 0);
     }
 
-    /** Cierra el panel; contentEnd es la Y (sin desplazar) donde terminó el texto. */
     private void endPanel(GuiGraphics g, int contentEnd) {
         g.pose().popPose();
         g.disableScissor();
@@ -278,7 +412,7 @@ public class SkillTreeScreen extends Screen {
     }
 
     private void resetPanelScrollIfChanged() {
-        String key = branch + "|" + (selected == null ? "" : selected.getId()) + "|" + pendingSenda + "|" + pendingBranch + "|" + pendingOffering;
+        String key = currentTab + "|" + (selected == null ? "" : selected.getId()) + "|" + pendingSenda + "|" + pendingBranch + "|" + pendingOffering;
         if (!key.equals(panelScrollKey)) {
             panelScrollKey = key;
             panelScroll = 0;
@@ -294,26 +428,75 @@ public class SkillTreeScreen extends Screen {
             panelScroll = Mth.clamp(panelScroll - (int) Math.round(scrollY * 12), 0, panelMaxScroll);
             return true;
         }
+        if (currentTab == ViewTab.GENERAL && isInsideGrid(mouseX, mouseY)) {
+            panY = Mth.clamp(panY + (float) (scrollY * 18.0), -MAX_PAN_Y, MAX_PAN_Y);
+            return true;
+        }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (super.mouseClicked(mouseX, mouseY, button)) {
+            return true;
+        }
         PlayerRpgData data = data();
-        if (button == 0 && branch.isImplemented() && data != null && data.getSkillTree().isAwakened()) {
-            for (SkillNode n : nodesOf(branch)) {
-                int x = nodeX(n), y = nodeY(n);
-                if (mouseX >= x && mouseX < x + NODE && mouseY >= y && mouseY < y + NODE) {
-                    selected = n;
-                    refreshButtons();
-                    Minecraft.getInstance().getSoundManager().play(
-                            net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
-                                    net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(), 1.2F, 0.4F));
-                    return true;
-                }
+        if (button == 0 && data != null && data.getSkillTree().isAwakened() && isInsideGrid(mouseX, mouseY)) {
+            if (currentTab == ViewTab.GENERAL) {
+                draggingCanvas = true;
+                draggedMoved = false;
+                dragStartX = mouseX;
+                dragStartY = mouseY;
+                panStartX = panX;
+                panStartY = panY;
+                return true;
+            } else if (currentTab == ViewTab.SENDA && SkillTree.senda(data) != null) {
+                return trySelectNodeAt(mouseX, mouseY);
             }
         }
-        return super.mouseClicked(mouseX, mouseY, button);
+        return false;
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (draggingCanvas && button == 0 && currentTab == ViewTab.GENERAL) {
+            double dx = mouseX - dragStartX;
+            double dy = mouseY - dragStartY;
+            if (Math.abs(dx) > 3.0 || Math.abs(dy) > 3.0) {
+                draggedMoved = true;
+            }
+            panX = Mth.clamp(panStartX + (float) dx, -MAX_PAN_X, MAX_PAN_X);
+            panY = Mth.clamp(panStartY + (float) dy, -MAX_PAN_Y, MAX_PAN_Y);
+            return true;
+        }
+        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (draggingCanvas && button == 0) {
+            draggingCanvas = false;
+            if (!draggedMoved && isInsideGrid(mouseX, mouseY)) {
+                trySelectNodeAt(mouseX, mouseY);
+            }
+            return true;
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    private boolean trySelectNodeAt(double mouseX, double mouseY) {
+        for (SkillNode n : visibleNodes()) {
+            int x = nodeX(n), y = nodeY(n);
+            if (mouseX >= x && mouseX < x + NODE && mouseY >= y && mouseY < y + NODE) {
+                selected = n;
+                refreshButtons();
+                Minecraft.getInstance().getSoundManager().play(
+                        net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                                net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(), 1.2F, 0.4F));
+                return true;
+            }
+        }
+        return false;
     }
 
     // ------------------------------------------------------------------ dibujo
@@ -322,7 +505,7 @@ public class SkillTreeScreen extends Screen {
     public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         g.fill(0, 0, this.width, this.height, 0xB8080A12);
         resetPanelScrollIfChanged();
-        RpgUiHelper.drawPanelFrame(g, leftPos, topPos, GUI_WIDTH, guiHeight);
+        RpgUiHelper.drawPanelFrame(g, leftPos, topPos, guiWidth, guiHeight);
         PlayerRpgData data = data();
 
         // Cabecera: puntos
@@ -332,18 +515,16 @@ public class SkillTreeScreen extends Screen {
             Component pts = Component.translatable("tenseicraft.skilltree.points", avail, earned);
             g.drawString(font, pts, leftPos + 10, topPos + 54, avail > 0 ? 0xFFFFD866 : 0xFFB0B4C8, false);
             Component mp = Component.translatable("tenseicraft.skilltree.mastery_points", data.getMasteryPoints());
-            g.drawString(font, mp, leftPos + GUI_WIDTH - 10 - font.width(mp), topPos + 54, 0xFF9AD0FF, false);
+            g.drawString(font, mp, leftPos + guiWidth - 10 - font.width(mp), topPos + 54, 0xFF9AD0FF, false);
         }
 
-        int gx = gridLeft(), gy = gridTop();
-        int gh = topPos + guiHeight - 28 - gy;
-        g.fill(gx, gy, gx + GRID_W, gy + gh, 0x55000000);
-        g.renderOutline(gx, gy, GRID_W, gh, 0xFF393F56);
+        int gx = gridLeft(), gy = gridTop(), gh = gridHeight();
+        g.fill(gx, gy, gx + gridW, gy + gh, 0x6606080F);
+        g.renderOutline(gx, gy, gridW, gh, 0xFF393F56);
 
-        int panelX = gx + GRID_W + 8;
-        int panelW = leftPos + GUI_WIDTH - 8 - panelX;
-        g.fill(panelX, gy, panelX + panelW, gy + gh, 0x55000000);
-        g.renderOutline(panelX, gy, panelW, gh, 0xFF393F56);
+        int pX = panelX(), pW = panelW();
+        g.fill(pX, gy, pX + pW, gy + gh, 0x55000000);
+        g.renderOutline(pX, gy, pW, gh, 0xFF393F56);
 
         if (data == null) {
             super.render(g, mouseX, mouseY, partialTick);
@@ -352,36 +533,31 @@ public class SkillTreeScreen extends Screen {
 
         if (!data.getSkillTree().isAwakened()) {
             drawWrapped(g, Component.translatable("tenseicraft.skilltree.not_awakened_hint"), gx + 12, gy + gh / 2 - 20,
-                    GRID_W - 24, 0xFFB0B4C8, true);
-        } else if (!branch.isImplemented()) {
-            g.drawCenteredString(font, Component.translatable("tenseicraft.skilltree.soon"), gx + GRID_W / 2, gy + gh / 2 - 4, 0xFF8C90A8);
-        } else if (branch == SkillBranch.UNIQUE) {
-            renderUnique(g, data, gx, gy, gh, panelX, panelW);
-        } else if (branch == SkillBranch.SENDA && SkillTree.senda(data) == null) {
-            renderSendaChoice(g, data, gx, gy, gh, panelX, panelW);
+                    gridW - 24, 0xFFB0B4C8, true);
+        } else if (currentTab == ViewTab.UNIQUE) {
+            renderUnique(g, data, gx, gy, gh, pX, pW);
+        } else if (currentTab == ViewTab.SENDA && SkillTree.senda(data) == null) {
+            renderSendaChoice(g, data, gx, gy, gh, pX, pW);
         } else {
-            if (branch == SkillBranch.SENDA) {
+            if (currentTab == ViewTab.SENDA) {
                 com.pablo.tenseicraft.skills.Senda s = SkillTree.senda(data);
                 int pct = (int) Math.round(SkillTree.drawback(data) * 100);
                 drawWrapped(g, Component.translatable("tenseicraft.senda.drawback_line", s.getName(), pct,
-                        Component.translatable(s.key("drawback_short"))), gx + 6, gy + 4, GRID_W - 12, 0xFFE08080, false);
-            }
-            if (branch == SkillBranch.FACTION && nodesOf(branch).isEmpty()) {
-                drawWrapped(g, Component.translatable("tenseicraft.skilltree.faction.none"), gx + 12, gy + 20,
-                        GRID_W - 24, 0xFFB0B4C8, true);
+                        Component.translatable(s.key("drawback_short"))), gx + 6, gy + 4, gridW - 12, 0xFFE08080, false);
+                renderTreeNodes(g, data, visibleNodes(), mouseX, mouseY, false);
             } else {
-                renderGrid(g, data, mouseX, mouseY);
+                renderGiantGeneralTree(g, data, gx, gy, gh, mouseX, mouseY);
             }
         }
 
-        if (branch != SkillBranch.UNIQUE && !(branch == SkillBranch.SENDA && SkillTree.senda(data) == null)) {
-            renderDetails(g, data, panelX, gy, panelW, gh);
+        if (currentTab != ViewTab.UNIQUE && !(currentTab == ViewTab.SENDA && SkillTree.senda(data) == null)) {
+            renderDetails(g, data, pX, gy, pW, gh);
         }
         super.render(g, mouseX, mouseY, partialTick);
 
-        // Tooltip con el nombre al pasar el ratón
-        if (data.getSkillTree().isAwakened() && branch.isImplemented()) {
-            for (SkillNode n : nodesOf(branch)) {
+        // Tooltip con el nombre del nodo al pasar el ratón (recortado al área del lienzo)
+        if (data.getSkillTree().isAwakened() && currentTab != ViewTab.UNIQUE && isInsideGrid(mouseX, mouseY)) {
+            for (SkillNode n : visibleNodes()) {
                 int x = nodeX(n), y = nodeY(n);
                 if (mouseX >= x && mouseX < x + NODE && mouseY >= y && mouseY < y + NODE) {
                     g.renderTooltip(font, n.getName(), mouseX, mouseY);
@@ -390,42 +566,95 @@ public class SkillTreeScreen extends Screen {
         }
     }
 
-    private void renderGrid(GuiGraphics g, PlayerRpgData data, int mouseX, int mouseY) {
-        List<SkillNode> nodes = nodesOf(branch);
-        // Facción: el nombre de cada técnica sobre su fila
-        if (branch == SkillBranch.FACTION) {
-            java.util.Set<com.pablo.tenseicraft.skills.FactionTech> drawn = new java.util.HashSet<>();
-            for (SkillNode n : nodes) {
-                if (drawn.add(n.getFactionTech())) {
-                    g.drawString(font, n.getFactionTech().getName(), gridLeft() + 6, nodeY(n) - 11, 0xFFFFD866, false);
-                }
-            }
+    /** Lienzo gigante arrastrable con núcleo central y ramificaciones por tipo de habilidad. */
+    private void renderGiantGeneralTree(GuiGraphics g, PlayerRpgData data, int gx, int gy, int gh, int mouseX, int mouseY) {
+        List<SkillNode> nodes = visibleNodes();
+        boolean showFaction = hasAnyFactionNode(nodes);
+        int cx = canvasCenterX();
+        int cy = canvasCenterY();
+
+        g.enableScissor(gx + 1, gy + 1, gx + gridW - 1, gy + gh - 1);
+
+        // Grilla tenue de fondo que se desplaza con el pan
+        int step = 24;
+        int offX = Math.floorMod(Math.round(panX), step);
+        int offY = Math.floorMod(Math.round(panY), step);
+        for (int x = gx + offX; x < gx + gridW; x += step) {
+            g.vLine(x, gy, gy + gh, 0x12FFFFFF);
         }
-        // Conectores: requisitos reales en dorado, camino a la Maestría tenue
+        for (int y = gy + offY; y < gy + gh; y += step) {
+            g.hLine(gx, gx + gridW, y, 0x12FFFFFF);
+        }
+
+        // Líneas troncales desde el núcleo central hacia cada rama
+        drawBranchTrunk(g, cx, cy, cx - 108, cy - 90, 0x8838E8FF);  // Movimiento (cian)
+        drawBranchTrunk(g, cx, cy, cx + 108, cy - 90, 0x88FF6B52);  // Combate (rojo/dorado)
+        drawBranchTrunk(g, cx, cy, cx - 108, cy + 54, 0x88C084FC);  // Percepción (violeta/ámbar)
+        if (showFaction) {
+            drawBranchTrunk(g, cx, cy, cx + 108, cy + 54, 0x88B86BFF); // Facción (morado)
+        }
+
+        // Etiquetas de cada rama
+        g.drawString(font, SkillBranch.MOVEMENT.getName(), cx - 178, cy - 152, 0xFF5CE1FF, true);
+        g.drawString(font, SkillBranch.COMBAT.getName(), cx + 40, cy - 152, 0xFFFF8866, true);
+        g.drawString(font, SkillBranch.PERCEPTION.getName(), cx - 178, cy + 22, 0xFFE2B8FF, true);
+        if (showFaction) {
+            g.drawString(font, Component.translatable("tenseicraft.skilltree.branch.faction"), cx + 40, cy + 22, 0xFFD08CFF, true);
+        }
+
+        // Núcleo central del Alma
+        g.fill(cx - 11, cy - 11, cx + 11, cy + 11, 0xFF1A142E);
+        g.renderOutline(cx - 11, cy - 11, 22, 22, 0xFFD4AF37);
+        g.drawCenteredString(font, "✦", cx, cy - 4, 0xFFFFE57F);
+
+        renderTreeNodes(g, data, nodes, mouseX, mouseY, true);
+
+        g.disableScissor();
+
+        // Hint discreto abajo del lienzo
+        Component hint = Component.translatable("tenseicraft.skilltree.pan_hint");
+        g.drawCenteredString(font, Component.literal(RpgUiHelper.clip(font, hint.getString(), gridW - 12)),
+                gx + gridW / 2, gy + gh - 11, 0x99A0A8C0);
+    }
+
+    private void drawBranchTrunk(GuiGraphics g, int x1, int y1, int x2, int y2, int color) {
+        int midY = (y1 + y2) / 2;
+        g.vLine(x1, Math.min(y1, midY), Math.max(y1, midY), color);
+        g.hLine(Math.min(x1, x2), Math.max(x1, x2), midY, color);
+        g.vLine(x2, Math.min(midY, y2), Math.max(midY, y2), color);
+    }
+
+    private void renderTreeNodes(GuiGraphics g, PlayerRpgData data, List<SkillNode> nodes, int mouseX, int mouseY, boolean checkBounds) {
+        // Conectores entre nodos
         for (SkillNode n : nodes) {
             SkillNode req = n.getRequiredNode();
-            if (req != null) {
-                boolean met = SkillTree.level(data, req) >= n.getRequiredLevel();
+            if (req != null && nodes.contains(req)) {
+                boolean met = SkillTree.rawLevel(data, req) >= n.getRequiredLevel();
                 connect(g, req, n, met ? 0xFFD4AF37 : 0xFF5A5E72);
             }
             if (n.isCapstone()) {
                 for (SkillNode o : nodes) {
-                    if (o.getRow() == n.getRow() - 1) connect(g, o, n, 0xFF3A6E8C);
+                    if (o.getBranch() == n.getBranch() && o.getRow() == n.getRow() - 1) {
+                        connect(g, o, n, 0xFF3A6E8C);
+                    }
                 }
             }
         }
+
         for (SkillNode n : nodes) {
             int x = nodeX(n), y = nodeY(n);
-            int lv = SkillTree.level(data, n);
+            int lv = SkillTree.rawLevel(data, n);
             boolean unlocked = SkillTree.isUnlocked(data, n);
+            boolean disabled = SkillTree.isDisabled(data, n);
             boolean canUp = SkillTree.blockReason(data, n) == null;
             boolean maxed = lv >= n.getMaxLevel();
-            boolean hover = mouseX >= x && mouseX < x + NODE && mouseY >= y && mouseY < y + NODE;
+            boolean hover = (!checkBounds || isInsideGrid(mouseX, mouseY))
+                    && mouseX >= x && mouseX < x + NODE && mouseY >= y && mouseY < y + NODE;
 
-            int bg = !unlocked ? 0xFF1A1C26 : n.isMastery() ? 0xFF14304A
+            int bg = !unlocked ? 0xFF1A1C26 : disabled ? 0xFF1F1720 : n.isMastery() ? 0xFF14304A
                     : n.getKind() == SkillNode.Kind.FINAL ? 0xFF3A1430 : 0xFF2A2516;
-            int border = n == selected ? 0xFFFFFFFF : maxed ? 0xFFFFD866 : canUp ? 0xFF6CE07A
-                    : unlocked ? 0xFFD4AF37 : 0xFF4A4D60;
+            int border = n == selected ? 0xFFFFFFFF : disabled ? 0xFF884444 : maxed ? 0xFFFFD866 : canUp ? 0xFF6CE07A
+                    : unlocked ? branchAccent(n.getBranch()) : 0xFF4A4D60;
             g.fill(x, y, x + NODE, y + NODE, bg);
             g.renderOutline(x, y, NODE, NODE, border);
             if (hover) g.fill(x + 1, y + 1, x + NODE - 1, y + NODE - 1, 0x30FFFFFF);
@@ -435,14 +664,21 @@ public class SkillTreeScreen extends Screen {
 
             String lvText = n.isMastery() ? String.valueOf(lv) : toRoman(lv) + "/" + toRoman(n.getMaxLevel());
             if (!unlocked) lvText = "—";
-            g.drawCenteredString(font, lvText, x + NODE / 2, y + NODE + 3, unlocked ? 0xFFE0E0E0 : 0xFF70748A);
+            g.drawCenteredString(font, lvText, x + NODE / 2, y + NODE + 2, unlocked ? 0xFFE0E0E0 : 0xFF70748A);
             if (canUp) g.drawString(font, "+", x + NODE - 6, y + 1, 0xFF6CE07A, true);
         }
     }
 
-    private static final Map<String, Boolean> ICON_PRESENT = new HashMap<>();
+    private static int branchAccent(SkillBranch b) {
+        return switch (b) {
+            case MOVEMENT   -> 0xFF4DE8FF;
+            case COMBAT     -> 0xFFFF7B54;
+            case PERCEPTION -> 0xFFD49EFF;
+            case FACTION    -> 0xFFB86BFF;
+            default         -> 0xFFD4AF37;
+        };
+    }
 
-    /** Icono de gui/skills/<id>.png si existe; si no, el ítem de respaldo. */
     private void drawIconId(GuiGraphics g, String id, net.minecraft.world.item.Item fallback, int x, int y, int size) {
         ResourceLocation tex = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "textures/gui/skills/" + id + ".png");
         boolean present = ICON_PRESENT.computeIfAbsent(id,
@@ -458,11 +694,11 @@ public class SkillTreeScreen extends Screen {
         }
     }
 
-    private void renderSendaChoice(GuiGraphics g, PlayerRpgData data, int gx, int gy, int gh, int panelX, int panelW) {
+    private void renderSendaChoice(GuiGraphics g, PlayerRpgData data, int gx, int gy, int gh, int pX, int pW) {
         if (!data.hasMetWorldTraveler()) {
             drawWrapped(g, Component.translatable("tenseicraft.senda.need_jake"), gx + 12, gy + gh / 2 - 20,
-                    GRID_W - 24, 0xFFB0B4C8, true);
-            drawWrapped(g, Component.translatable("tenseicraft.senda.intro"), panelX + 6, gy + 8, panelW - 12, 0xFFB0B4C8, false);
+                    gridW - 24, 0xFFB0B4C8, true);
+            drawWrapped(g, Component.translatable("tenseicraft.senda.intro"), pX + 6, gy + 8, pW - 12, 0xFFB0B4C8, false);
             return;
         }
         g.drawString(font, Component.translatable("tenseicraft.senda.choose_header"), gx + 6, gy + 6, 0xFFFFD866, false);
@@ -471,86 +707,84 @@ public class SkillTreeScreen extends Screen {
         for (com.pablo.tenseicraft.skills.Senda s : com.pablo.tenseicraft.skills.Senda.values()) {
             int cy = gy + 22 + s.ordinal() * 52;
             boolean pending = pendingSenda == s;
-            g.fill(gx + 4, cy, gx + GRID_W - 4, cy + 46, pending ? 0x60403010 : 0x40000000);
-            g.renderOutline(gx + 4, cy, GRID_W - 8, 46, pending ? 0xFFFFD866 : 0xFF4A4D60);
+            g.fill(gx + 4, cy, gx + gridW - 4, cy + 46, pending ? 0x60403010 : 0x40000000);
+            g.renderOutline(gx + 4, cy, gridW - 8, 46, pending ? 0xFFFFD866 : 0xFF4A4D60);
             drawIconId(g, "senda_" + s.getId(), fallback[s.ordinal()], gx + 9, cy + 7, 32);
             g.drawString(font, s.getName(), gx + 46, cy + 6, 0xFFFFE0A0, false);
-            drawWrapped(g, Component.translatable(s.key("tagline")), gx + 46, cy + 18, GRID_W - 124, 0xFFB0B4C8, false);
+            drawWrapped(g, Component.translatable(s.key("tagline")), gx + 46, cy + 18, gridW - 124, 0xFFB0B4C8, false);
         }
         com.pablo.tenseicraft.skills.Senda show = pendingSenda;
         if (show == null) {
-            drawWrapped(g, Component.translatable("tenseicraft.senda.intro"), panelX + 6, gy + 8, panelW - 12, 0xFFB0B4C8, false);
+            drawWrapped(g, Component.translatable("tenseicraft.senda.intro"), pX + 6, gy + 8, pW - 12, 0xFFB0B4C8, false);
             return;
         }
         beginPanel(g, gy + 2, gy + gh - 2);
         int y = gy + 6;
-        g.drawString(font, show.getName().copy().withStyle(st -> st.withBold(true)), panelX + 6, y, 0xFFFFD866, false);
+        g.drawString(font, show.getName().copy().withStyle(st -> st.withBold(true)), pX + 6, y, 0xFFFFD866, false);
         y += 13;
-        y = drawWrapped(g, Component.translatable(show.key("desc")), panelX + 6, y, panelW - 12, 0xFFD8D8E0, false) + 4;
-        y = drawWrapped(g, Component.translatable(show.key("drawback")), panelX + 6, y, panelW - 12, 0xFFE08080, false) + 4;
-        y = drawWrapped(g, Component.translatable("tenseicraft.senda.confirm_hint"), panelX + 6, y, panelW - 12, 0xFFE0A050, false);
+        y = drawWrapped(g, Component.translatable(show.key("desc")), pX + 6, y, pW - 12, 0xFFD8D8E0, false) + 4;
+        y = drawWrapped(g, Component.translatable(show.key("drawback")), pX + 6, y, pW - 12, 0xFFE08080, false) + 4;
+        y = drawWrapped(g, Component.translatable("tenseicraft.senda.confirm_hint"), pX + 6, y, pW - 12, 0xFFE0A050, false);
         endPanel(g, y);
     }
 
-    private void renderUnique(GuiGraphics g, PlayerRpgData data, int gx, int gy, int gh, int panelX, int panelW) {
+    private void renderUnique(GuiGraphics g, PlayerRpgData data, int gx, int gy, int gh, int pX, int pW) {
         com.pablo.tenseicraft.skills.UniqueSkill u = SkillTree.unique(data);
         if (u == null) {
             drawWrapped(g, Component.translatable("tenseicraft.unique.none"), gx + 12, gy + gh / 2 - 10,
-                    GRID_W - 24, 0xFFB0B4C8, true);
+                    gridW - 24, 0xFFB0B4C8, true);
             return;
         }
         int rank = data.getRank().getIndex();
         int tier = Math.min(rank, 5);
         String chosen = data.getSkillTree().getUniqueBranch();
 
-        // ----- columna izquierda: quién eres y qué hace ahora
         drawIconId(g, u.getId(), net.minecraft.world.item.Items.NETHER_STAR, gx + 6, gy + 6, 32);
         g.drawString(font, u.getDisplayName(rank).copy().withStyle(st -> st.withBold(true)), gx + 44, gy + 9, 0xFFFFD866, false);
         if (rank >= com.pablo.tenseicraft.skills.UniqueSkill.TIER_AWAKENED) {
             g.drawString(font, Component.translatable("tenseicraft.unique.awakened_from", u.getName()), gx + 44, gy + 21, 0xFF9AD0FF, false);
         } else {
-            g.drawString(font, Component.translatable("tenseicraft.unique.current", com.pablo.tenseicraft.data.AdventurerRank
-                    .fromIndex(rank).getName()), gx + 44, gy + 21, 0xFF9AD0FF, false);
+            g.drawString(font, Component.translatable("tenseicraft.unique.current", AdventurerRank.fromIndex(rank).getName()),
+                    gx + 44, gy + 21, 0xFF9AD0FF, false);
         }
         int y = gy + 44;
         int limit = gy + gh - (offeringButton.visible ? 24 : 4) - (uniqueBranchButtons.get("a").visible ? 22 : 0);
-        g.enableScissor(gx + 1, gy + 40, gx + GRID_W - 1, limit);
-        y = drawWrapped(g, Component.translatable(u.key("tier" + tier)), gx + 8, y, GRID_W - 16, 0xFF6CE07A, false) + 3;
+        g.enableScissor(gx + 1, gy + 40, gx + gridW - 1, limit);
+        y = drawWrapped(g, Component.translatable(u.key("tier" + tier)), gx + 8, y, gridW - 16, 0xFF6CE07A, false) + 3;
         if (!chosen.isEmpty() && rank >= com.pablo.tenseicraft.skills.UniqueSkill.TIER_BRANCH) {
             y = drawWrapped(g, Component.translatable("tenseicraft.unique.branch.current", u.branchName(chosen)),
-                    gx + 8, y, GRID_W - 16, 0xFFFFD866, false) + 1;
-            drawWrapped(g, u.branchDesc(chosen), gx + 8, y, GRID_W - 16, 0xFFD8D8E0, false);
+                    gx + 8, y, gridW - 16, 0xFFFFD866, false) + 1;
+            drawWrapped(g, u.branchDesc(chosen), gx + 8, y, gridW - 16, 0xFFD8D8E0, false);
         } else if (uniqueBranchButtons.get("a").visible) {
-            drawWrapped(g, Component.translatable("tenseicraft.unique.branch.choose_hint"), gx + 8, y, GRID_W - 16, 0xFFE0A050, false);
+            drawWrapped(g, Component.translatable("tenseicraft.unique.branch.choose_hint"), gx + 8, y, gridW - 16, 0xFFE0A050, false);
         }
         g.disableScissor();
 
-        // ----- panel derecho (con scroll): detalle de lo pendiente, o descripción y evolución
         beginPanel(g, gy + 2, gy + gh - 2);
         int py = gy + 6;
         if (pendingBranch != null) {
-            g.drawString(font, u.branchName(pendingBranch).copy().withStyle(st -> st.withBold(true)), panelX + 6, py, 0xFFFFD866, false);
+            g.drawString(font, u.branchName(pendingBranch).copy().withStyle(st -> st.withBold(true)), pX + 6, py, 0xFFFFD866, false);
             py += 13;
-            py = drawWrapped(g, u.branchDesc(pendingBranch), panelX + 6, py, panelW - 12, 0xFFD8D8E0, false) + 4;
-            py = drawWrapped(g, Component.translatable("tenseicraft.unique.branch.confirm_hint"), panelX + 6, py, panelW - 12, 0xFFE0A050, false);
+            py = drawWrapped(g, u.branchDesc(pendingBranch), pX + 6, py, pW - 12, 0xFFD8D8E0, false) + 4;
+            py = drawWrapped(g, Component.translatable("tenseicraft.unique.branch.confirm_hint"), pX + 6, py, pW - 12, 0xFFE0A050, false);
         } else if (pendingOffering) {
             g.drawString(font, Component.translatable("tenseicraft.unique.offering.title").copy().withStyle(st -> st.withBold(true)),
-                    panelX + 6, py, 0xFFFFD866, false);
+                    pX + 6, py, 0xFFFFD866, false);
             py += 13;
-            py = drawWrapped(g, Component.translatable("tenseicraft.unique.offering.desc"), panelX + 6, py, panelW - 12, 0xFFD8D8E0, false) + 4;
+            py = drawWrapped(g, Component.translatable("tenseicraft.unique.offering.desc"), pX + 6, py, pW - 12, 0xFFD8D8E0, false) + 4;
             py = drawWrapped(g, Component.translatable("tenseicraft.unique.offering.balance", SkillTree.offeringCost(data),
-                    data.getTencsBalance()), panelX + 6, py, panelW - 12,
+                    data.getTencsBalance()), pX + 6, py, pW - 12,
                     data.getTencsBalance() >= SkillTree.offeringCost(data) ? 0xFF6CE07A : 0xFFE06060, false) + 4;
-            py = drawWrapped(g, Component.translatable("tenseicraft.unique.offering.confirm_hint"), panelX + 6, py, panelW - 12, 0xFFE0A050, false);
+            py = drawWrapped(g, Component.translatable("tenseicraft.unique.offering.confirm_hint"), pX + 6, py, pW - 12, 0xFFE0A050, false);
         } else {
-            py = drawWrapped(g, Component.translatable(u.key("desc")), panelX + 6, py, panelW - 12, 0xFFD8D8E0, false) + 6;
-            g.drawString(font, Component.translatable("tenseicraft.unique.evolution"), panelX + 6, py, 0xFFFFD866, false);
+            py = drawWrapped(g, Component.translatable(u.key("desc")), pX + 6, py, pW - 12, 0xFFD8D8E0, false) + 6;
+            g.drawString(font, Component.translatable("tenseicraft.unique.evolution"), pX + 6, py, 0xFFFFD866, false);
             py += 13;
             String[] ranks = {"F", "E", "D", "C", "B", "A"};
             for (int i = 0; i < 6; i++) {
                 int color = i < tier ? 0xFF6CE07A : i == tier ? 0xFFFFFFFF : 0xFF7C8098;
                 Component line = Component.literal(ranks[i] + " · ").append(Component.translatable(u.key("tier" + i)));
-                py = drawWrapped(g, line, panelX + 6, py, panelW - 12, color, false) + 3;
+                py = drawWrapped(g, line, pX + 6, py, pW - 12, color, false) + 3;
             }
         }
         endPanel(g, py);
@@ -560,9 +794,9 @@ public class SkillTreeScreen extends Screen {
         int ax = nodeX(a) + NODE / 2, ay = nodeY(a) + NODE / 2;
         int bx = nodeX(b) + NODE / 2, by = nodeY(b) + NODE / 2;
         int midY = (ay + by) / 2;
-        g.vLine(ax, ay, midY, color);
+        g.vLine(ax, Math.min(ay, midY), Math.max(ay, midY), color);
         g.hLine(Math.min(ax, bx), Math.max(ax, bx), midY, color);
-        g.vLine(bx, midY, by, color);
+        g.vLine(bx, Math.min(midY, by), Math.max(midY, by), color);
     }
 
     private void drawIcon(GuiGraphics g, SkillNode n, int x, int y) {
@@ -577,14 +811,15 @@ public class SkillTreeScreen extends Screen {
     }
 
     private void renderDetails(GuiGraphics g, PlayerRpgData data, int x, int y, int w, int h) {
-        if (selected == null || !data.getSkillTree().isAwakened() || !branch.isImplemented()) {
+        if (selected == null || !data.getSkillTree().isAwakened()) {
             drawWrapped(g, Component.translatable("tenseicraft.skilltree.select_hint"), x + 6, y + 8, w - 12, 0xFF8C90A8, false);
             return;
         }
         SkillNode n = selected;
-        int lv = SkillTree.level(data, n);
-        // El botón Mejorar queda fijo abajo; el texto se desplaza por encima de él
-        beginPanel(g, y + 2, upgradeButton.visible ? upgradeButton.getY() - 3 : y + h - 2);
+        int lv = SkillTree.rawLevel(data, n);
+        int detailBottom = togglePassiveButton.visible ? togglePassiveButton.getY() - 3
+                : (upgradeButton.visible ? upgradeButton.getY() - 3 : y + h - 2);
+        beginPanel(g, y + 2, detailBottom);
         int cy = y + 6;
         g.drawString(font, n.getName().copy().withStyle(s -> s.withBold(true)), x + 6, cy, 0xFFFFD866, false);
         cy += 11;
@@ -609,7 +844,6 @@ public class SkillTreeScreen extends Screen {
             cy += 3;
         }
 
-        // Cómo se desbloquea / qué falta
         if (!SkillTree.isUnlocked(data, n)) {
             cy = drawWrapped(g, Component.translatable(n.key("unlock")), x + 6, cy, w - 12, 0xFFE0A050, false) + 1;
             if (n.getUnlock() == SkillNode.Unlock.DEED && n.getDeedKey() != null) {

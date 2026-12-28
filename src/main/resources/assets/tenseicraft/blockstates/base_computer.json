@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "tenseicraft:block/base_computer" },
+    "facing=east":  { "model": "tenseicraft:block/base_computer", "y": 90 },
+    "facing=south": { "model": "tenseicraft:block/base_computer", "y": 180 },
+    "facing=west":  { "model": "tenseicraft:block/base_computer", "y": 270 }
+  }
+}

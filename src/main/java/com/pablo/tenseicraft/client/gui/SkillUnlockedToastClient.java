@@ -1,6 +1,7 @@
 package com.pablo.tenseicraft.client.gui;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.ui.UiCategory;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -11,6 +12,8 @@ import net.minecraft.sounds.SoundEvents;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 
@@ -22,6 +25,29 @@ public class SkillUnlockedToastClient {
     private static String currentSkillCategory = "";
     private static String currentDescription = "";
     private static long toastStartTime = 0L;
+    private static int bossBarBottomY = 0;
+
+    /** Altura inferior alcanzada por las barras de jefe de vanilla en el frame actual (0 si no hay jefes). */
+    public static int getBossBarBottomY() {
+        return bossBarBottomY;
+    }
+
+    // Se mide durante el frame y se publica al terminarlo: así las capas que se dibujan ANTES que las barras
+    // de jefe (p. ej. la flecha de misión, tras CROSSHAIR) también ven la altura (con 1 frame de retraso).
+    private static int bossBarBottomYFrame = 0;
+
+    @SubscribeEvent
+    public static void onRenderGuiPost(RenderGuiEvent.Post event) {
+        bossBarBottomY = bossBarBottomYFrame;
+        bossBarBottomYFrame = 0;
+    }
+
+    @SubscribeEvent
+    public static void onBossEventProgress(CustomizeGuiOverlayEvent.BossEventProgress event) {
+        if (!event.isCanceled()) {
+            bossBarBottomYFrame = Math.max(bossBarBottomYFrame, event.getY() + event.getIncrement());
+        }
+    }
 
     public static void triggerSkillToast(String id, String name, String category, String description) {
         currentSkillId = id;
@@ -64,18 +90,32 @@ public class SkillUnlockedToastClient {
         Font font = Minecraft.getInstance().font;
 
         int screenWidth = guiGraphics.guiWidth();
-        int width = 220;
+        int screenHeight = guiGraphics.guiHeight();
+        int width = Math.min(220, screenWidth - 20);
         int height = 44;
         int x = (screenWidth - width) / 2;
-        int y = 18;
 
-        // Tensura Voice of the World Styling (Royal Gold & Deep Indigo)
+        // Si hay barras de jefe visibles, se dibuja debajo de la última; si no, se queda en y=18.
+        int y = (bossBarBottomY > 0) ? (bossBarBottomY + 6) : 18;
+
+        // Nunca chocar con la Voz del Mundo (centrada en 22% de guiHeight, ~34 px de alto)
+        int voiceTop = (int) (screenHeight * 0.22F) - 6;
+        int voiceBottom = voiceTop + 34;
+        if (y + height > voiceTop && y < voiceBottom) {
+            if (bossBarBottomY == 0 && 6 + height <= voiceTop) {
+                y = 6;
+            } else {
+                y = voiceBottom + 4;
+            }
+        }
+
+        // Estilo Voz del Mundo usando paleta de UiCategory
         int bgAlpha = (int) (alpha * 240.0F) << 24;
         int borderAlpha = (int) (alpha * 255.0F) << 24;
 
-        int bgColor = bgAlpha | 0x0D1022; // Deep astral indigo
-        int borderColor = borderAlpha | 0xFFD700; // Royal gold
-        int innerBorder = borderAlpha | 0x384277;
+        int bgColor = bgAlpha | 0x0D1022;
+        int borderColor = borderAlpha | (UiCategory.MAIN.color & 0x00FFFFFF);
+        int innerBorder = borderAlpha | (UiCategory.MAIN.border & 0x00FFFFFF);
 
         // Background banner
         guiGraphics.fill(x, y, x + width, y + height, bgColor);
@@ -85,14 +125,15 @@ public class SkillUnlockedToastClient {
         // Header: "« VOZ DEL MUNDO »"
         Component headerComp = Component.literal("« ").append(Component.translatable("tenseicraft.toast.voice_of_world")).append(" »");
         int headerWidth = font.width(headerComp);
-        guiGraphics.drawString(font, headerComp, x + (width - headerWidth) / 2, y + 5, borderAlpha | 0xFFDF00, true);
+        guiGraphics.drawString(font, headerComp, x + (width - headerWidth) / 2, y + 5, borderColor, true);
 
         // Skill Name line: "✦ Habilidad: [Percepción de Rango] ✦"
         String resolvedCategory = resolveClientText(currentSkillCategory);
         String resolvedName = resolveClientText(currentSkillName);
         String skillLine = "✦ " + resolvedCategory + ": " + resolvedName + " ✦";
         int skillLineWidth = font.width(skillLine);
-        guiGraphics.drawString(font, Component.literal(skillLine), x + (width - skillLineWidth) / 2, y + 17, borderAlpha | 0x55FFFF, false);
+        guiGraphics.drawString(font, Component.literal(skillLine), x + (width - skillLineWidth) / 2, y + 17,
+                borderAlpha | (UiCategory.COMPANION.color & 0x00FFFFFF), false);
 
         // Description line
         String desc = resolveClientText(currentDescription);
@@ -100,7 +141,8 @@ public class SkillUnlockedToastClient {
             desc = font.plainSubstrByWidth(desc, width - 16) + "...";
         }
         int descWidth = font.width(desc);
-        guiGraphics.drawString(font, Component.literal(desc), x + (width - descWidth) / 2, y + 29, borderAlpha | 0xCCCCCC, false);
+        guiGraphics.drawString(font, Component.literal(desc), x + (width - descWidth) / 2, y + 29,
+                borderAlpha | (UiCategory.SERVICE.color & 0x00FFFFFF), false);
     }
 
     private static String resolveClientText(String text) {

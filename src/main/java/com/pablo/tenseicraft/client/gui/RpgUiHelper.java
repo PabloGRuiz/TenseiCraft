@@ -14,7 +14,7 @@ import java.util.function.Consumer;
 
 /**
  * Utilidades compartidas de interfaz para unificar el diseño, la barra superior
- * simplificada de 4 pestañas, scrollbars y el recorte seguro de textos en TenseiCraft.
+ * simplificada de 5 pestañas, scrollbars y el recorte seguro de textos en TenseiCraft.
  */
 public final class RpgUiHelper {
 
@@ -22,7 +22,9 @@ public final class RpgUiHelper {
         PROFILE("tenseicraft.gui.nav.profile"),
         SKILLS("tenseicraft.gui.nav.skills"),
         QUESTS("tenseicraft.gui.nav.quests"),
-        PARTY("tenseicraft.gui.nav.party");
+        PARTY("tenseicraft.gui.nav.party"),
+        MAP("tenseicraft.gui.nav.map"),
+        SETTINGS("tenseicraft.gui.nav.settings");
 
         private final String translationKey;
 
@@ -108,6 +110,8 @@ public final class RpgUiHelper {
             case SKILLS -> ModKeyMappings.OPEN_SKILLS_KEY.get().getTranslatedKeyMessage().getString();
             case QUESTS -> ModKeyMappings.OPEN_QUESTS_KEY.get().getTranslatedKeyMessage().getString();
             case PARTY -> ModKeyMappings.PARTY_KEY.get().getTranslatedKeyMessage().getString();
+            case MAP -> ModKeyMappings.OPEN_WORLD_MAP_KEY.get().getTranslatedKeyMessage().getString();
+            case SETTINGS -> "—";
         };
     }
 
@@ -119,6 +123,8 @@ public final class RpgUiHelper {
             case SKILLS -> mc.setScreen(new SkillTreeScreen());
             case QUESTS -> mc.setScreen(new RpgQuestsScreen(null));
             case PARTY -> mc.setScreen(new PartyScreen());
+            case MAP -> mc.setScreen(new WorldMapScreen());
+            case SETTINGS -> mc.setScreen(new RpgSettingsScreen());
         }
     }
 

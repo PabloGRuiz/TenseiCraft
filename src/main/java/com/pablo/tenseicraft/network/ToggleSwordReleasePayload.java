@@ -122,11 +122,9 @@ public record ToggleSwordReleasePayload() implements CustomPacketPayload {
                 sl.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.ITEM_BREAK, SoundSource.PLAYERS, 1.2f, 0.6f);
                 sl.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.WARDEN_SONIC_BOOM, SoundSource.PLAYERS, 0.5f, 1.4f);
 
-                player.sendSystemMessage(Component.empty());
                 player.sendSystemMessage(Component.translatable("tenseicraft.sword_release.rejection.line1"));
                 player.sendSystemMessage(Component.translatable("tenseicraft.sword_release.rejection.line2"));
                 player.sendSystemMessage(Component.translatable("tenseicraft.sword_release.rejection.line3"));
-                player.sendSystemMessage(Component.empty());
                 player.displayClientMessage(Component.translatable("tenseicraft.sword_release.rejection.actionbar"), true);
                 return;
             }
@@ -231,11 +229,9 @@ public record ToggleSwordReleasePayload() implements CustomPacketPayload {
                 // Primer toque: solicitar confirmación
                 player.getPersistentData().putLong("SwordSpiritTrialConfirmUntil", gameTime + 200L); // 10s
 
-                player.sendSystemMessage(Component.empty());
                 player.sendSystemMessage(Component.translatable("tenseicraft.sword_release.trial.confirm_title"));
                 player.sendSystemMessage(Component.translatable("tenseicraft.sword_release.trial.confirm_prep"));
                 player.sendSystemMessage(Component.translatable("tenseicraft.sword_release.trial.confirm_prompt"));
-                player.sendSystemMessage(Component.empty());
 
                 player.displayClientMessage(Component.translatable("tenseicraft.sword_release.trial.confirm_actionbar"), true);
                 player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.WITHER_SPAWN, SoundSource.PLAYERS, 0.7f, 1.4f);
@@ -258,10 +254,8 @@ public record ToggleSwordReleasePayload() implements CustomPacketPayload {
                     sl.playSound(null, spawnPos.x, player.getY(), spawnPos.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.HOSTILE, 0.7f, 1.2f);
                     sl.playSound(null, spawnPos.x, player.getY(), spawnPos.z, SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 1.0f, 0.9f);
 
-                    player.sendSystemMessage(Component.empty());
                     player.sendSystemMessage(Component.translatable("tenseicraft.sword_release.trial.spawned_title"));
                     player.sendSystemMessage(Component.translatable("tenseicraft.sword_release.trial.spawned_desc"));
-                    player.sendSystemMessage(Component.empty());
                 }
             }
         });

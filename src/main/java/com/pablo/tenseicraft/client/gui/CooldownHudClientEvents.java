@@ -15,8 +15,8 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffect;
-import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -129,77 +129,75 @@ public class CooldownHudClientEvents {
             return;
         }
 
-        // Calcular fila inicial debajo de los efectos vanilla activos para nunca superponerse
-        boolean hasBeneficial = false;
-        boolean hasHarmful = false;
-        for (MobEffectInstance eff : mc.player.getActiveEffects()) {
-            if (eff.showIcon()) {
-                if (eff.getEffect().value().isBeneficial()) {
-                    hasBeneficial = true;
-                } else {
-                    hasHarmful = true;
-                }
-            }
-        }
-
-        int baseStartY = 2;
-        if (hasHarmful) {
-            baseStartY = 54;
-        } else if (hasBeneficial) {
-            baseStartY = 28;
-        }
-
         GuiGraphics guiGraphics = event.getGuiGraphics();
         Font font = mc.font;
         int screenWidth = guiGraphics.guiWidth();
+        int screenHeight = guiGraphics.guiHeight();
+
+        // Fila de íconos pegada a la hotbar, en el lado OPUESTO a la mano secundaria (offhand),
+        // sin tapar hotbar, offhand, vida, maná ni actionbar en escalas GUI 2, 3 y 4.
+        boolean offhandOnLeft = (mc.player.getMainArm() == HumanoidArm.RIGHT);
+        int iconSize = 20;
+        int step = iconSize + 2;
+        int hotbarHalf = 91;
+        int sideGap = 8;
+
+        int anchorX = offhandOnLeft
+                ? (screenWidth / 2 + hotbarHalf + sideGap)
+                : (screenWidth / 2 - hotbarHalf - sideGap - iconSize);
+        int availWidth = offhandOnLeft
+                ? Math.max(iconSize, screenWidth - 4 - anchorX)
+                : Math.max(iconSize, anchorX + iconSize - 4);
+        int maxPerRow = Math.max(1, availWidth / step);
+        int baseY = screenHeight - iconSize - 1;
 
         RenderSystem.enableBlend();
-        int maxPerRow = 6;
 
         for (int idx = 0; idx < activeCooldowns.size(); idx++) {
             CooldownEntry entry = activeCooldowns.get(idx);
             int col = idx % maxPerRow;
             int row = idx / maxPerRow;
 
-            int x = screenWidth - 2 - (26 * (col + 1));
-            int y = baseStartY + (26 * row);
+            int x = offhandOnLeft ? (anchorX + col * step) : (anchorX - col * step);
+            int y = baseY - row * step;
 
-            // Fondo estilo casilla de efecto oficial de Minecraft
+            // Fondo estilo casilla de efecto oficial de Minecraft (compacto 20x20)
             guiGraphics.setColor(0.85f, 0.85f, 0.92f, 0.95f);
-            guiGraphics.blitSprite(EFFECT_BACKGROUND_SPRITE, x, y, 24, 24);
+            guiGraphics.blitSprite(EFFECT_BACKGROUND_SPRITE, x, y, iconSize, iconSize);
             guiGraphics.setColor(1.0f, 1.0f, 1.0f, 1.0f);
 
             // Borde sutil del color de la técnica
-            guiGraphics.renderOutline(x, y, 24, 24, (entry.accentColor & 0x00FFFFFF) | 0x88000000);
+            guiGraphics.renderOutline(x, y, iconSize, iconSize, (entry.accentColor & 0x00FFFFFF) | 0x88000000);
 
             // Sombra de progreso vertical (oscurece la proporción restante)
             float remRatio = Math.max(0.0f, Math.min(1.0f, (float) entry.remainingTicks / Math.max(1, entry.totalTicks)));
-            int darkH = Math.round(20 * remRatio);
+            int innerSize = iconSize - 4;
+            int darkH = Math.round(innerSize * remRatio);
             if (darkH > 0) {
-                guiGraphics.fill(x + 2, y + 2, x + 22, y + 2 + darkH, 0x55000000);
+                guiGraphics.fill(x + 2, y + 2, x + iconSize - 2, y + 2 + darkH, 0x55000000);
             }
 
             // Dibujo/Icono por detrás
             if (entry.spriteEffect != null) {
                 TextureAtlasSprite sprite = mc.getMobEffectTextures().get(entry.spriteEffect);
                 guiGraphics.setColor(entry.r, entry.g, entry.b, 0.95f);
-                guiGraphics.blit(x + 3, y + 3, 0, 18, 18, sprite);
+                guiGraphics.blit(x + 2, y + 2, 0, 16, 16, sprite);
                 guiGraphics.setColor(1.0f, 1.0f, 1.0f, 1.0f);
             } else if (!entry.itemIcon.isEmpty()) {
-                guiGraphics.renderFakeItem(entry.itemIcon, x + 4, y + 4);
+                guiGraphics.renderFakeItem(entry.itemIcon, x + 2, y + 2);
             }
 
             // Barra inferior fina de progreso hacia completado
-            int readyW = Math.round(20 * (1.0f - remRatio));
-            guiGraphics.fill(x + 2, y + 21, x + 22, y + 22, 0xAA101018);
+            int readyW = Math.round(innerSize * (1.0f - remRatio));
+            guiGraphics.fill(x + 2, y + iconSize - 3, x + iconSize - 2, y + iconSize - 2, 0xAA101018);
             if (readyW > 0) {
-                guiGraphics.fill(x + 2, y + 21, x + 2 + readyW, y + 22, entry.accentColor);
+                guiGraphics.fill(x + 2, y + iconSize - 3, x + 2 + readyW, y + iconSize - 2, entry.accentColor);
             }
 
             // Número de técnica en la esquina superior izquierda (ej. 1, 2, 3, D)
             guiGraphics.pose().pushPose();
-            guiGraphics.pose().translate(x + 2.5f, y + 2.0f, 200.0f);
-            guiGraphics.pose().scale(0.80f, 0.80f, 1.0f);
+            guiGraphics.pose().translate(x + 2.0f, y + 1.5f, 200.0f);
+            guiGraphics.pose().scale(0.70f, 0.70f, 1.0f);
             guiGraphics.drawString(font, entry.badgeNumber, 0, 0, entry.accentColor, true);
             guiGraphics.pose().popPose();
 
@@ -215,8 +213,8 @@ public class CooldownHudClientEvents {
             int timeW = font.width(timeText);
 
             guiGraphics.pose().pushPose();
-            guiGraphics.pose().translate(x + 12.0f - (timeW * 0.72f) / 2.0f, y + 14.5f, 200.0f);
-            guiGraphics.pose().scale(0.72f, 0.72f, 1.0f);
+            guiGraphics.pose().translate(x + (iconSize * 0.5f) - (timeW * 0.65f) / 2.0f, y + iconSize - 8.5f, 200.0f);
+            guiGraphics.pose().scale(0.65f, 0.65f, 1.0f);
             guiGraphics.drawString(font, timeText, 0, 0, 0xFFFFFFFF, true);
             guiGraphics.pose().popPose();
         }

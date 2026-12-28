@@ -144,6 +144,8 @@ public final class DivineTrialManager {
         float integrity = 100.0F;
         UUID champion;
         boolean secondWind = false;
+        /** El dios está hablando en el diálogo astral: la prueba no avanza hasta que el jugador termine de leer. */
+        boolean awaitingDialogue = false;
 
         Trial(UUID playerId, GreekGod god, int stage, int slot, Def def, DivineErrandManager.ReturnPoint ret, ServerBossEvent bar) {
             this.playerId = playerId;
@@ -205,11 +207,19 @@ public final class DivineTrialManager {
         sendTitle(player, Component.translatable(stage == 2 ? "tenseicraft.divine.trial.avatar_title" : "tenseicraft.divine.trial.relic_title")
                         .withStyle(god.getColor(), ChatFormatting.BOLD),
                 Component.translatable(trialKey + ".name").withStyle(ChatFormatting.GRAY), 10, 60, 15);
-        player.sendSystemMessage(Component.empty());
-        player.sendSystemMessage(god.getChatPrefix().append(Component.translatable(trialKey + ".intro").withStyle(ChatFormatting.GOLD)));
-        player.sendSystemMessage(Component.translatable("tenseicraft.divine.trial.goal." + def.obj().name().toLowerCase(java.util.Locale.ROOT))
-                .withStyle(ChatFormatting.YELLOW));
-        player.sendSystemMessage(Component.translatable("tenseicraft.divine.trial.safe").withStyle(ChatFormatting.GRAY));
+        // El dios presenta la prueba en el diálogo astral; la cuenta atrás espera a que termines de leer
+        Component goal = Component.translatable("tenseicraft.divine.trial.goal." + def.obj().name().toLowerCase(java.util.Locale.ROOT))
+                .withStyle(ChatFormatting.YELLOW);
+        t.awaitingDialogue = true;
+        AstralDialogue.open(player, god, List.of(
+                Component.translatable(trialKey + ".intro").withStyle(ChatFormatting.GOLD),
+                Component.empty().append(goal).append("\n\n")
+                        .append(Component.translatable("tenseicraft.divine.trial.safe").withStyle(ChatFormatting.GRAY))
+        ), p -> {
+            t.awaitingDialogue = false;
+            // Resumen breve para consultar durante el combate
+            p.sendSystemMessage(goal);
+        });
         astral.playSound(null, c, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.0F, 0.7F);
         return true;
     }
@@ -293,6 +303,7 @@ public final class DivineTrialManager {
     }
 
     private static void tick(MinecraftServer server, ServerLevel astral, ServerPlayer player, Trial t) {
+        if (t.awaitingDialogue) return;
         t.totalTicks++;
         BlockPos c = center(t.slot);
         boolean ending = t.phase == Phase.VICTORY || t.phase == Phase.FAILED;
@@ -676,10 +687,9 @@ public final class DivineTrialManager {
             if (!player.getInventory().add(relic)) player.drop(relic, false);
             sendTitle(player, Component.translatable("tenseicraft.divine.trial.relic_won.title").withStyle(t.god.getColor(), ChatFormatting.BOLD),
                     relic.getHoverName().copy().withStyle(ChatFormatting.GOLD), 10, 80, 20);
-            player.sendSystemMessage(Component.empty());
-            player.sendSystemMessage(t.god.getChatPrefix().append(Component.translatable("tenseicraft.divine.trial." + t.god.getId() + ".won")
-                    .withStyle(ChatFormatting.GOLD)));
             player.sendSystemMessage(Component.translatable("tenseicraft.divine.trial.relic_won.desc", relic.getHoverName(), xp));
+            openVictoryDialogue(player, t, Component.translatable("tenseicraft.divine.trial." + t.god.getId() + ".won")
+                    .withStyle(ChatFormatting.GOLD));
         } else {
             data.setDivineTrialStage(2);
             int xp = 5000;
@@ -688,9 +698,8 @@ public final class DivineTrialManager {
             sendTitle(player, Component.translatable("tenseicraft.divine.trial.avatar_won.title", t.god.getDisplayNameComponent())
                             .withStyle(t.god.getColor(), ChatFormatting.BOLD),
                     Component.translatable("tenseicraft.divine.trial.avatar_won.sub").withStyle(ChatFormatting.GOLD), 10, 100, 20);
-            player.sendSystemMessage(Component.empty());
-            player.sendSystemMessage(t.god.getChatPrefix().append(Component.translatable("tenseicraft.divine.trial.avatar_won.quote",
-                    player.getDisplayName()).withStyle(ChatFormatting.GOLD)));
+            openVictoryDialogue(player, t, Component.translatable("tenseicraft.divine.trial.avatar_won.quote",
+                    player.getDisplayName()).withStyle(ChatFormatting.GOLD));
             player.sendSystemMessage(Component.translatable("tenseicraft.divine.trial.avatar_won.desc", xp));
             player.sendSystemMessage(Component.translatable(data.isAvatarAwakened()
                     ? "tenseicraft.divine.trial.avatar_won.form_ready" : "tenseicraft.divine.trial.avatar_won.form_locked",
@@ -702,6 +711,12 @@ public final class DivineTrialManager {
         }
         ModAttributesHandler.updatePlayerAttributes(player);
         ModNetworking.syncToPlayer(player);
+    }
+
+    /** Las palabras del dios al vencer: el regreso espera a que el jugador cierre el diálogo. */
+    private static void openVictoryDialogue(ServerPlayer player, Trial t, Component quote) {
+        t.awaitingDialogue = true;
+        AstralDialogue.open(player, t.god, List.of(quote), p -> t.awaitingDialogue = false);
     }
 
     private static void fail(ServerPlayer player, ServerLevel astral, Trial t, String reasonKey) {

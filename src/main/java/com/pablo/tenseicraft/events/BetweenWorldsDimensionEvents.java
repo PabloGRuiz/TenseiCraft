@@ -30,15 +30,20 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -317,68 +322,181 @@ public class BetweenWorldsDimensionEvents {
         }
     }
 
+    // =========================================================================
+    // Pruebas no letales: ni el jugador ni Alice / Redfox mueren en Entre Mundos
+    // =========================================================================
+
+    /** Jefes de prueba ya resueltos (evita doble recompensa si llegan dos golpes en el mismo tick). */
+    private static final Set<UUID> RESOLVED_TRIAL_BOSSES = new java.util.HashSet<>();
+
+    private static boolean isTrialBoss(Entity e) {
+        return e instanceof AliceBossEntity || e instanceof RedfoxBossEntity;
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onTrialDamage(LivingDamageEvent.Pre event) {
+        LivingEntity victim = event.getEntity();
+        if (victim.level().isClientSide()) return;
+        if (!(victim.level() instanceof ServerLevel bw) || !ModDimensions.isBetweenWorlds(bw)) return;
+
+        if (isTrialBoss(victim)) {
+            if (victim.getHealth() - event.getNewDamage() <= 1.0F) {
+                event.setNewDamage(0.0F);
+                victim.setHealth(1.0F);
+                resolveTrialPassed(bw, victim);
+            }
+            return;
+        }
+
+        if (victim instanceof ServerPlayer player && !player.isCreative() && !player.isSpectator()
+                && hasActiveTrialBoss(bw)
+                && player.getHealth() - event.getNewDamage() <= 1.0F) {
+            event.setNewDamage(0.0F);
+            resolveTrialDefeat(bw, player);
+        }
+    }
+
+    /** Red de seguridad por si algo remata al jugador o al jefe saltándose el daño normal. */
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onTrialDeathSafety(LivingDeathEvent event) {
+        LivingEntity victim = event.getEntity();
+        if (victim.level().isClientSide()) return;
+        if (!(victim.level() instanceof ServerLevel bw) || !ModDimensions.isBetweenWorlds(bw)) return;
+
+        if (isTrialBoss(victim)) {
+            event.setCanceled(true);
+            victim.setHealth(1.0F);
+            resolveTrialPassed(bw, victim);
+        } else if (victim instanceof ServerPlayer player && hasActiveTrialBoss(bw)) {
+            event.setCanceled(true);
+            player.setHealth(1.0F);
+            resolveTrialDefeat(bw, player);
+        }
+    }
+
+    /** Alice / Redfox caen a 1 de vida: la prueba se da por superada y el jefe se desvanece sin morir. */
+    private static void resolveTrialPassed(ServerLevel bw, LivingEntity boss) {
+        if (!RESOLVED_TRIAL_BOSSES.add(boss.getUUID())) return;
+        boolean redfox = boss instanceof RedfoxBossEntity;
+
+        Component defeated = Component.translatable(redfox ? "tenseicraft.boss.redfox.defeated" : "tenseicraft.boss.alice.defeated")
+                .withStyle(redfox ? ChatFormatting.GOLD : ChatFormatting.AQUA, ChatFormatting.BOLD);
+        Component yield = Component.translatable(redfox ? "tenseicraft.trial.nonlethal.redfox_yield" : "tenseicraft.trial.nonlethal.alice_yield")
+                .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC);
+        for (ServerPlayer sp : bw.players()) {
+            sp.sendSystemMessage(defeated);
+            sp.sendSystemMessage(yield);
+        }
+
+        bw.sendParticles(ParticleTypes.END_ROD, boss.getX(), boss.getY() + 1.0D, boss.getZ(), 40, 0.5D, 0.9D, 0.5D, 0.06D);
+        bw.playSound(null, boss.getX(), boss.getY(), boss.getZ(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.HOSTILE, 1.2F, 1.0F);
+        dismissTrialSummons(bw);
+        boss.discard();
+
+        if (redfox) {
+            grantRedfoxTrialRewards(bw);
+        } else {
+            grantAliceTrialRewards(bw);
+        }
+    }
+
+    /** El jugador iba a caer: sin muerte ni pérdida de objetos, prueba fallida y vuelta a su mundo. */
+    private static void resolveTrialDefeat(ServerLevel bw, ServerPlayer player) {
+        if (PENDING_RETURN_TICKS.containsKey(player.getUUID())) return;
+        player.setHealth(Math.max(1.0F, player.getMaxHealth() * 0.5F));
+        player.clearFire();
+        player.resetFallDistance();
+        player.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 60, 4, false, false));
+
+        // Retira a los jefes y sus invocaciones para que nadie siga atacando
+        for (Entity e : collectTrialBosses(bw)) {
+            RESOLVED_TRIAL_BOSSES.add(e.getUUID());
+            e.discard();
+        }
+        dismissTrialSummons(bw);
+
+        player.sendSystemMessage(Component.translatable("tenseicraft.trial.nonlethal.defeat")
+                .withStyle(ChatFormatting.RED, ChatFormatting.BOLD));
+        player.sendSystemMessage(Component.translatable("tenseicraft.trial.nonlethal.defeat_hint")
+                .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+        player.playNotifySound(SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 1.0F, 0.9F);
+        PENDING_RETURN_TICKS.put(player.getUUID(), 30); // 1,5 s y vuelta al mundo real
+    }
+
+    private static List<Entity> collectTrialBosses(ServerLevel bw) {
+        List<Entity> out = new ArrayList<>();
+        bw.getEntities(ModEntities.ALICE_BOSS.get(), e -> true).forEach(out::add);
+        bw.getEntities(ModEntities.REDFOX_BOSS.get(), e -> true).forEach(out::add);
+        return out;
+    }
+
+    private static void dismissTrialSummons(ServerLevel bw) {
+        List<Entity> gone = new ArrayList<>();
+        bw.getEntities(ModEntities.SHADOW_CLONE.get(), e -> true).forEach(gone::add);
+        bw.getEntities(ModEntities.MAGIC_SPELL_PROJECTILE.get(), e -> true).forEach(gone::add);
+        for (Entity e : gone) e.discard();
+    }
+
+    private static void grantRedfoxTrialRewards(ServerLevel bw) {
+        for (ServerPlayer sp : bw.players()) {
+            PlayerRpgData rpg = sp.getData(ModAttachments.PLAYER_RPG_DATA);
+            if (rpg != null) {
+                rpg.setRedfoxCombatTrialCompleted(true);
+                rpg.setAliceQuestActive(true);
+                rpg.setAliceQuestCompleted(true);
+                if (!rpg.hasReceivedSpiritualSword()) {
+                    rpg.unlockSkill("magic_affinity");
+                    rpg.setReceivedSpiritualSword(true);
+                    rpg.addFactionStanding(FactionType.SPIRITUAL_REAPERS, 25);
+                    ItemStack sword =
+                            new ItemStack(ModItems.SPIRITUAL_SWORD.get());
+                    if (!sp.addItem(sword)) {
+                        sp.drop(sword, false);
+                    }
+                    ModAdvancements.award(
+                            sp, ModAdvancements.OBTAIN_SPIRITUAL_SWORD);
+                }
+                if (rpg.hasDivineBlessingUnlocked()) {
+                    rpg.addRpgXp(sp, 1500);
+                }
+                sp.giveExperiencePoints(450);
+                ModNetworking.syncToPlayer(sp);
+
+                // Detalle de lore: si el alma es Alta o Irregular, Redfox anticipa su futuro reencuentro (Fuerza Primordial)
+                if (rpg.getSoulDensity() != null && rpg.getSoulDensity().isDenseSoul()) {
+                    sp.sendSystemMessage(Component.translatable("tenseicraft.boss.redfox.dense_soul_foreshadow")
+                            .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.ITALIC));
+                }
+            }
+            sp.sendSystemMessage(Component.translatable("tenseicraft.between_worlds.trial2_passed")
+                    .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+            sp.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0F, 1.1F);
+            PENDING_RETURN_TICKS.put(sp.getUUID(), 100); // 5 segundos antes de volver al mundo real
+        }
+    }
+
+    private static void grantAliceTrialRewards(ServerLevel bw) {
+        for (ServerPlayer sp : bw.players()) {
+            PlayerRpgData rpg = sp.getData(ModAttachments.PLAYER_RPG_DATA);
+            if (rpg != null) {
+                rpg.setAliceCombatTrialCompleted(true);
+                if (rpg.hasDivineBlessingUnlocked()) {
+                    rpg.addRpgXp(sp, 1200);
+                }
+                sp.giveExperiencePoints(350);
+                ModNetworking.syncToPlayer(sp);
+            }
+            sp.sendSystemMessage(Component.translatable("tenseicraft.between_worlds.trial_passed")
+                    .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
+            sp.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0F, 1.1F);
+            PENDING_RETURN_TICKS.put(sp.getUUID(), 80); // 4 segundos antes de volver al mundo real
+        }
+    }
+
     @SubscribeEvent
     public static void onLivingDeath(LivingDeathEvent event) {
         if (event.getEntity().level().isClientSide()) return;
         if (!ModDimensions.isBetweenWorlds(event.getEntity().level())) return;
-
-        if (event.getEntity() instanceof RedfoxBossEntity && event.getEntity().level() instanceof ServerLevel bw) {
-            for (ServerPlayer sp : bw.players()) {
-                PlayerRpgData rpg = sp.getData(ModAttachments.PLAYER_RPG_DATA);
-                if (rpg != null) {
-                    rpg.setRedfoxCombatTrialCompleted(true);
-                    rpg.setAliceQuestActive(true);
-                    rpg.setAliceQuestCompleted(true);
-                    if (!rpg.hasReceivedSpiritualSword()) {
-                        rpg.unlockSkill("magic_affinity");
-                        rpg.setReceivedSpiritualSword(true);
-                        rpg.addFactionStanding(FactionType.SPIRITUAL_REAPERS, 25);
-                        ItemStack sword =
-                                new ItemStack(ModItems.SPIRITUAL_SWORD.get());
-                        if (!sp.addItem(sword)) {
-                            sp.drop(sword, false);
-                        }
-                        ModAdvancements.award(
-                                sp, ModAdvancements.OBTAIN_SPIRITUAL_SWORD);
-                    }
-                    if (rpg.hasDivineBlessingUnlocked()) {
-                        rpg.addRpgXp(sp, 1500);
-                    }
-                    sp.giveExperiencePoints(450);
-                    ModNetworking.syncToPlayer(sp);
-
-                    // Detalle de lore: si el alma es Alta o Irregular, Redfox anticipa su futuro reencuentro (Fuerza Primordial)
-                    if (rpg.getSoulDensity() != null && rpg.getSoulDensity().isDenseSoul()) {
-                        sp.sendSystemMessage(Component.translatable("tenseicraft.boss.redfox.dense_soul_foreshadow")
-                                .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.ITALIC));
-                    }
-                }
-                sp.sendSystemMessage(Component.translatable("tenseicraft.between_worlds.trial2_passed")
-                        .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
-                sp.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0F, 1.1F);
-                PENDING_RETURN_TICKS.put(sp.getUUID(), 100); // 5 segundos antes de volver al mundo real
-            }
-            return;
-        }
-
-        if (event.getEntity() instanceof AliceBossEntity boss && boss.level() instanceof ServerLevel bw) {
-            for (ServerPlayer sp : bw.players()) {
-                PlayerRpgData rpg = sp.getData(ModAttachments.PLAYER_RPG_DATA);
-                if (rpg != null) {
-                    rpg.setAliceCombatTrialCompleted(true);
-                    if (rpg.hasDivineBlessingUnlocked()) {
-                        rpg.addRpgXp(sp, 1200);
-                    }
-                    sp.giveExperiencePoints(350);
-                    ModNetworking.syncToPlayer(sp);
-                }
-                sp.sendSystemMessage(Component.translatable("tenseicraft.between_worlds.trial_passed")
-                        .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD));
-                sp.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0F, 1.1F);
-                PENDING_RETURN_TICKS.put(sp.getUUID(), 80); // 4 segundos antes de volver al mundo real
-            }
-            return;
-        }
 
         if (event.getEntity() instanceof ServerPlayer player) {
             PENDING_RETURN_TICKS.remove(player.getUUID());
@@ -444,6 +562,7 @@ public class BetweenWorldsDimensionEvents {
                 .anyMatch(p -> p != excludingPlayer && p.isAlive() && !p.isSpectator());
         if (!anyRemaining) {
             clearArenaEntities(bw);
+            RESOLVED_TRIAL_BOSSES.clear();
         }
     }
 }

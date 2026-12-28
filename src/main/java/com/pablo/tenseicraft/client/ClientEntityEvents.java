@@ -153,6 +153,10 @@ public class ClientEntityEvents {
                 GrimoireModel::createBodyLayer);
         event.registerLayerDefinition(MagicKnightMantleModel.LAYER_LOCATION,
                 MagicKnightMantleModel::createBodyLayer);
+        event.registerLayerDefinition(com.pablo.tenseicraft.client.model.SpiritualButterflyModel.LAYER_LOCATION,
+                com.pablo.tenseicraft.client.model.SpiritualButterflyModel::createBodyLayer);
+        event.registerLayerDefinition(com.pablo.tenseicraft.client.model.ShadowFrogModel.LAYER_LOCATION,
+                com.pablo.tenseicraft.client.model.ShadowFrogModel::createBodyLayer);
     }
 
     private static MagicKnightMantleModel mantleArmorModel = null;
@@ -251,6 +255,8 @@ public class ClientEntityEvents {
                 RedfoxRenderer::new);
         event.registerEntityRenderer(ModEntities.MEGU.get(),
                 MeguNpcRenderer::new);
+        event.registerEntityRenderer(ModEntities.ALCHEMIST.get(),
+                com.pablo.tenseicraft.client.renderer.AlchemistNpcRenderer::new);
         event.registerEntityRenderer(ModEntities.ELDER_WIZARD.get(),
                 ElderWizardNpcRenderer::new);
         event.registerEntityRenderer(ModEntities.GRIMOIRE.get(),
@@ -310,5 +316,15 @@ public class ClientEntityEvents {
                 (ctx) -> new ThrownItemRenderer<>(ctx, 1.4f, true));
         event.registerEntityRenderer(ModEntities.THROWN_HIGH_EXPERIENCE_BOTTLE.get(),
                 ThrownItemRenderer::new);
+        event.registerEntityRenderer(ModEntities.SPIRITUAL_BUTTERFLY.get(),
+                com.pablo.tenseicraft.client.renderer.SpiritualButterflyRenderer::new);
+        event.registerEntityRenderer(ModEntities.SHADOW_FROG_NPC.get(),
+                com.pablo.tenseicraft.client.renderer.ShadowFrogNpcRenderer::new);
+        event.registerEntityRenderer(ModEntities.SHADOW_FROG_BOSS.get(),
+                com.pablo.tenseicraft.client.renderer.ShadowFrogBossRenderer::new);
+        event.registerEntityRenderer(ModEntities.SHADOW_SUMMON.get(),
+                com.pablo.tenseicraft.client.renderer.ShadowSummonRenderer::new);
+        event.registerEntityRenderer(ModEntities.CULTIST_LEADER.get(),
+                com.pablo.tenseicraft.client.renderer.CultistLeaderRenderer::new);
     }
 }

@@ -7,12 +7,14 @@ import com.pablo.tenseicraft.data.AdventurerRank;
 import com.pablo.tenseicraft.data.GreekGod;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
+import com.pablo.tenseicraft.divine.AstralDialogue;
 import com.pablo.tenseicraft.events.ModAttributesHandler;
 import com.pablo.tenseicraft.events.QuestEvents;
 import com.pablo.tenseicraft.init.ModBlocks;
 import com.pablo.tenseicraft.network.ModNetworking;
 import com.pablo.tenseicraft.network.StartAstralCinematicPayload;
 import com.pablo.tenseicraft.party.PartyManager;
+import com.pablo.tenseicraft.story.MainStoryEvents;
 import com.pablo.tenseicraft.world.dimension.ModDimensions;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -77,6 +79,12 @@ public class WarGodTrialManager {
         int postChoiceTicks = 0;
         int tickCounter = 0;
         int step = 0;
+        boolean dialogueDone = false;
+        int dialogueDoneTick = 0;
+        /** Rank A ascension with Act 3 on step 3: the Abyss audience is open and the return waits for it. */
+        int abyssTalkStartTick = 0;
+        boolean abyssTalkDone = false;
+        int abyssTalkDoneTick = 0;
 
         AstralSession(UUID playerUuid, int centerX, int centerZ, EncounterType type, GreekGod god,
                 boolean isAscendingToB) {
@@ -94,6 +102,18 @@ public class WarGodTrialManager {
 
     public static boolean isInTrial(UUID playerUuid) {
         return ACTIVE_SESSIONS.containsKey(playerUuid) || PENDING_ENCOUNTERS.containsKey(playerUuid);
+    }
+
+    /** Longest wait in the Astral Plane for the Abyss audience (if the screen was closed without finishing). */
+    private static final int ABYSS_TALK_MAX_TICKS = 2400;
+
+    /** Called by MainStoryEvents when the Abyss audience ends: the player goes back to their world. */
+    public static void onDivineAbyssTalkFinished(ServerPlayer player) {
+        AstralSession session = ACTIVE_SESSIONS.get(player.getUUID());
+        if (session != null && session.step == 5 && !session.abyssTalkDone) {
+            session.abyssTalkDone = true;
+            session.abyssTalkDoneTick = session.tickCounter;
+        }
     }
 
     /**
@@ -134,11 +154,9 @@ public class WarGodTrialManager {
                 ModNetworking.syncToPlayer(member);
                 QuestEvents.syncMainQuests(member, true);
 
-                member.sendSystemMessage(Component.empty());
                 member.sendSystemMessage(Component.translatable("tenseicraft.trial.olympus_gaze.header"));
                 member.sendSystemMessage(Component.translatable("tenseicraft.trial.olympus_gaze.desc"));
                 member.sendSystemMessage(Component.translatable("tenseicraft.trial.olympus_gaze.hint"));
-                member.sendSystemMessage(Component.empty());
 
                 member.level().playSound(null, member.getX(), member.getY(), member.getZ(),
                         SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.9f, 1.4f);
@@ -434,12 +452,10 @@ public class WarGodTrialManager {
         level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, x, y, z, 45, 0.4, 0.5, 0.4, 0.12);
         level.sendParticles(ParticleTypes.FLASH, x, y, z, 1, 0, 0, 0, 0);
 
-        player.sendSystemMessage(Component.empty());
         player.sendSystemMessage(session.god.getChatPrefix()
                 .append(Component.translatable("tenseicraft.trial.guardian.pact",
                         guardianName.copy().withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD))
                         .withStyle(ChatFormatting.GOLD)));
-        player.sendSystemMessage(Component.empty());
 
         player.displayClientMessage(
                 Component.translatable("tenseicraft.trial.guardian.bound", guardianName),
@@ -491,7 +507,7 @@ public class WarGodTrialManager {
                         10, 1.5, 1.0, 1.5, 0.1);
             }
 
-            // Step 0 -> Step 1 (Tick 30: God's Presentation / Greeting)
+            // Step 0 -> Step 1 (Tick 30: God's Presentation)
             if (session.step == 0 && session.tickCounter >= 30) {
                 session.step = 1;
 
@@ -501,75 +517,32 @@ public class WarGodTrialManager {
                 player.connection.send(new ClientboundSetSubtitleTextPacket(
                         Component.translatable("tenseicraft.trial.astral_space.subtitle", session.god.getBadge())));
 
-                player.sendSystemMessage(Component.empty());
-                if (session.type == EncounterType.FIRST_BLESSING) {
-                    player.sendSystemMessage(session.god.getChatPrefix()
-                            .append(Component.translatable("tenseicraft.trial.quote", session.god.getIntroLine1Component())
-                                    .withStyle(ChatFormatting.WHITE)));
-                } else if (session.isAscendingToB) {
-                    player.sendSystemMessage(session.god.getChatPrefix()
-                            .append(Component.translatable("tenseicraft.trial.rank_b.welcome")
-                                    .withStyle(ChatFormatting.WHITE)));
-                } else {
-                    PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
-                    int lvl = (data != null) ? data.getRpgLevel() : 20;
-                    player.sendSystemMessage(session.god.getChatPrefix()
-                            .append(Component.translatable("tenseicraft.trial.ascension.welcome", lvl)
-                                    .withStyle(ChatFormatting.WHITE)));
-                }
-
                 player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
                         SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.5f, 0.7f);
                 player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
                         SoundEvents.WARDEN_HEARTBEAT, SoundSource.PLAYERS, 1.0f, 0.8f);
             }
 
-            // Step 1 -> Step 2 (Tick 120: Recognition / Guardian Offering)
-            else if (session.step == 1 && session.tickCounter >= 120) {
+            // Step 1 -> Step 2 (Tick 55: the god speaks in the cinematic dialogue; the player reads at their own pace)
+            else if (session.step == 1 && session.tickCounter >= 55) {
                 session.step = 2;
-
-                if (session.type == EncounterType.FIRST_BLESSING) {
-                    player.sendSystemMessage(session.god.getChatPrefix()
-                            .append(Component.translatable("tenseicraft.trial.quote", session.god.getIntroLine2Component())
-                                    .withStyle(ChatFormatting.YELLOW)));
-                } else if (session.isAscendingToB) {
-                    player.sendSystemMessage(session.god.getChatPrefix()
-                            .append(Component.translatable("tenseicraft.trial.rank_b.guardian_offer")
-                                    .withStyle(ChatFormatting.YELLOW)));
-                } else {
-                    player.sendSystemMessage(session.god.getChatPrefix()
-                            .append(Component.translatable("tenseicraft.trial.quote", session.god.getAscensionCongratulationComponent())
-                                    .withStyle(ChatFormatting.YELLOW)));
-                }
-
-                player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
-                        SoundEvents.SOUL_ESCAPE.value(), SoundSource.PLAYERS, 1.2f, 1.0f);
+                AstralDialogue.open(player, session.god, audiencePages(player, session), p -> {
+                    session.dialogueDone = true;
+                    session.dialogueDoneTick = session.tickCounter;
+                });
             }
 
-            // Step 2 -> Step 3 (Tick 220: Choosing Guardian or Granting Ascension)
-            else if (session.step == 2 && session.tickCounter >= 220) {
+            // Step 2 -> Step 3 (dialogue finished: guardian choice or granting)
+            else if (session.step == 2) {
+                if (!session.dialogueDone) {
+                    continue;
+                }
                 session.step = 3;
-
-                if (session.type == EncounterType.FIRST_BLESSING) {
-                    player.sendSystemMessage(session.god.getChatPrefix()
-                            .append(Component.translatable("tenseicraft.trial.quote", session.god.getIntroLine3Component())
-                                    .withStyle(ChatFormatting.GOLD)));
-                } else if (session.isAscendingToB) {
-                    player.sendSystemMessage(session.god.getChatPrefix()
-                            .append(Component.translatable("tenseicraft.trial.rank_b.statues_prompt")
-                                    .withStyle(ChatFormatting.GOLD)));
+                if (session.isAscendingToB) {
                     player.displayClientMessage(
                             Component.translatable("tenseicraft.trial.rank_b.touch_statue"),
                             false);
-                } else {
-                    PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
-                    AdventurerRank nextRank = (data != null) ? data.getRank().getNextRank() : AdventurerRank.E;
-                    player.sendSystemMessage(session.god.getChatPrefix()
-                            .append(Component.translatable("tenseicraft.trial.ascension.grant_quote", nextRank.getBadge())
-                                    .withStyle(ChatFormatting.GOLD)));
                 }
-                player.sendSystemMessage(Component.empty());
-
                 player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
                         SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 1.2f, 1.2f);
             }
@@ -591,7 +564,8 @@ public class WarGodTrialManager {
                         continue;
                     }
                 } else {
-                    if (session.tickCounter < 300) {
+                    // Un respiro tras cerrar el diálogo para que la cámara salga de la cinemática
+                    if (session.tickCounter < session.dialogueDoneTick + 30) {
                         continue;
                     }
                 }
@@ -606,6 +580,15 @@ public class WarGodTrialManager {
                     completeEncounterEffects(player, data, session.type, session.god);
                 }
 
+                // Ascended to Rank A while asking about the Abyss (Ch. 1 · Act 3): the God answers before the return
+                if (data != null && session.type == EncounterType.ASCENSION && data.getRank() == AdventurerRank.A
+                        && MainStoryEvents.isAwaitingDivineAbyssTalk(player)) {
+                    session.step = 5;
+                    session.abyssTalkStartTick = session.tickCounter;
+                    MainStoryEvents.sendDivineAbyssTalk(player, session.god);
+                    continue;
+                }
+
                 cleanupAstralSession(player.serverLevel(), session.playerUuid, session.centerX, session.centerZ);
 
                 returnPlayerToOverworld(player);
@@ -614,7 +597,57 @@ public class WarGodTrialManager {
 
                 it.remove();
             }
+
+            // Step 5 -> return (Abyss audience finished, or timed out)
+            else if (session.step == 5) {
+                boolean timedOut = session.tickCounter >= session.abyssTalkStartTick + ABYSS_TALK_MAX_TICKS;
+                if (!timedOut && (!session.abyssTalkDone || session.tickCounter < session.abyssTalkDoneTick + 20)) {
+                    continue;
+                }
+                session.step = 6;
+                cleanupAstralSession(player.serverLevel(), session.playerUuid, session.centerX, session.centerZ);
+                returnPlayerToOverworld(player);
+                spawnVisualLightning(player.serverLevel(), player.getX(), player.getY(), player.getZ());
+                it.remove();
+            }
         }
+    }
+
+    /** Las palabras del dios en la audiencia; la última página va en dorado (con sus resaltados §). */
+    private static List<Component> audiencePages(ServerPlayer player, AstralSession session) {
+        GreekGod god = session.god;
+        if (session.type == EncounterType.FIRST_BLESSING) {
+            return List.of(
+                    Component.translatable("tenseicraft.trial.quote", god.getIntroLine1Component()),
+                    Component.translatable("tenseicraft.trial.quote", god.getIntroLine2Component()),
+                    Component.translatable("tenseicraft.trial.quote", god.getIntroLine3Component())
+                            .withStyle(ChatFormatting.GOLD));
+        }
+        if (session.isAscendingToB) {
+            return List.of(
+                    Component.translatable("tenseicraft.trial.rank_b.welcome"),
+                    Component.translatable("tenseicraft.trial.rank_b.guardian_offer"),
+                    Component.translatable("tenseicraft.trial.rank_b.statues_prompt").withStyle(ChatFormatting.GOLD));
+        }
+        PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
+        int lvl = (data != null) ? data.getRpgLevel() : 20;
+        AdventurerRank nextRank = (data != null) ? data.getRank().getNextRank() : AdventurerRank.E;
+        if (nextRank == AdventurerRank.E) {
+            // Primer ascenso (F -> E): sea cual sea su Dios, advierte de lo que perturba el poder divino (Cap. 1)
+            return List.of(
+                    Component.translatable("tenseicraft.trial.ascension.welcome", lvl),
+                    Component.translatable("tenseicraft.trial.quote", god.getAscensionCongratulationComponent()),
+                    Component.translatable("tenseicraft.trial.quote",
+                            Component.translatable("tenseicraft.story.ch1.gods_warning"))
+                            .withStyle(ChatFormatting.DARK_PURPLE),
+                    Component.translatable("tenseicraft.trial.ascension.grant_quote", nextRank.getBadge())
+                            .withStyle(ChatFormatting.GOLD));
+        }
+        return List.of(
+                Component.translatable("tenseicraft.trial.ascension.welcome", lvl),
+                Component.translatable("tenseicraft.trial.quote", god.getAscensionCongratulationComponent()),
+                Component.translatable("tenseicraft.trial.ascension.grant_quote", nextRank.getBadge())
+                        .withStyle(ChatFormatting.GOLD));
     }
 
     private static void completeEncounterEffects(ServerPlayer player, PlayerRpgData data, EncounterType type,
@@ -632,18 +665,14 @@ public class WarGodTrialManager {
             player.connection.send(new ClientboundSetSubtitleTextPacket(
                     Component.translatable("tenseicraft.trial.progression_unlocked.subtitle", god.getBadge())));
 
-            player.sendSystemMessage(Component.empty());
-            player.sendSystemMessage(Component.translatable("tenseicraft.trial.blessing_engraved.header")
-                    .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+            // El título ya anuncia la bendición: el chat guarda el don y el siguiente paso.
             player.sendSystemMessage(Component.translatable("tenseicraft.trial.blessing_engraved.received",
                     god.getBadge(), god.getTitleComponent()));
             player.sendSystemMessage(Component.translatable("tenseicraft.trial.blessing_engraved.gift",
                     god.getBlessingNameComponent(), god.getBlessingShortSummaryComponent()));
             player.sendSystemMessage(
                     Component.translatable("tenseicraft.trial.blessing_engraved.rpg_unlocked"));
-            player.sendSystemMessage(Component.translatable("tenseicraft.trial.blessing_engraved.tip1"));
             player.sendSystemMessage(Component.translatable("tenseicraft.trial.blessing_engraved.tip2"));
-            player.sendSystemMessage(Component.empty());
 
             player.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0f, 1.0f);
         } else {
@@ -665,16 +694,16 @@ public class WarGodTrialManager {
                 player.connection.send(new ClientboundSetSubtitleTextPacket(
                         Component.translatable("tenseicraft.trial.ascension_complete.subtitle", rankBadge)));
 
-                player.sendSystemMessage(Component.empty());
-                player.sendSystemMessage(
-                        Component.translatable("tenseicraft.trial.ascension_complete.header", god.getDisplayNameComponent())
-                                .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
-                player.sendSystemMessage(Component.translatable("tenseicraft.trial.ascension_complete.rank", rankBadge));
+                // Título y subtítulo ya muestran la ascensión y el rango nuevo.
                 player.sendSystemMessage(
                         Component.translatable("tenseicraft.trial.ascension_complete.cap", data.getCurrentMilestoneCap()));
                 player.sendSystemMessage(Component
                         .translatable("tenseicraft.trial.ascension_complete.points"));
-                player.sendSystemMessage(Component.empty());
+                if (data.getRank() == AdventurerRank.E) {
+                    // Eco en el chat de la advertencia del sueño astral, para poder releerla
+                    player.sendSystemMessage(Component.translatable("tenseicraft.story.ch1.gods_warning.chat",
+                            god.getBadge()).withStyle(ChatFormatting.DARK_PURPLE, ChatFormatting.ITALIC));
+                }
 
                 player.playNotifySound(SoundEvents.TOTEM_USE, SoundSource.PLAYERS, 1.0f, 1.0f);
                 player.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0f, 1.0f);

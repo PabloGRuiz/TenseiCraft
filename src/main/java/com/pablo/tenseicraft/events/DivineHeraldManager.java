@@ -306,7 +306,6 @@ public class DivineHeraldManager {
         PENDING_CALLS.put(uuid, new PendingCall(god, CALL_EXPIRY_TICKS));
         scheduleNextCallCooldown(player);
 
-        player.sendSystemMessage(Component.empty());
         player.sendSystemMessage(Component.translatable("tenseicraft.herald.call.header"));
         player.sendSystemMessage(Component.translatable("tenseicraft.herald.call.prompt",
                 god.getBadge(), god.getPronounComponent()).withStyle(ChatFormatting.YELLOW));
@@ -326,7 +325,6 @@ public class DivineHeraldManager {
 
         player.sendSystemMessage(acceptBtn.append(Component.literal("   ")).append(declineBtn));
         player.sendSystemMessage(Component.translatable("tenseicraft.herald.call.expiry_hint"));
-        player.sendSystemMessage(Component.empty());
         return true;
     }
 
@@ -420,7 +418,6 @@ public class DivineHeraldManager {
                 com.pablo.tenseicraft.divine.DivineErrandManager.chooseKind(player));
         ACTIVE_AUDIENCES.put(uuid, session);
 
-        player.sendSystemMessage(Component.empty());
         player.sendSystemMessage(call.god.getChatPrefix()
                 .append(Component.translatable("tenseicraft.herald.audience.greeting")
                         .withStyle(ChatFormatting.GOLD)));
@@ -577,7 +574,6 @@ public class DivineHeraldManager {
         ));
 
         overworld.playSound(null, arenaCenter, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.0f, 1.0f);
-        player.sendSystemMessage(Component.empty());
         player.sendSystemMessage(Component.translatable("tenseicraft.herald.errand.teleported",
                 impureName.copy().withStyle(ChatFormatting.RED, ChatFormatting.BOLD),
                 targetThreat.getBadge()));
@@ -589,7 +585,6 @@ public class DivineHeraldManager {
                         .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
                                 Component.translatable("tenseicraft.herald.errand.abandon_hover"))));
         player.sendSystemMessage(abandonBtn);
-        player.sendSystemMessage(Component.empty());
     }
 
     private static BlockPos findSafeOverworldHuntPos(ServerLevel level, double originX, double originZ, RandomSource rand) {
@@ -922,7 +917,6 @@ public class DivineHeraldManager {
             ModAttributesHandler.updatePlayerAttributes(player);
             ModNetworking.syncToPlayer(player);
 
-            player.sendSystemMessage(Component.empty());
             player.sendSystemMessage(Component.translatable("tenseicraft.herald.errand.completed_header"));
             player.sendSystemMessage(errand.god.getChatPrefix()
                     .append(Component.translatable("tenseicraft.herald.errand.completed_quote")
@@ -940,7 +934,6 @@ public class DivineHeraldManager {
                         .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
                                 Component.translatable("tenseicraft.herald.errand.return_hover"))));
         player.sendSystemMessage(Component.translatable("tenseicraft.herald.errand.auto_return", returnBtn));
-        player.sendSystemMessage(Component.empty());
 
         player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0f, 1.25f);
@@ -968,7 +961,6 @@ public class DivineHeraldManager {
         if (data == null) return;
 
         if (prevAffinity < PlayerRpgData.DIVINE_AFFINITY_TIER1 && newAffinity >= PlayerRpgData.DIVINE_AFFINITY_TIER1) {
-            player.sendSystemMessage(Component.empty());
             player.sendSystemMessage(Component.translatable("tenseicraft.herald.milestone_100.header"));
             player.sendSystemMessage(Component.translatable("tenseicraft.herald.milestone_100.desc",
                     god.getDisplayNameComponent(), data.getPendingPointsCount()));
@@ -979,7 +971,6 @@ public class DivineHeraldManager {
         }
 
         if (prevAffinity < PlayerRpgData.DIVINE_AFFINITY_TIER2 && newAffinity >= PlayerRpgData.DIVINE_AFFINITY_TIER2) {
-            player.sendSystemMessage(Component.empty());
             player.sendSystemMessage(Component.translatable("tenseicraft.herald.milestone_200.header"));
             player.sendSystemMessage(Component.translatable("tenseicraft.herald.milestone_200.desc",
                     god.getBadge(), god.getBlessingNameComponent()));
@@ -991,7 +982,6 @@ public class DivineHeraldManager {
 
         if (prevAffinity < PlayerRpgData.DIVINE_AFFINITY_RELIC && newAffinity >= PlayerRpgData.DIVINE_AFFINITY_RELIC
                 && data.getDivineTrialStage() < 1) {
-            player.sendSystemMessage(Component.empty());
             player.sendSystemMessage(Component.translatable("tenseicraft.herald.milestone_300.header"));
             player.sendSystemMessage(Component.translatable("tenseicraft.herald.milestone_300.desc", god.getBadge()));
             player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
@@ -1000,7 +990,6 @@ public class DivineHeraldManager {
         }
 
         if (prevAffinity < PlayerRpgData.MAX_DIVINE_AFFINITY && newAffinity >= PlayerRpgData.MAX_DIVINE_AFFINITY) {
-            player.sendSystemMessage(Component.empty());
             player.sendSystemMessage(Component.translatable("tenseicraft.herald.milestone_500.header"));
             player.sendSystemMessage(Component.translatable(data.getDivineTrialStage() >= 1
                     ? "tenseicraft.herald.milestone_500.desc" : "tenseicraft.herald.milestone_500.desc_need_relic", god.getBadge()));

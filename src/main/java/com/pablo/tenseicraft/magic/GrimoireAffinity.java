@@ -57,16 +57,35 @@ public final class GrimoireAffinity {
      * lanzamiento) un hechizo primario caro y con mucho enfriamiento progresa igual de rápido
      * que uno barato que se lanza seguido: lo que cuenta es la magia realmente usada.
      */
-    public static final float MANA_PER_POINT = 20.0F;
-    /** Cada cuánto se otorga afinidad por combatir con el grimorio invocado. */
-    public static final int COMBAT_PULSE_TICKS = 200;
+    public static final float MANA_PER_POINT = 70.0F;
+    /** Cada cuánto se otorga afinidad por combatir con el grimorio invocado (20 s). */
+    public static final int COMBAT_PULSE_TICKS = 400;
     /** Ventana tras el último golpe dado o recibido en la que se sigue "en combate". */
     public static final int COMBAT_WINDOW_TICKS = 120;
-    public static final int COMBAT_PULSE_GAIN = 3;
+    public static final int COMBAT_PULSE_GAIN = 1;
+
+    /**
+     * Tope máximo de afinidad alcanzable según el Rango de Aventurero actual:
+     * evita llevar el grimorio al 100% y desbloquear la Ultimate en Rango D.
+     */
+    public static int maxForRank(PlayerRpgData data) {
+        if (data == null) return MAX;
+        int absMax = maxFor(data);
+        int rankIdx = data.getRank() != null ? data.getRank().getIndex() : 0;
+        int cap = switch (rankIdx) {
+            case 0, 1 -> 200; // Rango F / E
+            case 2 -> 400;    // Rango D (hasta Mana Zone en 300 + 5 hechizos)
+            case 3 -> 700;    // Rango C (los 8 hechizos elementales completos)
+            case 4 -> 900;    // Rango B (High Mana Zone en 900)
+            default -> absMax; // Rango A / S (Ultimate en 1000)
+        };
+        return Math.min(absMax, cap);
+    }
 
     /** Maná acumulado que todavía no llegó a un punto completo (fracciones entre lanzamientos). */
     private static final Map<UUID, Float> MANA_POOL = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> LAST_COMBAT_TICK = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> LAST_CAP_WARN_TICK = new ConcurrentHashMap<>();
 
     private GrimoireAffinity() {}
 
@@ -270,7 +289,7 @@ public final class GrimoireAffinity {
     public static void onMagicKill(ServerPlayer player, PlayerRpgData data, float victimMaxHealth, boolean boss) {
         if (player == null || data == null || !data.hasCourtGrimoire()) return;
         if (data.getGrimoireAffinity() >= maxFor(data)) return;
-        int gain = boss ? 35 : Math.max(3, Math.min(12, Math.round(victimMaxHealth / 9.0F)));
+        int gain = boss ? 18 : Math.max(1, Math.min(4, Math.round(victimMaxHealth / 45.0F)));
         grant(player, data, gain);
     }
 
@@ -281,18 +300,38 @@ public final class GrimoireAffinity {
     public static void onSwordKillWithGrimoire(ServerPlayer player, PlayerRpgData data, float victimMaxHealth, boolean boss) {
         if (player == null || data == null || !data.hasCourtGrimoire()) return;
         if (data.getGrimoireAffinity() >= maxFor(data)) return;
-        int gain = boss ? 8 : (victimMaxHealth >= 40.0F ? 2 : 1);
-        grant(player, data, gain);
+        int gain = boss ? 4 : (victimMaxHealth >= 80.0F ? 1 : 0);
+        if (gain > 0) {
+            grant(player, data, gain);
+        }
     }
 
     public static void forgetPlayer(UUID uuid) {
         MANA_POOL.remove(uuid);
         LAST_COMBAT_TICK.remove(uuid);
+        LAST_CAP_WARN_TICK.remove(uuid);
     }
 
-    /** Suma afinidad y procesa hitos alcanzados. */
+    /** Suma afinidad respetando el tope del rango actual y procesa hitos alcanzados. */
     public static void grant(ServerPlayer player, PlayerRpgData data, int amount) {
-        int added = data.addGrimoireAffinity(amount);
+        if (player == null || data == null || amount <= 0) return;
+        int current = data.getGrimoireAffinity();
+        int rankCap = maxForRank(data);
+        if (current >= rankCap) {
+            if (current < maxFor(data)) {
+                long now = player.serverLevel().getGameTime();
+                long lastWarn = LAST_CAP_WARN_TICK.getOrDefault(player.getUUID(), -9999L);
+                if (now - lastWarn >= 200L) {
+                    LAST_CAP_WARN_TICK.put(player.getUUID(), now);
+                    player.displayClientMessage(Component.translatable(
+                            "tenseicraft.grimoire.affinity.rank_capped",
+                            data.getRank().getName(), rankCap).withStyle(ChatFormatting.GOLD), true);
+                }
+            }
+            return;
+        }
+        int allowed = Math.min(amount, rankCap - current);
+        int added = data.addGrimoireAffinity(allowed);
         if (added <= 0) return;
         boolean milestone = processMilestones(player, data);
         if (!milestone) {
@@ -351,7 +390,6 @@ public final class GrimoireAffinity {
                     SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 1.1F, 1.1F);
             GrimoireElementHelper.spawnElementParticles(sl, player.getX(), player.getY() + 1.2, player.getZ(), element);
 
-            player.sendSystemMessage(Component.empty());
             player.sendSystemMessage(Component.translatable("tenseicraft.grimoire.affinity.header",
                     affinity, MAX));
             AbstractSpell ult = getUltimateSpell();
@@ -364,7 +402,6 @@ public final class GrimoireAffinity {
                     ModNetworking.sendQuestToast(player, spell.getComponentId(), "tenseicraft.grimoire.affinity.toast", true);
                 }
             }
-            player.sendSystemMessage(Component.empty());
         }
 
         if (highReached) {
@@ -389,7 +426,6 @@ public final class GrimoireAffinity {
             int t = thresholds[i];
             if (prevTier * SPELL_STEP < t && affinity >= t) {
                 if (!announced) {
-                    player.sendSystemMessage(Component.empty());
                     player.sendSystemMessage(Component.translatable("tenseicraft.antimagic.affinity.header", affinity, maxFor(data)));
                 }
                 player.sendSystemMessage(Component.translatable("tenseicraft.antimagic.affinity.unlocked." + keys[i]));
@@ -416,7 +452,6 @@ public final class GrimoireAffinity {
             sl.playSound(null, player.getX(), player.getY(), player.getZ(),
                     SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.9F, 0.8F);
             SpawnVfx3dPayload.sendSpellNullify(sl, player.getX(), player.getY() + 1.0, player.getZ(), 1.8F, 24);
-            player.sendSystemMessage(Component.empty());
         }
         return announced;
     }
@@ -431,10 +466,8 @@ public final class GrimoireAffinity {
         SpawnVfx3dPayload.sendShockwave(sl, player.getX(), player.getY() + 0.1, player.getZ(), rgb, 5.0F, 26);
         sl.sendParticles(ParticleTypes.END_ROD, player.getX(), player.getY() + 1.2, player.getZ(), 40, 0.6, 0.8, 0.6, 0.08);
 
-        player.sendSystemMessage(Component.empty());
         player.sendSystemMessage(Component.translatable("tenseicraft.grimoire.affinity.high_mana_zone.header"));
         player.sendSystemMessage(Component.translatable("tenseicraft.grimoire.affinity.high_mana_zone.body"));
-        player.sendSystemMessage(Component.empty());
         ModNetworking.sendQuestToast(player, "tenseicraft.spell.high_mana_zone.name", "tenseicraft.grimoire.affinity.toast", true);
     }
 

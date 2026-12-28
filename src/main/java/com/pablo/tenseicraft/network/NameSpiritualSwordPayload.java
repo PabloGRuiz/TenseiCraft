@@ -77,11 +77,9 @@ public record NameSpiritualSwordPayload(String swordName) implements CustomPacke
                     player.getX(), player.getY() + 1.0, player.getZ(), 35, 0.45, 0.7, 0.45, 0.08);
 
             Component swordHover = sword.getHoverName();
-            player.sendSystemMessage(Component.empty());
             player.sendSystemMessage(Component.translatable("tenseicraft.spiritual_sword.named.header"));
             player.sendSystemMessage(Component.translatable("tenseicraft.spiritual_sword.named.bond_forged", swordHover));
             player.sendSystemMessage(Component.translatable("tenseicraft.spiritual_sword.named.press_z_hint"));
-            player.sendSystemMessage(Component.empty());
             player.displayClientMessage(
                     Component.translatable("tenseicraft.spiritual_sword.named.actionbar", swordHover),
                     true

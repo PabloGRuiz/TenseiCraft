@@ -1,6 +1,7 @@
 package com.pablo.tenseicraft.client.map;
 
 import com.pablo.tenseicraft.network.SyncVoidInvasionsPayload;
+import com.pablo.tenseicraft.ui.UiCategory;
 
 import java.util.List;
 
@@ -30,8 +31,9 @@ public final class ClientVoidInvasions {
         entries = List.of();
     }
 
-    /** Color de zona: carmesí si está activa (atacando), púrpura si espera la llegada del jugador. */
+    /** Color de zona en la familia DANGER (rojo brillante si está activa, rojo más oscuro si espera llegada). */
     public static int zoneColorRgb(SyncVoidInvasionsPayload.Entry e) {
-        return e.isActive() ? 0xE0163C : 0x9B30FF;
+        int dangerRgb = UiCategory.DANGER.color & 0xFFFFFF;
+        return e.isActive() ? dangerRgb : 0xB82838;
     }
 }

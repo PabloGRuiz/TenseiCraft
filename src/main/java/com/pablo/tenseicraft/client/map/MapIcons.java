@@ -1,7 +1,7 @@
 package com.pablo.tenseicraft.client.map;
 
-import com.pablo.tenseicraft.data.ThreatLevel;
 import com.pablo.tenseicraft.entities.AdventurerNpcEntity;
+import com.pablo.tenseicraft.entities.AlchemistNpcEntity;
 import com.pablo.tenseicraft.entities.AliceNpcEntity;
 import com.pablo.tenseicraft.entities.CourtMageEntity;
 import com.pablo.tenseicraft.entities.ElderWizardNpcEntity;
@@ -14,6 +14,7 @@ import com.pablo.tenseicraft.entities.SpiritualReaperEntity;
 import com.pablo.tenseicraft.entities.TownswomanNpcEntity;
 import com.pablo.tenseicraft.entities.WindMasterNpcEntity;
 import com.pablo.tenseicraft.entities.WorldTravelerNpcEntity;
+import com.pablo.tenseicraft.ui.UiCategory;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.util.Mth;
@@ -22,57 +23,63 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.npc.AbstractVillager;
 
 /**
- * Iconografía compartida del minimapa y del Mapa del Mundo.
- * Cada categoría tiene una forma y una gama de color propias para que los NPCs de servicio
- * no se confundan con los objetivos de misión (que además laten).
+ * Iconografía compartida del minimapa y del Mapa del Mundo, unificada bajo {@link UiCategory}:
+ * - Misiones: MAIN (dorado), FACTION (morado), SIDE (verde)
+ * - Servicios de ciudad: SERVICE (gris), distinguidos únicamente por forma
+ * - Compañeros y Party: COMPANION (celeste)
+ * - Peligro (Jefes, Gates, Invasiones, Hostiles): DANGER (rojo), cada uno con su forma
  */
 public final class MapIcons {
 
     private MapIcons() {}
 
-    /** Tipos de objetivo de misión (marcadores de destino). */
+    /** Tipos de objetivo (forma del marcador; el color proviene de UiCategory). */
     public enum MarkerKind {
-        /** Cartas / paquetes de entrega: sobre naranja con anillo pulsante. */
-        DELIVERY(0xFFFF8A1F, 0xFF4A1C00),
-        /** Objetivo genérico de misión (cazas, objetivos especiales): diana carmesí. */
-        QUEST(0xFFFF3D6E, 0xFF3D0014),
-        /** Portales (Gates) del Gremio: anillo violeta. */
-        GATE(0xFFA066FF, 0xFF1E0840),
-        /** Encargos y eventos divinos: sol dorado. */
-        DIVINE(0xFFFFD84A, 0xFF4A3300);
+        /** Cartas / paquetes de entrega: sobre con solapa en V. */
+        DELIVERY(UiCategory.SIDE),
+        /** Objetivo genérico de misión: diana. */
+        QUEST(UiCategory.SIDE),
+        /** Portales (Gates): anillo de peligro (rojo DANGER, nunca violeta). */
+        GATE(UiCategory.DANGER),
+        /** Encargos y eventos divinos: sol/estrella. */
+        DIVINE(UiCategory.MAIN);
 
+        public final UiCategory defaultCategory;
         public final int color;
         public final int border;
 
-        MarkerKind(int color, int border) {
-            this.color = color;
-            this.border = border;
+        MarkerKind(UiCategory defaultCategory) {
+            this.defaultCategory = defaultCategory;
+            this.color = defaultCategory.color;
+            this.border = defaultCategory.border;
         }
     }
 
-    /** Iconos de NPCs con nombre propio o roles de ciudad. */
+    /** Iconos de NPCs con nombre propio o roles de ciudad: servicios en SERVICE (gris) distinguidos por forma. */
     public enum NpcIcon {
-        GUILD_MASTER(0xFF3FA9FF, 0xFF061C33),   // escudo azul
-        BLACKSMITH(0xFFE0893A, 0xFF331500),     // yunque bronce
-        ALICE(0xFFFF7AD9, 0xFF3A0630),          // estrella rosa
-        WIZARD(0xFF4FE3E3, 0xFF06302F),         // sombrero (triángulo) cian
-        MERCHANT(0xFFE4F04A, 0xFF333300),       // moneda amarilla
-        SHRINE(0xFFFF5C8A, 0xFF3A0618),         // rombo carmesí-rosa
-        WIND(0xFF7CFFB2, 0xFF06331A),           // triángulo menta
-        TRAVELER(0xFF2EC4B6, 0xFF032E2A),       // cuadrado turquesa
-        GUARD(0xFF9FB4E0, 0xFF101A30),          // cuadradito acero (segadores, magos de la corte)
-        CITIZEN(0xFFE8EDF5, 0xFF1A2230),        // punto claro (aldeanos, pueblerinas)
-        COMPANION(0xFF9BFF4A, 0xFF183800);      // cuadrado verde lima (contratados)
+        GUILD_MASTER(UiCategory.SERVICE),   // escudo
+        BLACKSMITH(UiCategory.SERVICE),     // yunque
+        ALICE(UiCategory.SERVICE),          // estrella
+        WIZARD(UiCategory.SERVICE),         // sombrero puntiagudo
+        MERCHANT(UiCategory.SERVICE),       // moneda
+        REDFOX(UiCategory.SERVICE),         // silueta kitsune / orejas de zorro
+        SHRINE(UiCategory.SERVICE),         // rombo
+        WIND(UiCategory.SERVICE),           // chevron / ala
+        TRAVELER(UiCategory.SERVICE),       // brújula / cruz
+        GUARD(UiCategory.SERVICE),          // cuadradito
+        CITIZEN(UiCategory.SERVICE),        // punto pequeño
+        COMPANION(UiCategory.COMPANION);    // cuadrado celeste (contratados)
 
+        public final UiCategory category;
         public final int color;
         public final int border;
 
-        NpcIcon(int color, int border) {
-            this.color = color;
-            this.border = border;
+        NpcIcon(UiCategory category) {
+            this.category = category;
+            this.color = category.color;
+            this.border = category.border;
         }
 
-        /** NPCs de misión / servicio que antes compartían el rombo dorado. */
         public boolean isImportant() {
             return this != GUARD && this != CITIZEN && this != COMPANION;
         }
@@ -83,7 +90,8 @@ public final class MapIcons {
         if (e instanceof MeguNpcEntity) return NpcIcon.BLACKSMITH;
         if (e instanceof AliceNpcEntity) return NpcIcon.ALICE;
         if (e instanceof ElderWizardNpcEntity) return NpcIcon.WIZARD;
-        if (e instanceof RedfoxEntity) return NpcIcon.MERCHANT;
+        if (e instanceof AlchemistNpcEntity) return NpcIcon.MERCHANT;
+        if (e instanceof RedfoxEntity) return NpcIcon.REDFOX;
         if (e instanceof ReimuNpcEntity) return NpcIcon.SHRINE;
         if (e instanceof WindMasterNpcEntity) return NpcIcon.WIND;
         if (e instanceof WorldTravelerNpcEntity) return NpcIcon.TRAVELER;
@@ -101,90 +109,163 @@ public final class MapIcons {
     }
 
     // ------------------------------------------------------------------------------------------
-    // NPCs
+    // NPCs con misión activa (3 colores de UiCategory: MAIN / FACTION / SIDE)
+    // ------------------------------------------------------------------------------------------
+
+    public static void drawQuestNpc(GuiGraphics g,
+                                    com.pablo.tenseicraft.client.renderer.NpcExclamationRenderer.QuestCategory category,
+                                    boolean turnInReady, int cx, int cy, int scale) {
+        float p = pulse(1100L);
+        int c = category.color;
+        int b = category.border;
+
+        int haloR = 2 * scale + 2 + Math.round(p * scale);
+        int haloA = (int) (0x48 + 0x60 * (1.0F - p));
+        ring(g, cx, cy, haloR, (haloA << 24) | (c & 0xFFFFFF));
+
+        int r = 2 * scale + 2;
+        diamond(g, cx, cy, r, c, b);
+
+        int ink = 0xFF140E1A;
+        if (!turnInReady) {
+            g.fill(cx, cy - scale - 1, cx + 1, cy + 1, ink);
+            g.fill(cx, cy + scale + 1, cx + 1, cy + scale + 2, ink);
+        } else {
+            g.fill(cx - 1, cy - scale - 1, cx + 2, cy - scale, ink);
+            g.fill(cx + 1, cy - scale, cx + 2, cy, ink);
+            g.fill(cx, cy, cx + 1, cy + 1, ink);
+            g.fill(cx, cy + scale + 1, cx + 1, cy + scale + 2, ink);
+        }
+    }
+
+    // ------------------------------------------------------------------------------------------
+    // NPCs de servicio (SERVICE gris, diferenciados solo por forma) y Compañeros (COMPANION)
     // ------------------------------------------------------------------------------------------
 
     public static void drawNpc(GuiGraphics g, NpcIcon icon, int cx, int cy, int scale) {
         int c = icon.color;
         int b = icon.border;
+        int s = Math.max(1, scale);
+
         switch (icon) {
+            case COMPANION -> {
+                square(g, cx, cy, 2 * s, b, c);
+                g.fill(cx, cy, cx + 1, cy + 1, 0xFFFFFFFF);
+            }
             case GUILD_MASTER -> {
-                // Escudo: cuadrado con punta inferior
-                square(g, cx, cy - scale, 2 * scale, b, c);
-                for (int i = 0; i <= scale; i++) {
-                    int span = scale - i;
-                    g.fill(cx - span - 1, cy + scale + i - 1, cx + span + 2, cy + scale + i, b);
-                    if (span > 0) g.fill(cx - span, cy + scale + i - 1, cx + span + 1, cy + scale + i, c);
+                // Escudo: bloque ancho arriba que se afina en punta abajo
+                int w = 2 * s;
+                g.fill(cx - w - 1, cy - w - 1, cx + w + 2, cy + 1, b);
+                g.fill(cx - w, cy - w, cx + w + 1, cy, c);
+                for (int dy = 1; dy <= w; dy++) {
+                    int span = Math.max(0, w - dy);
+                    g.fill(cx - span - 1, cy + dy, cx + span + 2, cy + dy + 1, b);
+                    g.fill(cx - span, cy + dy, cx + span + 1, cy + dy + 1, c);
                 }
-                g.fill(cx, cy - scale - 1, cx + 1, cy + scale, 0xFFFFFFFF);
+                g.fill(cx, cy - s, cx + 1, cy + s, b);
             }
             case BLACKSMITH -> {
-                // Yunque: barra superior ancha y base estrecha
-                int w = 3 * scale;
-                g.fill(cx - w - 1, cy - 2 * scale - 1, cx + w + 2, cy + 1, b);
-                g.fill(cx - w, cy - 2 * scale, cx + w + 1, cy, c);
-                g.fill(cx - scale - 1, cy, cx + scale + 2, cy + 2 * scale + 2, b);
-                g.fill(cx - scale, cy, cx + scale + 1, cy + 2 * scale + 1, c);
+                // Yunque: base ancha, cintura estrecha, mesa superior ancha
+                int w = 2 * s;
+                g.fill(cx - w - 1, cy - s - 2, cx + w + 2, cy, b);
+                g.fill(cx - w, cy - s - 1, cx + w + 1, cy - 1, c);
+                g.fill(cx - s - 1, cy - 1, cx + s + 2, cy + s + 1, b);
+                g.fill(cx - s, cy - 1, cx + s + 1, cy + s, c);
+                g.fill(cx - w - 1, cy + s, cx + w + 2, cy + s + 2, b);
+                g.fill(cx - w, cy + s, cx + w + 1, cy + s + 1, c);
             }
-            case ALICE -> star(g, cx, cy, 2 * scale + 1, c, b);
-            case WIZARD, WIND -> triangle(g, cx, cy, 2 * scale + 1, c, b);
+            case ALICE -> star(g, cx, cy, 2 * s, c, b);
+            case WIZARD -> {
+                // Sombrero puntiagudo: triángulo + ala inferior
+                triangle(g, cx, cy, 2 * s, c, b);
+                g.fill(cx - 2 * s - 1, cy + 2 * s, cx + 2 * s + 2, cy + 2 * s + 2, b);
+                g.fill(cx - 2 * s, cy + 2 * s, cx + 2 * s + 1, cy + 2 * s + 1, c);
+            }
             case MERCHANT -> {
-                disk(g, cx, cy, 2 * scale + 1, b);
-                disk(g, cx, cy, 2 * scale, c);
-                g.fill(cx, cy - scale, cx + 1, cy + scale + 1, b);
+                // Moneda: disco con marca central
+                disk(g, cx, cy, 2 * s + 1, b);
+                disk(g, cx, cy, 2 * s, c);
+                g.fill(cx, cy - s, cx + 1, cy + s + 1, b);
             }
-            case SHRINE -> {
-                diamond(g, cx, cy, 2 * scale + 1, c, b);
-                g.fill(cx, cy, cx + 1, cy + 1, 0xFFFFFFFF);
+            case REDFOX -> {
+                // Silueta de zorro (cabeza compacta + dos orejas puntiagudas arriba)
+                int w = 2 * s;
+                g.fill(cx - w - 1, cy - 1, cx + w + 2, cy + s + 2, b);
+                g.fill(cx - w, cy, cx + w + 1, cy + s + 1, c);
+                // Oreja izquierda y derecha
+                g.fill(cx - w - 1, cy - w - 1, cx - s + 1, cy, b);
+                g.fill(cx - w, cy - w, cx - s, cy, c);
+                g.fill(cx + s, cy - w - 1, cx + w + 2, cy, b);
+                g.fill(cx + s + 1, cy - w, cx + w + 1, cy, c);
+                // Hocico en punta
+                g.fill(cx - 1, cy + s + 1, cx + 2, cy + s + 3, b);
+                g.fill(cx, cy + s + 1, cx + 1, cy + s + 2, c);
+            }
+            case SHRINE -> diamond(g, cx, cy, 2 * s, c, b);
+            case WIND -> {
+                // Chevron / ala de viento
+                int w = 2 * s;
+                for (int i = 0; i <= w; i++) {
+                    g.fill(cx - i - 1, cy - w + i - 1, cx - i + 2, cy - w + i + 2, b);
+                    g.fill(cx + i - 1, cy - w + i - 1, cx + i + 2, cy - w + i + 2, b);
+                }
+                for (int i = 0; i <= w; i++) {
+                    g.fill(cx - i, cy - w + i, cx - i + 1, cy - w + i + 1, c);
+                    g.fill(cx + i, cy - w + i, cx + i + 1, cy - w + i + 1, c);
+                }
             }
             case TRAVELER -> {
-                square(g, cx, cy, 2 * scale, b, c);
-                g.fill(cx - scale + 1, cy, cx + scale, cy + 1, 0xFFFFFFFF);
+                // Cruz de brújula
+                int r = 2 * s;
+                g.fill(cx - 1, cy - r - 1, cx + 2, cy + r + 2, b);
+                g.fill(cx - r - 1, cy - 1, cx + r + 2, cy + 2, b);
+                g.fill(cx, cy - r, cx + 1, cy + r + 1, c);
+                g.fill(cx - r, cy, cx + r + 1, cy + 1, c);
             }
-            case COMPANION -> {
-                square(g, cx, cy, 2 * scale, b, c);
-                g.fill(cx, cy, cx + 1, cy + 1, 0xFFFFFFFF);
+            case GUARD -> square(g, cx, cy, s, b, c);
+            case CITIZEN -> {
+                g.fill(cx - 1, cy - 1, cx + 2, cy + 2, b);
+                g.fill(cx, cy, cx + 1, cy + 1, c);
             }
-            case GUARD -> square(g, cx, cy, Math.max(1, scale), b, c);
-            case CITIZEN -> square(g, cx, cy, Math.max(1, scale), b, c);
         }
     }
 
-    /** Hostiles con el color de su rango de amenaza (F gris … Calamidad carmesí). */
+    /** Hostiles en la familia DANGER (rojo) con forma de cuadro compacto. */
     public static void drawHostile(GuiGraphics g, LivingEntity e, int cx, int cy, int scale) {
-        int rgb = 0xFF3B3B;
-        try {
-            ThreatLevel t = ThreatLevel.determineThreatLevel(e);
-            if (t != null) rgb = t.getAuraColorRgb();
-        } catch (Exception ignored) {
-        }
         int size = scale + 1;
-        g.fill(cx - size, cy - size, cx + size + 1, cy + size + 1, 0xFF2A0404);
-        g.fill(cx - size + 1, cy - size + 1, cx + size, cy + size, 0xFF000000 | rgb);
+        g.fill(cx - size, cy - size, cx + size + 1, cy + size + 1, UiCategory.DANGER.border);
+        g.fill(cx - size + 1, cy - size + 1, cx + size, cy + size, UiCategory.DANGER.color);
     }
 
+    /** Jefes en la familia DANGER (rojo) con forma de rombo pulsante y cruz brillante. */
     public static void drawBoss(GuiGraphics g, int cx, int cy, int scale) {
         float p = pulse(900L);
         int r = 2 * scale + 1 + (p > 0.5F ? 1 : 0);
-        diamond(g, cx, cy, r, 0xFFC055FF, 0xFF28063F);
-        g.fill(cx - 1, cy, cx + 2, cy + 1, 0xFFF3D4FF);
-        g.fill(cx, cy - 1, cx + 1, cy + 2, 0xFFF3D4FF);
+        diamond(g, cx, cy, r, UiCategory.DANGER.color, UiCategory.DANGER.border);
+        g.fill(cx - 1, cy, cx + 2, cy + 1, 0xFFFFD6DF);
+        g.fill(cx, cy - 1, cx + 1, cy + 2, 0xFFFFD6DF);
     }
 
+    /** Miembros de la Party en COMPANION (celeste). */
     public static void drawPartyMember(GuiGraphics g, int cx, int cy, int scale) {
-        disk(g, cx, cy, 2 * scale + 1, 0xFF06381A);
-        disk(g, cx, cy, 2 * scale, 0xFF33FF77);
+        disk(g, cx, cy, 2 * scale + 1, UiCategory.COMPANION.border);
+        disk(g, cx, cy, 2 * scale, UiCategory.COMPANION.color);
     }
 
     // ------------------------------------------------------------------------------------------
-    // Objetivos de misión (laten para destacar sobre todo lo demás)
+    // Objetivos de misión (conservan su FORMA; el color sale de UiCategory)
     // ------------------------------------------------------------------------------------------
 
     public static void drawMarker(GuiGraphics g, MarkerKind kind, int cx, int cy, int scale) {
+        drawMarker(g, kind, kind.defaultCategory, cx, cy, scale);
+    }
+
+    public static void drawMarker(GuiGraphics g, MarkerKind kind, UiCategory category, int cx, int cy, int scale) {
+        UiCategory cat = (category != null) ? category : kind.defaultCategory;
         float p = pulse(1100L);
-        int c = kind.color;
-        int b = kind.border;
-        // Halo pulsante común
+        int c = cat.color;
+        int b = cat.border;
+
         int haloR = 3 * scale + 1 + Math.round(p * scale * 1.5F);
         int haloA = (int) (0x50 + 0x70 * (1.0F - p));
         ring(g, cx, cy, haloR, (haloA << 24) | (c & 0xFFFFFF));
@@ -209,13 +290,14 @@ public final class MapIcons {
                 g.fill(cx, cy, cx + 1, cy + 1, c);
             }
             case GATE -> {
+                // Anillo de portal en color DANGER (rojo), núcleo oscuro y chispa clara
                 disk(g, cx, cy, 2 * scale + 1, b);
                 disk(g, cx, cy, 2 * scale, c);
-                disk(g, cx, cy, Math.max(1, scale), 0xFF14002A);
-                g.fill(cx, cy, cx + 1, cy + 1, 0xFFE6D4FF);
+                disk(g, cx, cy, Math.max(1, scale), b);
+                g.fill(cx, cy, cx + 1, cy + 1, 0xFFFFD6DF);
             }
             case DIVINE -> {
-                // Sol: cruz + diagonales
+                // Sol: estrella + centro claro
                 star(g, cx, cy, 2 * scale + 1, c, b);
                 disk(g, cx, cy, scale, 0xFFFFFFE0);
             }

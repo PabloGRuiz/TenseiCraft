@@ -384,11 +384,9 @@ public record CastSpellPayload(String spellId) implements CustomPacketPayload {
                     player.getX(), player.getY() + 1.0, player.getZ(), 45, 0.5, 0.8, 0.5, 0.15);
 
             Component swordName = held.getHoverName();
-            player.sendSystemMessage(Component.empty());
             player.sendSystemMessage(Component.translatable("tenseicraft.spell.cast.soul_bond.title").withStyle(ChatFormatting.BOLD));
             player.sendSystemMessage(Component.translatable("tenseicraft.spell.cast.soul_bond.line1"));
             player.sendSystemMessage(Component.translatable("tenseicraft.spell.cast.soul_bond.line2", swordName));
-            player.sendSystemMessage(Component.empty());
         }
 
         player.displayClientMessage(

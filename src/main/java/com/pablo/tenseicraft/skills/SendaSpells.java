@@ -111,14 +111,36 @@ public final class SendaSpells {
         });
     }
 
-    /** Mete en la rueda de Iron's las activas de la Senda que el jugador ya tiene (en cliente y servidor). */
+    /** Devuelve todas las activas desbloqueadas de Senda y Habilidad Única (sin filtrar, para el selector). */
+    public static List<AbstractSpell> collectAllUnlockedSendaAndUniqueSpells(PlayerRpgData d) {
+        List<AbstractSpell> list = new ArrayList<>();
+        if (d == null) return list;
+        if (SkillTree.unique(d) == UniqueSkill.VOID_PREDATOR && d.getRank().getIndex() >= UniqueSkill.TIER_AWAKENED) {
+            list.add(ABYSS_SOVEREIGN.get());
+        }
+        Senda s = SkillTree.senda(d);
+        if (s != null) {
+            for (SkillNode node : ACTIVES) {
+                if (node.getSenda() != s) continue;
+                if (SkillTree.level(d, node) > 0) {
+                    list.add(BY_NODE.get(node).get());
+                }
+            }
+        }
+        return list;
+    }
+
+    /** Mete en la rueda de Iron's las activas de la Senda que el jugador ya tiene (respetando el selector de poderes). */
     @SubscribeEvent
     public static void onSelection(SpellSelectionManager.SpellSelectionEvent event) {
         Player p = event.getEntity();
         PlayerRpgData d = p.getData(ModAttachments.PLAYER_RPG_DATA);
         int idx = 0;
         if (SkillTree.unique(d) == UniqueSkill.VOID_PREDATOR && d.getRank().getIndex() >= UniqueSkill.TIER_AWAKENED) {
-            event.addSelectionOption(new SpellData(ABYSS_SOVEREIGN.get(), 1), SLOT, idx++);
+            AbstractSpell abyss = ABYSS_SOVEREIGN.get();
+            if (!d.isWheelSpellDisabled(abyss.getSpellId())) {
+                event.addSelectionOption(new SpellData(abyss, 1), SLOT, idx++);
+            }
         }
         Senda s = SkillTree.senda(d);
         if (s == null) return;
@@ -126,7 +148,10 @@ public final class SendaSpells {
             if (node.getSenda() != s) continue;
             int lv = SkillTree.level(d, node);
             if (lv <= 0) continue;
-            event.addSelectionOption(new SpellData(BY_NODE.get(node).get(), lv), SLOT, idx++);
+            AbstractSpell spell = BY_NODE.get(node).get();
+            if (!d.isWheelSpellDisabled(spell.getSpellId())) {
+                event.addSelectionOption(new SpellData(spell, lv), SLOT, idx++);
+            }
         }
     }
 

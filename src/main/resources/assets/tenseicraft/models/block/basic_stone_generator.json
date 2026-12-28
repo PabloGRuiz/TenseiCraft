@@ -1,0 +1,145 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "wood": "tenseicraft:block/basic_stone_generator_wood",
+    "voidsteel": "tenseicraft:block/basic_stone_generator_voidsteel",
+    "stone": "tenseicraft:block/basic_stone_generator_stone",
+    "particle": "tenseicraft:block/basic_stone_generator_voidsteel"
+  },
+  "elements": [
+    {
+      "name": "leg_nw",
+      "from": [1, 0, 1],
+      "to": [4, 8, 4],
+      "faces": {
+        "north": { "uv": [0, 0, 4, 8], "texture": "#wood" },
+        "east":  { "uv": [4, 0, 8, 8], "texture": "#wood" },
+        "south": { "uv": [8, 0, 12, 8], "texture": "#wood" },
+        "west":  { "uv": [12, 0, 16, 8], "texture": "#wood" },
+        "down":  { "uv": [0, 0, 4, 4], "texture": "#wood" }
+      }
+    },
+    {
+      "name": "leg_ne",
+      "from": [12, 0, 1],
+      "to": [15, 8, 4],
+      "faces": {
+        "north": { "uv": [0, 0, 4, 8], "texture": "#wood" },
+        "east":  { "uv": [4, 0, 8, 8], "texture": "#wood" },
+        "south": { "uv": [8, 0, 12, 8], "texture": "#wood" },
+        "west":  { "uv": [12, 0, 16, 8], "texture": "#wood" },
+        "down":  { "uv": [0, 0, 4, 4], "texture": "#wood" }
+      }
+    },
+    {
+      "name": "leg_sw",
+      "from": [1, 0, 12],
+      "to": [4, 8, 15],
+      "faces": {
+        "north": { "uv": [0, 0, 4, 8], "texture": "#wood" },
+        "east":  { "uv": [4, 0, 8, 8], "texture": "#wood" },
+        "south": { "uv": [8, 0, 12, 8], "texture": "#wood" },
+        "west":  { "uv": [12, 0, 16, 8], "texture": "#wood" },
+        "down":  { "uv": [0, 0, 4, 4], "texture": "#wood" }
+      }
+    },
+    {
+      "name": "leg_se",
+      "from": [12, 0, 12],
+      "to": [15, 8, 15],
+      "faces": {
+        "north": { "uv": [0, 0, 4, 8], "texture": "#wood" },
+        "east":  { "uv": [4, 0, 8, 8], "texture": "#wood" },
+        "south": { "uv": [8, 0, 12, 8], "texture": "#wood" },
+        "west":  { "uv": [12, 0, 16, 8], "texture": "#wood" },
+        "down":  { "uv": [0, 0, 4, 4], "texture": "#wood" }
+      }
+    },
+    {
+      "name": "lower_shelf",
+      "from": [2, 2, 2],
+      "to": [14, 4, 14],
+      "faces": {
+        "north": { "uv": [2, 6, 14, 8], "texture": "#wood" },
+        "east":  { "uv": [2, 6, 14, 8], "texture": "#wood" },
+        "south": { "uv": [2, 6, 14, 8], "texture": "#wood" },
+        "west":  { "uv": [2, 6, 14, 8], "texture": "#wood" },
+        "up":    { "uv": [2, 2, 14, 14], "texture": "#wood" },
+        "down":  { "uv": [2, 2, 14, 14], "texture": "#wood" }
+      }
+    },
+    {
+      "name": "voidsteel_tabletop",
+      "from": [1, 8, 1],
+      "to": [15, 11, 15],
+      "faces": {
+        "north": { "uv": [1, 5, 15, 8], "texture": "#voidsteel" },
+        "east":  { "uv": [1, 5, 15, 8], "texture": "#voidsteel" },
+        "south": { "uv": [1, 5, 15, 8], "texture": "#voidsteel" },
+        "west":  { "uv": [1, 5, 15, 8], "texture": "#voidsteel" },
+        "up":    { "uv": [1, 1, 15, 15], "texture": "#voidsteel" },
+        "down":  { "uv": [1, 1, 15, 15], "texture": "#voidsteel" }
+      }
+    },
+    {
+      "name": "condenser_core_stone",
+      "from": [4, 11, 4],
+      "to": [12, 14, 12],
+      "faces": {
+        "north": { "uv": [4, 4, 12, 7], "texture": "#stone" },
+        "east":  { "uv": [4, 4, 12, 7], "texture": "#stone" },
+        "south": { "uv": [4, 4, 12, 7], "texture": "#stone" },
+        "west":  { "uv": [4, 4, 12, 7], "texture": "#stone" },
+        "up":    { "uv": [4, 4, 12, 12], "texture": "#stone" }
+      }
+    },
+    {
+      "name": "clamp_nw",
+      "from": [2, 11, 2],
+      "to": [4, 13, 4],
+      "faces": {
+        "north": { "uv": [0, 0, 2, 2], "texture": "#voidsteel" },
+        "east":  { "uv": [0, 0, 2, 2], "texture": "#voidsteel" },
+        "south": { "uv": [0, 0, 2, 2], "texture": "#voidsteel" },
+        "west":  { "uv": [0, 0, 2, 2], "texture": "#voidsteel" },
+        "up":    { "uv": [6, 6, 10, 10], "texture": "#voidsteel" }
+      }
+    },
+    {
+      "name": "clamp_ne",
+      "from": [12, 11, 2],
+      "to": [14, 13, 4],
+      "faces": {
+        "north": { "uv": [0, 0, 2, 2], "texture": "#voidsteel" },
+        "east":  { "uv": [0, 0, 2, 2], "texture": "#voidsteel" },
+        "south": { "uv": [0, 0, 2, 2], "texture": "#voidsteel" },
+        "west":  { "uv": [0, 0, 2, 2], "texture": "#voidsteel" },
+        "up":    { "uv": [6, 6, 10, 10], "texture": "#voidsteel" }
+      }
+    },
+    {
+      "name": "clamp_sw",
+      "from": [2, 11, 12],
+      "to": [4, 13, 14],
+      "faces": {
+        "north": { "uv": [0, 0, 2, 2], "texture": "#voidsteel" },
+        "east":  { "uv": [0, 0, 2, 2], "texture": "#voidsteel" },
+        "south": { "uv": [0, 0, 2, 2], "texture": "#voidsteel" },
+        "west":  { "uv": [0, 0, 2, 2], "texture": "#voidsteel" },
+        "up":    { "uv": [6, 6, 10, 10], "texture": "#voidsteel" }
+      }
+    },
+    {
+      "name": "clamp_se",
+      "from": [12, 11, 12],
+      "to": [14, 13, 14],
+      "faces": {
+        "north": { "uv": [0, 0, 2, 2], "texture": "#voidsteel" },
+        "east":  { "uv": [0, 0, 2, 2], "texture": "#voidsteel" },
+        "south": { "uv": [0, 0, 2, 2], "texture": "#voidsteel" },
+        "west":  { "uv": [0, 0, 2, 2], "texture": "#voidsteel" },
+        "up":    { "uv": [6, 6, 10, 10], "texture": "#voidsteel" }
+      }
+    }
+  ]
+}

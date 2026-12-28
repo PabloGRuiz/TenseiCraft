@@ -23,6 +23,7 @@ public final class FactionShopCatalog {
     public static final String SHOP_SPIRITUAL_REAPERS = "spiritual_reapers";
     public static final String SHOP_MEGU_FORGE = "megu_forge";
     public static final String SHOP_ADVENTURERS_GUILD = "adventurers_guild";
+    public static final String SHOP_ALCHEMIST = "alchemist";
 
     /** Material que la oferta consume del inventario además de los Tencs (forja de Megu). */
     public record ShopIngredient(Supplier<? extends ItemLike> item, int count) {
@@ -276,6 +277,51 @@ public final class FactionShopCatalog {
         return left;
     }
 
+    private static final List<ShopOffer> ALCHEMIST_OFFERS = List.of(
+            new ShopOffer("alc_recovery_potion",
+                    () -> new ItemStack(ModItems.PRISMATIC_RECOVERY_POTION.get(), 2),
+                    180L, "tenseicraft.faction_shop.offer.alc_recovery"),
+            new ShopOffer("alc_recovery_potion_2",
+                    () -> com.pablo.tenseicraft.items.PrismaticPotionItem.withTier(
+                            new ItemStack(ModItems.PRISMATIC_RECOVERY_POTION.get(), 1), 1),
+                    260L, "tenseicraft.faction_shop.offer.alc_recovery_2"),
+            new ShopOffer("alc_healing_potion",
+                    () -> new ItemStack(ModItems.PRISMATIC_HEALING_POTION.get(), 2),
+                    200L, "tenseicraft.faction_shop.offer.alc_healing"),
+            new ShopOffer("alc_healing_potion_2",
+                    () -> com.pablo.tenseicraft.items.PrismaticPotionItem.withTier(
+                            new ItemStack(ModItems.PRISMATIC_HEALING_POTION.get(), 1), 1),
+                    290L, "tenseicraft.faction_shop.offer.alc_healing_2"),
+            new ShopOffer("alc_strength_potion",
+                    () -> new ItemStack(ModItems.PRISMATIC_STRENGTH_POTION.get(), 2),
+                    240L, "tenseicraft.faction_shop.offer.alc_strength"),
+            new ShopOffer("alc_strength_potion_2",
+                    () -> com.pablo.tenseicraft.items.PrismaticPotionItem.withTier(
+                            new ItemStack(ModItems.PRISMATIC_STRENGTH_POTION.get(), 1), 1),
+                    340L, "tenseicraft.faction_shop.offer.alc_strength_2"),
+            new ShopOffer("alc_swiftness_potion",
+                    () -> new ItemStack(ModItems.PRISMATIC_SWIFTNESS_POTION.get(), 2),
+                    210L, "tenseicraft.faction_shop.offer.alc_swiftness"),
+            new ShopOffer("alc_swiftness_potion_2",
+                    () -> com.pablo.tenseicraft.items.PrismaticPotionItem.withTier(
+                            new ItemStack(ModItems.PRISMATIC_SWIFTNESS_POTION.get(), 1), 1),
+                    300L, "tenseicraft.faction_shop.offer.alc_swiftness_2"),
+            new ShopOffer("alc_prismatic_base",
+                    () -> new ItemStack(ModItems.PRISMATIC_POTION.get(), 4),
+                    120L, "tenseicraft.faction_shop.offer.alc_base"),
+            new ShopOffer("alc_high_exp_bottle",
+                    () -> new ItemStack(ModItems.HIGH_EXPERIENCE_BOTTLE.get(), 2),
+                    350L, "tenseicraft.faction_shop.offer.high_exp_bottle"),
+            new ShopOffer("alc_arcane_essence",
+                    () -> {
+                        Item essence = net.minecraft.core.registries.BuiltInRegistries.ITEM.get(
+                                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "arcane_essence"));
+                        if (essence == Items.AIR) essence = Items.AMETHYST_SHARD;
+                        return new ItemStack(essence, 4);
+                    },
+                    220L, "tenseicraft.faction_shop.offer.alc_arcane_essence")
+    );
+
     public static List<ShopOffer> getOffers(String shopId) {
         if (SHOP_COURT_MAGES.equals(shopId)) {
             return COURT_MAGE_OFFERS;
@@ -288,6 +334,9 @@ public final class FactionShopCatalog {
         }
         if (SHOP_ADVENTURERS_GUILD.equals(shopId)) {
             return GUILD_OFFERS;
+        }
+        if (SHOP_ALCHEMIST.equals(shopId)) {
+            return ALCHEMIST_OFFERS;
         }
         return List.of();
     }
@@ -314,6 +363,9 @@ public final class FactionShopCatalog {
         if (SHOP_ADVENTURERS_GUILD.equals(shopId)) {
             return "tenseicraft.faction_shop.adventurers_guild.title";
         }
+        if (SHOP_ALCHEMIST.equals(shopId)) {
+            return "tenseicraft.faction_shop.alchemist.title";
+        }
         return "tenseicraft.faction_shop.generic.title";
     }
 
@@ -330,6 +382,9 @@ public final class FactionShopCatalog {
         if (SHOP_ADVENTURERS_GUILD.equals(shopId)) {
             return "tenseicraft.faction_shop.adventurers_guild.subtitle";
         }
+        if (SHOP_ALCHEMIST.equals(shopId)) {
+            return "tenseicraft.faction_shop.alchemist.subtitle";
+        }
         return "tenseicraft.faction_shop.generic.subtitle";
     }
 
@@ -345,6 +400,9 @@ public final class FactionShopCatalog {
         }
         if (SHOP_ADVENTURERS_GUILD.equals(shopId)) {
             return 0xFF4CAF50; // Verde Gremio
+        }
+        if (SHOP_ALCHEMIST.equals(shopId)) {
+            return 0xFF2DD4BF; // Turquesa Alquímico
         }
         return 0xFFD4AF37;
     }

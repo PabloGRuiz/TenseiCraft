@@ -48,6 +48,9 @@ public final class CapitalCityPieces {
 
     public static final String TEMPLATE_CENTRAL_FOREST = "tenseicraft:central_forest";
     public static final String TEMPLATE_EMPTY_PLAYER_PLOT = "tenseicraft:empty_player_plot";
+    public static final String TEMPLATE_GRIMOIRE_TOWER = "tenseicraft:grimoire_tower";
+    public static final String TEMPLATE_REAPER_SANCTUM = "tenseicraft:reaper_sanctum";
+    public static final String TEMPLATE_ALCHEMIST_APOTHECARY = "tenseicraft:alchemist_apothecary";
 
     private static final List<String> HOUSE_SMALL = List.of(
             "ctov:village/plains/house/small_1",
@@ -173,12 +176,12 @@ public final class CapitalCityPieces {
         // 3. Edificios icónicos y sedes de NPCs con nombre (alrededor del Gran Bosque Central)
         if (gx == 0 && gz == -2) return "tenseicraft:guild_house";                  // Maestro del Gremio (frente al Bosque)
         if (gx == -2 && gz == -1) return "ctov:village/plains/jobsite/barracks";
-        if (gx == 2 && gz == -1) return "ctov:village/plains/jobsite/sanctuary";
+        if (gx == 2 && gz == -1) return TEMPLATE_ALCHEMIST_APOTHECARY;              // Boticario Prismático del Alquimista
         if (gx == 1 && gz == 2) return "ctov:village/plains/deco/goddess_statue";
 
-        if (gx == -2 && gz == -2) return "ctov:village/plains/jobsite/wizard_tower"; // Hechicero Anciano
+        if (gx == -2 && gz == -2) return TEMPLATE_GRIMOIRE_TOWER;                   // Torre de los Grimorios (Hechicero Anciano)
         if (gx == 2 && gz == -2) return "ctov:village/plains/jobsite/smith";        // Megu la Artesana
-        if (gx == -2 && gz == 2) return "ctov:village/plains/jobsite/sanctuary";     // Alice
+        if (gx == -2 && gz == 2) return TEMPLATE_REAPER_SANCTUM;                    // Cuartel/Dojo de los Segadores (Alice)
         if (gx == -1 && gz == 2) return "ctov:village/plains/jobsite/tavern";        // Viajero de Tierras Lejanas (Redfox)
 
         // Decoraciones y granjas en el anillo exterior
@@ -274,12 +277,13 @@ public final class CapitalCityPieces {
 
     private static void placeLampPost(WorldGenLevel level, BoundingBox chunkBox, int x, int baseY, int z, boolean soul) {
         if (x < chunkBox.minX() || x > chunkBox.maxX() || z < chunkBox.minZ() || z > chunkBox.maxZ()) return;
-        setIfInside(level, chunkBox, x, baseY, z, Blocks.STONE_BRICK_WALL.defaultBlockState());
-        setIfInside(level, chunkBox, x, baseY + 1, z, Blocks.OAK_FENCE.defaultBlockState());
-        setIfInside(level, chunkBox, x, baseY + 2, z, Blocks.OAK_FENCE.defaultBlockState());
+        setIfInside(level, chunkBox, x, baseY, z, (soul ? Blocks.DEEPSLATE_BRICK_WALL : Blocks.STONE_BRICK_WALL).defaultBlockState());
+        setIfInside(level, chunkBox, x, baseY + 1, z, (soul ? Blocks.DARK_OAK_FENCE : Blocks.OAK_FENCE).defaultBlockState());
+        setIfInside(level, chunkBox, x, baseY + 2, z, (soul ? Blocks.DARK_OAK_FENCE : Blocks.OAK_FENCE).defaultBlockState());
+        setIfInside(level, chunkBox, x, baseY + 3, z, (soul ? Blocks.DEEPSLATE_TILE_SLAB : Blocks.STONE_BRICK_SLAB).defaultBlockState());
         BlockState lantern = (soul ? Blocks.SOUL_LANTERN : Blocks.LANTERN).defaultBlockState()
                 .setValue(LanternBlock.HANGING, false);
-        setIfInside(level, chunkBox, x, baseY + 3, z, lantern);
+        setIfInside(level, chunkBox, x, baseY + 4, z, lantern);
     }
 
     private static void placeSimpleTree(WorldGenLevel level, BoundingBox chunkBox, int tx, int baseY, int tz, boolean birch, int height) {
@@ -426,7 +430,14 @@ public final class CapitalCityPieces {
             int plotCenterX = (plot.minX() + plot.maxX()) / 2;
             int plotCenterZ = (plot.minZ() + plot.maxZ()) / 2;
 
-            if (optTemplate.isPresent()) {
+            // Edificios emblemáticos propios de TenseiCraft (construidos por código con detalle)
+            if (TEMPLATE_GRIMOIRE_TOWER.equals(this.templateId)) {
+                VegaLandmarkBuildings.buildGrimoireTower(level, chunkBox, plotCenterX, this.baseY, plotCenterZ);
+            } else if (TEMPLATE_REAPER_SANCTUM.equals(this.templateId)) {
+                VegaLandmarkBuildings.buildReaperSanctum(level, chunkBox, plotCenterX, this.baseY, plotCenterZ);
+            } else if (TEMPLATE_ALCHEMIST_APOTHECARY.equals(this.templateId)) {
+                VegaLandmarkBuildings.buildAlchemistApothecary(level, chunkBox, plotCenterX, this.baseY, plotCenterZ);
+            } else if (optTemplate.isPresent()) {
                 StructureTemplate template = optTemplate.get();
                 Rotation rot = Rotation.values()[Math.max(0, Math.min(3, this.rotationOrdinal))];
                 StructurePlaceSettings settings = new StructurePlaceSettings()
@@ -459,9 +470,10 @@ public final class CapitalCityPieces {
                 placeFallbackHouse(level, chunkBox, plotCenterX, this.baseY, plotCenterZ);
             }
 
-            // Faroles estandarizados en intersecciones
-            placeLampPost(level, chunkBox, plot.minX() + roadMargin, this.baseY, plot.minZ() + roadMargin, false);
-            placeLampPost(level, chunkBox, plot.maxX() - roadMargin, this.baseY, plot.maxZ() - roadMargin, false);
+            // Faroles estandarizados en intersecciones (linternas de almas en el Distrito de las Sombras)
+            boolean soulDistrict = (this.districtOrdinal == CityDistrict.SHADOW_QUARTER.ordinal());
+            placeLampPost(level, chunkBox, plot.minX() + roadMargin, this.baseY, plot.minZ() + roadMargin, soulDistrict);
+            placeLampPost(level, chunkBox, plot.maxX() - roadMargin, this.baseY, plot.maxZ() - roadMargin, soulDistrict);
         }
 
         private void buildCentralForestPlot(WorldGenLevel level, BoundingBox chunkBox,
@@ -565,6 +577,9 @@ public final class CapitalCityPieces {
                 placeLampPost(level, chunkBox, this.centerX + d, this.baseY, this.centerZ - 3, false);
                 placeLampPost(level, chunkBox, this.centerX + d, this.baseY, this.centerZ + 3, false);
             }
+
+            // Puestos de mercado con toldos, bancos mirando al estanque, nenúfares y fuente Estrella Vega
+            VegaLandmarkBuildings.buildCentralMarketAndDecor(level, chunkBox, this.centerX, this.baseY, this.centerZ);
         }
 
         private void buildEmptyPlayerPlot(WorldGenLevel level, BoundingBox chunkBox, BoundingBox plot,

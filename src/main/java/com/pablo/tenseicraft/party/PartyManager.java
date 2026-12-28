@@ -53,10 +53,8 @@ public class PartyManager {
         PARTIES_BY_ID.put(party.getPartyId(), party);
         PLAYER_TO_PARTY.put(leaderUUID, party.getPartyId());
 
-        leader.sendSystemMessage(Component.empty());
         leader.sendSystemMessage(Component.translatable("tenseicraft.party.created.header").withStyle(ChatFormatting.BOLD));
         leader.sendSystemMessage(Component.translatable("tenseicraft.party.created.hint"));
-        leader.sendSystemMessage(Component.empty());
 
         syncPartyToMembers(party, leader.server);
         return party;
@@ -89,10 +87,8 @@ public class PartyManager {
 
         leader.sendSystemMessage(Component.translatable("tenseicraft.party.invite_sent", target.getName()));
 
-        target.sendSystemMessage(Component.empty());
         target.sendSystemMessage(Component.translatable("tenseicraft.party.invite_received", leader.getName()));
         target.sendSystemMessage(Component.translatable("tenseicraft.party.invite_accept_hint"));
-        target.sendSystemMessage(Component.empty());
 
         return true;
     }
@@ -290,6 +286,9 @@ public class PartyManager {
         if (entity instanceof AdventurerNpcEntity adv && adv.isHired()) return adv.getHiringPlayerUUID();
         if (entity instanceof SpiritualReaperEntity reaper && reaper.isRecruited()) return reaper.getRecruiterUUID();
         if (entity instanceof AliceNpcEntity alice) return alice.getEscortOwnerUUID();
+        if (entity instanceof com.pablo.tenseicraft.entities.StoryCompanion sc && sc.isRecruitedCompanion()) {
+            return sc.getCompanionOwnerUuid();
+        }
         return null;
     }
 
@@ -496,6 +495,14 @@ public class PartyManager {
         if (entity instanceof TamableAnimal pet && pet.isTame()) {
             return pet.getOwnerUUID();
         }
+        // Invocaciones Sombrías: pertenecen a quien las llamó (y por tanto a su Party)
+        if (entity instanceof com.pablo.tenseicraft.entities.ShadowSummonEntity summon) {
+            return summon.getOwnerUUID();
+        }
+        // Compañeros de historia únicos (Kaelen y Erika)
+        if (entity instanceof com.pablo.tenseicraft.entities.StoryCompanion sc && sc.isRecruitedCompanion()) {
+            return sc.getCompanionOwnerUuid();
+        }
         return null;
     }
 
@@ -676,8 +683,14 @@ public class PartyManager {
                     if (comp instanceof AdventurerNpcEntity adv) {
                         totalRankPoints += adv.getRank().getIndex();
                         count++;
+                    } else if (comp instanceof com.pablo.tenseicraft.entities.StoryCompanion sc) {
+                        totalRankPoints += sc.getStoryRank().getIndex();
+                        count++;
                     }
-                    String roleKey = comp instanceof TownswomanNpcEntity ? "tenseicraft.party.role.vassal"
+                    boolean isStoryDowned = comp instanceof com.pablo.tenseicraft.entities.StoryCompanion sc && sc.isDowned();
+                    String roleKey = isStoryDowned ? "tenseicraft.party.role.downed"
+                            : comp instanceof com.pablo.tenseicraft.entities.StoryCompanion ? "tenseicraft.party.role.story"
+                            : comp instanceof TownswomanNpcEntity ? "tenseicraft.party.role.vassal"
                             : isEscortMissionNpc(comp) ? "tenseicraft.party.role.escort_mission"
                             : comp instanceof SpiritualReaperEntity ? "tenseicraft.party.role.reaper"
                             : comp instanceof AliceNpcEntity ? "tenseicraft.party.role.support"
@@ -686,6 +699,14 @@ public class PartyManager {
                     if (comp instanceof AdventurerNpcEntity) {
                         role += " · " + com.pablo.tenseicraft.entities.ai.CompanionTactics.roleOf(comp).displayName().getString();
                     }
+                    String roleColor = isStoryDowned ? "§c"
+                            : comp instanceof com.pablo.tenseicraft.entities.StoryCompanion ? "§b" : "§a";
+                    float compMana = isStoryDowned
+                            ? ((com.pablo.tenseicraft.entities.StoryCompanion) comp).getReviveProgressTicks()
+                            : 0.0f;
+                    float compMaxMana = isStoryDowned
+                            ? (float) com.pablo.tenseicraft.entities.StoryCompanion.REVIVE_DURATION_TICKS
+                            : 0.0f;
                     String compDim = comp.level().dimension().location().toString();
                     COMPANION_LAST_POS.put(comp.getUUID(), new Object[]{comp.getX(), comp.getZ(), compDim});
                     memberInfos.add(new PartyMemberInfo(
@@ -693,10 +714,10 @@ public class PartyManager {
                             comp.getDisplayName().getString(),
                             comp.getHealth(),
                             comp.getMaxHealth(),
-                            0.0f,
-                            0.0f,
+                            compMana,
+                            compMaxMana,
                             true,
-                            "§a" + role,
+                            roleColor + role,
                             true,
                             comp.getX(),
                             comp.getZ(),

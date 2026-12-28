@@ -14,6 +14,7 @@ import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -42,7 +43,8 @@ public class PrismaticPotionItem extends Item {
         BASE,
         STRENGTH,
         SWIFTNESS,
-        HEALING
+        HEALING,
+        RECOVERY
     }
 
     private static final String TAG_TIER = "PrismaticTier";
@@ -192,6 +194,24 @@ public class PrismaticPotionItem extends Item {
                                 Math.round(pct * 100.0F)), true);
                     }
                 }
+                case RECOVERY -> {
+                    int regenAmp = tier > 0 ? 2 : 1; // Regeneración II (base/ext) o Regeneración III (Tier II)
+                    int regenDur = tier > 0 ? 300 : (extended ? 800 : 400); // 15s / 40s / 20s
+                    entity.addEffect(new MobEffectInstance(MobEffects.REGENERATION, regenDur, regenAmp));
+                    sl.playSound(null, entity.getX(), entity.getY(), entity.getZ(),
+                            SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1.0F, 1.35F);
+                    sl.playSound(null, entity.getX(), entity.getY(), entity.getZ(),
+                            SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 0.5F, 1.65F);
+                    sl.sendParticles(ParticleTypes.HEART,
+                            entity.getX(), entity.getY() + 1.0D, entity.getZ(),
+                            8, 0.35D, 0.4D, 0.35D, 0.05D);
+                    sl.sendParticles(ParticleTypes.HAPPY_VILLAGER,
+                            entity.getX(), entity.getY() + 1.0D, entity.getZ(),
+                            18, 0.45D, 0.45D, 0.45D, 0.05D);
+                    sl.sendParticles(ParticleTypes.END_ROD,
+                            entity.getX(), entity.getY() + 1.0D, entity.getZ(),
+                            10, 0.35D, 0.45D, 0.35D, 0.05D);
+                }
             }
         }
 
@@ -239,6 +259,12 @@ public class PrismaticPotionItem extends Item {
             case HEALING -> {
                 tooltipComponents.add(Component.translatable("item.tenseicraft.prismatic_potion.effect_healing", percentBonus).withStyle(ChatFormatting.GREEN));
                 tooltipComponents.add(Component.translatable("item.tenseicraft.prismatic_potion.instant_fmt").withStyle(ChatFormatting.GOLD));
+            }
+            case RECOVERY -> {
+                String regenRoman = tier > 0 ? "III" : "II";
+                String recDur = tier > 0 ? "00:15" : (extended ? "00:40" : "00:20");
+                tooltipComponents.add(Component.translatable("item.tenseicraft.prismatic_potion.effect_recovery", regenRoman).withStyle(ChatFormatting.GREEN));
+                tooltipComponents.add(Component.translatable("item.tenseicraft.prismatic_potion.duration_fmt", recDur).withStyle(ChatFormatting.AQUA));
             }
         }
         tooltipComponents.add(Component.translatable("item.tenseicraft.prismatic_potion.bottle_return").withStyle(ChatFormatting.DARK_GRAY, ChatFormatting.ITALIC));

@@ -1,0 +1,23 @@
+{
+  "parent": "minecraft:block/block",
+  "render_type": "minecraft:translucent",
+  "textures": {
+    "particle": "tenseicraft:block/story_red_gate",
+    "portal": "tenseicraft:block/story_red_gate"
+  },
+  "elements": [
+    {
+      "name": "crimson_portal_pane",
+      "from": [0, 0, 5.5],
+      "to": [16, 16, 10.5],
+      "faces": {
+        "north": { "uv": [0, 0, 16, 16], "texture": "#portal" },
+        "south": { "uv": [0, 0, 16, 16], "texture": "#portal" },
+        "east":  { "uv": [5, 0, 11, 16], "texture": "#portal" },
+        "west":  { "uv": [5, 0, 11, 16], "texture": "#portal" },
+        "up":    { "uv": [0, 5, 16, 11], "texture": "#portal" },
+        "down":  { "uv": [0, 5, 16, 11], "texture": "#portal" }
+      }
+    }
+  ]
+}

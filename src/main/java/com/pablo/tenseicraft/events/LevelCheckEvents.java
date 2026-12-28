@@ -80,14 +80,11 @@ public class LevelCheckEvents {
                 int spi = data.getPermanentPoints(StatType.SPIRIT);
                 int luck = data.getPermanentPoints(StatType.LUCK);
 
-                serverPlayer.sendSystemMessage(Component.empty());
                 serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.level.awakening.header").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
-                serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.level.awakening.stats_intro"));
                 serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.level.awakening.stats_line", fort, dex, spi, luck));
                 serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.level.awakening.first_quest",
                         Component.translatable("tenseicraft.quest.main_01_traveler.title")));
                 serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.level.awakening.journal_hint"));
-                serverPlayer.sendSystemMessage(Component.empty());
             }
 
             ModNetworking.syncToPlayer(serverPlayer);
@@ -548,19 +545,15 @@ public class LevelCheckEvents {
             Component godComp = (god != null) ? god.getDisplayNameComponent() : Component.translatable("tenseicraft.god.your_god");
 
             if (data.needsGuildExam()) {
-                player.sendSystemMessage(Component.empty());
                 player.sendSystemMessage(Component.translatable("tenseicraft.guild_exam.dawn_reminder", nextRank.getBadge())
                         .withStyle(ChatFormatting.GOLD));
-                player.sendSystemMessage(Component.empty());
                 return;
             }
 
-            player.sendSystemMessage(Component.empty());
             player.sendSystemMessage(Component.translatable("tenseicraft.level.dawn_ascension.header").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
             player.sendSystemMessage(Component.translatable("tenseicraft.level.dawn_ascension.desc",
                     data.getCurrentMilestoneCap(), godComp, nextRank.getBadge()));
             player.sendSystemMessage(Component.translatable("tenseicraft.level.dawn_ascension.hint"));
-            player.sendSystemMessage(Component.empty());
             player.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0f, 1.0f);
         }
     }
@@ -587,12 +580,10 @@ public class LevelCheckEvents {
         GreekGod god = (data != null) ? data.getPatronGod() : null;
         Component godComp = (god != null) ? god.getDisplayNameComponent() : Component.translatable("tenseicraft.god.your_god");
 
-        player.sendSystemMessage(Component.empty());
         player.sendSystemMessage(Component.translatable("tenseicraft.level.milestone_ascension.header").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
         player.sendSystemMessage(Component.translatable("tenseicraft.level.milestone_ascension.desc",
                 reqLevel, godComp, nextRank.getBadge()));
         player.sendSystemMessage(Component.translatable("tenseicraft.level.milestone_ascension.hint"));
-        player.sendSystemMessage(Component.empty());
         player.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0f, 1.0f);
     }
 }

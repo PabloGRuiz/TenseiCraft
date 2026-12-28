@@ -418,6 +418,25 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
         return (isFirstReleaseUnlocked(stack) || isFirstRelease(stack)) ? 200 : 100;
     }
 
+    /**
+     * Tope de afinidad de la Espada Espiritual según el Rango de Aventurero:
+     * - Rango F/E/D: tope 80 (dominas la espada base; Primera Liberación se desbloquea en Rango C).
+     * - Rango C: tope 100 (desbloquea Primera Liberación; Resonancia se desbloquea en Rango B).
+     * - Rango B+: hasta 200 (Resonancia completa).
+     */
+    public static int getMaxAffinityForRank(ItemStack stack, PlayerRpgData data) {
+        int baseMax = getMaxAffinity(stack);
+        if (data == null || data.getRank() == null) return baseMax;
+        int rankIdx = data.getRank().getIndex();
+        if (rankIdx <= 2) {
+            return Math.min(baseMax, 80);
+        }
+        if (rankIdx == 3) {
+            return Math.min(baseMax, 100);
+        }
+        return baseMax;
+    }
+
     public static int getAffinity(ItemStack stack) {
         CompoundTag tag = getReadOnlyTag(stack);
         if (tag == null) return 0;
@@ -1396,20 +1415,19 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
                     attacker.getYRot(), roll,
                     slashRgb, released ? 1.65F : 1.05F, 10);
 
-            // Progresión de Afinidad con 10% de probabilidad por golpe a mobs vivos (hasta 100 base, o hasta 200 si la liberación fue desbloqueada)
-            int maxAff = getMaxAffinity(stack);
-            if (soulBound && affinity < maxAff && attacker instanceof ServerPlayer serverPlayer) {
-                if (serverPlayer.getRandom().nextFloat() < 0.10f) {
+            // Progresión de Afinidad con 4% de probabilidad por golpe a mobs vivos (con tope por Rango)
+            if (soulBound && attacker instanceof ServerPlayer serverPlayer) {
+                PlayerRpgData rpgData = serverPlayer.getData(ModAttachments.PLAYER_RPG_DATA);
+                int maxAff = getMaxAffinityForRank(stack, rpgData);
+                if (affinity < maxAff && serverPlayer.getRandom().nextFloat() < 0.04f) {
                     int newAffinity = affinity + 1;
                     setAffinity(stack, newAffinity);
                     affinity = newAffinity;
 
                     if (newAffinity == 100 && !isFirstReleaseUnlocked(stack)) {
-                        serverPlayer.sendSystemMessage(Component.empty());
                         serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.spiritual_sword.affinity_100.line1"));
                         serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.spiritual_sword.affinity_100.line2"));
                         serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.spiritual_sword.affinity_100.line3"));
-                        serverPlayer.sendSystemMessage(Component.empty());
 
                         serverLevel.playSound(null, serverPlayer.getX(), serverPlayer.getY(), serverPlayer.getZ(),
                                 SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0f, 1.2f);
@@ -1418,10 +1436,8 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
                         serverLevel.sendParticles(ParticleTypes.TOTEM_OF_UNDYING,
                                 serverPlayer.getX(), serverPlayer.getY() + 1.0, serverPlayer.getZ(), 40, 0.4, 0.6, 0.4, 0.15);
                     } else if (newAffinity == 150) {
-                        serverPlayer.sendSystemMessage(Component.empty());
                         serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.spiritual_sword.affinity_150.line1"));
                         serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.spiritual_sword.affinity_150.line2"));
-                        serverPlayer.sendSystemMessage(Component.empty());
 
                         serverLevel.playSound(null, serverPlayer.getX(), serverPlayer.getY(), serverPlayer.getZ(),
                                 SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0f, 1.4f);
@@ -1430,10 +1446,8 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
                         serverLevel.sendParticles(ParticleTypes.TOTEM_OF_UNDYING,
                                 serverPlayer.getX(), serverPlayer.getY() + 1.0, serverPlayer.getZ(), 45, 0.4, 0.6, 0.4, 0.15);
                     } else if (newAffinity == 200) {
-                        serverPlayer.sendSystemMessage(Component.empty());
                         serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.spiritual_sword.affinity_200.line1"));
                         serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.spiritual_sword.affinity_200.line2"));
-                        serverPlayer.sendSystemMessage(Component.empty());
 
                         ModAdvancements.award(serverPlayer, ModAdvancements.MASTER_SWORD);
 

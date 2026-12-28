@@ -1,0 +1,6 @@
+{
+  "parent": "tenseicraft:block/void_energy_generator",
+  "textures": {
+    "core": "tenseicraft:block/void_core_lit"
+  }
+}

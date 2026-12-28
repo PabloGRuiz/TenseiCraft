@@ -22,6 +22,7 @@ public class PartyScreen extends Screen {
     private int leftPos;
     private int topPos;
     private EditBox inviteInput;
+    private boolean showPetsSubmenu = false;
 
     public PartyScreen() {
         super(Component.translatable("tenseicraft.gui.party.title"));
@@ -35,6 +36,16 @@ public class PartyScreen extends Screen {
 
         // Barra superior unificada
         RpgUiHelper.addNavigationBar(this, this::addRenderableWidget, leftPos, topPos, GUI_WIDTH, RpgUiHelper.NavTab.PARTY);
+
+        // Botón del submenú de Mascotas / Invocaciones (estilo WoW / MMORPG)
+        this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.party.pets.toggle"), b -> {
+            this.showPetsSubmenu = !this.showPetsSubmenu;
+            this.rebuildWidgets();
+        }).bounds(leftPos + GUI_WIDTH - 104, topPos + 28, 90, 14).build());
+
+        if (this.showPetsSubmenu) {
+            return;
+        }
 
         boolean inParty = ClientPartyData.isInParty();
         boolean isLeader = ClientPartyData.isLeader();
@@ -115,6 +126,12 @@ public class PartyScreen extends Screen {
 
         boolean inParty = ClientPartyData.isInParty();
 
+        if (this.showPetsSubmenu) {
+            renderPetsSubmenu(guiGraphics);
+            super.render(guiGraphics, mouseX, mouseY, partialTick);
+            return;
+        }
+
         if (!inParty) {
             guiGraphics.drawCenteredString(this.font, Component.translatable("tenseicraft.gui.party.empty_header"), leftPos + GUI_WIDTH / 2, topPos + 42, 0xFFFFAA00);
             guiGraphics.drawCenteredString(this.font, Component.translatable("tenseicraft.gui.party.empty_sub"), leftPos + GUI_WIDTH / 2, topPos + 58, 0xFFBBBBBB);
@@ -125,8 +142,8 @@ public class PartyScreen extends Screen {
 
             var pRank = ClientPartyData.getPartyRank();
             String rankHeader = Component.translatable("tenseicraft.gui.party.rank_header", pRank.getBadge()).getString();
-            rankHeader = RpgUiHelper.clip(this.font, rankHeader, 145);
-            guiGraphics.drawString(this.font, rankHeader, leftPos + GUI_WIDTH - 14 - this.font.width(rankHeader), topPos + 31, 0xFFFFFFFF, true);
+            rankHeader = RpgUiHelper.clip(this.font, rankHeader, 110);
+            guiGraphics.drawString(this.font, rankHeader, leftPos + GUI_WIDTH - 110 - this.font.width(rankHeader), topPos + 31, 0xFFFFFFFF, true);
 
             int listY = topPos + 46;
             int boxW = GUI_WIDTH - 28;
@@ -177,6 +194,69 @@ public class PartyScreen extends Screen {
         }
 
         super.render(guiGraphics, mouseX, mouseY, partialTick);
+    }
+
+    /** Submenú estilo MMORPG que lista las mascotas e invocaciones activas de cada miembro del grupo. */
+    private void renderPetsSubmenu(GuiGraphics g) {
+        g.drawString(this.font, Component.translatable("tenseicraft.party.pets.header"),
+                leftPos + 14, topPos + 31, 0xFFD08CFF, true);
+
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        java.util.LinkedHashMap<java.util.UUID, String> owners = new java.util.LinkedHashMap<>();
+        if (ClientPartyData.isInParty()) {
+            for (PartyMemberInfo m : ClientPartyData.getMembers()) {
+                owners.put(m.uuid(), m.name());
+            }
+        } else if (mc.player != null) {
+            owners.put(mc.player.getUUID(), mc.player.getScoreboardName());
+        }
+
+        var petsByOwner = ClientPartyPets.collectByOwners(mc, owners.keySet());
+        int listY = topPos + 48;
+        int boxW = GUI_WIDTH - 28;
+        boolean any = false;
+
+        for (var entry : owners.entrySet()) {
+            List<ClientPartyPets.PetInfo> pets = petsByOwner.get(entry.getKey());
+            if (pets == null || pets.isEmpty()) continue;
+            any = true;
+
+            g.drawString(this.font, "§6✦ " + entry.getValue(), leftPos + 16, listY, 0xFFFFD466, false);
+            listY += 11;
+
+            for (ClientPartyPets.PetInfo pet : pets) {
+                if (listY > topPos + GUI_HEIGHT - 24) break;
+                int rowH = 18;
+                int border = pet.shadowSummon() ? 0xFF8A3EE0 : 0xFF3FA87E;
+                g.fill(leftPos + 20, listY, leftPos + 14 + boxW, listY + rowH, 0xCC131020);
+                g.renderOutline(leftPos + 20, listY, boxW - 6, rowH, border);
+
+                String prefix = pet.shadowSummon() ? "§d" : "§a";
+                g.drawString(this.font, RpgUiHelper.clip(this.font, prefix + pet.name(), 120),
+                        leftPos + 25, listY + 5, 0xFFFFFFFF, false);
+
+                int barX = leftPos + 150;
+                int barW = 92;
+                int barY = listY + 6;
+                g.fill(barX, barY, barX + barW, barY + 5, 0xFF1A0A14);
+                int fill = (int) (barW * pet.healthRatio());
+                if (fill > 0) {
+                    g.fill(barX, barY, barX + fill, barY + 5, pet.shadowSummon() ? 0xFFB066FF : 0xFF2ECC71);
+                }
+
+                String meta = pet.isTimed()
+                        ? Component.translatable("tenseicraft.party.pets.summon_time", pet.remainingSeconds()).getString()
+                        : String.format("%d%%", (int) (pet.healthRatio() * 100));
+                g.drawString(this.font, "§7" + meta, barX + barW + 6, listY + 5, 0xFFCCCCCC, false);
+                listY += rowH + 3;
+            }
+            listY += 3;
+        }
+
+        if (!any) {
+            g.drawCenteredString(this.font, Component.translatable("tenseicraft.party.pets.empty"),
+                    leftPos + GUI_WIDTH / 2, topPos + 115, 0xFF9999AA);
+        }
     }
 
     @Override

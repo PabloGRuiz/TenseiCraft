@@ -1,6 +1,7 @@
 package com.pablo.tenseicraft.client.cinematics;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.client.gui.AstralDialogueScreen;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -13,6 +14,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.minecraft.resources.ResourceLocation;
 
 /**
  * Cinemática de Audiencia Divina en el Espacio Astral:
@@ -31,6 +33,8 @@ public class AstralCinematicClient {
     private static int totalTicks = 320;
     private static boolean isAscendingToB = false;
     private static CameraType savedCameraType = CameraType.FIRST_PERSON;
+    /** Mientras el diálogo del dios está abierto, la cámara espera en su último plano. */
+    private static boolean held = false;
 
     public static void startCinematic(int entityId, int duration, boolean ascendingToB) {
         Minecraft mc = Minecraft.getInstance();
@@ -69,7 +73,10 @@ public class AstralCinematicClient {
             return;
         }
 
-        currentTick++;
+        // Con el diálogo abierto la cinemática no termina: se queda en el plano final hasta que se cierre
+        int holdTick = isAscendingToB ? 249 : totalTicks - 16;
+        held = mc.screen instanceof AstralDialogueScreen && currentTick >= holdTick;
+        if (!held) currentTick++;
 
         // Transición de planos de cámara
         if (currentTick == 85) {
@@ -98,7 +105,7 @@ public class AstralCinematicClient {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.player.getId() != casterEntityId) return;
 
-        float progress = (float) (currentTick + (double) event.getPartialTick());
+        float progress = (float) (currentTick + (held ? 0.0D : (double) event.getPartialTick()));
 
         if (progress < 85.0f) {
             // PLANO 1: Contrapicado frontal contemplativo mirando hacia arriba al jugador en el cosmos
@@ -141,6 +148,8 @@ public class AstralCinematicClient {
         if (!event.getName().equals(VanillaGuiLayers.CHAT)) return;
 
         Minecraft mc = Minecraft.getInstance();
+        // La pantalla de diálogo dibuja sus propias barras y título
+        if (mc.screen instanceof AstralDialogueScreen) return;
         if (mc.player == null || mc.player.getId() != casterEntityId || mc.options.hideGui) return;
 
         GuiGraphics g = event.getGuiGraphics();
@@ -184,5 +193,14 @@ public class AstralCinematicClient {
             g.drawString(font, titleComp, titleX, titleY, 0xFFE5C0FF, true);
             g.drawString(font, subComp, subX, subY, 0xFFD0D0D0, true);
         }
+    }
+
+    /** Con el diálogo astral abierto se oculta la HUD (salvo títulos y barra de jefe) para que la escena respire. */
+    @SubscribeEvent
+    public static void onRenderGuiLayerPre(RenderGuiLayerEvent.Pre event) {
+        if (!(Minecraft.getInstance().screen instanceof AstralDialogueScreen)) return;
+        ResourceLocation name = event.getName();
+        if (name.equals(VanillaGuiLayers.TITLE) || name.equals(VanillaGuiLayers.BOSS_OVERLAY)) return;
+        event.setCanceled(true);
     }
 }

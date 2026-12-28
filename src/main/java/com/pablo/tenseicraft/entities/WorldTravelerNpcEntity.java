@@ -175,16 +175,35 @@ public class WorldTravelerNpcEntity extends PathfinderMob {
             serverPlayer.serverLevel().playSound(null, this.getX(), this.getY(), this.getZ(),
                     SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.NEUTRAL, 0.75F, 1.15F);
 
+            boolean deliveredCipher = !firstMeeting
+                    && com.pablo.tenseicraft.story.MainStoryEvents.onDeliverCultCipherToJake(serverPlayer);
+            boolean startedCatacombsAct2 = !firstMeeting && !deliveredCipher
+                    && com.pablo.tenseicraft.story.MainStoryEvents.onTalkToJakeAct2(serverPlayer);
+            // Cap. 1 · Acto 3: Jake no sabe nada del Abismo y te manda con Alice o Rufus
+            String abyssLine = (firstMeeting || deliveredCipher || startedCatacombsAct2) ? null
+                    : com.pablo.tenseicraft.story.MainStoryEvents.onTalkToJakeAct3(serverPlayer);
+
+            if (deliveredCipher) {
+                serverPlayer.serverLevel().playSound(null, this.getX(), this.getY(), this.getZ(),
+                        SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.9F, 1.1F);
+                serverPlayer.serverLevel().sendParticles(ParticleTypes.END_ROD,
+                        this.getX(), this.getY() + 1.2, this.getZ(), 20, 0.4, 0.5, 0.4, 0.06);
+            }
+
             String greeting = firstMeeting
                     ? "tenseicraft.dialogue.world_traveler.first_greeting"
-                    : "tenseicraft.dialogue.world_traveler.greeting";
+                    : (deliveredCipher
+                        ? "tenseicraft.story.jake.cipher_delivered"
+                        : (startedCatacombsAct2
+                            ? "tenseicraft.story.jake.catacombs_briefing"
+                            : (abyssLine != null ? abyssLine : "tenseicraft.dialogue.world_traveler.greeting")));
 
             PacketDistributor.sendToPlayer(serverPlayer, new OpenNpcDialoguePayload(
                     this.getId(),
                     "Jake",
                     "world_traveler",
                     0,
-                    rpgData != null ? rpgData.getRank().getIndex() : 0,
+                    com.pablo.tenseicraft.data.AdventurerRank.A.getIndex(),
                     getAffinity(serverPlayer),
                     false,
                     false,

@@ -4,6 +4,7 @@ import com.pablo.tenseicraft.court.CourtProgress;
 import com.pablo.tenseicraft.court.CourtProgress.DuelKind;
 import com.pablo.tenseicraft.court.ErikaDuelManager;
 import com.pablo.tenseicraft.court.ErikaWorldData;
+import com.pablo.tenseicraft.data.AdventurerRank;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.data.ThreatLevel;
@@ -12,8 +13,14 @@ import com.pablo.tenseicraft.entities.ai.TelegraphedAttack;
 import com.pablo.tenseicraft.guild.GuildScaling;
 import com.pablo.tenseicraft.items.ModItems;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
+import com.pablo.tenseicraft.network.OpenNpcDialoguePayload;
 import com.pablo.tenseicraft.network.SpawnVfx3dPayload;
+import com.pablo.tenseicraft.party.PartyManager;
 import com.pablo.tenseicraft.quests.PlayerQuestData;
+import net.minecraft.world.entity.Pose;
+import net.neoforged.neoforge.network.PacketDistributor;
+import java.util.HashMap;
+import java.util.Map;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -71,7 +78,7 @@ import java.util.UUID;
  * Sus duelos no se pueden perder ni ganar a muerte: quien caería queda a 1 de vida y el duelo termina. Fuera de un
  * duelo no se la puede herir. Hay una sola Erika por mundo; su elemento y su rango los guarda {@link ErikaWorldData}.
  */
-public class ErikaEntity extends PathfinderMob implements RpgCombatDuelist, GrimoireBearer {
+public class ErikaEntity extends PathfinderMob implements RpgCombatDuelist, GrimoireBearer, StoryCompanion {
 
     public static final int STATE_IDLE = 0;
     public static final int STATE_CHALLENGE = 1;
@@ -101,6 +108,18 @@ public class ErikaEntity extends PathfinderMob implements RpgCombatDuelist, Grim
             SynchedEntityData.defineId(ErikaEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> DATA_IS_PARRYING =
             SynchedEntityData.defineId(ErikaEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DATA_DOWNED =
+            SynchedEntityData.defineId(ErikaEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Integer> DATA_REVIVE_TICKS =
+            SynchedEntityData.defineId(ErikaEntity.class, EntityDataSerializers.INT);
+
+    // Afinidad y compañero de historia
+    private final Map<UUID, Integer> affinityMap = new HashMap<>();
+    private final Map<UUID, Long> lastChatTickMap = new HashMap<>();
+    @Nullable
+    private UUID companionOwnerUuid;
+    private int downedCount = 0;
+    private int multiplayerTicksRemaining = RECRUIT_MULTIPLAYER_TICKS;
 
     private final ServerBossEvent bossEvent = (ServerBossEvent) new ServerBossEvent(
             Component.literal("Erika"), BossEvent.BossBarColor.WHITE, BossEvent.BossBarOverlay.NOTCHED_10
@@ -151,6 +170,150 @@ public class ErikaEntity extends PathfinderMob implements RpgCombatDuelist, Grim
         builder.define(DATA_MANA_ZONE, false);
         builder.define(DATA_COMBAT_COMBO, 0);
         builder.define(DATA_IS_PARRYING, false);
+        builder.define(DATA_DOWNED, false);
+        builder.define(DATA_REVIVE_TICKS, 0);
+    }
+
+    // =========================================================================
+    // StoryCompanion (afinidad, reclutamiento, estado caído y reanimación)
+    // =========================================================================
+
+    @Override
+    public int getAffinity(Player player) {
+        return player == null ? 0 : affinityMap.getOrDefault(player.getUUID(), 0);
+    }
+
+    @Override
+    public void addAffinity(Player player, int delta) {
+        if (player == null) return;
+        int cur = affinityMap.getOrDefault(player.getUUID(), 0);
+        affinityMap.put(player.getUUID(), Math.max(0, Math.min(100, cur + delta)));
+    }
+
+    @Override
+    public boolean canChatDaily(Player player) {
+        if (player == null) return false;
+        long now = this.level().getGameTime();
+        long last = lastChatTickMap.getOrDefault(player.getUUID(), -CHAT_COOLDOWN_TICKS);
+        return (now - last) >= CHAT_COOLDOWN_TICKS;
+    }
+
+    @Override
+    public void recordChatDaily(Player player) {
+        if (player != null) {
+            lastChatTickMap.put(player.getUUID(), this.level().getGameTime());
+        }
+    }
+
+    @Nullable
+    @Override
+    public UUID getCompanionOwnerUuid() {
+        return companionOwnerUuid;
+    }
+
+    @Override
+    public boolean isDowned() {
+        return this.entityData.get(DATA_DOWNED);
+    }
+
+    private void setDowned(boolean downed) {
+        this.entityData.set(DATA_DOWNED, downed);
+    }
+
+    @Override
+    public int getReviveProgressTicks() {
+        return this.entityData.get(DATA_REVIVE_TICKS);
+    }
+
+    private void setReviveProgressTicks(int ticks) {
+        this.entityData.set(DATA_REVIVE_TICKS, Math.max(0, Math.min(REVIVE_DURATION_TICKS, ticks)));
+    }
+
+    @Override
+    public int getDownedCount() {
+        return this.downedCount;
+    }
+
+    @Override
+    public void setDownedCount(int count) {
+        this.downedCount = Math.max(0, count);
+    }
+
+    @Override
+    public int getMultiplayerTicksRemaining() {
+        return this.multiplayerTicksRemaining;
+    }
+
+    @Override
+    public void setMultiplayerTicksRemaining(int ticks) {
+        this.multiplayerTicksRemaining = Math.max(0, ticks);
+    }
+
+    @Override
+    public AdventurerRank getStoryRank() {
+        if (this.level() instanceof ServerLevel sl) {
+            int stage = ErikaWorldData.get(sl).getStage();
+            return stage >= ErikaWorldData.STAGE_INTERMEDIATE ? AdventurerRank.A : AdventurerRank.C;
+        }
+        return AdventurerRank.C;
+    }
+
+    @Override
+    public boolean recruitCompanion(ServerPlayer player) {
+        if (isDueling()) return false;
+        if (getAffinity(player) < RECRUIT_AFFINITY_THRESHOLD) return false;
+        if (isRecruitedCompanion() && !isRecruitedBy(player)) return false;
+        if (!isRecruitedBy(player) && !PartyManager.hasRoomForCompanion(player, false)) return false;
+
+        this.companionOwnerUuid = player.getUUID();
+        this.downedCount = 0;
+        this.multiplayerTicksRemaining = RECRUIT_MULTIPLAYER_TICKS;
+        this.clearRestriction();
+        this.setDowned(false);
+        this.setReviveProgressTicks(0);
+        this.setHealth(this.getMaxHealth());
+        PartyManager.addCompanion(player, this, false);
+        return true;
+    }
+
+    @Override
+    public void dismissCompanion(@Nullable ServerPlayer player) {
+        if (this.companionOwnerUuid != null && this.level().getServer() != null) {
+            PartyManager.removeCompanion(this.getUUID(), this.level().getServer());
+        }
+        this.companionOwnerUuid = null;
+        this.setTarget(null);
+        this.setDowned(false);
+        this.setReviveProgressTicks(0);
+        this.setPose(Pose.STANDING);
+    }
+
+    public void openDialogue(ServerPlayer sp, @Nullable String overrideDialogue) {
+        PlayerRpgData rpg = sp.getData(ModAttachments.PLAYER_RPG_DATA);
+        PlayerQuestData qd = sp.getData(ModAttachments.PLAYER_QUEST_DATA);
+        String dialogue = overrideDialogue;
+        if (dialogue == null || dialogue.isEmpty()) {
+            dialogue = ErikaDuelManager.idleLine(sp, rpg, qd).getString();
+        }
+        PacketDistributor.sendToPlayer(sp, new OpenNpcDialoguePayload(
+                this.getId(),
+                "Erika",
+                "erika",
+                0,
+                getStoryRank().getIndex(),
+                getAffinity(sp),
+                isRecruitedCompanion(),
+                isRecruitedBy(sp),
+                0L,
+                false,
+                0,
+                false,
+                0,
+                false,
+                0,
+                false,
+                dialogue
+        ));
     }
 
     // =========================================================================
@@ -489,10 +652,30 @@ public class ErikaEntity extends PathfinderMob implements RpgCombatDuelist, Grim
 
         if (this.tickCount == 1 || this.tickCount % 200 == 0) {
             syncWithWorld(sl);
-            if (this.home != null && !this.hasRestriction()) this.restrictTo(this.home, HOME_RADIUS);
+            if (!isRecruitedCompanion() && this.home != null && !this.hasRestriction()) {
+                this.restrictTo(this.home, HOME_RADIUS);
+            }
         }
         if (this.parryTicks > 0 && --this.parryTicks <= 0) setBlockingOrParrying(false);
         if (this.challengeCooldown > 0) this.challengeCooldown--;
+
+        if (getState() == STATE_IDLE) {
+            if (isDowned()) {
+                StoryCompanion.tickDownedRevive(this, this, this::setReviveProgressTicks, () -> this.setDowned(false));
+                return;
+            }
+            if (isRecruitedCompanion()) {
+                StoryCompanion.tickMultiplayerDuration(this, this);
+                if (!isRecruitedCompanion()) return;
+                StoryCompanion.tickCompanionFollowAndTarget(this, this);
+                this.telegraph.tick();
+                if (this.spellCooldown > 0) this.spellCooldown--;
+                if (this.meleeCooldown > 0) this.meleeCooldown--;
+                if (this.dashCooldown > 0) this.dashCooldown--;
+                if (this.tickCount % 40 == 0) ensureFloatingGrimoire(sl);
+                return;
+            }
+        }
 
         switch (getState()) {
             case STATE_CHALLENGE -> tickChallenge(sl);
@@ -584,34 +767,57 @@ public class ErikaEntity extends PathfinderMob implements RpgCombatDuelist, Grim
     // Daño e interacción
     // =========================================================================
 
-    /** Fuera de un duelo es intocable, y en duelo solo la hiere su rival. */
+    /** Fuera de un duelo es intocable salvo si acompaña como StoryCompanion (cae a 1 HP al borde de morir). */
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (this.level().isClientSide() || source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
             return super.hurt(source, amount);
         }
-        if (getState() != STATE_FIGHT) return false;
-        Entity attacker = source.getEntity();
-        if (attacker == null || duelTarget == null || !duelTarget.equals(attacker.getUUID())) return false;
-        return super.hurt(source, amount);
+        if (isDowned()) return false;
+        if (getState() == STATE_FIGHT) {
+            Entity attacker = source.getEntity();
+            if (attacker == null || duelTarget == null || !duelTarget.equals(attacker.getUUID())) return false;
+            return super.hurt(source, amount);
+        }
+        if (isRecruitedCompanion()) {
+            if (source.getEntity() != null && PartyManager.isAllied(this, source.getEntity())) return false;
+            if (this.getHealth() - amount <= 1.0F) {
+                StoryCompanion.enterDownedState(this, this, () -> setDowned(true));
+                return false;
+            }
+            return super.hurt(source, amount);
+        }
+        return false;
     }
 
     @Override
     public boolean isPushable() {
-        return getState() == STATE_FIGHT && super.isPushable();
+        return (getState() == STATE_FIGHT || isRecruitedCompanion()) && !isDowned() && super.isPushable();
     }
 
     @Override
     protected InteractionResult mobInteract(Player player, InteractionHand hand) {
         if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+        if (isDowned()) return InteractionResult.PASS;
         if (!this.level().isClientSide() && player instanceof ServerPlayer sp && getState() == STATE_IDLE) {
             PlayerRpgData rpg = sp.getData(ModAttachments.PLAYER_RPG_DATA);
             PlayerQuestData qd = sp.getData(ModAttachments.PLAYER_QUEST_DATA);
             DuelKind pending = CourtProgress.pendingDuel(rpg, qd);
-            if (pending != DuelKind.NONE && !ErikaDuelManager.isDueling(sp)) {
+            if (!isRecruitedCompanion() && pending != DuelKind.NONE && !ErikaDuelManager.isDueling(sp)) {
                 beginChallenge(sp, pending);
             } else {
-                sp.sendSystemMessage(ErikaDuelManager.idleLine(sp, rpg, qd));
+                boolean canTalk = isRecruitedBy(sp)
+                        || getAffinity(sp) > 0
+                        || (rpg != null && rpg.hasCourtGrimoire())
+                        || (qd != null && qd.isQuestActive(CourtProgress.Q_ERIKA_TRIAL));
+                if (!canTalk) {
+                    sp.sendSystemMessage(Component.translatable("tenseicraft.story_companion.ignoring", "Erika")
+                            .withStyle(ChatFormatting.GRAY));
+                    return InteractionResult.SUCCESS;
+                }
+                sp.serverLevel().playSound(null, this.getX(), this.getY(), this.getZ(),
+                        SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 0.8F, 1.15F);
+                openDialogue(sp, null);
             }
         }
         return InteractionResult.sidedSuccess(this.level().isClientSide());
@@ -658,6 +864,17 @@ public class ErikaEntity extends PathfinderMob implements RpgCombatDuelist, Grim
         super.addAdditionalSaveData(tag);
         tag.putString("ElementId", getGrimoireElement().getId());
         if (this.home != null) tag.put("ErikaHome", NbtUtils.writeBlockPos(this.home));
+        tag.putBoolean("StoryDowned", isDowned());
+        tag.putInt("StoryReviveTicks", getReviveProgressTicks());
+        tag.putInt("StoryDownedCount", this.downedCount);
+        tag.putInt("StoryMpTicks", this.multiplayerTicksRemaining);
+        if (this.companionOwnerUuid != null) tag.putUUID("StoryOwner", this.companionOwnerUuid);
+        CompoundTag affTag = new CompoundTag();
+        affinityMap.forEach((k, v) -> affTag.putInt(k.toString(), v));
+        tag.put("StoryAffinity", affTag);
+        CompoundTag chatTag = new CompoundTag();
+        lastChatTickMap.forEach((k, v) -> chatTag.putLong(k.toString(), v));
+        tag.put("StoryChatTicks", chatTag);
     }
 
     @Override
@@ -668,6 +885,26 @@ public class ErikaEntity extends PathfinderMob implements RpgCombatDuelist, Grim
             if (e != null && e != SpiritualSwordItem.BladeElement.NONE) this.entityData.set(DATA_ELEMENT_ID, e.getId());
         }
         NbtUtils.readBlockPos(tag, "ErikaHome").ifPresent(this::setHome);
+        setDowned(tag.getBoolean("StoryDowned"));
+        setReviveProgressTicks(tag.getInt("StoryReviveTicks"));
+        this.downedCount = tag.getInt("StoryDownedCount");
+        this.multiplayerTicksRemaining = tag.contains("StoryMpTicks")
+                ? tag.getInt("StoryMpTicks") : RECRUIT_MULTIPLAYER_TICKS;
+        this.companionOwnerUuid = tag.hasUUID("StoryOwner") ? tag.getUUID("StoryOwner") : null;
+        affinityMap.clear();
+        if (tag.contains("StoryAffinity")) {
+            CompoundTag affTag = tag.getCompound("StoryAffinity");
+            for (String key : affTag.getAllKeys()) {
+                try { affinityMap.put(UUID.fromString(key), affTag.getInt(key)); } catch (Exception ignored) {}
+            }
+        }
+        lastChatTickMap.clear();
+        if (tag.contains("StoryChatTicks")) {
+            CompoundTag chatTag = tag.getCompound("StoryChatTicks");
+            for (String key : chatTag.getAllKeys()) {
+                try { lastChatTickMap.put(UUID.fromString(key), chatTag.getLong(key)); } catch (Exception ignored) {}
+            }
+        }
         // Un duelo nunca sobrevive a un reinicio: vuelve a pasear
         setState(STATE_IDLE);
     }
@@ -711,7 +948,8 @@ public class ErikaEntity extends PathfinderMob implements RpgCombatDuelist, Grim
         @Override
         public boolean canUse() {
             LivingEntity t = erika.getTarget();
-            return erika.getState() == STATE_FIGHT && t != null && t.isAlive();
+            return (erika.getState() == STATE_FIGHT || (erika.isRecruitedCompanion() && !erika.isDowned()))
+                    && t != null && t.isAlive();
         }
 
         @Override

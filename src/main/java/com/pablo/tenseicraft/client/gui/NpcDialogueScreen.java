@@ -33,6 +33,7 @@ public class NpcDialogueScreen extends Screen {
 
     private final int GUI_WIDTH = 340;
     private final int GUI_HEIGHT = 220;
+    private static final java.util.Map<String, Boolean> PORTRAIT_CACHE = new java.util.HashMap<>();
     private int leftPos;
     private int topPos;
 
@@ -161,18 +162,22 @@ public class NpcDialogueScreen extends Screen {
             chatTooltip = Tooltip.create(Component.translatable("tenseicraft.social.chat_tooltip", resolveNpcName(npcName, npcType)));
         }
 
-        this.addRenderableWidget(Button.builder(chatLabel, b -> {
-            ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_CHAT);
-        }).bounds(rightColumnX, actionY, btnWidth, btnHeight)
-        .tooltip(chatTooltip)
-        .build());
+        boolean customButtonsOnly = "shadow_frog".equals(npcType);
 
-        // 2. Gift button
-        this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.gift"), b -> {
-            ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_GIFT);
-        }).bounds(rightColumnX + 106, actionY, btnWidth, btnHeight)
-        .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.gift_tooltip")))
-        .build());
+        if (!customButtonsOnly) {
+            this.addRenderableWidget(Button.builder(chatLabel, b -> {
+                ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_CHAT);
+            }).bounds(rightColumnX, actionY, btnWidth, btnHeight)
+            .tooltip(chatTooltip)
+            .build());
+
+            // 2. Gift button
+            this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.gift"), b -> {
+                ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_GIFT);
+            }).bounds(rightColumnX + 106, actionY, btnWidth, btnHeight)
+            .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.gift_tooltip")))
+            .build());
+        }
 
         // 3. Adventurer specific: Hire / Stay / Stances / Rename buttons
         if ("adventurer".equals(npcType)) {
@@ -304,8 +309,67 @@ public class NpcDialogueScreen extends Screen {
             }
         }
 
-        // 4. Townswoman specific: Hiring disabled for Alpha testing (preserved for future update)
-        // Townswomen remain as social/friendly village NPCs (chat, gifts, affinity)
+        // 4. Townswoman specific: Worker hiring, escorting to base, Overseer Cane & Vassal progression
+        if ("townswoman".equals(npcType)) {
+            int secondRowY = actionY + 24;
+            int thirdRowY = secondRowY + 24;
+
+            if (!isHired && workerStatus == 0) {
+                this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.worker.hire_btn"), b -> {
+                    ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_HIRE_WORKER);
+                }).bounds(rightColumnX, secondRowY, 170, btnHeight)
+                .tooltip(Tooltip.create(Component.translatable("tenseicraft.worker.hire_tooltip")))
+                .build());
+            } else if (isHiredByPlayer) {
+                if (workerStatus == 1) {
+                    // Escorting to base
+                    this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.worker.arrive_base_btn"), b -> {
+                        ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ARRIVE_BASE);
+                    }).bounds(rightColumnX, secondRowY, 130, btnHeight)
+                    .tooltip(Tooltip.create(Component.translatable("tenseicraft.worker.arrive_base_tooltip")))
+                    .build());
+
+                    this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.worker.dismiss_btn"), b -> {
+                        ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_DISMISS_WORKER);
+                    }).bounds(rightColumnX + 134, secondRowY, 70, btnHeight)
+                    .tooltip(Tooltip.create(Component.translatable("tenseicraft.worker.dismiss_tooltip")))
+                    .build());
+                } else {
+                    // WAITING_SETUP (2) or WORKING (3)
+                    this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.worker.edit_work_btn"), b -> {
+                        ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_EDIT_WORK);
+                    }).bounds(rightColumnX, secondRowY, 102, btnHeight)
+                    .tooltip(Tooltip.create(Component.translatable("tenseicraft.worker.edit_work_tooltip")))
+                    .build());
+
+                    this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.worker.inventory_btn"), b -> {
+                        ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_OPEN_WORKER_INVENTORY);
+                    }).bounds(rightColumnX + 106, secondRowY, 98, btnHeight)
+                    .tooltip(Tooltip.create(Component.translatable("tenseicraft.worker.inventory_tooltip")))
+                    .build());
+
+                    this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.worker.dismiss_btn"), b -> {
+                        ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_DISMISS_WORKER);
+                    }).bounds(rightColumnX, thirdRowY, 72, btnHeight)
+                    .tooltip(Tooltip.create(Component.translatable("tenseicraft.worker.dismiss_tooltip")))
+                    .build());
+
+                    if (!isDevoted && affinity >= 100) {
+                        this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.worker.devotion_btn"), b -> {
+                            ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_DEVOTION_PACT);
+                        }).bounds(rightColumnX + 76, thirdRowY, 128, btnHeight)
+                        .tooltip(Tooltip.create(Component.translatable("tenseicraft.worker.devotion_tooltip")))
+                        .build());
+                    } else if (isDevoted) {
+                        this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.worker.baptism_btn"), b -> {
+                            ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_MANA_BAPTISM);
+                        }).bounds(rightColumnX + 76, thirdRowY, 128, btnHeight)
+                        .tooltip(Tooltip.create(Component.translatable("tenseicraft.worker.baptism_tooltip")))
+                        .build());
+                    }
+                }
+            }
+        }
 
         // 5. Guild Master specific: Register in Guild / View Quests
         if ("guild_master".equals(npcType)) {
@@ -517,31 +581,10 @@ public class NpcDialogueScreen extends Screen {
                 }
             }
 
-            // Misión de la Orden: El Segador Corrupto (Desbloqueado tras recibir la Espada Espiritual)
+            // Contratos de cacería de Alice (accesibles desde Rango D+, sin spoilers de Mirai ni del Cultista)
             if (receivedSword) {
                 PlayerQuestData clientQuestData = localPlayer != null ? localPlayer.getData(ModAttachments.PLAYER_QUEST_DATA) : null;
-                boolean isCultistActive = clientQuestData != null && clientQuestData.isQuestActive("alice_cultist_hunt");
-                boolean isCultistClaimed = clientQuestData != null && clientQuestData.isQuestClaimed("alice_cultist_hunt");
-                boolean isCultistDone = clientQuestData != null && clientQuestData.isCompleted("alice_cultist_hunt");
-
                 int thirdRowY = actionY + 48;
-
-                if (isCultistDone && !isCultistClaimed) {
-                    this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.alice.cultist_turnin"), b -> {
-                        ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ALICE_CLAIM_CULTIST_REWARD);
-                    }).bounds(rightColumnX, thirdRowY, 145, btnHeight)
-                    .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.alice.cultist_turnin.tooltip")))
-                    .build());
-                } else if (!isCultistClaimed && !(checkData != null && checkData.hasDefeatedCultistBoss())) {
-                    // La misión la encarga Mirai: Alice solo orienta al Segador
-                    String cultistKey = isCultistActive ? "tenseicraft.social.alice.cultist_vega"
-                            : "tenseicraft.social.alice.cultist_mirai";
-                    this.addRenderableWidget(Button.builder(Component.translatable(cultistKey), b -> {
-                        ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ALICE_START_CULTIST_QUEST);
-                    }).bounds(rightColumnX, thirdRowY, 145, btnHeight)
-                    .tooltip(Tooltip.create(Component.translatable(cultistKey + ".tooltip")))
-                    .build());
-                }
 
                 // Misiones de Facción de Alice (todas las facciones accesibles desde Rango de Poder D+)
                 boolean isRankDForAlice = checkData != null && checkData.getRank().getIndex() >= AdventurerRank.D.getIndex();
@@ -550,12 +593,12 @@ public class NpcDialogueScreen extends Screen {
                         if (this.minecraft != null) {
                             this.minecraft.setScreen(new RpgQuestsScreen(this));
                         }
-                    }).bounds(rightColumnX + 148, thirdRowY, 66, btnHeight)
+                    }).bounds(rightColumnX, thirdRowY, 214, btnHeight)
                     .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.alice.abyss_contracts.tooltip")))
                     .build());
                 } else {
                     Button lockedAbyssBtn = Button.builder(Component.translatable("tenseicraft.social.alice.abyss_contracts_locked"), b -> {})
-                            .bounds(rightColumnX + 148, thirdRowY, 66, btnHeight)
+                            .bounds(rightColumnX, thirdRowY, 214, btnHeight)
                             .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.alice.abyss_contracts_locked.tooltip")))
                             .build();
                     lockedAbyssBtn.active = false;
@@ -921,6 +964,100 @@ public class NpcDialogueScreen extends Screen {
                 .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.mirai.return.tooltip")))
                 .build());
             }
+        } else if ("shadow_frog".equals(npcType)) {
+            int row1Y = actionY;
+            int row2Y = actionY + 26;
+            boolean done = this.isStaying && this.skinVariant >= 4;
+            int stage = this.workerStatus; // 0 = en curso/nada, 1 = encargo disponible, 2 = listo para entregar
+
+            if (done) {
+                Button doneBtn = Button.builder(Component.translatable("tenseicraft.social.frog.btn_done"), b -> {})
+                        .bounds(rightColumnX, row1Y, 206, btnHeight)
+                        .build();
+                doneBtn.active = false;
+                this.addRenderableWidget(doneBtn);
+            } else {
+                String btnKey = stage == 2 ? "tenseicraft.social.frog.btn_turnin"
+                        : (stage == 1 ? (this.skinVariant == 3 ? "tenseicraft.social.frog.btn_accept_trial" : "tenseicraft.social.frog.btn_accept")
+                        : "tenseicraft.social.frog.btn_progress");
+                this.addRenderableWidget(Button.builder(Component.translatable(btnKey), b -> {
+                    ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_FROG_INTERACT);
+                }).bounds(rightColumnX, row1Y, 206, btnHeight)
+                .tooltip(Tooltip.create(Component.translatable(btnKey + ".tooltip")))
+                .build());
+            }
+
+            this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.frog.btn_chat"), b -> {
+                ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_FROG_CHAT);
+            }).bounds(rightColumnX, row2Y, 206, btnHeight)
+            .build());
+        } else if ("wind_master".equals(npcType)) {
+            int row2Y = actionY + 24;
+            boolean hasDash = this.isStaying;
+            boolean defeatedDuel = this.workerStatus == 1;
+
+            if (!hasDash && defeatedDuel) {
+                this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.kaelen.btn_learn_dash"), b -> {
+                    ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_KAELEN_LEARN_DASH);
+                }).bounds(rightColumnX, row2Y, 102, btnHeight)
+                .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.kaelen.btn_learn_dash.tooltip")))
+                .build());
+            } else {
+                String duelKey = hasDash ? "tenseicraft.social.kaelen.btn_rematch" : "tenseicraft.social.kaelen.btn_duel";
+                this.addRenderableWidget(Button.builder(Component.translatable(duelKey), b -> {
+                    ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_KAELEN_DUEL);
+                    this.onClose();
+                }).bounds(rightColumnX, row2Y, 102, btnHeight)
+                .tooltip(Tooltip.create(Component.translatable(duelKey + ".tooltip")))
+                .build());
+            }
+
+            if (isHiredByPlayer) {
+                this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.story_companion.btn_dismiss"), b -> {
+                    ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_STORY_DISMISS);
+                }).bounds(rightColumnX + 106, row2Y, 100, btnHeight)
+                .tooltip(Tooltip.create(Component.translatable("tenseicraft.story_companion.btn_dismiss.tooltip")))
+                .build());
+            } else if (!isHired) {
+                boolean canRecruit = affinity >= 50;
+                Button recBtn = Button.builder(Component.translatable("tenseicraft.story_companion.btn_recruit"), b -> {
+                    ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_STORY_RECRUIT);
+                }).bounds(rightColumnX + 106, row2Y, 100, btnHeight)
+                .tooltip(Tooltip.create(Component.translatable(canRecruit
+                        ? "tenseicraft.story_companion.btn_recruit.tooltip"
+                        : "tenseicraft.story_companion.btn_recruit_locked.tooltip")))
+                .build();
+                recBtn.active = canRecruit;
+                this.addRenderableWidget(recBtn);
+            }
+        } else if ("erika".equals(npcType)) {
+            int row2Y = actionY + 24;
+            if (isHiredByPlayer) {
+                this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.story_companion.btn_dismiss"), b -> {
+                    ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_STORY_DISMISS);
+                }).bounds(rightColumnX, row2Y, 160, btnHeight)
+                .tooltip(Tooltip.create(Component.translatable("tenseicraft.story_companion.btn_dismiss.tooltip")))
+                .build());
+            } else if (!isHired) {
+                boolean canRecruit = affinity >= 50;
+                Button recBtn = Button.builder(Component.translatable("tenseicraft.story_companion.btn_recruit"), b -> {
+                    ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_STORY_RECRUIT);
+                }).bounds(rightColumnX, row2Y, 160, btnHeight)
+                .tooltip(Tooltip.create(Component.translatable(canRecruit
+                        ? "tenseicraft.story_companion.btn_recruit.tooltip"
+                        : "tenseicraft.story_companion.btn_recruit_locked.tooltip")))
+                .build();
+                recBtn.active = canRecruit;
+                this.addRenderableWidget(recBtn);
+            }
+        } else if ("alchemist".equals(npcType)) {
+            int row2Y = actionY + 24;
+            this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.alchemist.shop_btn"), b -> {
+                ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ALCHEMIST_SHOP);
+                this.onClose();
+            }).bounds(rightColumnX, row2Y, 170, btnHeight)
+            .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.alchemist.shop_tooltip")))
+            .build());
         }
 
         // Close / Farewell button
@@ -974,6 +1111,23 @@ public class NpcDialogueScreen extends Screen {
         int pX2 = leftPos + 98;
         int pY2 = topPos + 140;
 
+        net.minecraft.resources.ResourceLocation portraitLoc = resolvePortraitTexture(this.npcType);
+        if (portraitLoc != null) {
+            // Marco cuadrado 86x86 (84x84 interior, proporción 1:1 estilo RPG/Terraria)
+            int sqY1 = topPos + 14;
+            int sqY2 = sqY1 + (pX2 - pX1);
+            guiGraphics.fillGradient(pX1, sqY1, pX2, sqY2, 0xF00B0D14, 0xF8101420);
+            int innerX = pX1 + 1;
+            int innerY = sqY1 + 1;
+            int innerSize = (pX2 - pX1) - 2;
+            com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+            com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+            guiGraphics.blit(portraitLoc, innerX, innerY, innerSize, innerSize, 0.0F, 0.0F, 84, 84, 84, 84);
+            com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+            guiGraphics.renderOutline(pX1, sqY1, pX2 - pX1, sqY2 - sqY1, 0xFFD4AF37);
+            return;
+        }
+
         guiGraphics.fillGradient(pX1, pY1, pX2, pY2, 0xF00B0D14, 0xF8101420);
         guiGraphics.renderOutline(pX1, pY1, pX2 - pX1, pY2 - pY1, 0xFF555A70);
 
@@ -995,6 +1149,18 @@ public class NpcDialogueScreen extends Screen {
                 cachedEntity.setCustomNameVisible(oldVisible);
             }
         }
+    }
+
+    @javax.annotation.Nullable
+    private static net.minecraft.resources.ResourceLocation resolvePortraitTexture(String npcType) {
+        if (npcType == null || npcType.isEmpty()) return null;
+        String safe = npcType.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "");
+        if (safe.isEmpty()) return null;
+        net.minecraft.resources.ResourceLocation loc = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
+                com.pablo.tenseicraft.TenseiCraftMod.MOD_ID, "textures/gui/portraits/" + safe + ".png");
+        boolean exists = PORTRAIT_CACHE.computeIfAbsent(safe,
+                k -> Minecraft.getInstance().getResourceManager().getResource(loc).isPresent());
+        return exists ? loc : null;
     }
 
     private void renderNpcHeader(GuiGraphics guiGraphics) {
@@ -1021,9 +1187,33 @@ public class NpcDialogueScreen extends Screen {
         } else if ("elder_wizard".equals(npcType)) {
             guiGraphics.drawString(this.font, Component.translatable("tenseicraft.social.npc_title.elder_wizard"), textX, textY + 11, 0xFFCC66FF, false);
         } else if ("world_traveler".equals(npcType)) {
-            guiGraphics.drawString(this.font, Component.translatable("tenseicraft.social.npc_title.world_traveler"), textX, textY + 11, 0xFF55DDFF, false);
+            guiGraphics.drawString(this.font,
+                    Component.translatable("tenseicraft.social.npc_title.world_traveler")
+                            .append(Component.literal(" | "))
+                            .append(AdventurerRank.A.getBadge()),
+                    textX, textY + 11, 0xFF55DDFF, false);
         } else if ("mirai".equals(npcType)) {
             guiGraphics.drawString(this.font, Component.translatable("tenseicraft.social.npc_title.mirai"), textX, textY + 11, 0xFF55FFFF, false);
+        } else if ("shadow_frog".equals(npcType)) {
+            guiGraphics.drawString(this.font, Component.translatable("tenseicraft.social.npc_title.shadow_frog"), textX, textY + 11, 0xFFC084FC, false);
+        } else if ("wind_master".equals(npcType)) {
+            AdventurerRank kRank = AdventurerRank.fromIndex(rankIndex);
+            guiGraphics.drawString(this.font,
+                    Component.translatable("tenseicraft.social.npc_title.wind_master")
+                            .append(Component.literal(" | "))
+                            .append(kRank.getBadge()),
+                    textX, textY + 11, 0xFF34D399, false);
+        } else if ("erika".equals(npcType)) {
+            AdventurerRank eRank = AdventurerRank.fromIndex(rankIndex);
+            guiGraphics.drawString(this.font,
+                    Component.translatable("tenseicraft.social.npc_title.erika")
+                            .append(Component.literal(" | "))
+                            .append(eRank.getBadge()),
+                    textX, textY + 11, 0xFFF472B6, false);
+        } else if ("alchemist".equals(npcType)) {
+            guiGraphics.drawString(this.font,
+                    Component.translatable("tenseicraft.social.npc_title.alchemist"),
+                    textX, textY + 11, 0xFF34D399, false);
         } else if ("villager".equals(npcType)) {
             guiGraphics.drawString(this.font, Component.literal("§e").append(Component.translatable("tenseicraft.social.npc_type_villager")), textX, textY + 11, 0xFFAAAAAA, false);
         } else {
@@ -1044,7 +1234,7 @@ public class NpcDialogueScreen extends Screen {
     private void renderAffinityHearts(GuiGraphics guiGraphics) {
         // 5 Hearts Meter (each heart represents 20 affinity points)
         int startX = leftPos + 12;
-        int startY = topPos + 148;
+        int startY = (resolvePortraitTexture(this.npcType) != null) ? (topPos + 108) : (topPos + 148);
 
         NpcSocialManager.RelationshipTier tier = NpcSocialManager.RelationshipTier.fromPoints(affinity);
 
@@ -1201,13 +1391,30 @@ public class NpcDialogueScreen extends Screen {
     }
 
     private String getResolvedDialogueText() {
-        if (dialogueText == null) {
-            return "";
+        String base = "";
+        if (dialogueText != null) {
+            if (dialogueText.startsWith("tenseicraft.") || I18n.exists(dialogueText)) {
+                base = I18n.get(dialogueText);
+            } else {
+                base = dialogueText;
+            }
         }
-        if (dialogueText.startsWith("tenseicraft.") || I18n.exists(dialogueText)) {
-            return I18n.get(dialogueText);
+        // Si es un trabajador/vasallo con alerta activa, mostrarla completa dentro del cuadro de texto
+        if ("townswoman".equals(npcType) && cachedEntity instanceof com.pablo.tenseicraft.entities.TownswomanNpcEntity worker) {
+            com.pablo.tenseicraft.entities.TownswomanNpcEntity.WorkerAlert alert = worker.getWorkerAlert();
+            if (alert != com.pablo.tenseicraft.entities.TownswomanNpcEntity.WorkerAlert.NONE) {
+                String key = worker.getWorkerAlertLangKey();
+                if (key != null && !key.isEmpty()) {
+                    String cleanName = resolveNpcName(npcName, npcType);
+                    boolean critical = alert == com.pablo.tenseicraft.entities.TownswomanNpcEntity.WorkerAlert.OVERLOADED
+                            || alert == com.pablo.tenseicraft.entities.TownswomanNpcEntity.WorkerAlert.NO_FOOD;
+                    String color = critical ? "§c" : "§e";
+                    String alertLine = color + "!! " + I18n.get(key, cleanName);
+                    return base.isEmpty() ? alertLine : (alertLine + "\n\n§r" + base);
+                }
+            }
         }
-        return dialogueText;
+        return base;
     }
 
     @Override

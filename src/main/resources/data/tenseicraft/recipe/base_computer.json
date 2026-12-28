@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "PPP",
+    "PVP",
+    "PPP"
+  ],
+  "key": {
+    "P": { "tag": "minecraft:planks" },
+    "V": { "item": "tenseicraft:voidsteel_block" }
+  },
+  "result": {
+    "id": "tenseicraft:base_computer",
+    "count": 1
+  }
+}

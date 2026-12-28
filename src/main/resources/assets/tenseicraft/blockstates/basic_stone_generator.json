@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "tenseicraft:block/basic_stone_generator" },
+    "facing=east":  { "model": "tenseicraft:block/basic_stone_generator", "y": 90 },
+    "facing=south": { "model": "tenseicraft:block/basic_stone_generator", "y": 180 },
+    "facing=west":  { "model": "tenseicraft:block/basic_stone_generator", "y": 270 }
+  }
+}

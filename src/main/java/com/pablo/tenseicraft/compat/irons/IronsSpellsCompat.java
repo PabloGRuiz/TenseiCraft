@@ -376,6 +376,8 @@ public class IronsSpellsCompat {
             // Habilidades de Senda: poder propio del ser de otro mundo, no requieren Afinidad Mágica ni Grimorio
             String spellId = event.getSpellId();
             if (spellId != null && (spellId.startsWith("tenseicraft:senda_") || spellId.startsWith("tenseicraft:unique_"))) return;
+            // Invocación Sombría (Elemento Extra: Sombra): tampoco necesita grimorio y vale para cualquier facción
+            if (com.pablo.tenseicraft.magic.shadow.ShadowSummonSpells.isShadowSpellId(spellId)) return;
 
             PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
             boolean hasMagicOrGrimoire = data != null && (data.hasSkill(MagicAdvancementEvents.SKILL_ID) || data.hasCourtGrimoire());

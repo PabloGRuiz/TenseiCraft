@@ -1,0 +1,4 @@
+{
+  "parent": "tenseicraft:block/void_resistor_0",
+  "textures": { "dial": "tenseicraft:block/void_resistor_dial_3" }
+}

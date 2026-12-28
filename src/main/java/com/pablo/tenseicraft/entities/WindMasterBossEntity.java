@@ -31,6 +31,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.SpawnGroupData;
@@ -55,6 +56,13 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
+
+import com.pablo.tenseicraft.events.KaelenVisitingSpawner;
+import com.pablo.tenseicraft.party.PartyManager;
+import com.pablo.tenseicraft.story.KaelenWorldData;
+import net.minecraft.tags.DamageTypeTags;
+
+import java.util.UUID;
 
 /**
  * Boss: "Kaelen, Maestro del Viento"
@@ -131,6 +139,14 @@ public class WindMasterBossEntity extends Monster implements RangedAttackMob, Rp
     private boolean defeated = false;
 
     private long lastAttackGameTime = 0L;
+
+    /** Player who started the duel: only they and their Party may hurt or draw Kaelen's aggro. */
+    @Nullable
+    private UUID challengerUuid;
+    /** Seconds with the challenger dead, gone or too far: past the limit the duel ends as a defeat. */
+    private int challengerMissingSeconds = 0;
+    private static final int CHALLENGER_GRACE_SECONDS = 12;
+    private static final double CHALLENGER_MAX_DISTANCE = 48.0D;
 
     public WindMasterBossEntity(EntityType<? extends Monster> entityType, Level level) {
         super(entityType, level);
@@ -261,7 +277,8 @@ public class WindMasterBossEntity extends Monster implements RangedAttackMob, Rp
         this.goalSelector.addGoal(7, new RandomLookAroundGoal(this));
 
         this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
-        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
+        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, 10, true, false,
+                this::isDuelParticipant));
     }
 
     @Override
@@ -314,6 +331,10 @@ public class WindMasterBossEntity extends Monster implements RangedAttackMob, Rp
         }
 
         this.bossEvent.setProgress(this.getHealth() / this.getMaxHealth());
+
+        if (this.tickCount % 20 == 0 && !defeated && tickDuelAbandon()) {
+            return;
+        }
 
         LivingEntity target = this.getTarget();
         float healthPct = this.getHealth() / this.getMaxHealth();
@@ -854,14 +875,12 @@ public class WindMasterBossEntity extends Monster implements RangedAttackMob, Rp
             this.spawnAtLocation(new ItemStack(Items.GOLDEN_APPLE, 3));
         }
 
-        // 4. Spawn Friendly NPC
-        WindMasterNpcEntity npc = ModEntities.WIND_MASTER_NPC.get().create(this.level());
-        if (npc != null) {
-            npc.moveTo(this.getX(), this.getY(), this.getZ(), this.getYRot(), this.getXRot());
-            npc.setCustomName(Component.translatable("tenseicraft.npc.wind_master.custom_name"));
-            npc.setCustomNameVisible(true);
-            npc.setPersistenceRequired();
-            this.level().addFreshEntity(npc);
+        // 4. Spawn Friendly NPC (the one and only Kaelen of Ciudad Vega)
+        spawnFriendlyNpc();
+
+        // 4b. Second duel (empowered): win or lose, Kaelen ascends to Rank C for the whole world
+        if (isEmpowered) {
+            ascendKaelenToRankC(this.level().getEntitiesOfClass(ServerPlayer.class, this.getBoundingBox().inflate(32.0)));
         }
 
         // 5. Broadcast message & register victory
@@ -877,6 +896,126 @@ public class WindMasterBossEntity extends Monster implements RangedAttackMob, Rp
         }
 
         this.discard();
+    }
+
+    /**
+     * Brings back the friendly Kaelen where the boss stands: never despawns and becomes the registered Kaelen of
+     * the world, so the Vega spawner does not create another one.
+     */
+    private void spawnFriendlyNpc() {
+        if (!(this.level() instanceof ServerLevel sl)) return;
+        WindMasterNpcEntity npc = ModEntities.WIND_MASTER_NPC.get().create(sl);
+        if (npc == null) return;
+        npc.moveTo(this.getX(), this.getY(), this.getZ(), this.getYRot(), this.getXRot());
+        KaelenVisitingSpawner.prepareResident(npc);
+        KaelenWorldData data = KaelenWorldData.get(sl);
+        data.setKaelenUuid(npc.getUUID()); // before adding, so the duplicate filter accepts them
+        if (!sl.addFreshEntity(npc)) {
+            data.setKaelenUuid(null);
+            return;
+        }
+        data.setLastPos(npc.blockPosition());
+    }
+
+    /**
+     * The duel ends as a defeat when the challenger dies, leaves or walks away for too long: Kaelen lowers the bow
+     * and goes back to being the friendly NPC, with no reward. Returns true when the boss was removed.
+     */
+    private boolean tickDuelAbandon() {
+        if (!(this.level() instanceof ServerLevel sl)) return false;
+        boolean present;
+        ServerPlayer challenger = challengerUuid != null
+                ? sl.getServer().getPlayerList().getPlayer(challengerUuid) : null;
+        if (challengerUuid != null) {
+            present = challenger != null && challenger.isAlive() && !challenger.isSpectator()
+                    && challenger.level() == this.level()
+                    && challenger.distanceToSqr(this) <= CHALLENGER_MAX_DISTANCE * CHALLENGER_MAX_DISTANCE;
+        } else {
+            // Old duels saved without a challenger: any player nearby keeps it going
+            present = !sl.getEntitiesOfClass(ServerPlayer.class, this.getBoundingBox().inflate(32.0D),
+                    p -> p.isAlive() && !p.isSpectator()).isEmpty();
+        }
+        if (present) {
+            challengerMissingSeconds = 0;
+            return false;
+        }
+        if (++challengerMissingSeconds < CHALLENGER_GRACE_SECONDS) return false;
+        endDuelAsDefeat(challenger);
+        return true;
+    }
+
+    private void endDuelAsDefeat(@Nullable ServerPlayer challenger) {
+        defeated = true;
+        this.bossEvent.removeAllPlayers();
+        if (this.level() instanceof ServerLevel sl) {
+            sl.sendParticles(ParticleTypes.GUST, this.getX(), this.getY() + 1.0, this.getZ(), 18, 0.4, 0.5, 0.4, 0.08);
+            sl.sendParticles(ParticleTypes.CLOUD, this.getX(), this.getY() + 0.5, this.getZ(), 12, 0.3, 0.3, 0.3, 0.04);
+        }
+        this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                SoundEvents.WIND_CHARGE_BURST.value(), SoundSource.NEUTRAL, 1.0F, 1.2F);
+        if (challenger != null) {
+            challenger.sendSystemMessage(Component.translatable("tenseicraft.boss.wind_master.duel_abandoned")
+                    .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+        }
+        spawnFriendlyNpc();
+        if (isEmpowered) {
+            java.util.List<ServerPlayer> witnesses = new java.util.ArrayList<>(
+                    this.level().getEntitiesOfClass(ServerPlayer.class, this.getBoundingBox().inflate(32.0)));
+            if (challenger != null && !witnesses.contains(challenger)) witnesses.add(challenger);
+            ascendKaelenToRankC(witnesses);
+        }
+        this.discard();
+    }
+
+    /**
+     * After the second (empowered) duel Kaelen trains harder and rises from Rank E to Rank C, once for the whole
+     * world (KaelenWorldData). The players who took part are told about it.
+     */
+    private void ascendKaelenToRankC(java.util.List<ServerPlayer> witnesses) {
+        if (!(this.level() instanceof ServerLevel sl)) return;
+        KaelenWorldData data = KaelenWorldData.get(sl);
+        if (data.getStage() >= KaelenWorldData.STAGE_RANK_C) return;
+        data.setStage(KaelenWorldData.STAGE_RANK_C);
+        for (ServerPlayer p : witnesses) {
+            p.sendSystemMessage(Component.translatable("tenseicraft.npc.wind_master.rank_c_ascended")
+                    .withStyle(ChatFormatting.AQUA));
+            p.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.7F, 1.3F);
+        }
+    }
+
+    /** Whether this entity takes part in the duel: the challenger, their Party and their companions or summons. */
+    public boolean isDuelParticipant(@Nullable Entity entity) {
+        if (entity == null) return false;
+        if (challengerUuid == null) {
+            return entity instanceof Player || PartyManager.getEntityOwnerUUID(entity) != null;
+        }
+        if (challengerUuid.equals(entity.getUUID())) return true;
+        Player challenger = this.level().getPlayerByUUID(challengerUuid);
+        if (challenger != null) return PartyManager.isAllied(entity, challenger);
+        return challengerUuid.equals(PartyManager.getEntityOwnerUUID(entity));
+    }
+
+    @Override
+    public void setTarget(@Nullable LivingEntity target) {
+        if (challengerUuid == null && target instanceof Player player && !this.level().isClientSide()) {
+            challengerUuid = player.getUUID();
+        }
+        super.setTarget(target);
+    }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (!this.level().isClientSide() && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            Entity attacker = source.getEntity();
+            if (attacker != null && !isDuelParticipant(attacker)) {
+                // Guards, adventurers and golems of Vega (or anybody else) do not join the duel
+                if (attacker instanceof Mob mob && mob.getTarget() == this) {
+                    mob.setTarget(null);
+                }
+                return false;
+            }
+        }
+        return super.hurt(source, amount);
     }
 
     @Override
@@ -938,6 +1077,7 @@ public class WindMasterBossEntity extends Monster implements RangedAttackMob, Rp
         compound.putBoolean("IsEating", isEating());
         compound.putInt("EatCooldown", eatCooldown);
         compound.putBoolean("IsEmpowered", isEmpowered);
+        if (challengerUuid != null) compound.putUUID("Challenger", challengerUuid);
     }
 
     @Override
@@ -954,6 +1094,9 @@ public class WindMasterBossEntity extends Monster implements RangedAttackMob, Rp
         }
         if (compound.contains("IsEmpowered")) {
             setEmpowered(compound.getBoolean("IsEmpowered"));
+        }
+        if (compound.hasUUID("Challenger")) {
+            challengerUuid = compound.getUUID("Challenger");
         }
     }
 

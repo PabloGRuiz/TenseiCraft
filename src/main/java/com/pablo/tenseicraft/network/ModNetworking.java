@@ -15,7 +15,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 @EventBusSubscriber(modid = TenseiCraftMod.MOD_ID)
 public class ModNetworking {
 
-    private static final String PROTOCOL_VERSION = "3";
+    private static final String PROTOCOL_VERSION = "4";
 
     @SubscribeEvent
     public static void register(RegisterPayloadHandlersEvent event) {
@@ -72,6 +72,9 @@ public class ModNetworking {
         registrar.playToClient(StartSpiritualResonanceCinematicPayload.TYPE, StartSpiritualResonanceCinematicPayload.STREAM_CODEC, StartSpiritualResonanceCinematicPayload::handle);
         // Astral Plane God Audience Cinematic
         registrar.playToClient(StartAstralCinematicPayload.TYPE, StartAstralCinematicPayload.STREAM_CODEC, StartAstralCinematicPayload::handle);
+        // Diálogo cinemático de los dioses en el Espacio Astral (abrir / terminado)
+        registrar.playToClient(OpenAstralDialoguePayload.TYPE, OpenAstralDialoguePayload.STREAM_CODEC, OpenAstralDialoguePayload::handle);
+        registrar.playToServer(AstralDialogueDonePayload.TYPE, AstralDialogueDonePayload.STREAM_CODEC, AstralDialogueDonePayload::handle);
         // Reforge System (Open UI, Execute Roll, Return Roulette Result)
         registrar.playToClient(OpenReforgeScreenPayload.TYPE, OpenReforgeScreenPayload.STREAM_CODEC, OpenReforgeScreenPayload::handle);
         registrar.playToClient(ReforgeResultPayload.TYPE, ReforgeResultPayload.STREAM_CODEC, ReforgeResultPayload::handle);
@@ -130,6 +133,12 @@ public class ModNetworking {
         registrar.playToServer(PrimordialFuryComboPayload.TYPE, PrimordialFuryComboPayload.STREAM_CODEC, PrimordialFuryComboPayload::handle);
         // Acciones de Bolsa Virtual de Tencs
         registrar.playToServer(WalletActionPayload.TYPE, WalletActionPayload.STREAM_CODEC, WalletActionPayload::handle);
+        // Computadora de Base (monitoreo 10 bloques a la redonda)
+        registrar.playToClient(OpenBaseComputerPayload.TYPE, OpenBaseComputerPayload.STREAM_CODEC, OpenBaseComputerPayload::handle);
+        registrar.playToServer(RefreshBaseComputerPayload.TYPE, RefreshBaseComputerPayload.STREAM_CODEC, RefreshBaseComputerPayload::handle);
+        // Audiencia Divina interactiva (Acto 3 -> Capítulo 2)
+        registrar.playToClient(OpenDivineAbyssTalkPayload.TYPE, OpenDivineAbyssTalkPayload.STREAM_CODEC, OpenDivineAbyssTalkPayload::handle);
+        registrar.playToServer(FinishDivineAbyssTalkPayload.TYPE, FinishDivineAbyssTalkPayload.STREAM_CODEC, FinishDivineAbyssTalkPayload::handle);
     }
 
     public static void openPartyScreen(ServerPlayer player) {

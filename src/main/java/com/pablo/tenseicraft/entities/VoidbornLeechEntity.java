@@ -299,11 +299,15 @@ public class VoidbornLeechEntity extends Monster implements ThreatRanked {
         return hurt;
     }
 
+    /** Guardia anti-reentrada para evitar recursión infinita al alertar al enjambre. */
+    private static boolean alertingSwarm = false;
+
     @Override
     public void setTarget(@Nullable LivingEntity target) {
         LivingEntity previous = this.getTarget();
         super.setTarget(target);
-        if (!this.level().isClientSide() && target != null && target != previous && isValidSwarmPrey(target)) {
+        if (!alertingSwarm && !this.level().isClientSide() && target != null
+                && target != previous && this.getTarget() == target && isValidSwarmPrey(target)) {
             alertSwarm(target, 12.0D);
         }
     }
@@ -312,12 +316,18 @@ public class VoidbornLeechEntity extends Monster implements ThreatRanked {
      * Comportamiento tipo Silverfish: al detectar amenaza o ser golpeado, despierta a las sanguijuelas cercanas.
      */
     private void alertSwarm(LivingEntity attacker, double radius) {
-        AABB box = this.getBoundingBox().inflate(radius, 6.0D, radius);
-        List<VoidbornLeechEntity> nearby = this.level().getEntitiesOfClass(VoidbornLeechEntity.class, box);
-        for (VoidbornLeechEntity ally : nearby) {
-            if (ally != this && ally.isAlive() && ally.getTarget() == null) {
-                ally.setTarget(attacker);
+        if (alertingSwarm) return;
+        alertingSwarm = true;
+        try {
+            AABB box = this.getBoundingBox().inflate(radius, 6.0D, radius);
+            List<VoidbornLeechEntity> nearby = this.level().getEntitiesOfClass(VoidbornLeechEntity.class, box);
+            for (VoidbornLeechEntity ally : nearby) {
+                if (ally != this && ally.isAlive() && ally.getTarget() == null) {
+                    ally.setTarget(attacker);
+                }
             }
+        } finally {
+            alertingSwarm = false;
         }
     }
 

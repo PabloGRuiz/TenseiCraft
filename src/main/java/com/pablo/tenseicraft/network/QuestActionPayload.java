@@ -92,11 +92,20 @@ public record QuestActionPayload(String questId, int actionType) implements Cust
 
                 if (com.pablo.tenseicraft.quests.CourtContractManager.isCourtContractId(qId)) {
                     PlayerRpgData courtRpg = player.getData(ModAttachments.PLAYER_RPG_DATA);
+                    com.pablo.tenseicraft.data.AdventurerRank courtRank =
+                            courtRpg != null ? courtRpg.getRank() : com.pablo.tenseicraft.data.AdventurerRank.F;
+                    data.checkCourtBoardExpiry(System.currentTimeMillis());
+                    com.pablo.tenseicraft.quests.CourtContractManager.getBoardOffer(data, courtRank);
+                    com.pablo.tenseicraft.quests.CourtContractManager.ensureRegistered(qId, courtRank);
+                } else {
+                    // Fija en el servidor el lote actual de 10 misiones del Gremio antes de aceptar/cobrar,
+                    // evitando que el cliente regenere el tablón con misiones distintas al sincronizar.
+                    PlayerRpgData guildRpg = player.getData(ModAttachments.PLAYER_RPG_DATA);
+                    com.pablo.tenseicraft.data.AdventurerRank guildRank =
+                            guildRpg != null ? guildRpg.getRank() : com.pablo.tenseicraft.data.AdventurerRank.F;
                     data.checkGuildBoardExpiry(System.currentTimeMillis());
-                    com.pablo.tenseicraft.quests.CourtContractManager.getHourlyCourtQuests(data,
-                            courtRpg != null ? courtRpg.getRank() : com.pablo.tenseicraft.data.AdventurerRank.F);
-                    com.pablo.tenseicraft.quests.CourtContractManager.ensureRegistered(qId,
-                            courtRpg != null ? courtRpg.getRank() : com.pablo.tenseicraft.data.AdventurerRank.F);
+                    GuildContractManager.getBoardOffer(data, guildRank);
+                    GuildContractManager.ensureRegistered(qId, guildRank);
                 }
                 Quest targetQuest = QuestRegistry.getQuest(qId);
                 boolean isMainQuest = (targetQuest != null && targetQuest.isMain());

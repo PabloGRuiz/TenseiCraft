@@ -875,21 +875,19 @@ public class CombatEvents {
 
             if (sword != null && SpiritualSwordItem.isSoulBound(sword)) {
                 int affinityGain = switch (threat) {
-                    case GENESIS, CATASTROPHE, GRAND_DISASTER -> 15;
-                    case DISASTER -> 13;
-                    case CALAMITY -> 11;
-                    case HAZARD -> 9;
-                    case A -> 8;
-                    case B -> 7;
-                    case C -> 5;
-                    case D -> 3;
-                    case E -> 2;
-                    default -> 1;
+                    case GENESIS, CATASTROPHE, GRAND_DISASTER -> 6;
+                    case DISASTER -> 5;
+                    case CALAMITY, HAZARD -> 4;
+                    case A, B -> 3;
+                    case C -> 2;
+                    case D, E -> 1;
+                    default -> (serverPlayer.getRandom().nextFloat() < 0.40f ? 1 : 0);
                 };
 
                 int currentAff = SpiritualSwordItem.getAffinity(sword);
-                int maxAff = SpiritualSwordItem.getMaxAffinity(sword);
-                if (currentAff < maxAff) {
+                PlayerRpgData swordRpg = serverPlayer.getData(ModAttachments.PLAYER_RPG_DATA);
+                int maxAff = SpiritualSwordItem.getMaxAffinityForRank(sword, swordRpg);
+                if (affinityGain > 0 && currentAff < maxAff) {
                     int newAff = Math.min(maxAff, currentAff + affinityGain);
                     SpiritualSwordItem.setAffinity(sword, newAff);
 
@@ -899,11 +897,9 @@ public class CombatEvents {
                     );
 
                     if (newAff >= 100 && !SpiritualSwordItem.isFirstReleaseUnlocked(sword) && currentAff < 100) {
-                        serverPlayer.sendSystemMessage(Component.empty());
                         serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.combat.spiritual_sword.max_affinity.title"));
                         serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.combat.spiritual_sword.max_affinity.desc1"));
                         serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.combat.spiritual_sword.max_affinity.desc2"));
-                        serverPlayer.sendSystemMessage(Component.empty());
 
                         serverPlayer.serverLevel().playSound(null, serverPlayer.getX(), serverPlayer.getY(), serverPlayer.getZ(),
                                 SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0f, 1.2f);

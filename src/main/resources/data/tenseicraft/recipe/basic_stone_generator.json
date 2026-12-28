@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PPV",
+    "PPV",
+    "VVV"
+  ],
+  "key": {
+    "P": {
+      "tag": "minecraft:planks"
+    },
+    "V": {
+      "item": "tenseicraft:voidsteel_ingot"
+    }
+  },
+  "result": {
+    "id": "tenseicraft:basic_stone_generator",
+    "count": 1
+  }
+}

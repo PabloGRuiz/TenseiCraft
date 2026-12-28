@@ -10,7 +10,6 @@ import com.pablo.tenseicraft.data.StatType;
 import com.pablo.tenseicraft.data.ThreatLevel;
 import com.pablo.tenseicraft.items.RoyalTencItem;
 import com.pablo.tenseicraft.items.WantedPosterItem;
-import com.pablo.tenseicraft.magic.SpiritualTechnique;
 import com.pablo.tenseicraft.network.UpdatePowerControlPayload;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -286,9 +285,9 @@ public class RpgStatsScreen extends Screen {
         renderBlessingSection(guiGraphics, data, rightX, y, rightW);
         y += 184;
 
-        // --- SECCIÓN 4: ACCESORIOS Y PROGRESO ---
-        renderGearAndTechSection(guiGraphics, player, data, rightX, y, rightW);
-        y += 182;
+        // --- SECCIÓN 4: EQUIPO (accesorios) ---
+        renderGearSection(guiGraphics, player, rightX, y, rightW);
+        y += 78;
 
         guiGraphics.disableScissor();
 
@@ -789,8 +788,9 @@ public class RpgStatsScreen extends Screen {
         }
     }
 
-    private void renderGearAndTechSection(GuiGraphics g, Player player, PlayerRpgData data, int x, int y, int w) {
-        drawSectionHeader(g, x, y, w, Component.translatable("tenseicraft.gui.stats.tab.gear_tech"));
+    /** Equipo: solo los accesorios de Curios. Las técnicas aprendidas viven en H › Técnicas aprendidas. */
+    private void renderGearSection(GuiGraphics g, Player player, int x, int y, int w) {
+        drawSectionHeader(g, x, y, w, Component.translatable("tenseicraft.gui.stats.tab.gear"));
         int accY = y + 16;
         int accH = 56;
         g.fill(x, accY, x + w, accY + accH, 0x99121626);
@@ -813,57 +813,6 @@ public class RpgStatsScreen extends Screen {
                 rowY += 11;
             }
         }
-
-        int skY = accY + accH + 6;
-        int skH = 98;
-        g.fill(x, skY, x + w, skY + skH, 0x99121626);
-        g.renderOutline(x, skY, w, skH, 0xFF394058);
-        g.drawString(this.font, Component.translatable("tenseicraft.gui.stats.learned_techs_title"), x + 7, skY + 6, 0xFFFFFFFF, true);
-
-        if (data == null) return;
-
-        String dashKey = ModKeyMappings.DASH_KEY.get().getTranslatedKeyMessage().getString();
-        String swordKey = ModKeyMappings.RELEASE_SWORD_KEY.get().getTranslatedKeyMessage().getString();
-        String magicKey = ModKeyMappings.MAGIC_MODIFIER_KEY.get().getTranslatedKeyMessage().getString();
-        String skillsKey = ModKeyMappings.OPEN_SKILLS_KEY.get().getTranslatedKeyMessage().getString();
-
-        int learnedTechs = 0;
-        for (SpiritualTechnique tech : SpiritualTechnique.values()) {
-            if (data.hasSkill(tech.getId())) learnedTechs++;
-        }
-
-        List<String> badges = new ArrayList<>();
-        badges.add(data.hasSkill("agility_double_jump")
-                ? Component.translatable("tenseicraft.gui.stats.badge.double_jump_unlocked").getString()
-                : Component.translatable("tenseicraft.gui.stats.badge.double_jump_locked", data.getJumpCount()).getString());
-        badges.add(data.hasSkill("agility_dash")
-                ? Component.translatable("tenseicraft.gui.stats.badge.dash_unlocked", dashKey, String.format(Locale.ROOT, "%.1f", data.getDashCooldownTicks(player) / 20.0f)).getString()
-                : Component.translatable("tenseicraft.gui.stats.badge.dash_locked").getString());
-        badges.add(data.hasReceivedSpiritualSword()
-                ? Component.translatable("tenseicraft.gui.stats.badge.sword_unlocked", swordKey).getString()
-                : Component.translatable("tenseicraft.gui.stats.badge.sword_locked").getString());
-        badges.add(data.hasSkill("magic_affinity")
-                ? Component.translatable("tenseicraft.gui.stats.badge.affinity_unlocked").getString()
-                : Component.translatable("tenseicraft.gui.stats.badge.affinity_locked").getString());
-        badges.add(Component.translatable("tenseicraft.gui.stats.badge.tech_count", learnedTechs, SpiritualTechnique.values().length).getString());
-        badges.add(data.hasDivineBlessingUnlocked()
-                ? Component.translatable("tenseicraft.gui.stats.badge.blessing_unlocked").getString()
-                : Component.translatable("tenseicraft.gui.stats.badge.blessing_locked").getString());
-
-        int colW = (w - 18) / 2;
-        int cy = skY + 20;
-        for (int i = 0; i < badges.size(); i++) {
-            int col = i % 2;
-            int row = i / 2;
-            int itemY = cy + row * 14;
-            if (itemY > skY + skH - 22) break;
-            int bx = x + 7 + col * (colW + 4);
-            g.drawString(this.font, RpgUiHelper.clip(this.font, badges.get(i), colW), bx, itemY, 0xFFFFFFFF, false);
-        }
-
-        g.drawString(this.font, RpgUiHelper.clip(this.font,
-                Component.translatable("tenseicraft.gui.stats.chants_footer", magicKey, skillsKey).getString(), w - 14),
-                x + 7, skY + skH - 13, 0xFFAAAAAA, false);
     }
 
     private boolean isHover(int mouseX, int mouseY, int x, int y, int w, int h) {

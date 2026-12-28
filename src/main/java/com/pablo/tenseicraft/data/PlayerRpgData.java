@@ -212,6 +212,8 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
     // Examen de Ascenso del Gremio: índice del rango más alto cuyo examen fue aprobado (0 = ninguno)
     private int guildExamClearedRank = 0;
     private final Map<String, Integer> unlockedGrimoireSpells = new LinkedHashMap<>();
+    // Progreso parcial de Polvo Arcano (estilo God of War) invertido en mejorar cada hechizo ISB
+    private final Map<String, Integer> spellUpgradeProgress = new LinkedHashMap<>();
     // Afinidad del Grimorio (0..1000): desbloqueo escalonado de hechizos, Mana Zone, High Mana Zone y Ultimate
     public static final int GRIMOIRE_AFFINITY_MAX = 1000;
     /** El camino Antimagia sigue creciendo tras los 1000: cada 100 alarga la Forma Negra (hasta 2000). */
@@ -224,6 +226,10 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
     private CourtMagePath courtPath = CourtMagePath.NONE;
     // Camino Antimagia: espada del grimorio elegida (ver AntiMagicBlade)
     private String activeAntiMagicBlade = "";
+    // Selector de poderes activos: IDs de hechizos ocultados voluntariamente de la rueda
+    private final Set<String> disabledWheelSpells = new HashSet<>();
+    // Elementos Extras ganados jugando (Sombra...), adicionales al elemento de nacimiento
+    private final Set<ExtraElement> extraElements = java.util.EnumSet.noneOf(ExtraElement.class);
     // Forma Negra (Antimagia): x2 a las estadísticas RPG hasta este tick (no se guarda en disco)
     private long antiMagicBlackFormUntilTick = 0L;
 
@@ -1304,7 +1310,8 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
     }
 
     public int addDivineAffinity(int delta) {
-        setDivineAffinity(this.divineAffinity + delta);
+        int adjusted = delta > 0 ? Math.max(1, Math.round(delta * 0.5f)) : delta;
+        setDivineAffinity(this.divineAffinity + adjusted);
         return this.divineAffinity;
     }
 
@@ -1539,21 +1546,17 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
                     Component godComp = (god != null)
                             ? god.getDisplayNameComponent()
                             : Component.translatable("tenseicraft.god.fallback");
-                    player.sendSystemMessage(Component.empty());
                     player.sendSystemMessage(Component.translatable("tenseicraft.milestone.cap_reached.title", cap)
                             .withStyle(ChatFormatting.BOLD));
                     player.sendSystemMessage(Component.translatable("tenseicraft.milestone.cap_reached.desc"));
                     player.sendSystemMessage(Component.translatable("tenseicraft.milestone.cap_reached.sleep", godComp));
                     player.sendSystemMessage(Component.translatable("tenseicraft.milestone.cap_reached.mastery"));
-                    player.sendSystemMessage(Component.empty());
                     player.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0f, 1.0f);
                 }
                 if (this.rpgLevel >= MAX_RPG_LEVEL) {
-                    player.sendSystemMessage(Component.empty());
                     player.sendSystemMessage(Component.translatable("tenseicraft.dominion.unlocked.title")
                             .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
                     player.sendSystemMessage(Component.translatable("tenseicraft.dominion.unlocked.desc", DOMINION_BASE));
-                    player.sendSystemMessage(Component.empty());
                     player.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0f, 0.8f);
                 }
 
@@ -1578,8 +1581,10 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         if (!this.divineBlessingUnlocked) {
             return this.bonusPendingPoints;
         }
-        int perLevel = hasHeraldDoublePoints() ? 2 : 1;
-        return Math.max(0, this.rpgLevel - 1) * perLevel + this.bonusPendingPoints;
+        int levels = Math.max(0, this.rpgLevel - 1);
+        // Bendición del Dios: +1 punto extra cada 2 niveles (+50% en vez de x2 para no romper el powerscaling)
+        int earned = hasHeraldDoublePoints() ? (levels + (levels / 2)) : levels;
+        return earned + this.bonusPendingPoints;
     }
 
     public int getAllocatedPointsCount() {
@@ -1688,30 +1693,34 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         }
         // 1) Techo blando de la Densidad del Alma: por encima del tope, cada punto rinde la mitad.
         total = applySoftCap(total, getEffectiveStatCap(player));
-        // 2) Las transformaciones multiplican el valor ya limitado, así siempre aportan poder (también al final del juego).
+        // 2) Las transformaciones multiplican el valor ya limitado, con escalado contenido para mantener combate táctico.
         if (isDenseSoul()) {
-            // Almas Densas (Alta / Irregular): NO reciben +50% de Primera Liberación ni x2 de Resonancia,
-            // sino x3 al desatar la Furia Primordial.
+            // Almas Densas (Alta / Irregular): NO reciben Primera Liberación ni Resonancia,
+            // sino x1.75 al desatar la Furia Primordial.
             if (this.primordialFuryActive) {
-                total = total * 3;
+                total = (int) Math.round(total * 1.75);
             }
         } else {
-            if (player != null && isHoldingReleasedSpiritualSword(player)) {
-                // Power-up masivo de Primera Liberación: +50% a todas las estadísticas RPG (+5 puntos base)
-                total = (int) Math.round(total * 1.5) + 5;
-            }
-            if (player != null && player.level() != null && isSpiritualResonanceActive(player.level().getGameTime())) {
-                // Resonancia Espiritual (Modo Supremo a 200 de Afinidad): ¡x2 (DUPLICACIÓN) a todas las estadísticas RPG!
-                total = total * 2;
-            } else if (player != null && player.level() != null && spiritualResonanceUntilTick > 0) {
-                // Eco (Facción): al terminar la Resonancia conservas +25% durante 10 s (II: 20 s)
-                long since = player.level().getGameTime() - spiritualResonanceUntilTick;
-                if (since >= 0 && since < com.pablo.tenseicraft.skills.FactionEffects.resonanceEchoTicks(this)) {
-                    total = (int) Math.round(total * 1.25);
+            boolean resonanceActive = player != null && player.level() != null
+                    && isSpiritualResonanceActive(player.level().getGameTime());
+            if (resonanceActive) {
+                // Resonancia Espiritual: reemplaza a Primera Liberación (NO se apilan) con x1.55
+                total = (int) Math.round(total * 1.55);
+            } else {
+                if (player != null && isHoldingReleasedSpiritualSword(player)) {
+                    // Primera Liberación (pasiva en mano): +18% (+2 base) a estadísticas RPG
+                    total = (int) Math.round(total * 1.18) + 2;
+                }
+                if (player != null && player.level() != null && spiritualResonanceUntilTick > 0) {
+                    // Eco (Facción): al terminar la Resonancia conservas +15% durante 10 s (II: 20 s)
+                    long since = player.level().getGameTime() - spiritualResonanceUntilTick;
+                    if (since >= 0 && since < com.pablo.tenseicraft.skills.FactionEffects.resonanceEchoTicks(this)) {
+                        total = (int) Math.round(total * 1.15);
+                    }
                 }
             }
         }
-        // Forma Negra (Antimagia): x2 a todas las estadísticas mientras dura (hasta x2,5 con el nodo Poder)
+        // Forma Negra (Antimagia): x1.45 a x1.75 según el nodo Poder
         if (player != null && player.level() != null && isAntiMagicBlackFormActive(player.level().getGameTime())) {
             total = (int) Math.round(total * com.pablo.tenseicraft.skills.FactionEffects.blackFormMultiplier(this));
         }
@@ -2168,6 +2177,18 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         tag.putLong("ManaZoneUntilTick", this.manaZoneUntilTick);
         tag.putFloat("ManaZoneRadius", this.manaZoneRadius);
 
+        ListTag disabledSpellsList = new ListTag();
+        for (String disabledId : this.disabledWheelSpells) {
+            disabledSpellsList.add(StringTag.valueOf(disabledId));
+        }
+        tag.put("DisabledWheelSpells", disabledSpellsList);
+
+        ListTag extraElementList = new ListTag();
+        for (ExtraElement extra : this.extraElements) {
+            extraElementList.add(StringTag.valueOf(extra.getId()));
+        }
+        tag.put("ExtraElements", extraElementList);
+
         ListTag grimoireList = new ListTag();
         for (Map.Entry<String, Integer> entry : unlockedGrimoireSpells.entrySet()) {
             CompoundTag gTag = new CompoundTag();
@@ -2176,6 +2197,17 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
             grimoireList.add(gTag);
         }
         tag.put("UnlockedGrimoireSpells", grimoireList);
+
+        ListTag upgradeProgList = new ListTag();
+        for (Map.Entry<String, Integer> entry : spellUpgradeProgress.entrySet()) {
+            if (entry.getValue() != null && entry.getValue() > 0) {
+                CompoundTag uTag = new CompoundTag();
+                uTag.putString("Id", entry.getKey());
+                uTag.putInt("Progress", entry.getValue());
+                upgradeProgList.add(uTag);
+            }
+        }
+        tag.put("SpellUpgradeProgress", upgradeProgList);
 
         ListTag skillList = new ListTag();
         for (String skill : unlockedSkills) {
@@ -2574,6 +2606,22 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         if (tag.contains("ManaZoneRadius", Tag.TAG_FLOAT)) {
             this.manaZoneRadius = tag.getFloat("ManaZoneRadius");
         }
+        this.disabledWheelSpells.clear();
+        if (tag.contains("DisabledWheelSpells", Tag.TAG_LIST)) {
+            ListTag dList = tag.getList("DisabledWheelSpells", Tag.TAG_STRING);
+            for (int i = 0; i < dList.size(); i++) {
+                String s = dList.getString(i);
+                if (s != null && !s.isEmpty()) this.disabledWheelSpells.add(s);
+            }
+        }
+        this.extraElements.clear();
+        if (tag.contains("ExtraElements", Tag.TAG_LIST)) {
+            ListTag eList = tag.getList("ExtraElements", Tag.TAG_STRING);
+            for (int i = 0; i < eList.size(); i++) {
+                ExtraElement extra = ExtraElement.byId(eList.getString(i));
+                if (extra != null) this.extraElements.add(extra);
+            }
+        }
         this.unlockedGrimoireSpells.clear();
         if (tag.contains("UnlockedGrimoireSpells", Tag.TAG_LIST)) {
             ListTag grimoireList = tag.getList("UnlockedGrimoireSpells", Tag.TAG_COMPOUND);
@@ -2583,6 +2631,19 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
                 int lvl = Math.max(1, gTag.getInt("Level"));
                 if (!id.isEmpty()) {
                     this.unlockedGrimoireSpells.put(id, lvl);
+                }
+            }
+        }
+
+        this.spellUpgradeProgress.clear();
+        if (tag.contains("SpellUpgradeProgress", Tag.TAG_LIST)) {
+            ListTag upgradeProgList = tag.getList("SpellUpgradeProgress", Tag.TAG_COMPOUND);
+            for (int i = 0; i < upgradeProgList.size(); i++) {
+                CompoundTag uTag = upgradeProgList.getCompound(i);
+                String id = uTag.getString("Id");
+                int prog = Math.max(0, uTag.getInt("Progress"));
+                if (!id.isEmpty() && prog > 0) {
+                    this.spellUpgradeProgress.put(id, prog);
                 }
             }
         }
@@ -2693,6 +2754,44 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         return grimoireAffinityMigrated;
     }
 
+    public boolean isWheelSpellDisabled(String spellId) {
+        return spellId != null && this.disabledWheelSpells.contains(spellId);
+    }
+
+    public void toggleWheelSpell(String spellId) {
+        if (spellId == null || spellId.isEmpty()) return;
+        if (!this.disabledWheelSpells.remove(spellId)) {
+            this.disabledWheelSpells.add(spellId);
+        }
+    }
+
+    public void clearDisabledWheelSpells() {
+        this.disabledWheelSpells.clear();
+    }
+
+    public Set<String> getDisabledWheelSpells() {
+        return java.util.Collections.unmodifiableSet(this.disabledWheelSpells);
+    }
+
+    // ----- Elementos Extras
+
+    public boolean hasExtraElement(ExtraElement element) {
+        return element != null && this.extraElements.contains(element);
+    }
+
+    /** Concede un Elemento Extra. Devuelve true si es nuevo (para anunciarlo una sola vez). */
+    public boolean unlockExtraElement(ExtraElement element) {
+        return element != null && this.extraElements.add(element);
+    }
+
+    public void removeExtraElement(ExtraElement element) {
+        if (element != null) this.extraElements.remove(element);
+    }
+
+    public Set<ExtraElement> getExtraElements() {
+        return java.util.Collections.unmodifiableSet(this.extraElements);
+    }
+
     public void setGrimoireAffinityMigrated(boolean migrated) {
         this.grimoireAffinityMigrated = migrated;
     }
@@ -2726,7 +2825,22 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
 
     public void clearGrimoireSpells() {
         this.unlockedGrimoireSpells.clear();
+        this.spellUpgradeProgress.clear();
         this.activeAntiMagicBlade = "";
+    }
+
+    public int getSpellUpgradeProgress(String spellId) {
+        if (spellId == null || spellId.isEmpty()) return 0;
+        return this.spellUpgradeProgress.getOrDefault(spellId, 0);
+    }
+
+    public void setSpellUpgradeProgress(String spellId, int progress) {
+        if (spellId == null || spellId.isEmpty()) return;
+        if (progress <= 0) {
+            this.spellUpgradeProgress.remove(spellId);
+        } else {
+            this.spellUpgradeProgress.put(spellId, progress);
+        }
     }
 
     public String getCurrentLocationName() {

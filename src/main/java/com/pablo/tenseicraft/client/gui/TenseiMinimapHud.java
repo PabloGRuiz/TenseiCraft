@@ -21,6 +21,7 @@ import com.pablo.tenseicraft.mobs.BossScalingHandler;
 import com.pablo.tenseicraft.party.ClientPartyData;
 import com.pablo.tenseicraft.network.SyncVoidInvasionsPayload;
 import com.pablo.tenseicraft.party.PartyMemberInfo;
+import com.pablo.tenseicraft.ui.UiCategory;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -92,9 +93,19 @@ public class TenseiMinimapHud {
     private static long lastBakeGameTime = Long.MIN_VALUE;
     private static boolean lastRadarRingState = false;
 
-    public static int getMinimapBottomY() {
+    private static boolean minimapEnabled = true;
+
+    public static void setMinimapEnabled(boolean enabled) {
+        minimapEnabled = enabled;
+    }
+
+    public static boolean isMinimapVisible() {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || mc.options.hideGui) {
+        return minimapEnabled && mc.player != null && mc.level != null && !mc.options.hideGui && mc.screen == null;
+    }
+
+    public static int getMinimapBottomY() {
+        if (!isMinimapVisible()) {
             return 0;
         }
         return MARGIN + DISPLAY_SIZE + PILL_HEIGHT + 8;
@@ -111,10 +122,10 @@ public class TenseiMinimapHud {
         }
 
         Minecraft mc = Minecraft.getInstance();
-        Player player = mc.player;
-        if (player == null || mc.level == null || mc.options.hideGui || mc.screen != null) {
+        if (!isMinimapVisible()) {
             return;
         }
+        Player player = mc.player;
 
         ensureTextureInitialized(mc);
         if (mapTexture == null || mapTextureLocation == null) {
@@ -528,7 +539,16 @@ public class TenseiMinimapHud {
                 continue;
             }
 
-            // 1. NPCs con nombre propio: cada uno con su forma y color (Gremio azul, Herrera bronce, Alice rosa...)
+            // 1. NPCs con misión/evento activo: ícono unificado en 3 colores (Dorado/Morado/Verde)
+            var questMarker = com.pablo.tenseicraft.client.renderer.NpcExclamationRenderer.markerInfoFor(entity);
+            if (questMarker != null) {
+                if (showImportantNpcs) {
+                    MapIcons.drawQuestNpc(gui, questMarker.category(), questMarker.turnInReady(), dotX, dotY, 1);
+                }
+                continue;
+            }
+
+            // 1b. NPCs de servicio sin misión pendiente: ícono discreto único
             if (icon != null && icon.isImportant()) {
                 if (showImportantNpcs) {
                     MapIcons.drawNpc(gui, icon, dotX, dotY, 1);
@@ -613,7 +633,7 @@ public class TenseiMinimapHud {
                 for (int i = 4; i <= 5; i++) {
                     int tx = Math.round(px + dx * i);
                     int ty = Math.round(py + dz * i);
-                    gui.fill(tx, ty, tx + 1, ty + 1, 0xFF33FF77);
+                    gui.fill(tx, ty, tx + 1, ty + 1, UiCategory.COMPANION.color);
                 }
             }
         }
@@ -682,7 +702,10 @@ public class TenseiMinimapHud {
             }
             int px = Math.round(centerScreenX + sx);
             int py = Math.round(centerScreenY + sz);
-            MapIcons.drawMarker(gui, obj.kind(), px, py, 1);
+            UiCategory cat = (obj.kind() == MapIcons.MarkerKind.GATE)
+                    ? UiCategory.DANGER
+                    : UiCategory.forQuestId(obj.questId());
+            MapIcons.drawMarker(gui, obj.kind(), cat, px, py, 1);
             if (offMap) {
                 // Punta hacia fuera indicando la dirección del objetivo
                 float dx = sx / clampRadius;
@@ -690,7 +713,7 @@ public class TenseiMinimapHud {
                 for (int i = 4; i <= 5; i++) {
                     int tx = Math.round(px + dx * i);
                     int ty = Math.round(py + dz * i);
-                    gui.fill(tx, ty, tx + 1, ty + 1, obj.kind().color);
+                    gui.fill(tx, ty, tx + 1, ty + 1, cat.color);
                 }
             }
         }

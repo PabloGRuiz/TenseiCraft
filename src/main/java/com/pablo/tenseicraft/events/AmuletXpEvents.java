@@ -154,10 +154,8 @@ public class AmuletXpEvents {
                         .withHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT,
                                 Component.translatable("tenseicraft.spiritual_sword.voice.name_button_hover"))));
 
-        player.sendSystemMessage(Component.empty());
         player.sendSystemMessage(Component.translatable("tenseicraft.spiritual_sword.voice.header"));
         player.sendSystemMessage(Component.translatable("tenseicraft.spiritual_sword.voice.whisper"));
         player.sendSystemMessage(Component.empty().append(nameBtn));
-        player.sendSystemMessage(Component.empty());
     }
 }

@@ -262,13 +262,11 @@ public final class GuildExamManager {
                 Component.translatable("tenseicraft.guild_exam.title").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD),
                 Component.translatable("tenseicraft.guild_exam.subtitle", target.getBadge(), exam.waves.size()).withStyle(ChatFormatting.YELLOW),
                 10, 50, 15);
-        player.sendSystemMessage(Component.empty());
         player.sendSystemMessage(Component.translatable("tenseicraft.guild_exam.intro.header", target.getBadge())
                 .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
         player.sendSystemMessage(Component.translatable("tenseicraft.guild_exam.intro.rule1", exam.waves.size()));
         player.sendSystemMessage(Component.translatable("tenseicraft.guild_exam.intro.rule2"));
         player.sendSystemMessage(Component.translatable("tenseicraft.guild_exam.intro.rule3", TIME_LIMIT_TICKS / 20));
-        player.sendSystemMessage(Component.empty());
         bw.playSound(null, c.getX() + 0.5, c.getY() + 1, c.getZ() + 0.5, SoundEvents.RAID_HORN.value(), SoundSource.AMBIENT, 0.7F, 1.2F);
         return true;
     }
@@ -597,12 +595,10 @@ public final class GuildExamManager {
         cheer(player, bw, true);
         cheer(player, bw, true);
 
-        player.sendSystemMessage(Component.empty());
         player.sendSystemMessage(Component.translatable("tenseicraft.guild_exam.passed.chat", exam.target.getBadge())
                 .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
         player.sendSystemMessage(Component.translatable("tenseicraft.guild_exam.passed.reward", WantedPosterItem.formatTencs(tencs)));
         player.sendSystemMessage(Component.translatable("tenseicraft.guild_exam.passed.next"));
-        player.sendSystemMessage(Component.empty());
     }
 
     private static void fail(Exam exam, ServerPlayer player, ServerLevel bw, String reasonKey) {

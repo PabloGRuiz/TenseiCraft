@@ -18,6 +18,8 @@ public class SkillTreeData {
     private final Map<String, Integer> levels = new HashMap<>();
     /** Nodos desbloqueados por hazaña o NPC (su nivel I es gratis). */
     private final Set<String> unlocked = new HashSet<>();
+    /** Nodos pasivos temporalmente desactivados por el jugador desde el árbol de habilidades. */
+    private final Set<String> disabledNodes = new HashSet<>();
     /** Contadores de hazañas. */
     private final Map<String, Integer> deeds = new HashMap<>();
     private int respecCount;
@@ -46,6 +48,22 @@ public class SkillTreeData {
     public boolean isUnlockedFlag(String nodeId) { return unlocked.contains(nodeId); }
     public boolean addUnlockedFlag(String nodeId) { return unlocked.add(nodeId); }
 
+    public boolean isDisabled(String nodeId) { return nodeId != null && disabledNodes.contains(nodeId); }
+    public void setDisabled(String nodeId, boolean disabled) {
+        if (nodeId == null || nodeId.isEmpty()) return;
+        if (disabled) disabledNodes.add(nodeId);
+        else disabledNodes.remove(nodeId);
+    }
+    public boolean toggleDisabled(String nodeId) {
+        if (nodeId == null || nodeId.isEmpty()) return false;
+        if (disabledNodes.contains(nodeId)) {
+            disabledNodes.remove(nodeId);
+            return false;
+        }
+        disabledNodes.add(nodeId);
+        return true;
+    }
+
     public int getDeed(String key) { return deeds.getOrDefault(key, 0); }
     public void setDeed(String key, int value) { deeds.put(key, Math.max(0, value)); }
 
@@ -73,6 +91,7 @@ public class SkillTreeData {
         awakened = false;
         levels.clear();
         unlocked.clear();
+        disabledNodes.clear();
         deeds.clear();
         respecCount = 0;
         bonusPoints = 0;
@@ -91,6 +110,9 @@ public class SkillTreeData {
         CompoundTag un = new CompoundTag();
         unlocked.forEach(id -> un.putBoolean(id, true));
         tag.put("Unlocked", un);
+        CompoundTag dis = new CompoundTag();
+        disabledNodes.forEach(id -> dis.putBoolean(id, true));
+        tag.put("DisabledNodes", dis);
         CompoundTag dd = new CompoundTag();
         deeds.forEach(dd::putInt);
         tag.put("Deeds", dd);
@@ -111,6 +133,8 @@ public class SkillTreeData {
         for (String k : lv.getAllKeys()) levels.put(k, lv.getInt(k));
         CompoundTag un = tag.getCompound("Unlocked");
         unlocked.addAll(un.getAllKeys());
+        CompoundTag dis = tag.getCompound("DisabledNodes");
+        disabledNodes.addAll(dis.getAllKeys());
         CompoundTag dd = tag.getCompound("Deeds");
         for (String k : dd.getAllKeys()) deeds.put(k, dd.getInt(k));
         respecCount = tag.getInt("Respecs");

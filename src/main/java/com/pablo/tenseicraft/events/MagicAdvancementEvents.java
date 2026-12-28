@@ -4,7 +4,6 @@ import com.pablo.tenseicraft.TenseiCraftMod;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.network.ModNetworking;
-import net.minecraft.ChatFormatting;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -59,16 +58,8 @@ public class MagicAdvancementEvents {
                 Component.translatable("tenseicraft.skilltree.voice_unlocked",
                         Component.translatable("tenseicraft.magic.skill.name")));
 
-        // Tensura Chat Announcement
-        player.sendSystemMessage(Component.empty());
-        player.sendSystemMessage(Component.translatable("tenseicraft.magic.votw.header").withStyle(ChatFormatting.BOLD));
-        player.sendSystemMessage(Component.translatable("tenseicraft.magic.votw.condition"));
+        // Chat: solo qué hace y dónde verlo. Los cánticos completos están en H › Técnicas aprendidas.
         player.sendSystemMessage(Component.translatable("tenseicraft.magic.votw.effect"));
-        player.sendSystemMessage(Component.translatable("tenseicraft.magic.votw.chants_header"));
-        player.sendSystemMessage(Component.translatable("tenseicraft.magic.votw.chant_physical"));
-        player.sendSystemMessage(Component.translatable("tenseicraft.magic.votw.chant_agility"));
-        player.sendSystemMessage(Component.translatable("tenseicraft.magic.votw.chant_fireball"));
-        player.sendSystemMessage(Component.translatable("tenseicraft.magic.votw.chant_channel"));
-        player.sendSystemMessage(Component.empty());
+        player.sendSystemMessage(Component.translatable("tenseicraft.magic.votw.where"));
     }
 }

@@ -708,11 +708,9 @@ public final class EclipseInvasionManager {
             }
             sl.playSound(null, player.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 1.0F, antiMagic ? 0.6F : 1.4F);
         }
-        player.sendSystemMessage(Component.empty());
         player.sendSystemMessage(Component.translatable("tenseicraft.eclipse.relic.header"));
         player.sendSystemMessage(Component.translatable(antiMagic
                 ? "tenseicraft.eclipse.relic.blade" : "tenseicraft.eclipse.relic.spell"));
-        player.sendSystemMessage(Component.empty());
     }
 
     /** Llamado al morir un jefe del Eclipse. */

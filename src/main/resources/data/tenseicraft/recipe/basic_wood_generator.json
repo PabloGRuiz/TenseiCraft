@@ -1,0 +1,21 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "LLV",
+    "LLV",
+    "VVV"
+  ],
+  "key": {
+    "L": {
+      "tag": "minecraft:logs"
+    },
+    "V": {
+      "item": "tenseicraft:voidsteel_ingot"
+    }
+  },
+  "result": {
+    "id": "tenseicraft:basic_wood_generator",
+    "count": 1
+  }
+}

@@ -183,7 +183,6 @@ public final class DivineErrandManager {
             ModNetworking.syncQuestsToPlayer(player);
         }
 
-        player.sendSystemMessage(Component.empty());
         player.sendSystemMessage(god.getChatPrefix().append(Component.translatable(
                 shrineGod == god ? "tenseicraft.divine.defense.intro_own" : "tenseicraft.divine.defense.intro_other",
                 shrineGod.getDisplayNameComponent()).withStyle(ChatFormatting.GOLD)));
@@ -364,7 +363,6 @@ public final class DivineErrandManager {
             TencEconomyHelper.deposit(player, tencs);
             ModAttributesHandler.updatePlayerAttributes(player);
             ModNetworking.syncToPlayer(player);
-            player.sendSystemMessage(Component.empty());
             player.sendSystemMessage(d.god.getChatPrefix().append(Component.translatable("tenseicraft.divine.defense.won",
                     d.shrineGod.getDisplayNameComponent()).withStyle(ChatFormatting.GOLD)));
             player.sendSystemMessage(Component.translatable("tenseicraft.divine.reward_line", prev, next,
@@ -465,13 +463,11 @@ public final class DivineErrandManager {
         }
         ModNetworking.syncToPlayer(player);
 
-        player.sendSystemMessage(Component.empty());
         player.sendSystemMessage(god.getChatPrefix().append(Component.translatable("tenseicraft.divine.offering.intro")
                 .withStyle(ChatFormatting.GOLD)));
         player.sendSystemMessage(Component.translatable("tenseicraft.divine.offering.list", describeItems(tag)));
         player.sendSystemMessage(Component.translatable("tenseicraft.divine.offering.where", shrine.getX(), shrine.getZ(),
                 god.getDisplayNameComponent(), OFFERING_TICKS / 1200));
-        player.sendSystemMessage(Component.empty());
         return true;
     }
 
@@ -552,7 +548,6 @@ public final class DivineErrandManager {
         level.playSound(null, altar, SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.BLOCKS, 1.0F, 0.8F);
 
         GreekGod speaker = god != null ? god : shrineGod;
-        player.sendSystemMessage(Component.empty());
         player.sendSystemMessage(speaker.getChatPrefix().append(Component.translatable(
                 bonus ? "tenseicraft.divine.offering.done_own" : "tenseicraft.divine.offering.done_other",
                 shrineGod.getDisplayNameComponent()).withStyle(ChatFormatting.GOLD)));

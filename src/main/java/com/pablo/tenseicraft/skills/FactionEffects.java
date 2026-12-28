@@ -62,7 +62,7 @@ public final class FactionEffects {
     // ================================================================== Forma Negra
 
     private static final int[] BF_DURATION_S = {10, 40, 70, 110};
-    private static final double[] BF_POWER = {2.0, 2.15, 2.3, 2.5};
+    private static final double[] BF_POWER = {1.45, 1.55, 1.65, 1.75};
 
     public static int blackFormDurationTicks(@Nullable PlayerRpgData d) {
         return BF_DURATION_S[lv(d, SkillNode.BF_DURATION)] * 20;
