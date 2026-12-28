@@ -22,7 +22,7 @@ public class ShadowFrogBossRenderer extends MobRenderer<ShadowFrogBossEntity, Sh
 
     @Override
     protected void scale(ShadowFrogBossEntity entity, PoseStack poseStack, float partialTickTime) {
-        poseStack.scale(4.5F, 4.5F, 4.5F);
+        poseStack.scale(1.85F, 1.85F, 1.85F);
     }
 
     @Override

@@ -80,7 +80,7 @@ public class ShadowSummonRenderer extends EntityRenderer<ShadowSummonEntity> {
                 skeletonRoot.render(poseStack, vc, packedLight, OverlayTexture.NO_OVERLAY, SHADOW_TINT);
             }
             case TOAD -> {
-                poseStack.scale(2.15F, 2.15F, 2.15F);
+                poseStack.scale(0.85F, 0.85F, 0.85F);
                 poseStack.translate(0.0F, -1.501F, 0.0F);
                 VertexConsumer vc = buffer.getBuffer(RenderType.entityTranslucent(TEX_TOAD));
                 toadRoot.render(poseStack, vc, packedLight, OverlayTexture.NO_OVERLAY, SHADOW_TINT_TOAD);
