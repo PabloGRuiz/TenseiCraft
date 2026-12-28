@@ -4,6 +4,7 @@ import com.pablo.tenseicraft.TenseiCraftMod;
 import com.pablo.tenseicraft.data.AdventurerRank;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
+import com.pablo.tenseicraft.data.ThreatLevel;
 import com.pablo.tenseicraft.economy.TencEconomyHelper;
 import com.pablo.tenseicraft.entities.AdventurerNpcEntity;
 import com.pablo.tenseicraft.entities.ModEntities;
@@ -340,9 +341,11 @@ public final class GuildExamManager {
             double z = c.getZ() + 0.5 - (o.weapon() == 2 ? 11.0 : 7.0);
             double y = c.getY() + 1.0;
             adv.moveTo(x, y, z, 0.0F, 0.0F);
-            adv.setData(ModAttachments.MOB_RANK, o.rank().getIndex());
+            ThreatLevel examThreat = ThreatLevel.values()[o.rank().getIndex()];
+            ThreatLevel.fixThreat(adv, examThreat);
             adv.finalizeSpawn(bw, bw.getCurrentDifficultyAt(BlockPos.containing(x, y, z)), MobSpawnType.EVENT, null);
             adv.setRank(o.rank());
+            ThreatLevel.fixThreat(adv, examThreat);
 
             adv.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
             switch (o.weapon()) {

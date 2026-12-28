@@ -369,18 +369,25 @@ public class BossScalingHandler {
             return;
         }
 
-        // 1. Escalado x10 de Vida Máxima
+        // 1. Escalado x10 de Vida Máxima (respetando topes: Rango A < 1000 HP real, Hazard <= 5000 HP real)
+        ThreatLevel threat = ThreatLevel.determineThreatLevel(entity);
         AttributeInstance maxHpAttr = entity.getAttribute(Attributes.MAX_HEALTH);
         if (maxHpAttr != null) {
             double originalHp = maxHpAttr.getBaseValue();
             entity.getPersistentData().putDouble(NBT_ORIGINAL_HP, originalHp);
             double newHp = originalHp * 10.0;
+            boolean has3x = maxHpAttr.hasModifier(com.pablo.tenseicraft.events.MobRankEvents.MOD_GLOBAL_ENTITY_HP_3X);
+            double factor = has3x ? 3.0 : 1.0;
+            if (threat == ThreatLevel.A) {
+                newHp = Math.min(newHp, 990.0 / factor);
+            } else if (threat == ThreatLevel.HAZARD) {
+                newHp = Math.max(1000.0 / factor, Math.min(newHp, 5000.0 / factor));
+            }
             maxHpAttr.setBaseValue(newHp);
-            entity.setHealth((float) newHp);
+            entity.setHealth(entity.getMaxHealth());
         }
 
         // 2. Escalado x2.5 de Daño de Ataque (con mínimos garantizados según amenaza)
-        ThreatLevel threat = ThreatLevel.determineThreatLevel(entity);
         AttributeInstance dmgAttr = entity.getAttribute(Attributes.ATTACK_DAMAGE);
         if (dmgAttr != null && dmgAttr.getBaseValue() > 0.0) {
             double originalDmg = dmgAttr.getBaseValue();

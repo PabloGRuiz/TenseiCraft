@@ -50,6 +50,13 @@ public enum MobRankJadeProvider implements IEntityComponentProvider {
             }
         } else if (living instanceof AdventurerNpcEntity adventurer) {
             tooltip.add(Component.translatable("tenseicraft.jade.guild_rank", adventurer.getRank().getBadge()));
+            var cls = adventurer.getAdventurerClass();
+            if (cls.needsFactionRank()) {
+                tooltip.add(Component.translatable("tenseicraft.jade.adventurer_class_element", cls.displayName(),
+                        Component.translatable(adventurer.getGrimoireElement().getTranslationKey())));
+            } else {
+                tooltip.add(Component.translatable("tenseicraft.jade.adventurer_class", cls.displayName()));
+            }
             if (adventurer.isGateGuard()) {
                 tooltip.add(Component.translatable("tenseicraft.jade.gate_guard"));
             }

@@ -80,7 +80,7 @@ public class TrueHeroLeoEntity extends Monster implements ThreatRanked {
     public static final int PHOENIX_AWAKENED = 2;
 
     private final ServerBossEvent bossEvent = (ServerBossEvent) new ServerBossEvent(
-            Component.translatable("tenseicraft.boss.leo.bar", ThreatLevel.CATASTROPHE.getBadge()),
+            Component.translatable("tenseicraft.boss.leo.bar", ThreatLevel.CALAMITY.getBadge()),
             BossEvent.BossBarColor.YELLOW,
             BossEvent.BossBarOverlay.NOTCHED_12
     ).setDarkenScreen(true);
@@ -106,7 +106,7 @@ public class TrueHeroLeoEntity extends Monster implements ThreatRanked {
 
     public static AttributeSupplier.Builder createAttributes() {
         return Monster.createMonsterAttributes()
-                .add(Attributes.MAX_HEALTH, 5500.0D)
+                .add(Attributes.MAX_HEALTH, 10000.0D)
                 .add(Attributes.ATTACK_DAMAGE, 93.0D) // +7 Espada de Netherita = 100.0 daño exacto por hit
                 .add(Attributes.ARMOR, 24.0D)
                 .add(Attributes.ARMOR_TOUGHNESS, 14.0D)
@@ -184,13 +184,13 @@ public class TrueHeroLeoEntity extends Monster implements ThreatRanked {
     public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, DifficultyInstance difficulty,
                                         MobSpawnType reason, @Nullable SpawnGroupData spawnData) {
         SpawnGroupData data = super.finalizeSpawn(level, difficulty, reason, spawnData);
-        this.setData(ModAttachments.MOB_RANK, ThreatLevel.CATASTROPHE.ordinal());
-        this.setCustomName(Component.translatable("tenseicraft.boss.leo.custom_name", ThreatLevel.CATASTROPHE.getBadge()));
+        this.setData(ModAttachments.MOB_RANK, ThreatLevel.CALAMITY.ordinal());
+        this.setCustomName(Component.translatable("tenseicraft.boss.leo.custom_name", ThreatLevel.CALAMITY.getBadge()));
         this.setCustomNameVisible(true);
 
         AttributeInstance maxHp = this.getAttribute(Attributes.MAX_HEALTH);
         if (maxHp != null) {
-            maxHp.setBaseValue(5500.0D);
+            maxHp.setBaseValue(10000.0D);
         }
         this.setHealth(this.getMaxHealth());
         this.populateDefaultEquipmentSlots(level.getRandom(), difficulty);
@@ -234,7 +234,7 @@ public class TrueHeroLeoEntity extends Monster implements ThreatRanked {
 
         this.bossEvent.setProgress(0.05F);
         this.bossEvent.setColor(BossEvent.BossBarColor.RED);
-        this.bossEvent.setName(Component.translatable("tenseicraft.boss.leo.phoenix_bar", ThreatLevel.CATASTROPHE.getBadge()));
+        this.bossEvent.setName(Component.translatable("tenseicraft.boss.leo.phoenix_bar", ThreatLevel.CALAMITY.getBadge()));
 
         sl.playSound(null, this.getX(), this.getY(), this.getZ(),
                 SoundEvents.TOTEM_USE, SoundSource.HOSTILE, 2.0F, 0.85F);
@@ -262,7 +262,7 @@ public class TrueHeroLeoEntity extends Monster implements ThreatRanked {
 
         this.bossEvent.setProgress(1.0F);
         this.bossEvent.setColor(BossEvent.BossBarColor.RED);
-        this.setCustomName(Component.translatable("tenseicraft.boss.leo.phoenix_custom_name", ThreatLevel.CATASTROPHE.getBadge()));
+        this.setCustomName(Component.translatable("tenseicraft.boss.leo.phoenix_custom_name", ThreatLevel.CALAMITY.getBadge()));
 
         sl.playSound(null, this.getX(), this.getY(), this.getZ(),
                 SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 2.0F, 0.9F);
@@ -297,6 +297,14 @@ public class TrueHeroLeoEntity extends Monster implements ThreatRanked {
 
         // Mantener bossbar actualizada
         this.bossEvent.setProgress(Mth.clamp(this.getHealth() / Math.max(1.0F, this.getMaxHealth()), 0.0F, 1.0F));
+
+        // Rasgo de Calamidad (Bendición del Fénix): super regeneración pasiva (aparente inmortalidad)
+        if (!isPhoenixResurrecting() && this.isAlive() && this.tickCount % 20 == 0 && this.getHealth() < this.getMaxHealth()) {
+            float regenPct = isPhoenixAwakened() ? 0.008F : 0.004F; // 80 HP/s despertado, 40 HP/s normal
+            this.heal(this.getMaxHealth() * regenPct);
+            sl.sendParticles(ParticleTypes.FLAME, this.getX(), this.getY() + 1.1, this.getZ(),
+                    isPhoenixAwakened() ? 8 : 4, 0.45, 0.6, 0.45, 0.02);
+        }
 
         // Mantener foco en la presa designada si sigue cerca
         if (this.huntedPlayerUuid != null && (this.getTarget() == null || !this.getTarget().isAlive())) {
@@ -522,7 +530,7 @@ public class TrueHeroLeoEntity extends Monster implements ThreatRanked {
             this.entityData.set(DATA_PHOENIX_STATE, state);
             if (state == PHOENIX_AWAKENED) {
                 this.bossEvent.setColor(BossEvent.BossBarColor.RED);
-                this.bossEvent.setName(Component.translatable("tenseicraft.boss.leo.phoenix_bar", ThreatLevel.CATASTROPHE.getBadge()));
+                this.bossEvent.setName(Component.translatable("tenseicraft.boss.leo.phoenix_bar", ThreatLevel.CALAMITY.getBadge()));
             }
         }
         if (tag.contains("ResurrectTicks")) this.resurrectTicks = tag.getInt("ResurrectTicks");
@@ -573,6 +581,6 @@ public class TrueHeroLeoEntity extends Monster implements ThreatRanked {
     /** Rango de Amenaza declarado: el mismo que muestra su nombre (ver ThreatRanked). */
     @Override
     public ThreatLevel getThreatRank() {
-        return ThreatLevel.CATASTROPHE;
+        return ThreatLevel.CALAMITY;
     }
 }

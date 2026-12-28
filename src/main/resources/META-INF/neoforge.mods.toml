@@ -5,7 +5,7 @@ issueTrackerURL="https://github.com/PabloGRuiz/TenseiCraft/issues"
 
 [[mods]]
 modId="tenseicraft"
-version="1.0.7"
+version="1.0.8"
 displayName="TenseiCraft"
 displayURL="https://github.com/PabloGRuiz/TenseiCraft"
 logoFile="logo.png"

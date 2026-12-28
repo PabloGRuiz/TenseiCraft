@@ -47,7 +47,7 @@ public enum BossBestiary {
             () -> List.of(ModItems.NIGHT_STALKER_RING.get(), ModItems.RADIANT_SOUL_GEM.get())),
     REIMU("reimu", e -> e instanceof ReimuBossEntity, ThreatLevel.CALAMITY, null, 2000L,
             List::of),
-    LEO("leo", e -> e instanceof TrueHeroLeoEntity, ThreatLevel.CATASTROPHE, null, 3000L,
+    LEO("leo", e -> e instanceof TrueHeroLeoEntity, ThreatLevel.CALAMITY, null, 3000L,
             () -> List.of(ModItems.ROYAL_TENC.get()));
 
     private final String id;

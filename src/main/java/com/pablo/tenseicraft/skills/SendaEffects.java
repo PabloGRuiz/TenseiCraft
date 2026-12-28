@@ -343,8 +343,10 @@ public final class SendaEffects {
         // Provocación activa: solo puede mirar al Guardián
         CompoundTag md = mob.getPersistentData();
         if (md.hasUUID(TAG_TAUNT_BY) && md.getLong(TAG_TAUNT_UNTIL) > sl.getGameTime()) {
-            Player taunter = sl.getPlayerByUUID(md.getUUID(TAG_TAUNT_BY));
-            if (taunter != null && taunter.isAlive() && target != taunter) {
+            // El que provoca puede ser un jugador Guardián o un aventurero tanque
+            net.minecraft.world.entity.Entity raw = sl.getEntity(md.getUUID(TAG_TAUNT_BY));
+            if (raw instanceof LivingEntity taunter && taunter.isAlive() && target != taunter
+                    && taunter.distanceToSqr(mob) < 32.0D * 32.0D) {
                 event.setNewAboutToBeSetTarget(taunter);
                 return;
             }

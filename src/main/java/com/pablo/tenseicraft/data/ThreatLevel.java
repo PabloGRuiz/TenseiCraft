@@ -72,11 +72,11 @@ public enum ThreatLevel {
     B("B", "Rango B", ChatFormatting.DARK_PURPLE, false,
             90.0, 14.0, 110.0, 16.0, 9.0, 2.0, 0.35, 0.13, 0xB326F2),
     A("A", "Rango A", ChatFormatting.LIGHT_PURPLE, false,
-            140.0, 19.0, 175.0, 22.0, 12.0, 4.0, 0.48, 0.16, 0xF233D9),
+            140.0, 19.0, 240.0, 22.0, 12.0, 4.0, 0.48, 0.16, 0xF233D9),
     HAZARD("Hazard", "Hazard / Alerta", ChatFormatting.GOLD, true,
-            240.0, 26.0, 290.0, 30.0, 15.0, 6.0, 0.62, 0.19, 0xFFBF0D),
+            334.0, 26.0, 450.0, 30.0, 15.0, 6.0, 0.62, 0.19, 0xFFBF0D),
     CALAMITY("Calamity", "Calamity / Calamidad", ChatFormatting.RED, true,
-            420.0, 36.0, 520.0, 40.0, 18.0, 8.0, 0.75, 0.22, 0xF22626),
+            1667.0, 36.0, 3334.0, 40.0, 18.0, 8.0, 0.75, 0.22, 0xF22626),
     DISASTER("Disaster", "Disaster / Desastre", ChatFormatting.DARK_RED, true,
             800.0, 48.0, 1050.0, 54.0, 22.0, 10.0, 0.85, 0.24, 0xB30000),
     GRAND_DISASTER("Grand Disaster", "Grand Disaster / Gran Desastre", ChatFormatting.LIGHT_PURPLE, true,
@@ -289,13 +289,13 @@ public enum ThreatLevel {
         }
 
         if (entity instanceof EnderDragon)
-            return GRAND_DISASTER;
+            return HAZARD;
         if (entity instanceof Warden)
-            return GRAND_DISASTER;
+            return HAZARD;
         if (entity instanceof WitherBoss)
-            return DISASTER;
+            return HAZARD;
         if (entity instanceof ElderGuardian)
-            return CALAMITY;
+            return A;
         return null;
     }
 

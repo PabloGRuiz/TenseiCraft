@@ -1173,7 +1173,12 @@ public class NpcDialogueScreen extends Screen {
 
         if ("adventurer".equals(npcType)) {
             AdventurerRank rank = AdventurerRank.fromIndex(rankIndex);
-            guiGraphics.drawString(this.font, Component.literal("§7").append(Component.translatable("tenseicraft.social.npc_type_adventurer")).append(" | ").append(rank.getBadge()), textX, textY + 11, 0xFFAAAAAA, false);
+            Component header = Component.literal("§7").append(Component.translatable("tenseicraft.social.npc_type_adventurer")).append(" | ").append(rank.getBadge());
+            if (this.minecraft != null && this.minecraft.level != null
+                    && this.minecraft.level.getEntity(entityId) instanceof com.pablo.tenseicraft.entities.AdventurerNpcEntity adv) {
+                header = header.copy().append(Component.literal(" §7| ")).append(adv.getAdventurerClass().displayName());
+            }
+            guiGraphics.drawString(this.font, header, textX, textY + 11, 0xFFAAAAAA, false);
         } else if ("guild_master".equals(npcType)) {
             guiGraphics.drawString(this.font, Component.translatable("tenseicraft.social.npc_title.guild_master"), textX, textY + 11, 0xFFFFAA00, false);
         } else if ("alice".equals(npcType)) {

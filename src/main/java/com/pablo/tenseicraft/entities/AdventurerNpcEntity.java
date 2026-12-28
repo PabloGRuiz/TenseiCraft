@@ -86,7 +86,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDuelist, RangedAttackMob {
+public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDuelist, RangedAttackMob, GrimoireBearer {
 
     private static final EntityDataAccessor<Integer> DATA_SKIN_VARIANT =
             SynchedEntityData.defineId(AdventurerNpcEntity.class, EntityDataSerializers.INT);
@@ -108,6 +108,10 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
             SynchedEntityData.defineId(AdventurerNpcEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> DATA_IS_GATE_GUARD =
             SynchedEntityData.defineId(AdventurerNpcEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Integer> DATA_CLASS =
+            SynchedEntityData.defineId(AdventurerNpcEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<String> DATA_ELEMENT =
+            SynchedEntityData.defineId(AdventurerNpcEntity.class, EntityDataSerializers.STRING);
 
     public static final int TOTAL_VARIANTS = 3;
 
@@ -116,6 +120,18 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
             new RpgTacticalBowGoal<>(this, 1.0D, 18, 16.0F);
     private final RpgDuelCombatGoal<AdventurerNpcEntity> meleeGoal =
             new RpgDuelCombatGoal<>(this, 1.25D);
+    private final AdventurerClassKit.CasterGoal casterGoal = new AdventurerClassKit.CasterGoal(this);
+
+    // Clase y habilidades (ver AdventurerClassKit)
+    int tauntCooldown = 0;
+    int abilityCooldown = 40;
+    int supportCooldown = 0;
+    int buffCooldown = 100;
+    int buffIndex = 0;
+    @Nullable
+    List<io.redspace.ironsspellbooks.api.spells.AbstractSpell> spellPool = null;
+    /** Aventurero de una versión anterior (sin clase guardada): se le asigna clase y equipo en el primer tick. */
+    private boolean needsClassKit = false;
 
     // Hiring & Companion status
     private UUID hiredOwnerUuid = null;
@@ -189,6 +205,81 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
         builder.define(DATA_AFFINITY, 0);
         builder.define(DATA_IS_ETERNAL, false);
         builder.define(DATA_IS_GATE_GUARD, false);
+        builder.define(DATA_CLASS, AdventurerClass.WARRIOR.ordinal());
+        builder.define(DATA_ELEMENT, com.pablo.tenseicraft.items.SpiritualSwordItem.BladeElement.ARCANA.getId());
+    }
+
+    // ------------------------------------------------------------------ clase
+
+    public AdventurerClass getAdventurerClass() {
+        int i = this.entityData.get(DATA_CLASS);
+        AdventurerClass[] all = AdventurerClass.values();
+        return i >= 0 && i < all.length ? all[i] : AdventurerClass.WARRIOR;
+    }
+
+    public void setAdventurerClass(AdventurerClass cls) {
+        this.entityData.set(DATA_CLASS, (cls != null ? cls : AdventurerClass.WARRIOR).ordinal());
+        this.spellPool = null;
+    }
+
+    @Override
+    public com.pablo.tenseicraft.items.SpiritualSwordItem.BladeElement getGrimoireElement() {
+        var parsed = com.pablo.tenseicraft.items.SpiritualSwordItem.BladeElement.byId(this.entityData.get(DATA_ELEMENT));
+        return (parsed != null && parsed != com.pablo.tenseicraft.items.SpiritualSwordItem.BladeElement.NONE)
+                ? parsed : com.pablo.tenseicraft.items.SpiritualSwordItem.BladeElement.ARCANA;
+    }
+
+    public void setGrimoireElement(com.pablo.tenseicraft.items.SpiritualSwordItem.BladeElement element) {
+        var safe = (element != null && element != com.pablo.tenseicraft.items.SpiritualSwordItem.BladeElement.NONE)
+                ? element : com.pablo.tenseicraft.items.SpiritualSwordItem.BladeElement.ARCANA;
+        this.entityData.set(DATA_ELEMENT, safe.getId());
+        this.spellPool = null;
+    }
+
+    @Override
+    public boolean isGrimoireFloatingActive() {
+        return this.isAlive() && AdventurerClassKit.showsFloatingGrimoire(this);
+    }
+
+    /**
+     * Aliados: su grupo si está contratado, y en la ciudad los jugadores, aldeanos y demás aventureros.
+     * Nunca lo es quien lo ataca ni su objetivo. Lo usan la IA, los hechizos de Iron's Spells y las técnicas espirituales.
+     */
+    @Override
+    public boolean isAlliedTo(Entity other) {
+        if (super.isAlliedTo(other)) return true;
+        if (other == null || other == this) return false;
+        if (other == this.getTarget() || other == this.getLastHurtByMob()) return false;
+        if (this.getTags().contains(com.pablo.tenseicraft.divine.DivinePowers.TAG_FOE)) return false;
+        if (other.getTags().contains(com.pablo.tenseicraft.divine.DivinePowers.TAG_FOE)) return false;
+        if (this.isHired() && com.pablo.tenseicraft.party.PartyManager.isAllied(this, other)) return true;
+        if (other instanceof net.minecraft.world.entity.monster.Enemy) return false;
+        if (other instanceof Player p) return !p.isSpectator();
+        return other instanceof net.minecraft.world.entity.npc.AbstractVillager
+                || other instanceof TownswomanNpcEntity
+                || other instanceof AdventurerNpcEntity
+                || other instanceof CourtMageEntity
+                || other instanceof SpiritualReaperEntity
+                || other instanceof net.minecraft.world.entity.animal.IronGolem;
+    }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (!this.level().isClientSide()) {
+            amount *= AdventurerClassKit.incomingDamageMultiplier(this);
+        }
+        return super.hurt(source, amount);
+    }
+
+    @Override
+    public boolean doHurtTarget(Entity target) {
+        boolean hit = super.doHurtTarget(target);
+        if (hit && getAdventurerClass() == AdventurerClass.SPIRIT_BLADE && this.level() instanceof ServerLevel sl
+                && target instanceof LivingEntity living
+                && this.getMainHandItem().getItem() instanceof com.pablo.tenseicraft.items.SpiritualSwordItem) {
+            NpcSpellCasterHelper.applyElementalHitEffect(sl, this, living, getGrimoireElement(), 1);
+        }
+        return hit;
     }
 
     public boolean isGateGuard() {
@@ -207,6 +298,7 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
             this.entityData.set(DATA_IS_GATE_GUARD, true);
         }
         AdventurerRank safeRank = rank != null ? rank : AdventurerRank.C;
+        setAdventurerClass(AdventurerClass.TANK);
         setRank(safeRank);
         this.setPersistenceRequired();
         this.setSkinVariant(this.getRandom().nextInt(TOTAL_VARIANTS));
@@ -224,6 +316,7 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
         for (EquipmentSlot slot : EquipmentSlot.values()) {
             this.setDropChance(slot, 0.01F);
         }
+        applyRankAttributes(safeRank);
         reassessWeaponGoal();
     }
 
@@ -280,8 +373,11 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
             }
             this.goalSelector.removeGoal(this.meleeGoal);
             this.goalSelector.removeGoal(this.bowGoal);
+            if (this.casterGoal != null) this.goalSelector.removeGoal(this.casterGoal);
             ItemStack itemstack = this.getItemInHand(ProjectileUtil.getWeaponHoldingHand(this, item -> item instanceof BowItem));
-            if (itemstack.is(Items.BOW)) {
+            if (this.casterGoal != null && AdventurerClassKit.showsFloatingGrimoire(this)) {
+                this.goalSelector.addGoal(2, this.casterGoal);
+            } else if (itemstack.is(Items.BOW)) {
                 this.goalSelector.addGoal(2, this.bowGoal);
             } else {
                 this.goalSelector.addGoal(2, this.meleeGoal);
@@ -292,7 +388,7 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
     @Override
     public void setItemSlot(EquipmentSlot slot, ItemStack stack) {
         super.setItemSlot(slot, stack);
-        if (!this.level().isClientSide && slot == EquipmentSlot.MAINHAND) {
+        if (!this.level().isClientSide && (slot == EquipmentSlot.MAINHAND || slot == EquipmentSlot.OFFHAND)) {
             this.reassessWeaponGoal();
         }
     }
@@ -344,6 +440,21 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
                 this.parryTicks--;
                 if (this.parryTicks <= 0) {
                     setBlockingOrParrying(false);
+                }
+            }
+            if (this.level() instanceof ServerLevel sl) {
+                if (this.needsClassKit) {
+                    this.needsClassKit = false;
+                    setAdventurerClass(AdventurerClass.roll(getRank(), this.getRandom()));
+                    AdventurerClassKit.equip(this, this.getRandom());
+                }
+                if (this.tickCount % 100 == 0 && this.hasData(ModAttachments.MOB_RANK)
+                        && this.entityData.get(DATA_RANK) != getRank().getIndex()) {
+                    this.entityData.set(DATA_RANK, getRank().getIndex());
+                }
+                AdventurerClassKit.tickAbilities(this, sl);
+                if (this.tickCount % 40 == 0) {
+                    AdventurerClassKit.ensureFloatingGrimoire(this, sl);
                 }
             }
         }
@@ -878,9 +989,10 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
         AdventurerRank current = getRank();
         if (current.isMaxRank()) return;
         AdventurerRank next = current.getNextRank();
+        AdventurerClass oldClass = getAdventurerClass();
+        setAdventurerClass(AdventurerClass.fitToRank(oldClass, next, this.getRandom()));
         setRank(next);
-        applyRankAttributes(next);
-        populateDefaultEquipmentSlots(this.level().getRandom(), this.level().getCurrentDifficultyAt(this.blockPosition()));
+        AdventurerClassKit.equip(this, this.level().getRandom());
 
         // Curar por completo al ascender
         this.setHealth(this.getMaxHealth());
@@ -896,6 +1008,12 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
             Component nameComp = hasCustomName() ? getCustomName() : Component.translatable("tenseicraft.npc.adventurer.your_adventurer");
             owner.sendSystemMessage(Component.translatable("tenseicraft.npc.adventurer.ascended", nameComp, next.getBadge()));
             owner.sendSystemMessage(Component.translatable("tenseicraft.npc.adventurer.ascended_stats"));
+            if (getAdventurerClass() != oldClass) {
+                owner.sendSystemMessage(Component.translatable("tenseicraft.npc.adventurer.class_awakened",
+                        nameComp, getAdventurerClass().displayName()));
+            } else if (getAdventurerClass() == AdventurerClass.TANK && next == AdventurerRank.D) {
+                owner.sendSystemMessage(Component.translatable("tenseicraft.npc.adventurer.tank_reforged", nameComp));
+            }
         }
     }
 
@@ -946,6 +1064,10 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
     }
 
     public AdventurerRank getRank() {
+        if (!this.level().isClientSide() && this.hasData(ModAttachments.MOB_RANK)) {
+            int idx = this.getData(ModAttachments.MOB_RANK);
+            if (idx >= 0 && idx < AdventurerRank.values().length) return AdventurerRank.fromIndex(idx);
+        }
         if (this.entityData != null) {
             int rankIdx = this.entityData.get(DATA_RANK);
             if (rankIdx >= 0 && rankIdx < AdventurerRank.values().length) {
@@ -1012,16 +1134,27 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
         double levelBonusHp = Math.max(0, this.adventurerLevel - 1) * 1.5;
         double levelBonusAtk = Math.max(0, this.adventurerLevel - 1) * 0.25;
 
+        // Clase: multiplicadores y, para los tanques, las estadísticas del equipo reforjado
+        AdventurerClass cls = getAdventurerClass();
+        double[] mul = AdventurerClassKit.classMultipliers(cls, rank);
+        double[] reforge = AdventurerClassKit.reforgeBonus(this);
+        boolean tank = cls == AdventurerClass.TANK;
+
         var hpInst = this.getAttribute(Attributes.MAX_HEALTH);
         if (hpInst != null) {
-            hpInst.setBaseValue(maxHp + levelBonusHp);
+            hpInst.setBaseValue((maxHp + levelBonusHp) * mul[0] + reforge[0]);
         }
         var dmgInst = this.getAttribute(Attributes.ATTACK_DAMAGE);
-        if (dmgInst != null) dmgInst.setBaseValue(attack + levelBonusAtk);
+        if (dmgInst != null) dmgInst.setBaseValue((attack + levelBonusAtk) * mul[1] + reforge[2]);
         var armInst = this.getAttribute(Attributes.ARMOR);
-        if (armInst != null) armInst.setBaseValue(armor);
+        if (armInst != null) armInst.setBaseValue(armor * mul[2] + reforge[1]);
+        var toughInst = this.getAttribute(Attributes.ARMOR_TOUGHNESS);
+        if (toughInst != null) toughInst.setBaseValue(tank ? 2.0 + rank.getIndex() * 1.6 : 0.0);
+        var kbInst = this.getAttribute(Attributes.KNOCKBACK_RESISTANCE);
+        if (kbInst != null) kbInst.setBaseValue(tank ? (AdventurerClass.isFactionRank(rank) ? 0.6 : 0.35) : 0.0);
         var spdInst = this.getAttribute(Attributes.MOVEMENT_SPEED);
-        if (spdInst != null) spdInst.setBaseValue(speed);
+        if (spdInst != null) spdInst.setBaseValue(tank ? speed - 0.015 : speed);
+        if (this.getHealth() > this.getMaxHealth()) this.setHealth(this.getMaxHealth());
     }
 
     @Override
@@ -1032,103 +1165,32 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
         // 1. Asignar Rango y Estadísticas de combate escaladas
         if (!this.hasData(ModAttachments.MOB_RANK)) {
             AdventurerRank rank = rollRandomRank(random);
-            this.setData(ModAttachments.MOB_RANK, rank.getIndex());
-
             // Nivel inicial aleatorio del 1 al 20
             setAdventurerLevel(1 + random.nextInt(20));
             setAdventurerXp(0);
-            applyRankAttributes(rank);
-            this.setHealth(this.getMaxHealth());
+            setRank(rank);
         } else {
             if (getAdventurerLevel() < 1 || getAdventurerLevel() > 20) {
                 setAdventurerLevel(1 + random.nextInt(20));
             }
-            applyRankAttributes(getRank());
+            setRank(getRank());
         }
 
         // 2. Variante de skin aleatoria y personalidad de gustos
         setSkinVariant(random.nextInt(TOTAL_VARIANTS));
         setGiftPersonalityId(random.nextInt(5));
 
-        // 3. Equipamiento acorde al rango
+        // 3. Clase según el rango y equipamiento acorde
+        setAdventurerClass(AdventurerClass.roll(getRank(), random));
         populateDefaultEquipmentSlots(random, difficulty);
+        this.setHealth(this.getMaxHealth());
 
         return data;
     }
 
     @Override
     protected void populateDefaultEquipmentSlots(RandomSource random, DifficultyInstance difficulty) {
-        super.populateDefaultEquipmentSlots(random, difficulty);
-        AdventurerRank rank = getRank();
-        boolean isArcher = random.nextFloat() < 0.25f;
-
-        if (isArcher) {
-            ItemStack bow = switch (rank) {
-                case A, B -> new ItemStack(Items.BOW);
-                case C, D -> new ItemStack(Items.CROSSBOW);
-                default -> new ItemStack(Items.BOW);
-            };
-            this.setItemSlot(EquipmentSlot.MAINHAND, bow);
-        } else {
-            ItemStack melee = switch (rank) {
-                case A -> new ItemStack(Items.NETHERITE_SWORD);
-                case B -> new ItemStack(Items.DIAMOND_SWORD);
-                case C -> random.nextBoolean() ? new ItemStack(Items.DIAMOND_SWORD) : new ItemStack(Items.IRON_AXE);
-                case D -> new ItemStack(Items.IRON_SWORD);
-                case E -> random.nextBoolean() ? new ItemStack(Items.IRON_SWORD) : new ItemStack(Items.IRON_AXE);
-                default -> random.nextBoolean() ? new ItemStack(Items.STONE_SWORD) : new ItemStack(Items.IRON_AXE);
-            };
-            this.setItemSlot(EquipmentSlot.MAINHAND, melee);
-
-            if (rank == AdventurerRank.A || rank == AdventurerRank.B || rank == AdventurerRank.C) {
-                this.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
-                this.setDropChance(EquipmentSlot.OFFHAND, 0.05F);
-            }
-        }
-
-        // Armaduras acordes al rango
-        switch (rank) {
-            case A -> {
-                this.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.NETHERITE_HELMET));
-                this.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
-                this.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
-                this.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
-            }
-            case B -> {
-                this.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
-                this.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
-                this.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
-                this.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
-            }
-            case C -> {
-                this.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
-                this.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
-                this.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS));
-                this.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
-            }
-            case D -> {
-                this.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
-                this.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
-                this.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.CHAINMAIL_LEGGINGS));
-                this.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
-            }
-            case E -> {
-                this.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.CHAINMAIL_HELMET));
-                this.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.CHAINMAIL_CHESTPLATE));
-                this.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.LEATHER_BOOTS));
-            }
-            default -> { // F
-                if (random.nextBoolean()) {
-                    this.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET));
-                }
-                this.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.LEATHER_BOOTS));
-            }
-        }
-
-        for (EquipmentSlot slot : EquipmentSlot.values()) {
-            this.setDropChance(slot, 0.04F);
-        }
-        reassessWeaponGoal();
+        AdventurerClassKit.equip(this, random);
     }
 
     @Override
@@ -1203,6 +1265,8 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
         compound.putInt("AdventurerXp", adventurerXp);
         compound.putBoolean("IsEternalComrade", isEternalComrade);
         compound.putInt("Stance", stance.getId());
+        compound.putString("AdvClass", getAdventurerClass().id);
+        compound.putString("AdvElement", getGrimoireElement().getId());
         compound.putBoolean("IsGateGuard", gateGuard);
         compound.putString("GuardGateKey", guardGateKey != null ? guardGateKey : "");
         if (guardPostPos != null) {
@@ -1265,6 +1329,22 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
         if (compound.contains("Stance")) {
             this.stance = CompanionStance.fromId(compound.getInt("Stance"));
         }
+        if (compound.contains("AdvElement")) {
+            setGrimoireElement(com.pablo.tenseicraft.items.SpiritualSwordItem.BladeElement.byId(compound.getString("AdvElement")));
+        }
+        if (compound.contains("AdvClass")) {
+            setAdventurerClass(AdventurerClass.byId(compound.getString("AdvClass")));
+        } else {
+            // Aventurero anterior a las clases: los contratados, con nombre o de guardia conservan su equipo
+            boolean keepGear = compound.hasUUID("HiredOwner") || this.hasCustomName()
+                    || compound.getBoolean("IsGateGuard") || compound.getBoolean("IsEternalComrade");
+            if (keepGear) {
+                setAdventurerClass(this.getOffhandItem().getItem() instanceof net.minecraft.world.item.ShieldItem
+                        ? AdventurerClass.TANK : AdventurerClass.WARRIOR);
+            } else {
+                this.needsClassKit = true;
+            }
+        }
         this.gateGuard = compound.getBoolean("IsGateGuard");
         this.guardGateKey = compound.getString("GuardGateKey");
         if (compound.contains("GuardPostX")) {
@@ -1297,6 +1377,7 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
         if (this.entityData != null) {
             this.entityData.set(DATA_RANK, getRank().getIndex());
         }
+        applyRankAttributes(getRank());
 
         if (compound.contains("Affinities", Tag.TAG_COMPOUND)) {
             CompoundTag affTag = compound.getCompound("Affinities");

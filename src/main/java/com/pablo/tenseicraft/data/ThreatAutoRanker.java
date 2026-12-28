@@ -71,12 +71,17 @@ public final class ThreatAutoRanker {
         return Math.sqrt(Math.max(0.0, toughness * offense * speedFactor));
     }
 
+    /**
+     * Clasificación automática por poder: llega como máximo hasta HAZARD.
+     * Los rangos superiores a Hazard (Calamity+) se reservan para seres especiales con rasgos únicos (p. ej. Leo).
+     */
     public static ThreatLevel fromPower(double power) {
         ThreatLevel[] vals = ThreatLevel.values();
-        for (int i = 0; i < UPPER_BOUNDS.length; i++) {
+        int maxAuto = ThreatLevel.HAZARD.ordinal();
+        for (int i = 0; i < maxAuto && i < UPPER_BOUNDS.length; i++) {
             if (power < UPPER_BOUNDS[i]) return vals[i];
         }
-        return ThreatLevel.GENESIS;
+        return ThreatLevel.HAZARD;
     }
 
     /** Si tiene sentido darle rango: hostiles, neutrales (osos, lobos...) o cualquier mob que pueda pegar. */
@@ -103,18 +108,31 @@ public final class ThreatAutoRanker {
         return power(hp, damage, attr(entity, Attributes.ARMOR), attr(entity, Attributes.MOVEMENT_SPEED));
     }
 
-    /** Rango por estadísticas, sin mirar listas ni rangos guardados. */
+    /**
+     * Rango por estadísticas, sin mirar listas ni rangos guardados.
+     * Regla de vida real: < 1000 HP es como máximo Rango A; >= 1000 HP es Hazard (tope automático).
+     */
     public static ThreatLevel measure(LivingEntity entity) {
         if (!isRankable(entity)) return ThreatLevel.F;
-        return fromPower(measurePower(entity));
+        double realHp = entity.getMaxHealth();
+        if (realHp >= 1000.0) {
+            return ThreatLevel.HAZARD;
+        }
+        ThreatLevel measured = fromPower(measurePower(entity));
+        if (measured.ordinal() >= ThreatLevel.HAZARD.ordinal()) {
+            return ThreatLevel.A;
+        }
+        return measured;
     }
 
     /**
-     * Rango de un jefe de otro mod: su rango medido sube uno por tener mecánicas de jefe, y nunca baja de A.
+     * Rango de un jefe de otro mod: su rango medido sube uno por tener mecánicas de jefe, entre A y Hazard.
      */
     public static ThreatLevel bossRank(LivingEntity entity) {
         ThreatLevel measured = fromPower(measurePower(entity)).promote(1);
-        return measured.ordinal() < ThreatLevel.A.ordinal() ? ThreatLevel.A : measured;
+        if (measured.ordinal() < ThreatLevel.A.ordinal()) return ThreatLevel.A;
+        if (measured.ordinal() > ThreatLevel.HAZARD.ordinal()) return ThreatLevel.HAZARD;
+        return measured;
     }
 
     /** Rango forzado en tenseicraft-server.toml ("modid:mob=RANGO" o "modid:*=RANGO"), o null. */

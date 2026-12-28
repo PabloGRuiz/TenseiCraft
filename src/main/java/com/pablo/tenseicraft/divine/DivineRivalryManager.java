@@ -179,6 +179,10 @@ public final class DivineRivalryManager {
         adv.setData(ModAttachments.MOB_RANK, rank.getIndex());
         adv.finalizeSpawn(level, level.getCurrentDifficultyAt(at), MobSpawnType.EVENT, null);
         adv.setRank(rank);
+        // Heraldos: guerreros (o tanques con escudo, los de Atenea) con el arma de su dios, sin poderes de facción
+        adv.setAdventurerClass(god == GreekGod.ATHENA
+                ? com.pablo.tenseicraft.entities.AdventurerClass.TANK
+                : com.pablo.tenseicraft.entities.AdventurerClass.WARRIOR);
         adv.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(weaponFor(god, rank)));
         adv.setItemSlot(EquipmentSlot.OFFHAND, god == GreekGod.ATHENA ? new ItemStack(Items.SHIELD) : ItemStack.EMPTY);
         adv.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.GOLDEN_HELMET));

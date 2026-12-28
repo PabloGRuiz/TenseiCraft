@@ -175,6 +175,11 @@ public class WorldTravelerNpcEntity extends PathfinderMob {
             serverPlayer.serverLevel().playSound(null, this.getX(), this.getY(), this.getZ(),
                     SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.NEUTRAL, 0.75F, 1.15F);
 
+            // Nota extra (Castillo repetido): la misión ya se cobró, así que el diálogo no promete otra recompensa
+            com.pablo.tenseicraft.quests.PlayerQuestData questData = serverPlayer.getData(ModAttachments.PLAYER_QUEST_DATA);
+            boolean castleAlreadyDone = questData != null
+                    && (questData.isQuestClaimed(com.pablo.tenseicraft.story.MainStoryEvents.ACT2_CASTLE_ID)
+                        || questData.isCompleted(com.pablo.tenseicraft.story.MainStoryEvents.ACT2_CASTLE_ID));
             boolean deliveredCipher = !firstMeeting
                     && com.pablo.tenseicraft.story.MainStoryEvents.onDeliverCultCipherToJake(serverPlayer);
             boolean startedCatacombsAct2 = !firstMeeting && !deliveredCipher
@@ -193,7 +198,9 @@ public class WorldTravelerNpcEntity extends PathfinderMob {
             String greeting = firstMeeting
                     ? "tenseicraft.dialogue.world_traveler.first_greeting"
                     : (deliveredCipher
-                        ? "tenseicraft.story.jake.cipher_delivered"
+                        ? (castleAlreadyDone
+                            ? "tenseicraft.story.jake.cipher_delivered_repeat"
+                            : "tenseicraft.story.jake.cipher_delivered")
                         : (startedCatacombsAct2
                             ? "tenseicraft.story.jake.catacombs_briefing"
                             : (abyssLine != null ? abyssLine : "tenseicraft.dialogue.world_traveler.greeting")));

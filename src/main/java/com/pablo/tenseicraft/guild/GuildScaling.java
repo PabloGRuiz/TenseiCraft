@@ -80,7 +80,9 @@ public final class GuildScaling {
                              double hpSeconds, double hitFraction) {
         double dps = estimatePlayerDps(player);
         double baseHp = rankBaseHp(rank);
-        double hp = Math.max(baseHp, Math.min(baseHp * 14.0, dps * hpSeconds));
+        // Los rangos A deben mantenerse por debajo de 1000 de vida real (1000+ es Hazard)
+        double maxHpCap = (rank == AdventurerRank.A) ? 950.0 : baseHp * 14.0;
+        double hp = Math.max(baseHp, Math.min(maxHpCap, dps * hpSeconds));
         double dmg = Math.max(rankBaseDamage(rank), player.getMaxHealth() * hitFraction);
 
         setTrueMaxHealth(mob, hp);

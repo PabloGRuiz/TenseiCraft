@@ -8,6 +8,8 @@ import com.pablo.tenseicraft.data.ThreatLevel;
 import com.pablo.tenseicraft.divine.DivinePowers;
 import com.pablo.tenseicraft.economy.TencEconomyHelper;
 import com.pablo.tenseicraft.entities.AdventurerNpcEntity;
+import com.pablo.tenseicraft.entities.ai.CompanionTactics;
+import com.pablo.tenseicraft.skills.SendaEffects;
 import com.pablo.tenseicraft.entities.ModEntities;
 import com.pablo.tenseicraft.guild.GuildRanking;
 import com.pablo.tenseicraft.guild.GuildScaling;
@@ -103,7 +105,6 @@ public final class GateManager {
     private static final int FLOOR_Y = 64;
     private static final int SLOT_SPACING = 1024;
     private static final int MAX_SLOTS = 24;
-    private static final int CORRIDOR = 5;
 
     private static final long NATURAL_LIFE = 48_000L;   // 40 min
     private static final long CONTRACT_LIFE = 36_000L;  // 30 min
@@ -122,17 +123,55 @@ public final class GateManager {
     // Modelo
     // =====================================================================================
 
-    enum RoomType { START, COMBAT, TRAP, TREASURE, BOSS }
+    enum RoomType { START, COMBAT, TRAP, TREASURE, BOSS, HALL }
 
     enum RoomState { IDLE, ACTIVE, CLEARED }
 
+    /** Lado de una sala en la rejilla: este (+X), oeste, sur (+Z) y norte. */
+    enum Dir {
+        E(1, 0), W(-1, 0), S(0, 1), N(0, -1);
+
+        final int dx;
+        final int dz;
+
+        Dir(int dx, int dz) {
+            this.dx = dx;
+            this.dz = dz;
+        }
+
+        Dir opposite() {
+            return switch (this) {
+                case E -> W;
+                case W -> E;
+                case S -> N;
+                case N -> S;
+            };
+        }
+    }
+
+    /** Separación entre centros de celda de la rejilla de salas (los pasillos ocupan el hueco). */
+    private static final int CELL = 36;
+    /** Desplazamiento de la celda (0, 0) respecto al inicio del hueco de la instancia. */
+    private static final int GRID_ORIGIN = 24;
+
     static final class Room {
         final RoomType type;
-        final int westWall;
-        final int eastWall;
+        final int gx;
+        final int gz;
         final int cx;
+        final int cz;
         final int radius;
         final int height;
+        /** Sala de un desvío (fuera del camino principal al jefe). */
+        final boolean branch;
+        /** Índice de la sala desde la que se llega, o -1 en la inicial. */
+        int parent = -1;
+        /** Puertas hacia las salas siguientes: se abren al despejar esta. */
+        final List<Dir> exits = new ArrayList<>();
+        /** Lado por el que se entra (abierto siempre). */
+        Dir entry;
+        /** Los desvíos de combate guardan un cofre al final. */
+        boolean bonusChest;
         RoomState state = RoomState.IDLE;
         int wave;
         int maxWaves;
@@ -141,22 +180,34 @@ public final class GateManager {
         long nextHazardAt;
         final List<UUID> mobs = new ArrayList<>();
 
-        Room(RoomType type, int westWall, int radius, int height) {
+        Room(RoomType type, int gx, int gz, int baseX, int radius, int height, boolean branch) {
             this.type = type;
-            this.westWall = westWall;
+            this.gx = gx;
+            this.gz = gz;
+            this.cx = baseX + GRID_ORIGIN + gx * CELL;
+            this.cz = gz * CELL;
             this.radius = radius;
             this.height = height;
-            this.cx = westWall + radius + 1;
-            this.eastWall = cx + radius + 1;
+            this.branch = branch;
+        }
+
+        /** Coordenada del muro en ese lado (X para E/O, Z para N/S). */
+        int wall(Dir d) {
+            return switch (d) {
+                case E -> cx + radius + 1;
+                case W -> cx - radius - 1;
+                case S -> cz + radius + 1;
+                case N -> cz - radius - 1;
+            };
         }
 
         boolean contains(Vec3 p) {
-            return p.x > westWall + 1.5 && p.x < eastWall - 0.5 && Math.abs(p.z) <= radius - 0.5
+            return Math.abs(p.x - (cx + 0.5)) <= radius - 0.5 && Math.abs(p.z - (cz + 0.5)) <= radius - 0.5
                     && p.y >= FLOOR_Y && p.y <= FLOOR_Y + height + 1;
         }
 
         Vec3 center() {
-            return new Vec3(cx + 0.5, FLOOR_Y + 1, 0.5);
+            return new Vec3(cx + 0.5, FLOOR_Y + 1, cz + 0.5);
         }
     }
 
@@ -172,20 +223,34 @@ public final class GateManager {
         long clearedAt = -1L;
         UUID exitEntity;
         UUID finalExitEntity;
+        int minX;
         int maxX;
+        int minZ;
+        int maxZ;
 
         Instance(int slot) {
             this.slot = slot;
             this.baseX = slot * SLOT_SPACING;
+            this.minX = baseX;
+            this.maxX = baseX;
         }
 
         boolean contains(Vec3 p) {
-            return p.x >= baseX - 8 && p.x <= maxX + 8 && Math.abs(p.z) < 24;
+            return p.x >= minX - 8 && p.x <= maxX + 8 && p.z >= minZ - 8 && p.z <= maxZ + 8;
+        }
+
+        AABB bounds() {
+            return new AABB(minX - 8, FLOOR_Y - 2, minZ - 8, maxX + 8, FLOOR_Y + 18, maxZ + 8);
+        }
+
+        Room bossRoom() {
+            for (Room r : rooms) if (r.type == RoomType.BOSS) return r;
+            return rooms.get(rooms.size() - 1);
         }
 
         Vec3 spawn() {
             Room start = rooms.get(0);
-            return new Vec3(start.cx + 0.5, FLOOR_Y + 1, 0.5);
+            return start.center();
         }
     }
 
@@ -541,136 +606,296 @@ public final class GateManager {
     // Construcción de la instancia
     // =====================================================================================
 
+    /**
+     * Mazmorra en rejilla: un camino principal que serpentea hasta el jefe y, colgando de él, desvíos opcionales
+     * (salas sueltas, cadenas de salas y cruces). Todo crece con el rango:
+     * <pre>
+     * Rango   salas del camino   desvíos   profundidad   salas (radio)
+     *   F          3 + 2           0-1          1           8
+     *   E          4 + 2            1           1           8
+     *   D          5 + 2           1-2          2           9
+     *   C          6 + 2           2-3          2           9
+     *   B          7 + 2           3-4          3          10
+     *   A          8 + 2           4-5          3          10
+     * </pre>
+     * Un Portal Rojo suma una sala y un desvío. Al despejar una sala se abren todas sus salidas; el jefe
+     * solo exige el camino principal, los desvíos guardan cofres extra.
+     */
     private static void build(ServerLevel lvl, Gate g) {
         Instance inst = g.inst;
         RandomSource rnd = lvl.random;
         int r = g.rank.getIndex();
-        int middle = (r <= 0 ? 3 : r <= 2 ? 4 : r <= 4 ? 5 : 6) + (g.red ? 1 : 0);
+        int middle = 3 + r + (g.red ? 1 : 0);
+        int branches = (r == 0 ? rnd.nextInt(2) : r == 1 ? 1 : r - 1 + rnd.nextInt(2)) + (g.red ? 1 : 0);
+        int maxDepth = r <= 1 ? 1 : r <= 3 ? 2 : 3;
 
+        int combatRadius = 8 + r / 2;
+        int bossRadius = 12 + r / 2;
+        int combatHeight = 7 + r / 3;
+        int bossHeight = 10 + r / 3;
+
+        Map<Long, Integer> occupied = new HashMap<>();
+
+        // 1. Camino principal: avanza hacia el este y a veces gira al norte o al sur, sin pisarse
         List<RoomType> types = new ArrayList<>();
         types.add(RoomType.START);
         for (int i = 0; i < middle; i++) types.add(RoomType.COMBAT);
-        // La penúltima sala es el tesoro; una trampa en medio si hay espacio
         types.set(middle, RoomType.TREASURE);
         if (middle >= 4) types.set(2 + rnd.nextInt(middle - 3), RoomType.TRAP);
         types.add(RoomType.BOSS);
 
-        // Limpiar restos de un uso anterior del mismo hueco
-        clearArea(lvl, inst.baseX - 4, inst.baseX + 420);
-
-        int cursor = inst.baseX;
+        int gx = 0;
+        int gz = 0;
+        int sideSteps = 0;
         for (int i = 0; i < types.size(); i++) {
             RoomType t = types.get(i);
-            int radius = t == RoomType.BOSS ? 12 : t == RoomType.START ? 5 : 8;
-            int height = t == RoomType.BOSS ? 10 : 7;
-            Room room = new Room(t, cursor, radius, height);
-            room.maxWaves = t == RoomType.COMBAT ? (r >= 4 ? 3 : 2) : 1;
-            inst.rooms.add(room);
-            buildRoom(lvl, g.theme, room, i > 0, t != RoomType.BOSS, rnd);
-            if (t != RoomType.BOSS) {
-                buildCorridor(lvl, g.theme, room.eastWall + 1, room.eastWall + CORRIDOR);
-                cursor = room.eastWall + CORRIDOR + 1;
+            if (i > 0) {
+                Dir step = Dir.E;
+                boolean mayTurn = t != RoomType.BOSS && i > 1 && sideSteps < 2;
+                if (mayTurn && rnd.nextFloat() < 0.45F) {
+                    Dir side = rnd.nextBoolean() ? Dir.S : Dir.N;
+                    if (Math.abs(gz + side.dz) > 3 || occupied.containsKey(cellKey(gx, gz + side.dz))) side = side.opposite();
+                    if (Math.abs(gz + side.dz) <= 3 && !occupied.containsKey(cellKey(gx, gz + side.dz))) step = side;
+                }
+                sideSteps = step == Dir.E ? 0 : sideSteps + 1;
+                gx += step.dx;
+                gz += step.dz;
+                Room prev = inst.rooms.get(i - 1);
+                prev.exits.add(step);
             }
-            inst.maxX = room.eastWall;
+            int radius = t == RoomType.BOSS ? bossRadius : t == RoomType.START ? 5 : combatRadius;
+            int height = t == RoomType.BOSS ? bossHeight : t == RoomType.START ? 7 : combatHeight;
+            Room room = new Room(t, gx, gz, inst.baseX, radius, height, false);
+            room.maxWaves = t == RoomType.COMBAT ? (r >= 4 ? 3 : 2) : 1;
+            if (i > 0) {
+                room.parent = i - 1;
+                Room prev = inst.rooms.get(i - 1);
+                room.entry = prev.exits.get(prev.exits.size() - 1).opposite();
+            }
+            occupied.put(cellKey(gx, gz), inst.rooms.size());
+            inst.rooms.add(room);
         }
-        Room start = inst.rooms.get(0);
-        start.state = RoomState.CLEARED;
-        setDoor(lvl, start.eastWall, false);
+        int mainCount = inst.rooms.size();
 
-        // Portal de salida en la sala inicial
+        // 2. Desvíos: salen de una sala intermedia del camino (nunca de la inicial ni del jefe)
+        for (int b = 0; b < branches; b++) {
+            for (int attempt = 0; attempt < 12; attempt++) {
+                int from = 1 + rnd.nextInt(Math.max(1, mainCount - 2));
+                if (inst.rooms.get(from).type == RoomType.BOSS) continue;
+                // Desde C, algunos desvíos empiezan en un cruce del que salen dos ramas
+                boolean crossroads = r >= 3 && rnd.nextFloat() < 0.4F;
+                int depth = 1 + rnd.nextInt(maxDepth);
+                if (growBranch(inst, occupied, from, depth, crossroads, combatRadius, combatHeight, r, rnd)) break;
+            }
+        }
+
+        // 3. Construcción: salas, pasillos y puertas
+        inst.minX = Integer.MAX_VALUE;
+        inst.maxX = Integer.MIN_VALUE;
+        inst.minZ = Integer.MAX_VALUE;
+        inst.maxZ = Integer.MIN_VALUE;
+        for (Room room : inst.rooms) {
+            inst.minX = Math.min(inst.minX, room.wall(Dir.W));
+            inst.maxX = Math.max(inst.maxX, room.wall(Dir.E));
+            inst.minZ = Math.min(inst.minZ, room.wall(Dir.N));
+            inst.maxZ = Math.max(inst.maxZ, room.wall(Dir.S));
+        }
+        for (Room room : inst.rooms) {
+            buildRoom(lvl, g.theme, room, rnd);
+            for (Dir d : room.exits) {
+                Room next = neighbour(inst, occupied, room, d);
+                if (next != null) buildCorridor(lvl, g.theme, room, next, d);
+            }
+        }
+        for (Room room : inst.rooms) {
+            if (room.entry != null) setDoor(lvl, room, room.entry, false, false);
+            boolean open = room.type == RoomType.START || room.type == RoomType.HALL;
+            for (Dir d : room.exits) setDoor(lvl, room, d, !open, false);
+            if (open) {
+                room.state = RoomState.CLEARED;
+                if (room.bonusChest) placeChest(lvl, room.center(), g, false); // cruce sin salida
+            }
+        }
+        // Restos de una instancia anterior en este hueco
+        for (Entity e : lvl.getEntities((Entity) null, inst.bounds(), e -> !(e instanceof Player))) {
+            e.discard();
+        }
+
+        // Portal de salida en la sala inicial, de espaldas a la primera puerta
+        Room start = inst.rooms.get(0);
+        Dir ahead = start.exits.isEmpty() ? Dir.E : start.exits.get(0);
         GateEntity exit = ModEntities.GATE.get().create(lvl);
         if (exit != null) {
-            exit.moveTo(start.westWall + 2.5, FLOOR_Y + 1, 0.5, 90.0F, 0.0F);
-            exit.setYRot(90.0F);
+            double ex = start.cx + 0.5 - ahead.dx * (start.radius - 2);
+            double ez = start.cz + 0.5 - ahead.dz * (start.radius - 2);
+            float yaw = ahead == Dir.E ? 90.0F : ahead == Dir.W ? -90.0F : ahead == Dir.S ? 180.0F : 0.0F;
+            exit.moveTo(ex, FLOOR_Y + 1, ez, yaw, 0.0F);
+            exit.setYRot(yaw);
             exit.setup(g.id, r, g.red, true);
             lvl.addFreshEntity(exit);
             inst.exitEntity = exit.getUUID();
         }
     }
 
-    private static void clearArea(ServerLevel lvl, int fromX, int toX) {
-        BlockState air = Blocks.AIR.defaultBlockState();
-        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
-        for (int x = fromX; x <= toX; x++) {
-            for (int z = -15; z <= 15; z++) {
-                for (int y = FLOOR_Y - 1; y <= FLOOR_Y + 13; y++) {
-                    m.set(x, y, z);
-                    if (!lvl.getBlockState(m).isAir()) lvl.setBlock(m, air, 2);
-                }
+    private static long cellKey(int gx, int gz) {
+        return ((long) gx << 32) ^ (gz & 0xFFFFFFFFL);
+    }
+
+    @Nullable
+    private static Room neighbour(Instance inst, Map<Long, Integer> occupied, Room room, Dir d) {
+        Integer idx = occupied.get(cellKey(room.gx + d.dx, room.gz + d.dz));
+        return idx != null ? inst.rooms.get(idx) : null;
+    }
+
+    /**
+     * Cuelga un desvío de la sala {@code from}: una cadena de {@code depth} salas. Con {@code crossroads}, la primera
+     * es un cruce vacío del que salen dos ramas. Las hojas son tesoros o combates con cofre.
+     */
+    private static boolean growBranch(Instance inst, Map<Long, Integer> occupied, int from, int depth, boolean crossroads,
+                                      int radius, int height, int r, RandomSource rnd) {
+        Room parent = inst.rooms.get(from);
+        Dir d = freeSide(occupied, parent, rnd);
+        if (d == null) return false;
+        if (crossroads) {
+            Room hall = addBranchRoom(inst, occupied, from, d, RoomType.HALL, 5, 7);
+            int hallIdx = inst.rooms.size() - 1;
+            int arms = 0;
+            for (int i = 0; i < 2; i++) {
+                Dir arm = freeSide(occupied, hall, rnd);
+                if (arm == null) break;
+                addChain(inst, occupied, hallIdx, arm, Math.max(1, depth - 1), radius, height, r, rnd);
+                arms++;
             }
+            if (arms == 0) hall.bonusChest = true; // cruce sin salida: al menos un cofre
+            return true;
         }
-        for (Entity e : lvl.getEntities((Entity) null, new AABB(fromX, FLOOR_Y - 2, -16, toX, FLOOR_Y + 14, 16),
-                e -> !(e instanceof Player))) {
-            e.discard();
+        addChain(inst, occupied, from, d, depth, radius, height, r, rnd);
+        return true;
+    }
+
+    private static void addChain(Instance inst, Map<Long, Integer> occupied, int from, Dir first, int depth,
+                                 int radius, int height, int r, RandomSource rnd) {
+        int cur = from;
+        Dir d = first;
+        for (int i = 0; i < depth && d != null; i++) {
+            boolean leaf = i == depth - 1;
+            RoomType type = leaf && rnd.nextFloat() < 0.5F ? RoomType.TREASURE : RoomType.COMBAT;
+            Room room = addBranchRoom(inst, occupied, cur, d, type, radius - 1, height);
+            room.maxWaves = type == RoomType.COMBAT ? (r >= 3 ? 2 : 1) : 1;
+            if (leaf && type == RoomType.COMBAT) room.bonusChest = true;
+            cur = inst.rooms.size() - 1;
+            if (!leaf) {
+                d = freeSide(occupied, room, rnd);
+                if (d == null) room.bonusChest = true; // la cadena se cortó: esta pasa a ser la hoja
+            }
         }
     }
 
-    private static void buildRoom(ServerLevel lvl, GateTheme th, Room room, boolean westOpening, boolean eastDoor, RandomSource rnd) {
+    private static Room addBranchRoom(Instance inst, Map<Long, Integer> occupied, int from, Dir d, RoomType type,
+                                      int radius, int height) {
+        Room parent = inst.rooms.get(from);
+        Room room = new Room(type, parent.gx + d.dx, parent.gz + d.dz, inst.baseX, radius, height, true);
+        room.parent = from;
+        room.entry = d.opposite();
+        parent.exits.add(d);
+        occupied.put(cellKey(room.gx, room.gz), inst.rooms.size());
+        inst.rooms.add(room);
+        return room;
+    }
+
+    /** Lado libre de una sala para colgar algo nuevo (sin salirse de la zona de la instancia). */
+    @Nullable
+    private static Dir freeSide(Map<Long, Integer> occupied, Room room, RandomSource rnd) {
+        List<Dir> dirs = new ArrayList<>(List.of(Dir.values()));
+        java.util.Collections.shuffle(dirs, new java.util.Random(rnd.nextLong()));
+        for (Dir d : dirs) {
+            int nx = room.gx + d.dx;
+            int nz = room.gz + d.dz;
+            if (nx < -2 || nx > 14 || Math.abs(nz) > 6) continue;
+            if (!occupied.containsKey(cellKey(nx, nz))) return d;
+        }
+        return null;
+    }
+
+    private static void buildRoom(ServerLevel lvl, GateTheme th, Room room, RandomSource rnd) {
         BlockState air = Blocks.AIR.defaultBlockState();
         BlockState light = Blocks.LIGHT.defaultBlockState();
         int top = FLOOR_Y + room.height + 1;
-        int zr = room.radius + 1;
-        for (int x = room.westWall; x <= room.eastWall; x++) {
-            for (int z = -zr; z <= zr; z++) {
-                boolean edge = x == room.westWall || x == room.eastWall || Math.abs(z) == zr;
+        int rr = room.radius + 1;
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int x = room.cx - rr; x <= room.cx + rr; x++) {
+            for (int z = room.cz - rr; z <= room.cz + rr; z++) {
+                boolean edge = Math.abs(x - room.cx) == rr || Math.abs(z - room.cz) == rr;
                 for (int y = FLOOR_Y - 1; y <= top; y++) {
-                    BlockPos p = new BlockPos(x, y, z);
-                    BlockState s;
-                    if (y == FLOOR_Y - 1) s = th.wall.defaultBlockState();
-                    else if (y == FLOOR_Y) s = ((x + z) % 3 == 0 || rnd.nextInt(6) == 0 ? th.floorAlt : th.floor).defaultBlockState();
-                    else if (y == top || edge) s = th.wall.defaultBlockState();
-                    else if (y == top - 1 && (x - room.cx) % 5 == 0 && z % 5 == 0) s = light;
-                    else s = air;
-                    lvl.setBlock(p, s, 2);
+                    BlockState st;
+                    if (y == FLOOR_Y - 1) st = th.wall.defaultBlockState();
+                    else if (y == FLOOR_Y) st = ((x + z) % 3 == 0 || rnd.nextInt(6) == 0 ? th.floorAlt : th.floor).defaultBlockState();
+                    else if (y == top || edge) st = th.wall.defaultBlockState();
+                    else if (y == top - 1 && (x - room.cx) % 5 == 0 && (z - room.cz) % 5 == 0) st = light;
+                    else st = air;
+                    lvl.setBlock(m.set(x, y, z), st, 2);
                 }
             }
         }
         // Columnas en las esquinas interiores
         int pr = room.radius - 2;
-        if (room.type != RoomType.START) {
+        if (room.type != RoomType.START && room.type != RoomType.HALL) {
             for (int sx : new int[]{-1, 1}) {
                 for (int sz : new int[]{-1, 1}) {
                     int x = room.cx + sx * pr;
-                    int z = sz * pr;
+                    int z = room.cz + sz * pr;
                     for (int y = FLOOR_Y + 1; y < top; y++) lvl.setBlock(new BlockPos(x, y, z), th.pillar.defaultBlockState(), 2);
                     lvl.setBlock(new BlockPos(x + sx * -1, FLOOR_Y + 1, z), th.lamp.defaultBlockState(), 2);
                 }
             }
         } else {
-            lvl.setBlock(new BlockPos(room.cx, FLOOR_Y + 1, room.radius - 1), th.lamp.defaultBlockState(), 2);
-            lvl.setBlock(new BlockPos(room.cx, FLOOR_Y + 1, -room.radius + 1), th.lamp.defaultBlockState(), 2);
+            lvl.setBlock(new BlockPos(room.cx + room.radius - 1, FLOOR_Y + 1, room.cz + room.radius - 1), th.lamp.defaultBlockState(), 2);
+            lvl.setBlock(new BlockPos(room.cx - room.radius + 1, FLOOR_Y + 1, room.cz - room.radius + 1), th.lamp.defaultBlockState(), 2);
         }
-        if (westOpening) {
-            for (int z = -1; z <= 1; z++)
-                for (int y = FLOOR_Y + 1; y <= FLOOR_Y + 3; y++)
-                    lvl.setBlock(new BlockPos(room.westWall, y, z), air, 2);
-        }
-        if (eastDoor) setDoor(lvl, room.eastWall, true);
     }
 
-    private static void buildCorridor(ServerLevel lvl, GateTheme th, int fromX, int toX) {
-        for (int x = fromX; x <= toX; x++) {
-            for (int z = -2; z <= 2; z++) {
+    /** Pasillo de 3 de ancho entre dos salas vecinas de la rejilla. */
+    private static void buildCorridor(ServerLevel lvl, GateTheme th, Room from, Room to, Dir d) {
+        int a = from.wall(d) + (d.dx + d.dz);
+        int b = to.wall(d.opposite()) - (d.dx + d.dz);
+        int lo = Math.min(a, b);
+        int hi = Math.max(a, b);
+        boolean alongX = d.dx != 0;
+        int fixed = alongX ? from.cz : from.cx;
+        int mid = (lo + hi) / 2;
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (int t = lo; t <= hi; t++) {
+            for (int w = -2; w <= 2; w++) {
                 for (int y = FLOOR_Y - 1; y <= FLOOR_Y + 4; y++) {
-                    BlockState s;
-                    if (y <= FLOOR_Y) s = (y == FLOOR_Y ? th.floor : th.wall).defaultBlockState();
-                    else if (y == FLOOR_Y + 4 || Math.abs(z) == 2) s = th.wall.defaultBlockState();
-                    else if (y == FLOOR_Y + 3 && z == 0 && x == (fromX + toX) / 2) s = Blocks.LIGHT.defaultBlockState();
-                    else s = Blocks.AIR.defaultBlockState();
-                    lvl.setBlock(new BlockPos(x, y, z), s, 2);
+                    BlockState st;
+                    if (y <= FLOOR_Y) st = (y == FLOOR_Y ? th.floor : th.wall).defaultBlockState();
+                    else if (y == FLOOR_Y + 4 || Math.abs(w) == 2) st = th.wall.defaultBlockState();
+                    else if (y == FLOOR_Y + 3 && w == 0 && (t - mid) % 6 == 0) st = Blocks.LIGHT.defaultBlockState();
+                    else st = Blocks.AIR.defaultBlockState();
+                    if (alongX) m.set(t, y, fixed + w);
+                    else m.set(fixed + w, y, t);
+                    lvl.setBlock(m, st, 2);
                 }
             }
         }
     }
 
-    private static void setDoor(ServerLevel lvl, int x, boolean closed) {
-        BlockState s = closed ? Blocks.IRON_BARS.defaultBlockState() : Blocks.AIR.defaultBlockState();
-        for (int z = -1; z <= 1; z++)
-            for (int y = FLOOR_Y + 1; y <= FLOOR_Y + 3; y++)
-                lvl.setBlock(new BlockPos(x, y, z), s, 3);
-        if (!closed) {
-            lvl.playSound(null, x, FLOOR_Y + 2, 0, SoundEvents.IRON_DOOR_OPEN, SoundSource.BLOCKS, 1.2F, 0.7F);
-            lvl.sendParticles(ParticleTypes.CLOUD, x + 0.5, FLOOR_Y + 2, 0.5, 20, 0.2, 0.8, 1.0, 0.02);
+    /** Abre o cierra (con barrotes) el hueco de 3x3 del muro de una sala en ese lado. */
+    private static void setDoor(ServerLevel lvl, Room room, Dir d, boolean closed, boolean fx) {
+        BlockState st = closed ? Blocks.IRON_BARS.defaultBlockState() : Blocks.AIR.defaultBlockState();
+        int w = room.wall(d);
+        boolean alongX = d.dx != 0;
+        for (int i = -1; i <= 1; i++) {
+            for (int y = FLOOR_Y + 1; y <= FLOOR_Y + 3; y++) {
+                BlockPos pos = alongX ? new BlockPos(w, y, room.cz + i) : new BlockPos(room.cx + i, y, w);
+                lvl.setBlock(pos, st, 3);
+            }
+        }
+        if (!closed && fx) {
+            double x = alongX ? w + 0.5 : room.cx + 0.5;
+            double z = alongX ? room.cz + 0.5 : w + 0.5;
+            lvl.playSound(null, x, FLOOR_Y + 2, z, SoundEvents.IRON_DOOR_OPEN, SoundSource.BLOCKS, 1.2F, 0.7F);
+            lvl.sendParticles(ParticleTypes.CLOUD, x, FLOOR_Y + 2, z, 20, alongX ? 0.2 : 1.0, 0.8, alongX ? 1.0 : 0.2, 0.02);
         }
     }
 
@@ -745,10 +970,11 @@ public final class GateManager {
         }
         if (inside.isEmpty()) return;
 
-        for (Room room : inst.rooms) {
+        // Varias salas pueden estar activas a la vez si el grupo se separa por los desvíos
+        for (Room room : new ArrayList<>(inst.rooms)) {
             if (room.state == RoomState.CLEARED) continue;
+            if (inst.clearedAt >= 0) break;
             tickRoom(lvl, g, room, inside, now);
-            break; // solo progresa la primera sala sin despejar
         }
     }
 
@@ -767,7 +993,7 @@ public final class GateManager {
             Entity e = lvl.getEntity(id);
             return !(e instanceof LivingEntity le) || !le.isAlive();
         });
-        retarget(lvl, room, inside);
+        retarget(lvl, g, room, inside);
 
         switch (room.type) {
             case COMBAT -> {
@@ -845,7 +1071,7 @@ public final class GateManager {
         int count = Math.min(10, 3 + r / 2 + Math.max(0, players.size() - 1) * 2 + (g.red ? 2 : 0));
         for (int i = 0; i < count; i++) spawnMob(lvl, g, room, pick(lvl, g), players, Role.TRASH, null);
         actionbar(players, Component.translatable("tenseicraft.gate.wave", room.wave, room.maxWaves).withStyle(ChatFormatting.RED));
-        lvl.playSound(null, room.cx, FLOOR_Y + 2, 0, SoundEvents.ZOMBIE_VILLAGER_CONVERTED, SoundSource.HOSTILE, 0.8F, 0.6F);
+        lvl.playSound(null, room.cx, FLOOR_Y + 2, room.cz, SoundEvents.ZOMBIE_VILLAGER_CONVERTED, SoundSource.HOSTILE, 0.8F, 0.6F);
     }
 
     /**
@@ -881,7 +1107,7 @@ public final class GateManager {
         }
         RandomSource rnd = lvl.random;
         double x = room.cx + 0.5 + (rnd.nextDouble() * 2 - 1) * (room.radius - 3);
-        double z = 0.5 + (rnd.nextDouble() * 2 - 1) * (room.radius - 3);
+        double z = room.cz + 0.5 + (rnd.nextDouble() * 2 - 1) * (room.radius - 3);
         mob.moveTo(x, FLOOR_Y + 1, z, rnd.nextFloat() * 360.0F, 0.0F);
         var weapon = GateTheme.weaponFor(type);
         if (weapon != null) {
@@ -942,12 +1168,17 @@ public final class GateManager {
         }
     }
 
-    private static void retarget(ServerLevel lvl, Room room, List<ServerPlayer> inside) {
+    private static void retarget(ServerLevel lvl, Gate g, Room room, List<ServerPlayer> inside) {
         if (inside.isEmpty()) return;
+        long now = lvl.getGameTime();
         for (UUID id : room.mobs) {
             if (!(lvl.getEntity(id) instanceof Mob mob)) continue;
             LivingEntity t = mob.getTarget();
             if (t instanceof ServerPlayer sp && sp.isAlive() && inside.contains(sp)) continue;
+            // Provocado por un tanque, o peleando con un compañero del grupo dentro de la mazmorra: se respeta
+            if (mob.getPersistentData().getLong(SendaEffects.TAG_TAUNT_UNTIL) > now) continue;
+            if (t != null && t.isAlive() && !(t instanceof Player) && g.inst.contains(t.position())
+                    && (t instanceof AdventurerNpcEntity || CompanionTactics.ownerOf(t) != null)) continue;
             ServerPlayer nearest = null;
             double best = Double.MAX_VALUE;
             for (ServerPlayer p : inside) {
@@ -963,7 +1194,8 @@ public final class GateManager {
 
     private static void clearRoom(ServerLevel lvl, Gate g, Room room, List<ServerPlayer> inside) {
         room.state = RoomState.CLEARED;
-        if (room.type != RoomType.BOSS) setDoor(lvl, room.eastWall, false);
+        for (Dir d : room.exits) setDoor(lvl, room, d, false, true);
+        if (room.bonusChest) placeChest(lvl, room.center(), g, false);
         actionbar(inside, Component.translatable("tenseicraft.gate.room_cleared").withStyle(ChatFormatting.GREEN));
         for (ServerPlayer p : inside) p.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.6F, 1.6F);
     }
@@ -980,7 +1212,7 @@ public final class GateManager {
             clearGate(lvl, g, players);
             return;
         }
-        boss.moveTo(room.cx + 0.5, FLOOR_Y + 1, 0.5);
+        boss.moveTo(room.cx + 0.5, FLOOR_Y + 1, room.cz + 0.5);
         AttributeInstance scale = boss.getAttribute(Attributes.SCALE);
         if (scale != null) scale.setBaseValue(g.theme.bossScale);
         boss.setCustomNameVisible(false);
@@ -990,7 +1222,7 @@ public final class GateManager {
         for (ServerPlayer p : players) g.inst.bar.addPlayer(p);
         title(players, name.copy().withStyle(ChatFormatting.DARK_PURPLE, ChatFormatting.BOLD),
                 Component.translatable("tenseicraft.gate.boss_sub"));
-        lvl.playSound(null, room.cx, FLOOR_Y + 2, 0, SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 0.8F, 0.8F);
+        lvl.playSound(null, room.cx, FLOOR_Y + 2, room.cz, SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 0.8F, 0.8F);
     }
 
     private static void tickBoss(ServerLevel lvl, Gate g, Room room, List<ServerPlayer> inside, List<ServerPlayer> inRoom, long now) {
@@ -1039,11 +1271,11 @@ public final class GateManager {
             }
             room.mobs.clear();
         }
-        Room boss = inst.rooms.get(inst.rooms.size() - 1);
+        Room boss = inst.bossRoom();
         placeChest(lvl, boss.center().add(0, 0, 3), g, true);
         GateEntity exit = ModEntities.GATE.get().create(lvl);
         if (exit != null) {
-            exit.moveTo(boss.cx + 0.5, FLOOR_Y + 1, -3.5, 90.0F, 0.0F);
+            exit.moveTo(boss.cx + 0.5, FLOOR_Y + 1, boss.cz - 3.5, 90.0F, 0.0F);
             exit.setYRot(90.0F);
             exit.setup(g.id, g.rank.getIndex(), g.red, true);
             lvl.addFreshEntity(exit);
@@ -1298,9 +1530,7 @@ public final class GateManager {
                 leave(p, g, true);
             }
             if (g.inst.bar != null) g.inst.bar.removeAllPlayers();
-            for (Entity e : realm.getEntities((Entity) null,
-                    new AABB(g.inst.baseX - 8, FLOOR_Y - 2, -24, g.inst.maxX + 8, FLOOR_Y + 16, 24),
-                    e -> !(e instanceof Player))) {
+            for (Entity e : realm.getEntities((Entity) null, g.inst.bounds(), e -> !(e instanceof Player))) {
                 if (e instanceof AdventurerNpcEntity adv && adv.isHired()) {
                     rescueCompanion(server, adv, g);
                     continue;

@@ -38,7 +38,7 @@ public enum FactionType {
             "✦",
             ChatFormatting.AQUA,
             0xFF60A5FA,
-            "Hechicero Anciano",
+            "Rufus",
             "Élite arcana que custodia los grimorios y persigue magos fugitivos.",
             500
     ),

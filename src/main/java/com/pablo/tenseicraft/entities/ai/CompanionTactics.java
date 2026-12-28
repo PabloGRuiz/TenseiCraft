@@ -106,6 +106,14 @@ public final class CompanionTactics {
 
     public static Role roleOf(LivingEntity companion) {
         if (companion instanceof SpiritualReaperEntity) return Role.WARRIOR;
+        if (companion instanceof AdventurerNpcEntity adv) {
+            switch (adv.getAdventurerClass()) {
+                case TANK -> { return Role.GUARDIAN; }
+                case MAGE, HEALER -> { return Role.ARCHER; } // a distancia: cubren y no se meten en el cuerpo a cuerpo
+                case SPIRIT_BLADE -> { return Role.WARRIOR; }
+                default -> { }
+            }
+        }
         ItemStack main = companion.getMainHandItem();
         if (main.getItem() instanceof BowItem || main.getItem() instanceof CrossbowItem) return Role.ARCHER;
         if (companion.getOffhandItem().getItem() instanceof ShieldItem) return Role.GUARDIAN;
@@ -279,7 +287,9 @@ public final class CompanionTactics {
         }
 
         // Guardián: cada 3 s provoca a quien amenaza a su dueño
-        if (companion.tickCount % 60 == 0 && roleOf(companion) == Role.GUARDIAN && order != Order.PASSIVE) {
+        // (los aventureros tanque tienen su propia Provocar nativa en AdventurerClassKit)
+        if (companion.tickCount % 60 == 0 && roleOf(companion) == Role.GUARDIAN && order != Order.PASSIVE
+                && !(companion instanceof AdventurerNpcEntity)) {
             for (Mob m : owner.serverLevel().getEntitiesOfClass(Mob.class, companion.getBoundingBox().inflate(8.0D),
                     m -> m.isAlive() && m.getTarget() == owner && !BossScalingHandler.isBoss(m))) {
                 if (companion.getRandom().nextFloat() < 0.4F) {

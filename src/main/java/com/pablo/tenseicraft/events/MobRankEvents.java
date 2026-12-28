@@ -51,7 +51,8 @@ public class MobRankEvents {
         if (event.getLevel().isClientSide()) return;
         if (!(event.getEntity() instanceof LivingEntity living)) return;
         if (living instanceof Player || living instanceof ArmorStand
-                || living instanceof SwordSpiritEntity) return;
+                || living instanceof SwordSpiritEntity
+                || living instanceof com.pablo.tenseicraft.entities.TrueHeroLeoEntity) return;
 
         AttributeInstance maxHp = living.getAttribute(Attributes.MAX_HEALTH);
         if (maxHp == null) return;
@@ -132,8 +133,14 @@ public class MobRankEvents {
         if (maxHp != null) {
             double floorHp = Math.max(maxHp.getBaseValue(), baseRank.getTargetHp() * 0.85);
             double newHp = Math.round(floorHp * (1.0 + worldBonus));
+            // Respetar umbrales de vida real (con el x3 global): Rango A < 1000 HP, Hazard entre 1000 y 5000 HP
+            if (baseRank == ThreatLevel.A) {
+                newHp = Math.min(newHp, 330.0);
+            } else if (baseRank == ThreatLevel.HAZARD) {
+                newHp = Math.max(334.0, Math.min(newHp, 1666.0));
+            }
             maxHp.setBaseValue(newHp);
-            mob.setHealth((float) newHp);
+            mob.setHealth(mob.getMaxHealth());
         }
 
         AttributeInstance dmg = mob.getAttribute(Attributes.ATTACK_DAMAGE);
