@@ -226,6 +226,34 @@ public class ModItems {
                     0xFFF2E6, // Blanco nieve
                     new Item.Properties()));
 
+    // Huevo generador de Tomper (NPC sastrera y sanadora)
+    public static final DeferredItem<Item> TOMPER_SPAWN_EGG = ITEMS.register("tomper_spawn_egg",
+            () -> new DeferredSpawnEggItem(
+                    ModEntities.TOMPER,
+                    0xD9A79C, // Rosa pastel gorro alfiletero
+                    0x6D4C9A, // Violeta vestido / hilo
+                    new Item.Properties()));
+
+    // Huevo generador del Osito de Tomper (compañero de soporte)
+    public static final DeferredItem<Item> TOMPER_BEAR_SPAWN_EGG = ITEMS.register("tomper_bear_spawn_egg",
+            () -> new DeferredSpawnEggItem(
+                    ModEntities.TOMPER_BEAR,
+                    0xB8824A, // Marrón osito de peluche
+                    0xD94B4B, // Rojo bufanda rayada
+                    new Item.Properties()));
+
+    // Aguja de Tomper (arma melee rápida + arrojadiza)
+    public static final DeferredItem<Item> TOMPER_NEEDLE = ITEMS.register("tomper_needle",
+            TomperNeedleItem::new);
+
+    // Grimorio del Carrete Vital (grimorio personal de Tomper con magia sanadora/soporte)
+    public static final DeferredItem<Item> TOMPER_GRIMOIRE = ITEMS.register("tomper_grimoire",
+            TomperGrimoireItem::new);
+
+    // Grimorio Estelar de la Rana (grimorio alternativo en forma de estrella de la Ranita Errante)
+    public static final DeferredItem<Item> FROG_GRIMOIRE = ITEMS.register("frog_grimoire",
+            FrogGrimoireItem::new);
+
     // Grimorio del Segador Espiritual (Libro de Hechizos Oficial de Iron's Spells - 3 ranuras rápidas)
     public static final DeferredItem<Item> SPIRITUAL_SPELLBOOK = ITEMS.register("spiritual_spellbook",
             () -> new io.redspace.ironsspellbooks.item.SpellBook(3, new Item.Properties().rarity(Rarity.RARE).stacksTo(1))

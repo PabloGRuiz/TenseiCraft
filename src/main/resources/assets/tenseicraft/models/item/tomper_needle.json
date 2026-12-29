@@ -1,0 +1,54 @@
+{
+  "credit": "Made with Blockbench - Aguja de Tomper",
+  "textures": {
+    "0": "tenseicraft:item/aguja",
+    "particle": "tenseicraft:item/aguja"
+  },
+  "elements": [
+    {
+      "from": [7.5, 2, 7.5],
+      "to": [8.5, 14, 8.5],
+      "rotation": {"angle": 0, "axis": "y", "origin": [8, 8, 8]},
+      "faces": {
+        "north": {"uv": [1, 1, 2, 11], "texture": "#0"},
+        "east": {"uv": [0, 1, 1, 11], "texture": "#0"},
+        "south": {"uv": [3, 1, 4, 11], "texture": "#0"},
+        "west": {"uv": [2, 1, 3, 11], "texture": "#0"},
+        "up": {"uv": [2, 1, 1, 0], "texture": "#0"},
+        "down": {"uv": [3, 0, 2, 1], "texture": "#0"}
+      }
+    }
+  ],
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [0, 0, 0],
+      "translation": [0, 1.5, 0.5],
+      "scale": [1.1, 1.25, 1.1]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [0, 0, 0],
+      "translation": [0, 1.5, 0.5],
+      "scale": [1.1, 1.25, 1.1]
+    },
+    "firstperson_righthand": {
+      "rotation": [-12, 0, 5],
+      "translation": [1.5, 2.5, 0],
+      "scale": [1.0, 1.15, 1.0]
+    },
+    "firstperson_lefthand": {
+      "rotation": [-12, 0, -5],
+      "translation": [1.5, 2.5, 0],
+      "scale": [1.0, 1.15, 1.0]
+    },
+    "gui": {
+      "rotation": [0, 0, -45],
+      "translation": [0, 0, 0],
+      "scale": [1.35, 1.35, 1.35]
+    },
+    "ground": {
+      "rotation": [45, 0, 0],
+      "translation": [0, 2, 0],
+      "scale": [0.9, 0.9, 0.9]
+    }
+  }
+}

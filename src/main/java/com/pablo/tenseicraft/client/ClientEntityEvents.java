@@ -157,6 +157,10 @@ public class ClientEntityEvents {
                 com.pablo.tenseicraft.client.model.SpiritualButterflyModel::createBodyLayer);
         event.registerLayerDefinition(com.pablo.tenseicraft.client.model.ShadowFrogModel.LAYER_LOCATION,
                 com.pablo.tenseicraft.client.model.ShadowFrogModel::createBodyLayer);
+        event.registerLayerDefinition(com.pablo.tenseicraft.client.model.TomperModel.LAYER_LOCATION,
+                com.pablo.tenseicraft.client.model.TomperModel::createBodyLayer);
+        event.registerLayerDefinition(com.pablo.tenseicraft.client.model.TomperBearModel.LAYER_LOCATION,
+                com.pablo.tenseicraft.client.model.TomperBearModel::createBodyLayer);
     }
 
     private static MagicKnightMantleModel mantleArmorModel = null;
@@ -326,5 +330,11 @@ public class ClientEntityEvents {
                 com.pablo.tenseicraft.client.renderer.ShadowSummonRenderer::new);
         event.registerEntityRenderer(ModEntities.CULTIST_LEADER.get(),
                 com.pablo.tenseicraft.client.renderer.CultistLeaderRenderer::new);
+        event.registerEntityRenderer(ModEntities.TOMPER.get(),
+                com.pablo.tenseicraft.client.renderer.TomperNpcRenderer::new);
+        event.registerEntityRenderer(ModEntities.TOMPER_BEAR.get(),
+                com.pablo.tenseicraft.client.renderer.TomperBearRenderer::new);
+        event.registerEntityRenderer(ModEntities.THROWN_NEEDLE.get(),
+                com.pablo.tenseicraft.client.renderer.ThrownNeedleRenderer::new);
     }
 }

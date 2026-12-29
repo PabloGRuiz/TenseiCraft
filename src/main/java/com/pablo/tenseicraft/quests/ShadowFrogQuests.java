@@ -184,9 +184,20 @@ public final class ShadowFrogQuests {
         ModNetworking.syncToPlayer(p);
     }
 
-    /** Concede el Elemento Extra Sombra y lo anuncia con la Voz del Mundo. */
+    /** Concede el Elemento Extra Sombra y, si el jugador no eligió otro grimorio, el Grimorio Estelar de la Rana. */
     public static void grantShadow(ServerPlayer p, PlayerRpgData d) {
+        if (com.pablo.tenseicraft.magic.SpecialGrimoireHelper.isBlockedFrom(p, d,
+                com.pablo.tenseicraft.magic.SpecialGrimoireHelper.PATH_FROG)) {
+            say(p, "tenseicraft.shadow_frog.grimoire_blocked");
+            return;
+        }
         if (!d.unlockExtraElement(ExtraElement.SHADOW)) return;
+        com.pablo.tenseicraft.magic.SpecialGrimoireHelper.setChosenPath(p,
+                com.pablo.tenseicraft.magic.SpecialGrimoireHelper.PATH_FROG);
+        ItemStack frogGrimoire = com.pablo.tenseicraft.magic.SpecialGrimoireHelper.buildFrogGrimoire(p);
+        if (!p.getInventory().add(frogGrimoire)) {
+            p.drop(frogGrimoire, false);
+        }
         say(p, "tenseicraft.shadow_frog.reward");
         com.pablo.tenseicraft.skills.WorldVoice.announce(p, "habilidad_desbloqueada",
                 Component.translatable("tenseicraft.voz.extra_element_shadow"));

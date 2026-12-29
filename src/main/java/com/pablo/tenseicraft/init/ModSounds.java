@@ -28,6 +28,11 @@ public class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> KAELEN_TEMPEST_INTRO = register("music.kaelen_tempest_intro");
     public static final DeferredHolder<SoundEvent, SoundEvent> KAELEN_TEMPEST_MUSIC = register("music.kaelen_tempest");
 
+    /** Sonidos únicos de peluche del Osito de Tomper. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> TOMPER_BEAR_AMBIENT = register("entity.tomper_bear.ambient");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TOMPER_BEAR_HURT = register("entity.tomper_bear.hurt");
+    public static final DeferredHolder<SoundEvent, SoundEvent> TOMPER_BEAR_CHEER = register("entity.tomper_bear.cheer");
+
     private static DeferredHolder<SoundEvent, SoundEvent> register(String name) {
         return SOUND_EVENTS.register(name, () -> SoundEvent.createVariableRangeEvent(
                 ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, name)));

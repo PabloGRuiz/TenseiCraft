@@ -401,4 +401,26 @@ public class ModEntities {
                     .updateInterval(20)
                     .fireImmune()
                     .build("gate"));
+
+    // Tomper (NPC sastrera/sanadora) y su Osito compañero
+    public static final Supplier<EntityType<TomperNpcEntity>> TOMPER =
+            ENTITIES.register("tomper", () -> EntityType.Builder.of(TomperNpcEntity::new, MobCategory.CREATURE)
+                    .sized(0.6f, 1.85f)
+                    .eyeHeight(1.62f)
+                    .clientTrackingRange(10)
+                    .build("tomper"));
+
+    public static final Supplier<EntityType<TomperBearEntity>> TOMPER_BEAR =
+            ENTITIES.register("tomper_bear", () -> EntityType.Builder.of(TomperBearEntity::new, MobCategory.CREATURE)
+                    .sized(0.65f, 0.95f)
+                    .eyeHeight(0.75f)
+                    .clientTrackingRange(10)
+                    .build("tomper_bear"));
+
+    public static final Supplier<EntityType<ThrownNeedleEntity>> THROWN_NEEDLE =
+            ENTITIES.register("thrown_needle", () -> EntityType.Builder.<ThrownNeedleEntity>of(ThrownNeedleEntity::new, MobCategory.MISC)
+                    .sized(0.35f, 0.35f)
+                    .clientTrackingRange(8)
+                    .updateInterval(10)
+                    .build("thrown_needle"));
 }

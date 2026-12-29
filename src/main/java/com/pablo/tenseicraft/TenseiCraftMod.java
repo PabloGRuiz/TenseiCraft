@@ -113,6 +113,7 @@ public class TenseiCraftMod {
         CourtSpells.SPELLS.register(modEventBus);
         com.pablo.tenseicraft.skills.SendaSpells.SPELLS.register(modEventBus);
         com.pablo.tenseicraft.magic.shadow.ShadowSummonSpells.SPELLS.register(modEventBus);
+        com.pablo.tenseicraft.magic.tomper.TomperSpells.SPELLS.register(modEventBus);
         modEventBus.addListener(SpiritualAttributes::modifyEntityAttributes);
 
         // Register Common Setup (eleva el límite vanilla 1024 de MAX_HEALTH)
@@ -194,6 +195,8 @@ public class TenseiCraftMod {
         event.put(ModEntities.SHADOW_FROG_BOSS.get(), com.pablo.tenseicraft.entities.ShadowFrogBossEntity.createAttributes().build());
         event.put(ModEntities.SHADOW_SUMMON.get(), com.pablo.tenseicraft.entities.ShadowSummonEntity.createAttributes().build());
         event.put(ModEntities.ALCHEMIST.get(), com.pablo.tenseicraft.entities.AlchemistNpcEntity.createAttributes().build());
+        event.put(ModEntities.TOMPER.get(), com.pablo.tenseicraft.entities.TomperNpcEntity.createAttributes().build());
+        event.put(ModEntities.TOMPER_BEAR.get(), com.pablo.tenseicraft.entities.TomperBearEntity.createAttributes().build());
     }
 
     private void registerSpawnPlacements(RegisterSpawnPlacementsEvent event) {

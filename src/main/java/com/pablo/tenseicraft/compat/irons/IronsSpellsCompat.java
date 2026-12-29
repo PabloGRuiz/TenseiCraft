@@ -378,9 +378,12 @@ public class IronsSpellsCompat {
             if (spellId != null && (spellId.startsWith("tenseicraft:senda_") || spellId.startsWith("tenseicraft:unique_"))) return;
             // Invocación Sombría (Elemento Extra: Sombra): tampoco necesita grimorio y vale para cualquier facción
             if (com.pablo.tenseicraft.magic.shadow.ShadowSummonSpells.isShadowSpellId(spellId)) return;
+            // Magia sanadora y soporte de Tomper (Grimorio del Carrete Vital)
+            if (com.pablo.tenseicraft.magic.tomper.TomperSpells.isTomperSpellId(spellId)) return;
 
             PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
-            boolean hasMagicOrGrimoire = data != null && (data.hasSkill(MagicAdvancementEvents.SKILL_ID) || data.hasCourtGrimoire());
+            boolean hasSpecialGrimoire = com.pablo.tenseicraft.magic.SpecialGrimoireHelper.isWearingSpecialGrimoire(player);
+            boolean hasMagicOrGrimoire = hasSpecialGrimoire || (data != null && (data.hasSkill(MagicAdvancementEvents.SKILL_ID) || data.hasCourtGrimoire()));
             if (!hasMagicOrGrimoire) {
                 event.setCanceled(true);
                 player.displayClientMessage(

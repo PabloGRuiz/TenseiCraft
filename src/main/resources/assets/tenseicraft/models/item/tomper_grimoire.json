@@ -1,0 +1,96 @@
+{
+  "credit": "Grimorio del Carrete Vital - Tomper",
+  "textures": {
+    "wood": "minecraft:block/spruce_planks",
+    "thread": "minecraft:block/purple_wool",
+    "needle": "tenseicraft:item/aguja",
+    "particle": "minecraft:block/purple_wool"
+  },
+  "elements": [
+    {
+      "name": "left_rim",
+      "from": [3.5, 4, 4.5],
+      "to": [4.5, 12, 11.5],
+      "faces": {
+        "north": {"uv": [0, 0, 1, 8], "texture": "#wood"},
+        "east": {"uv": [0, 0, 7, 8], "texture": "#wood"},
+        "south": {"uv": [0, 0, 1, 8], "texture": "#wood"},
+        "west": {"uv": [0, 0, 7, 8], "texture": "#wood"},
+        "up": {"uv": [0, 0, 1, 7], "texture": "#wood"},
+        "down": {"uv": [0, 0, 1, 7], "texture": "#wood"}
+      }
+    },
+    {
+      "name": "right_rim",
+      "from": [11.5, 4, 4.5],
+      "to": [12.5, 12, 11.5],
+      "faces": {
+        "north": {"uv": [0, 0, 1, 8], "texture": "#wood"},
+        "east": {"uv": [0, 0, 7, 8], "texture": "#wood"},
+        "south": {"uv": [0, 0, 1, 8], "texture": "#wood"},
+        "west": {"uv": [0, 0, 7, 8], "texture": "#wood"},
+        "up": {"uv": [0, 0, 1, 7], "texture": "#wood"},
+        "down": {"uv": [0, 0, 1, 7], "texture": "#wood"}
+      }
+    },
+    {
+      "name": "thread_core",
+      "from": [4.5, 5, 5.5],
+      "to": [11.5, 11, 10.5],
+      "faces": {
+        "north": {"uv": [0, 0, 7, 6], "texture": "#thread"},
+        "east": {"uv": [0, 0, 5, 6], "texture": "#thread"},
+        "south": {"uv": [0, 0, 7, 6], "texture": "#thread"},
+        "west": {"uv": [0, 0, 5, 6], "texture": "#thread"},
+        "up": {"uv": [0, 0, 7, 5], "texture": "#thread"},
+        "down": {"uv": [0, 0, 7, 5], "texture": "#thread"}
+      }
+    },
+    {
+      "name": "needle_pin",
+      "from": [7.5, 2, 7.5],
+      "to": [8.5, 14.5, 8.5],
+      "rotation": {"angle": -22.5, "axis": "z", "origin": [8, 8, 8]},
+      "faces": {
+        "north": {"uv": [1, 1, 2, 11], "texture": "#needle"},
+        "east": {"uv": [0, 1, 1, 11], "texture": "#needle"},
+        "south": {"uv": [3, 1, 4, 11], "texture": "#needle"},
+        "west": {"uv": [2, 1, 3, 11], "texture": "#needle"},
+        "up": {"uv": [2, 1, 1, 0], "texture": "#needle"},
+        "down": {"uv": [3, 0, 2, 1], "texture": "#needle"}
+      }
+    }
+  ],
+  "display": {
+    "thirdperson_righthand": {
+      "rotation": [65, 25, 0],
+      "translation": [0, 2, 1],
+      "scale": [0.65, 0.65, 0.65]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [65, 25, 0],
+      "translation": [0, 2, 1],
+      "scale": [0.65, 0.65, 0.65]
+    },
+    "firstperson_righthand": {
+      "rotation": [10, 35, 0],
+      "translation": [1, 2, 0],
+      "scale": [0.65, 0.65, 0.65]
+    },
+    "firstperson_lefthand": {
+      "rotation": [10, 35, 0],
+      "translation": [1, 2, 0],
+      "scale": [0.65, 0.65, 0.65]
+    },
+    "gui": {
+      "rotation": [25, -35, 0],
+      "translation": [0, 0, 0],
+      "scale": [1.1, 1.1, 1.1]
+    },
+    "ground": {
+      "rotation": [0, 0, 0],
+      "translation": [0, 2, 0],
+      "scale": [0.65, 0.65, 0.65]
+    }
+  }
+}

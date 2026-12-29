@@ -162,7 +162,7 @@ public class NpcDialogueScreen extends Screen {
             chatTooltip = Tooltip.create(Component.translatable("tenseicraft.social.chat_tooltip", resolveNpcName(npcName, npcType)));
         }
 
-        boolean customButtonsOnly = "shadow_frog".equals(npcType);
+        boolean customButtonsOnly = "shadow_frog".equals(npcType) || "tomper".equals(npcType);
 
         if (!customButtonsOnly) {
             this.addRenderableWidget(Button.builder(chatLabel, b -> {
@@ -1021,6 +1021,42 @@ public class NpcDialogueScreen extends Screen {
                 ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_FROG_CHAT);
             }).bounds(rightColumnX, row2Y, 206, btnHeight)
             .build());
+        } else if ("tomper".equals(npcType)) {
+            int row1Y = actionY;
+            int row2Y = actionY + 26;
+            int stage = this.skinVariant; // 0..2 = encargos, 3 = completado
+            boolean ready = this.workerStatus == 1;
+            boolean hasBear = this.isStaying;
+
+            if (stage < 3) {
+                String btnKey = ready ? "tenseicraft.social.tomper.btn_turnin" : "tenseicraft.social.tomper.btn_trial";
+                Component label = ready
+                        ? Component.translatable(btnKey)
+                        : Component.translatable(btnKey, stage + 1);
+                this.addRenderableWidget(Button.builder(label, b -> {
+                    ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_TOMPER_TRIAL);
+                }).bounds(rightColumnX, row1Y, 206, btnHeight)
+                .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.tomper.trial" + (stage + 1) + ".tooltip")))
+                .build());
+            } else {
+                String bearKey = hasBear ? "tenseicraft.social.tomper.btn_dismiss_bear" : "tenseicraft.social.tomper.btn_summon_bear";
+                this.addRenderableWidget(Button.builder(Component.translatable(bearKey), b -> {
+                    ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_TOMPER_BEAR);
+                }).bounds(rightColumnX, row1Y, 102, btnHeight)
+                .tooltip(Tooltip.create(Component.translatable(bearKey + ".tooltip")))
+                .build());
+
+                this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.tomper.btn_heal"), b -> {
+                    ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_TOMPER_HEAL);
+                }).bounds(rightColumnX + 104, row1Y, 102, btnHeight)
+                .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.tomper.btn_heal.tooltip")))
+                .build());
+            }
+
+            this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.tomper.btn_chat"), b -> {
+                ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_TOMPER_CHAT);
+            }).bounds(rightColumnX, row2Y, 206, btnHeight)
+            .build());
         } else if ("wind_master".equals(npcType)) {
             int row2Y = actionY + 24;
             boolean hasDash = this.isStaying;
@@ -1235,6 +1271,8 @@ public class NpcDialogueScreen extends Screen {
             drawFitted(guiGraphics, HEADER_MAX_W, Component.translatable("tenseicraft.social.npc_title.mirai"), textX, textY + 11, 0xFF55FFFF, false);
         } else if ("shadow_frog".equals(npcType)) {
             drawFitted(guiGraphics, HEADER_MAX_W, Component.translatable("tenseicraft.social.npc_title.shadow_frog"), textX, textY + 11, 0xFFC084FC, false);
+        } else if ("tomper".equals(npcType)) {
+            drawFitted(guiGraphics, HEADER_MAX_W, Component.translatable("tenseicraft.social.npc_title.tomper"), textX, textY + 11, 0xFFF4A8D4, false);
         } else if ("wind_master".equals(npcType)) {
             AdventurerRank kRank = AdventurerRank.fromIndex(rankIndex);
             drawFitted(guiGraphics, HEADER_MAX_W,

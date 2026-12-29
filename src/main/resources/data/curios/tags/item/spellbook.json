@@ -1,7 +1,9 @@
 {
   "replace": false,
   "values": [
-    "tenseicraft:spiritual_spellbook"
+    "tenseicraft:spiritual_spellbook",
+    "tenseicraft:tomper_grimoire",
+    "tenseicraft:frog_grimoire"
   ]
 }
 

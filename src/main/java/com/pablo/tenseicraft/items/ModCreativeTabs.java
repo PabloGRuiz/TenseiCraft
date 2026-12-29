@@ -64,6 +64,10 @@ public class ModCreativeTabs {
                         output.accept(ModItems.CHUBBY_SPAWN_EGG.get());
                         output.accept(ModItems.CINNAMOROLL_SPAWN_EGG.get());
                         output.accept(ModItems.REDFOX_SPAWN_EGG.get());
+                        output.accept(ModItems.TOMPER_SPAWN_EGG.get());
+                        output.accept(ModItems.TOMPER_BEAR_SPAWN_EGG.get());
+                        output.accept(com.pablo.tenseicraft.magic.tomper.TomperSpells.createGrimoireForStage(3));
+                        output.accept(com.pablo.tenseicraft.magic.SpecialGrimoireHelper.createCreativeFrogGrimoire());
                         output.accept(ModItems.VOIDBORN_SPAWN_EGG.get());
                         output.accept(ModItems.VOIDBORN_EXECUTOR_SPAWN_EGG.get());
                         output.accept(ModItems.HORNLESS_VOIDBORN_SPAWN_EGG.get());

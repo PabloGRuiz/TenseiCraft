@@ -636,5 +636,50 @@
         "pitch": 0.6
       }
     ]
+  },
+  "entity.tomper_bear.ambient": {
+    "subtitle": "subtitle.tenseicraft.tomper_bear.ambient",
+    "sounds": [
+      {
+        "name": "tenseicraft:entity/tomper_bear_squeak",
+        "volume": 0.42,
+        "pitch": 0.96
+      },
+      {
+        "name": "tenseicraft:entity/tomper_bear_squeak",
+        "volume": 0.42,
+        "pitch": 1.12
+      }
+    ]
+  },
+  "entity.tomper_bear.hurt": {
+    "subtitle": "subtitle.tenseicraft.tomper_bear.hurt",
+    "sounds": [
+      {
+        "name": "tenseicraft:entity/tomper_bear_squeak",
+        "volume": 0.65,
+        "pitch": 1.35
+      },
+      {
+        "name": "tenseicraft:entity/tomper_bear_squeak",
+        "volume": 0.65,
+        "pitch": 1.48
+      }
+    ]
+  },
+  "entity.tomper_bear.cheer": {
+    "subtitle": "subtitle.tenseicraft.tomper_bear.cheer",
+    "sounds": [
+      {
+        "name": "tenseicraft:entity/tomper_bear_squeak",
+        "volume": 0.55,
+        "pitch": 1.18
+      },
+      {
+        "name": "tenseicraft:entity/tomper_bear_squeak",
+        "volume": 0.55,
+        "pitch": 1.28
+      }
+    ]
   }
 }

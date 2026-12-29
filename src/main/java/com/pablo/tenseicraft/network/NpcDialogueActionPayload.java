@@ -130,6 +130,10 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
     public static final int ACTION_ALCHEMIST_SHOP = 60;
     /** Trabajador de la base: ascender al siguiente rango de oficio (Tencs + material). */
     public static final int ACTION_WORKER_PROMOTE = 61;
+    public static final int ACTION_TOMPER_TRIAL = 62;
+    public static final int ACTION_TOMPER_BEAR = 63;
+    public static final int ACTION_TOMPER_HEAL = 64;
+    public static final int ACTION_TOMPER_CHAT = 65;
 
     public static final Type<NpcDialogueActionPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "npc_dialogue_action"));
@@ -187,6 +191,8 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                 handleErikaAction(player, erika, payload.actionType());
             } else if (entity instanceof com.pablo.tenseicraft.entities.AlchemistNpcEntity alchemist) {
                 handleAlchemistAction(player, alchemist, payload.actionType());
+            } else if (entity instanceof com.pablo.tenseicraft.entities.TomperNpcEntity tomper) {
+                handleTomperAction(player, tomper, payload.actionType());
             }
         });
     }
@@ -244,6 +250,18 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                     SoundEvents.FROG_AMBIENT, SoundSource.NEUTRAL, 0.9F, 1.45F);
             String chat = Component.translatable("tenseicraft.shadow_frog.idle." + player.getRandom().nextInt(3)).getString();
             frog.openDialogue(player, chat);
+        }
+    }
+
+    private static void handleTomperAction(ServerPlayer player, com.pablo.tenseicraft.entities.TomperNpcEntity tomper, int action) {
+        if (action == ACTION_TOMPER_TRIAL) {
+            tomper.handleDialogueTrial(player);
+        } else if (action == ACTION_TOMPER_BEAR) {
+            tomper.handleDialogueBearToggle(player);
+        } else if (action == ACTION_TOMPER_HEAL) {
+            tomper.handleDialogueHeal(player);
+        } else if (action == ACTION_TOMPER_CHAT || action == ACTION_CHAT) {
+            tomper.handleDialogueChat(player);
         }
     }
 
@@ -1919,6 +1937,10 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                     player.serverLevel().playSound(null, wizard.getX(), wizard.getY(), wizard.getZ(),
                             SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 0.9F, 0.95F);
                     responseDialogue = "tenseicraft.dialogue.elder_wizard.trial_not_completed";
+                } else if (com.pablo.tenseicraft.magic.SpecialGrimoireHelper.hasSpecialGrimoire(player)) {
+                    player.serverLevel().playSound(null, wizard.getX(), wizard.getY(), wizard.getZ(),
+                            SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 0.9F, 0.95F);
+                    responseDialogue = "tenseicraft.dialogue.elder_wizard.already_bound_special_grimoire";
                 } else if (outcast) {
                     responseDialogue = grantAntiMagicGrimoire(player, rpgData, qData);
                 } else {
