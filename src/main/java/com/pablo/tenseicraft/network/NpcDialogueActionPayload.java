@@ -128,6 +128,8 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
     public static final int ACTION_STORY_DISMISS = 59;
     /** Botón "Tienda" del Alquimista de Vega: abre SHOP_ALCHEMIST. */
     public static final int ACTION_ALCHEMIST_SHOP = 60;
+    /** Trabajador de la base: ascender al siguiente rango de oficio (Tencs + material). */
+    public static final int ACTION_WORKER_PROMOTE = 61;
 
     public static final Type<NpcDialogueActionPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "npc_dialogue_action"));
@@ -447,7 +449,7 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                     player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                             SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 1.0F, 1.0F);
                 } else {
-                    int hireCost = adventurer.getRank().getHireCost();
+                    int hireCost = adventurer.getHireCost();
                     long emeraldCount = countEmeralds(player);
                     if (emeraldCount < hireCost && !player.isCreative()) {
                         responseDialogue = OpenNpcDialoguePayload.encodeText(
@@ -654,6 +656,11 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                     return; // Container screen opened, skip resending dialogue packet
                 }
             }
+            case ACTION_WORKER_PROMOTE -> {
+                if (townswoman.isHiredBy(player)) {
+                    responseDialogue = promoteWorker(player, townswoman);
+                }
+            }
             case ACTION_DEVOTION_PACT -> {
                 if (townswoman.isHiredBy(player) && !townswoman.isDevoted()) {
                     if (townswoman.getAffinity(player) >= 100) {
@@ -736,6 +743,51 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                 false,
                 responseDialogue
         ));
+    }
+
+    /** Cobra el ascenso (Tencs + material del rango) y sube de rango al trabajador. Devuelve la clave de respuesta. */
+    private static String promoteWorker(ServerPlayer player, TownswomanNpcEntity worker) {
+        if (!worker.isReadyToPromote()) {
+            return "tenseicraft.dialogue.townswoman.promote_not_ready";
+        }
+        int rank = worker.getWorkerRank();
+        long tencs = com.pablo.tenseicraft.worker.WorkerProgress.promotionTencs(rank);
+        net.minecraft.world.item.Item mat = com.pablo.tenseicraft.worker.WorkerProgress.promotionItem(rank);
+        int matCount = com.pablo.tenseicraft.worker.WorkerProgress.promotionItemCount(rank);
+        if (!player.isCreative()) {
+            int have = 0;
+            for (ItemStack st : player.getInventory().items) {
+                if (!st.isEmpty() && st.is(mat)) have += st.getCount();
+            }
+            if (have < matCount || !TencEconomyHelper.canAfford(player, tencs)) {
+                player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                        SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.9F, 1.0F);
+                player.displayClientMessage(Component.translatable("tenseicraft.worker.promote_missing",
+                        com.pablo.tenseicraft.items.WantedPosterItem.formatTencs(tencs), matCount, new ItemStack(mat).getHoverName()), true);
+                return "tenseicraft.dialogue.townswoman.promote_missing";
+            }
+            if (!TencEconomyHelper.spend(player, tencs)) {
+                return "tenseicraft.dialogue.townswoman.promote_missing";
+            }
+            int left = matCount;
+            for (ItemStack st : player.getInventory().items) {
+                if (left <= 0) break;
+                if (!st.isEmpty() && st.is(mat)) {
+                    int take = Math.min(left, st.getCount());
+                    st.shrink(take);
+                    left -= take;
+                }
+            }
+        }
+        worker.promoteWorkerRank();
+        player.serverLevel().playSound(null, worker.getX(), worker.getY(), worker.getZ(),
+                SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.NEUTRAL, 0.9F, 1.1F);
+        if (player.serverLevel() instanceof ServerLevel sl) {
+            sl.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, worker.getX(), worker.getY() + 1.0, worker.getZ(), 25, 0.4, 0.6, 0.4, 0.15);
+        }
+        player.displayClientMessage(Component.translatable("tenseicraft.worker.promoted",
+                worker.getDisplayName(), com.pablo.tenseicraft.worker.WorkerProgress.rankName(worker.getWorkerRank())), true);
+        return "tenseicraft.dialogue.townswoman.promote_success";
     }
 
     private static long countEmeralds(Player player) {
@@ -1831,6 +1883,8 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                         ModNetworking.syncQuestsToPlayer(player);
                         player.serverLevel().playSound(null, wizard.getX(), wizard.getY(), wizard.getZ(),
                                 SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 0.9F, 0.8F);
+                        // Alguien más escuchó el rechazo: el demonio susurra por primera vez
+                        com.pablo.tenseicraft.magic.GrimoireDemon.whisperOnRejection(player);
                         responseDialogue = OpenNpcDialoguePayload.encodeText(
                                 "tenseicraft.dialogue.elder_wizard.initiation_outcast", player.getName().getString());
                     } else {
@@ -2397,6 +2451,15 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
 
     /** Otorga el Grimorio Antimagia. Con qData también entrega las pruebas antiguas de "Los Excluidos" si seguían abiertas. */
     public static String grantAntiMagicGrimoire(ServerPlayer player, PlayerRpgData rpgData, @org.jetbrains.annotations.Nullable PlayerQuestData qData) {
+        return grantAntiMagicGrimoire(player, rpgData, qData, true);
+    }
+
+    /**
+     * @param introduce si el demonio del grimorio se presenta enseguida. La cinemática con Erika lo deja para después
+     *                  de su diálogo.
+     */
+    public static String grantAntiMagicGrimoire(ServerPlayer player, PlayerRpgData rpgData,
+                                                @org.jetbrains.annotations.Nullable PlayerQuestData qData, boolean introduce) {
         if (qData != null) {
             for (String id : new String[]{"court_outcast_trial", "court_outcast_grimoire"}) {
                 if (qData.isQuestActive(id)) {
@@ -2424,9 +2487,8 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
         com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendSpellNullify(sl,
                 player.getX(), player.getY() + 1.0, player.getZ(), 1.8F, 24);
 
-        player.sendSystemMessage(Component.translatable("tenseicraft.court.antimagic.ceremony.title"));
-        player.sendSystemMessage(Component.translatable("tenseicraft.court.antimagic.ceremony.desc"));
-        player.sendSystemMessage(Component.translatable("tenseicraft.court.antimagic.ceremony.hint"));
+        // Ya no hay textos largos en el chat: es el demonio del grimorio quien explica el pacto
+        if (introduce) com.pablo.tenseicraft.magic.GrimoireDemon.introducePact(player);
         return OpenNpcDialoguePayload.encodeText("tenseicraft.dialogue.elder_wizard.grimoire_granted_antimagic",
                 player.getName().getString());
     }

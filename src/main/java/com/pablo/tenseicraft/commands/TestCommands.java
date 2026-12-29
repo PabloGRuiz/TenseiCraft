@@ -942,6 +942,7 @@ public final class TestCommands {
 
     private static int courtReset(ServerPlayer player) {
         PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
+        com.pablo.tenseicraft.magic.GrimoireDemon.reset(player); // el demonio vuelve a hablar desde el principio
         if (data.isGrimoireSummoned()) {
             data.setGrimoireSummoned(false);
             SummonGrimoirePayload.discardPlayerGrimoires(player.serverLevel(), player);

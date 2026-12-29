@@ -101,6 +101,22 @@ public final class VoidEnergyNetwork {
         return 1.0 + (evPerSec - BASIC_MIN_EV) / (BASIC_MAX_EV - BASIC_MIN_EV);
     }
 
+    /**
+     * Autonomía (ticks) de la energía que recibe una estación: la menor de los generadores encendidos a
+     * {@code radius} bloques. Es una aproximación para el farmeo a distancia: cuando el primero se apaga, la red cambia.
+     */
+    public static int getAutonomyTicks(ServerLevel level, BlockPos stationPos, int radius) {
+        int best = Integer.MAX_VALUE;
+        double r2 = (double) radius * radius;
+        for (BlockPos gen : cache(level).generators) {
+            if (gen.distSqr(stationPos) > r2 || !level.isLoaded(gen)) continue;
+            if (level.getBlockEntity(gen) instanceof VoidGeneratorBlockEntity be && be.getRemainingBurnTicks() > 0) {
+                best = Math.min(best, be.getRemainingBurnTicks());
+            }
+        }
+        return best == Integer.MAX_VALUE ? 0 : best;
+    }
+
     public static boolean isNetworkBlock(BlockState state) {
         return isGenerator(state) || isCable(state) || isConnector(state) || isResistor(state) || isStation(state);
     }

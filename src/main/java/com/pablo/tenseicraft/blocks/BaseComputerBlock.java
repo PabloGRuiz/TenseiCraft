@@ -253,7 +253,59 @@ public class BaseComputerBlock extends Block {
                     0.0f, w.getWorkstationPos() != null ? 1 : 0, label, 0, 0, false));
         }
 
-        PacketDistributor.sendToPlayer(player, new OpenBaseComputerPayload(origin, SCAN_RADIUS, nodes));
+        // 3) Fichas de trabajadores y producción estimada por minuto (en turno, al 100 %)
+        List<OpenBaseComputerPayload.WorkerRow> rows = new ArrayList<>();
+        java.util.Map<net.minecraft.world.item.Item, Double> totals = new java.util.LinkedHashMap<>();
+        for (TownswomanNpcEntity w : workers) {
+            java.util.Map<net.minecraft.world.item.Item, Double> rates = workerRates(level, w);
+            double perMin = 0.0;
+            for (var e : rates.entrySet()) {
+                perMin += e.getValue();
+                totals.merge(e.getKey(), e.getValue(), Double::sum);
+            }
+            rows.add(new OpenBaseComputerPayload.WorkerRow(
+                    w.getDisplayName().getString(), w.getWorkerRank(), w.getWorkerLevel(),
+                    w.getOficio().ordinal(), w.getTrait().ordinal(),
+                    (int) Math.round(w.getWorkEfficiency() * 100.0), (float) perMin,
+                    w.getWorkerAlertLangKey(), w.getLastAwayReport()));
+        }
+        rows.sort((a, b) -> Integer.compare(b.level(), a.level()));
+        List<OpenBaseComputerPayload.ProdRow> prod = new ArrayList<>();
+        totals.entrySet().stream()
+                .sorted((a, b) -> Double.compare(b.getValue(), a.getValue()))
+                .forEach(e -> prod.add(new OpenBaseComputerPayload.ProdRow(e.getKey().getDescriptionId(), e.getValue().floatValue())));
+
+        PacketDistributor.sendToPlayer(player, new OpenBaseComputerPayload(origin, SCAN_RADIUS, nodes, rows, prod));
+    }
+
+    /** Objetos por minuto que produce un trabajador durante su turno, por material. */
+    private static java.util.Map<net.minecraft.world.item.Item, Double> workerRates(ServerLevel level, TownswomanNpcEntity w) {
+        java.util.Map<net.minecraft.world.item.Item, Double> out = new java.util.LinkedHashMap<>();
+        if (w.getWorkerStatus() != TownswomanNpcEntity.WorkerStatus.WORKING) return out;
+        double eff = w.getWorkEfficiency();
+        double prod = w.getWorkProductivity();
+        if (w.getWorkRole() == TownswomanNpcEntity.WorkRole.WORKSTATION && w.getWorkstationPos() != null) {
+            BlockPos station = w.getWorkstationPos();
+            if (!level.isLoaded(station)) return out;
+            double ev = VoidEnergyNetwork.getReceivedEvPerSec(level, station);
+            VoidEnergyNetwork.StationPowerStatus ps = VoidEnergyNetwork.getBasicStationStatus(level, station);
+            if (ps != VoidEnergyNetwork.StationPowerStatus.ACTIVE) return out;
+            int step = ev >= 3.5 ? 2 : 1;
+            double perMin = com.pablo.tenseicraft.worker.WorkerProgress.stationItemsPerMinute(
+                    VoidEnergyNetwork.getBasicSpeedMultiplier(ev), step, eff, prod);
+            BlockState st = level.getBlockState(station);
+            net.minecraft.world.item.Item item = null;
+            if (st.getBlock() instanceof BasicStoneGeneratorBlock) {
+                item = net.minecraft.world.item.Items.STONE;
+            } else if (st.getBlock() instanceof BasicWoodGeneratorBlock) {
+                item = level.getBlockEntity(station) instanceof BasicWoodGeneratorBlockEntity wbe
+                        ? wbe.getSampleLog() : net.minecraft.world.item.Items.OAK_LOG;
+            }
+            if (item != null && perMin > 0.0) out.put(item, perMin);
+        } else if (w.getWorkRole() == TownswomanNpcEntity.WorkRole.HOMESTEAD && w.getChestPos() != null) {
+            out.putAll(com.pablo.tenseicraft.worker.WorkerAwaySimulator.homesteadRates(level, w, prod));
+        }
+        return out;
     }
 
     @Override

@@ -218,6 +218,23 @@ public enum FactionType {
      * Si el jugador aún no alcanzó un rango de jerarquía en ninguna facción, devuelve {@code null}.
      */
     public static FactionType getPredominantFaction(PlayerRpgData data) {
+        return getPredominantFaction(data, false);
+    }
+
+    /**
+     * Qué título lleva el jugador sobre su nombre: el de mayor jerarquía entre las facciones (Segadores, Corte,
+     * Heraldos), que siempre ganan al Gremio. Solo quien no ascendió en ninguna lleva su rango mineral del Gremio.
+     */
+    public static FactionType getTitleFaction(PlayerRpgData data) {
+        FactionType faction = getPredominantFaction(data, true);
+        if (faction != null) return faction;
+        if (data != null && ADVENTURERS_GUILD.getHierarchyTier(data.getFactionStanding(ADVENTURERS_GUILD)) >= 1) {
+            return ADVENTURERS_GUILD;
+        }
+        return null;
+    }
+
+    private static FactionType getPredominantFaction(PlayerRpgData data, boolean excludeGuild) {
         if (data == null) return null;
         FactionType best = null;
         double bestRatio = -1.0D;
@@ -225,6 +242,7 @@ public enum FactionType {
         int bestStanding = -1;
 
         for (FactionType faction : values()) {
+            if (excludeGuild && faction == ADVENTURERS_GUILD) continue;
             int standing = data.getFactionStanding(faction);
             int tier = faction.getHierarchyTier(standing);
             if (tier < 1) continue;

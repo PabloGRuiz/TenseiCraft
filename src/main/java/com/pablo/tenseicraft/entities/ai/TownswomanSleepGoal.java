@@ -28,8 +28,8 @@ public class TownswomanSleepGoal extends Goal {
         if (npc.getBedPos() == null) {
             return false;
         }
-        long dayTime = npc.level().getDayTime() % 24000L;
-        return dayTime >= 13500L && dayTime <= 23500L;
+        // El horario depende del nivel y el rasgo: a más nivel, menos horas de sueño
+        return npc.isSleepTime();
     }
 
     @Override

@@ -250,6 +250,10 @@ public class ModItems {
     public static final DeferredItem<Item> PRIMORDIAL_SOUL_CORE = ITEMS.register("primordial_soul_core",
             () -> new SoulCrystalItem(SoulCrystalItem.Tier.PRIMORDIAL));
 
+    // Seguro de reforja: protege el objeto si la tirada falla (Bloque de Acero del Vacío + 8 Netherita)
+    public static final DeferredItem<Item> ANCIENT_FORGE_REINFORCEMENT = ITEMS.register("ancient_forge_reinforcement",
+            AncientForgeReinforcementItem::new);
+
     // Voidsteel: Mineral exclusivo del Abismo (Violeta fluorescente)
     public static final DeferredItem<Item> RAW_VOIDSTEEL = ITEMS.register("raw_voidsteel",
             () -> new Item(new Item.Properties().rarity(Rarity.RARE)));

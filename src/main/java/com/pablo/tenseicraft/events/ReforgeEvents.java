@@ -175,6 +175,8 @@ public class ReforgeEvents {
         List<Component> tooltip = event.getToolTip();
         tooltip.add(Component.empty());
         tooltip.add(Component.translatable("tenseicraft.reforge.tooltip.rank", rank.getBadge()));
+        tooltip.add(Component.translatable("tenseicraft.reforge.tooltip.ilvl",
+                com.pablo.tenseicraft.reforge.ItemLevel.forRank(rank)).withStyle(ChatFormatting.GOLD));
 
         double dmg = ReforgeManager.getStat(stack, ReforgeManager.TAG_DMG);
         double atkSpd = ReforgeManager.getStat(stack, ReforgeManager.TAG_ATK_SPD);

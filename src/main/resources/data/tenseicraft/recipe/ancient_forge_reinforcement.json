@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "NNN",
+    "NVN",
+    "NNN"
+  ],
+  "key": {
+    "N": { "item": "minecraft:netherite_ingot" },
+    "V": { "item": "tenseicraft:voidsteel_block" }
+  },
+  "result": {
+    "id": "tenseicraft:ancient_forge_reinforcement",
+    "count": 1
+  }
+}

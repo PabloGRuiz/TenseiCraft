@@ -17,7 +17,19 @@ import java.util.List;
 /**
  * Envía al cliente el escaneo en vivo (radio 10 bloques) de la Computadora de Base.
  */
-public record OpenBaseComputerPayload(BlockPos origin, int radius, List<NodeInfo> nodes) implements CustomPacketPayload {
+public record OpenBaseComputerPayload(BlockPos origin, int radius, List<NodeInfo> nodes,
+                                      List<WorkerRow> workers, List<ProdRow> production) implements CustomPacketPayload {
+
+    /** Ficha resumida de un trabajador de la base. {@code perMin}: objetos por minuto en turno. */
+    public record WorkerRow(String name, int rank, int level, int oficio, int trait, int efficiencyPct,
+                            float perMin, String alertKey, String lastReport) {}
+
+    /** Producción estimada de un material (objetos por minuto en turno, sumando todos los trabajadores). */
+    public record ProdRow(String itemDescId, float perMin) {}
+
+    public OpenBaseComputerPayload(BlockPos origin, int radius, List<NodeInfo> nodes) {
+        this(origin, radius, nodes, List.of(), List.of());
+    }
 
     public static final int KIND_COMPUTER  = 0;
     public static final int KIND_GENERATOR = 1;
@@ -70,7 +82,18 @@ public record OpenBaseComputerPayload(BlockPos origin, int radius, List<NodeInfo
                 int linkDz = hasLink ? fb.readByte() : 0;
                 list.add(new NodeInfo(dx, dy, dz, kind, status, value, auxInt, extra, linkDx, linkDz, hasLink));
             }
-            return new OpenBaseComputerPayload(origin, radius, list);
+            int wc = fb.readVarInt();
+            List<WorkerRow> workers = new ArrayList<>(wc);
+            for (int i = 0; i < wc; i++) {
+                workers.add(new WorkerRow(fb.readUtf(64), fb.readByte(), fb.readByte(), fb.readByte(), fb.readByte(),
+                        fb.readVarInt(), fb.readFloat(), fb.readUtf(96), fb.readUtf(160)));
+            }
+            int pc = fb.readVarInt();
+            List<ProdRow> prod = new ArrayList<>(pc);
+            for (int i = 0; i < pc; i++) {
+                prod.add(new ProdRow(fb.readUtf(128), fb.readFloat()));
+            }
+            return new OpenBaseComputerPayload(origin, radius, list, workers, prod);
         }
 
         @Override
@@ -94,8 +117,30 @@ public record OpenBaseComputerPayload(BlockPos origin, int radius, List<NodeInfo
                     fb.writeByte(n.linkDz());
                 }
             }
+            fb.writeVarInt(payload.workers().size());
+            for (WorkerRow w : payload.workers()) {
+                fb.writeUtf(clip(w.name(), 64), 64);
+                fb.writeByte(w.rank());
+                fb.writeByte(w.level());
+                fb.writeByte(w.oficio());
+                fb.writeByte(w.trait());
+                fb.writeVarInt(w.efficiencyPct());
+                fb.writeFloat(w.perMin());
+                fb.writeUtf(clip(w.alertKey(), 96), 96);
+                fb.writeUtf(clip(w.lastReport(), 160), 160);
+            }
+            fb.writeVarInt(payload.production().size());
+            for (ProdRow r : payload.production()) {
+                fb.writeUtf(clip(r.itemDescId(), 128), 128);
+                fb.writeFloat(r.perMin());
+            }
         }
     };
+
+    private static String clip(String s, int max) {
+        if (s == null) return "";
+        return s.length() > max ? s.substring(0, max) : s;
+    }
 
     @Override
     public Type<? extends CustomPacketPayload> type() {

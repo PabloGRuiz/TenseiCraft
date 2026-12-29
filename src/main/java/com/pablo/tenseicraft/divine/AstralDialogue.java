@@ -53,6 +53,15 @@ public final class AstralDialogue {
      * cuando el jugador cierra la última página (o la salta).
      */
     public static void open(ServerPlayer player, GreekGod god, List<Component> pages, Consumer<ServerPlayer> onDone) {
+        open(player, god.getId(), pages, onDone);
+    }
+
+    /** Lo mismo, con un NPC que habla en la misma caja (su retrato: textures/gui/portraits/&lt;npcId&gt;.png). */
+    public static void openNpc(ServerPlayer player, String npcId, List<Component> pages, Consumer<ServerPlayer> onDone) {
+        open(player, "npc:" + npcId, pages, onDone);
+    }
+
+    private static void open(ServerPlayer player, String speakerId, List<Component> pages, Consumer<ServerPlayer> onDone) {
         Pending previous = PENDING.remove(player.getUUID());
         if (previous != null) previous.onDone.accept(player);
         if (pages.isEmpty()) {
@@ -61,7 +70,7 @@ public final class AstralDialogue {
         }
         int id = NEXT_ID.getAndIncrement();
         PENDING.put(player.getUUID(), new Pending(id, onDone));
-        PacketDistributor.sendToPlayer(player, new OpenAstralDialoguePayload(id, god.getId(), List.copyOf(pages)));
+        PacketDistributor.sendToPlayer(player, new OpenAstralDialoguePayload(id, speakerId, List.copyOf(pages)));
     }
 
     public static boolean isWaiting(ServerPlayer player) {

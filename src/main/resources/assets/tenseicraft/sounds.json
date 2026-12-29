@@ -504,5 +504,137 @@
         "volume": 1.0
       }
     ]
+  },
+  "demonio.susurro_rechazo": {
+    "subtitle": "subtitle.tenseicraft.demonio",
+    "sounds": [
+      {
+        "name": "minecraft:entity.vex.ambient",
+        "type": "event",
+        "volume": 0.3,
+        "pitch": 0.5
+      }
+    ]
+  },
+  "demonio.pacto_felicidades": {
+    "subtitle": "subtitle.tenseicraft.demonio",
+    "sounds": [
+      {
+        "name": "minecraft:entity.vex.ambient",
+        "type": "event",
+        "volume": 0.5,
+        "pitch": 0.6
+      }
+    ]
+  },
+  "demonio.pacto_presentacion": {
+    "subtitle": "subtitle.tenseicraft.demonio",
+    "sounds": [
+      {
+        "name": "minecraft:entity.vex.ambient",
+        "type": "event",
+        "volume": 0.5,
+        "pitch": 0.6
+      }
+    ]
+  },
+  "demonio.pacto_involuntario": {
+    "subtitle": "subtitle.tenseicraft.demonio",
+    "sounds": [
+      {
+        "name": "minecraft:entity.vex.ambient",
+        "type": "event",
+        "volume": 0.5,
+        "pitch": 0.6
+      }
+    ]
+  },
+  "demonio.pacto_grimorio": {
+    "subtitle": "subtitle.tenseicraft.demonio",
+    "sounds": [
+      {
+        "name": "minecraft:entity.vex.ambient",
+        "type": "event",
+        "volume": 0.5,
+        "pitch": 0.6
+      }
+    ]
+  },
+  "demonio.pacto_afinidad": {
+    "subtitle": "subtitle.tenseicraft.demonio",
+    "sounds": [
+      {
+        "name": "minecraft:entity.vex.ambient",
+        "type": "event",
+        "volume": 0.5,
+        "pitch": 0.6
+      }
+    ]
+  },
+  "demonio.poder_tajo": {
+    "subtitle": "subtitle.tenseicraft.demonio",
+    "sounds": [
+      {
+        "name": "minecraft:entity.vex.ambient",
+        "type": "event",
+        "volume": 0.5,
+        "pitch": 0.6
+      }
+    ]
+  },
+  "demonio.poder_guardia": {
+    "subtitle": "subtitle.tenseicraft.demonio",
+    "sounds": [
+      {
+        "name": "minecraft:entity.vex.ambient",
+        "type": "event",
+        "volume": 0.5,
+        "pitch": 0.6
+      }
+    ]
+  },
+  "demonio.poder_forma_negra": {
+    "subtitle": "subtitle.tenseicraft.demonio",
+    "sounds": [
+      {
+        "name": "minecraft:entity.vex.ambient",
+        "type": "event",
+        "volume": 0.5,
+        "pitch": 0.6
+      }
+    ]
+  },
+  "demonio.poder_forma_negra_2": {
+    "subtitle": "subtitle.tenseicraft.demonio",
+    "sounds": [
+      {
+        "name": "minecraft:entity.vex.ambient",
+        "type": "event",
+        "volume": 0.5,
+        "pitch": 0.6
+      }
+    ]
+  },
+  "demonio.hoja_rasgavelos": {
+    "subtitle": "subtitle.tenseicraft.demonio",
+    "sounds": [
+      {
+        "name": "minecraft:entity.vex.ambient",
+        "type": "event",
+        "volume": 0.5,
+        "pitch": 0.6
+      }
+    ]
+  },
+  "demonio.hoja_quiebraeclipse": {
+    "subtitle": "subtitle.tenseicraft.demonio",
+    "sounds": [
+      {
+        "name": "minecraft:entity.vex.ambient",
+        "type": "event",
+        "volume": 0.5,
+        "pitch": 0.6
+      }
+    ]
   }
 }

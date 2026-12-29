@@ -99,6 +99,7 @@ public class ModNetworking {
         registrar.playToClient(IntroCinematicPayload.TYPE, IntroCinematicPayload.STREAM_CODEC, IntroCinematicPayload::handle);
         registrar.playToServer(IntroFinishedPayload.TYPE, IntroFinishedPayload.STREAM_CODEC, IntroFinishedPayload::handle);
         registrar.playToClient(WorldVoiceLinePayload.TYPE, WorldVoiceLinePayload.STREAM_CODEC, WorldVoiceLinePayload::handle);
+        registrar.playToClient(DemonVoiceLinePayload.TYPE, DemonVoiceLinePayload.STREAM_CODEC, DemonVoiceLinePayload::handle);
         registrar.playToClient(BulletTimePayload.TYPE, BulletTimePayload.STREAM_CODEC, BulletTimePayload::handle);
         // Perform Dash
         registrar.playToServer(PerformDashPayload.TYPE, PerformDashPayload.STREAM_CODEC, PerformDashPayload::handle);

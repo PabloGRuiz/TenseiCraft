@@ -24,6 +24,9 @@ import java.util.List;
 /**
  * Erika corta el paso: franjas de cine, cámara fija en ella, subtítulos y la liberación de su grimorio antes del
  * duelo. Solo la ve el jugador retado; el resto del servidor ve la escena desde fuera.
+ * <p>
+ * También el despertar antimagia: su último hechizo se deshace, la cámara mira de frente al jugador mientras aparece
+ * su grimorio sin magia y vuelve a Erika, sorprendida, antes de su diálogo.
  */
 @EventBusSubscriber(modid = TenseiCraftMod.MOD_ID, value = Dist.CLIENT)
 public final class ErikaDuelCinematicClient {
@@ -77,7 +80,8 @@ public final class ErikaDuelCinematicClient {
         int myId = mc.player.getId();
         List<ErikaEntity> found = mc.level.getEntitiesOfClass(ErikaEntity.class,
                 mc.player.getBoundingBox().inflate(48.0D),
-                e -> e.isAlive() && e.isInChallengeCinematic() && e.getDuelTargetEntityId() == myId);
+                e -> e.isAlive() && (e.isInChallengeCinematic() || e.isInAwakeningCinematic())
+                        && e.getDuelTargetEntityId() == myId);
         if (found.isEmpty()) {
             stop(mc);
             return;
@@ -88,6 +92,9 @@ public final class ErikaDuelCinematicClient {
             active = true;
         }
         erika = found.get(0);
+        // Despertar: plano frontal del jugador mientras aparece su grimorio
+        CameraType wanted = frontShot() ? CameraType.THIRD_PERSON_FRONT : CameraType.FIRST_PERSON;
+        if (mc.options.getCameraType() != wanted) mc.options.setCameraType(wanted);
 
         Vec3 eye = mc.player.getEyePosition(1.0F);
         Vec3 dir = erika.position().add(0.0, 1.45, 0.0).subtract(eye);
@@ -98,7 +105,22 @@ public final class ErikaDuelCinematicClient {
         }
     }
 
+    private static boolean awakening() {
+        return erika != null && erika.isInAwakeningCinematic();
+    }
+
+    private static boolean frontShot() {
+        if (!awakening()) return false;
+        int t = erika.getCinematicTicks();
+        return t <= ErikaEntity.AWAKEN_FRONT_TICK && t > ErikaEntity.AWAKEN_BACK_TICK;
+    }
+
     private static float zoom(int remaining) {
+        if (awakening()) {
+            int elapsed = Math.max(0, ErikaEntity.AWAKEN_TICKS - remaining);
+            float f = Mth.clamp(elapsed / 12.0F, 0.0F, 1.0F);
+            return f * f * (3.0F - 2.0F * f);
+        }
         int elapsed = Math.max(0, ErikaEntity.CHALLENGE_TICKS - remaining);
         float f;
         if (elapsed < 16) f = elapsed / 16.0F;
@@ -110,7 +132,7 @@ public final class ErikaDuelCinematicClient {
 
     @SubscribeEvent
     public static void onComputeCameraAngles(ViewportEvent.ComputeCameraAngles event) {
-        if (!active || erika == null || !erika.isAlive()) return;
+        if (!active || erika == null || !erika.isAlive() || frontShot()) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
         float partial = (float) event.getPartialTick();
@@ -127,9 +149,12 @@ public final class ErikaDuelCinematicClient {
     @SubscribeEvent
     public static void onComputeFov(ViewportEvent.ComputeFov event) {
         if (!active || erika == null || !erika.isAlive()) return;
+        if (frontShot()) return;
         float z = zoom(erika.getCinematicTicks());
-        // Se acerca un poco más cuando libera el grimorio
-        double factor = erika.getCinematicTicks() <= ErikaEntity.GRIMOIRE_RELEASE_TICK ? 0.62D : 0.74D;
+        // Se acerca un poco más cuando libera el grimorio (o cuando ve deshacerse su hechizo)
+        double factor = awakening()
+                ? (erika.getCinematicTicks() <= ErikaEntity.AWAKEN_NULLIFY_TICK ? 0.58D : 0.7D)
+                : erika.getCinematicTicks() <= ErikaEntity.GRIMOIRE_RELEASE_TICK ? 0.62D : 0.74D;
         event.setFOV(Mth.lerp(z, event.getFOV(), Math.max(34.0D, event.getFOV() * factor)));
     }
 
@@ -149,9 +174,17 @@ public final class ErikaDuelCinematicClient {
             g.fill(0, barH, sw, barH + 1, 0xAAE8E8F0);
             g.fill(0, sh - barH - 1, sw, sh - barH, 0xAAE8E8F0);
         }
-        String kind = erika.getDuelKind() == DuelKind.ASCENSION ? "ascension" : "entry";
-        String line = rem > 80 ? "line1" : (rem > ErikaEntity.GRIMOIRE_RELEASE_TICK ? "line2" : "line3");
-        Component sub = Component.translatable("tenseicraft.erika.cine." + kind + "." + line);
+        Component sub;
+        if (awakening()) {
+            if (frontShot() || rem <= 0) return;
+            String line = rem > ErikaEntity.AWAKEN_NULLIFY_TICK ? "line1"
+                    : rem > ErikaEntity.AWAKEN_FRONT_TICK ? "line2" : "line3";
+            sub = Component.translatable("tenseicraft.erika.cine.awaken." + line);
+        } else {
+            String kind = erika.getDuelKind() == DuelKind.ASCENSION ? "ascension" : "entry";
+            String line = rem > 80 ? "line1" : (rem > ErikaEntity.GRIMOIRE_RELEASE_TICK ? "line2" : "line3");
+            sub = Component.translatable("tenseicraft.erika.cine." + kind + "." + line);
+        }
         int y = sh - Math.max(barH, 32) - 18;
         g.drawCenteredString(mc.font, Component.literal("Erika").withStyle(s -> s.withColor(0xE8E8F0).withBold(true)),
                 sw / 2, y - 12, 0xFFFFFFFF);

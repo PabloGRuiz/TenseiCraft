@@ -75,45 +75,56 @@ public record SummonGrimoirePayload() implements CustomPacketPayload {
                 level.sendParticles(ParticleTypes.ENCHANT, player.getX(), player.getY() + 1.2, player.getZ(), 18, 0.4, 0.5, 0.4, 0.08);
                 player.displayClientMessage(Component.translatable("tenseicraft.grimoire.dismissed"), true);
             } else {
-                // Invocar Grimorio
-                data.setGrimoireSummoned(true);
-                discardPlayerGrimoires(level, player);
-
-                SpiritualSwordItem.BladeElement element = GrimoireElementHelper.ensurePlayerElement(player, data);
-                ItemStack grimoireStack = GrimoireElementHelper.buildGrimoireStack(player, data);
-
-                // Limpiar posibles duplicados sueltos en el inventario del jugador
-                removeStrayGrimoires(player);
-
-                Utils.setPlayerSpellbookStack(player, grimoireStack);
-
-                GrimoireEntity grimoireEntity = new GrimoireEntity(level, player, element);
-                level.addFreshEntity(grimoireEntity);
-
-                ModNetworking.syncToPlayer(player);
-                PacketDistributor.sendToPlayer(player, new EquipmentChangedPacket());
-
-                if (data.isAntiMagicMage()) {
-                    // Grimorio sin magia: de sus páginas emerge la última espada elegida
-                    com.pablo.tenseicraft.magic.AntiMagic.ensureBlade(player);
-                    level.playSound(null, player.blockPosition(), SoundEvents.WITHER_SKELETON_AMBIENT, SoundSource.PLAYERS, 1.0F, 0.6F);
-                    level.playSound(null, player.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.6F, 0.5F);
-                    com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendSpellNullify(level,
-                            player.getX(), player.getY() + 1.0, player.getZ(), 1.4F, 18);
-                    player.displayClientMessage(Component.translatable("tenseicraft.grimoire.summoned_antimagic"), true);
-                    return;
-                }
-
-                level.playSound(null, player.blockPosition(), SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.PLAYERS, 1.0F, 1.35F);
-                level.playSound(null, player.blockPosition(), SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 1.2F, 1.2F);
-                GrimoireElementHelper.spawnElementParticles(level, grimoireEntity.getX(), grimoireEntity.getY() + 0.3, grimoireEntity.getZ(), element);
-                player.displayClientMessage(
-                        Component.translatable("tenseicraft.grimoire.summoned",
-                                Component.translatable(element.getTranslationKey()).withStyle(element.getColor())),
-                        true
-                );
+                summon(player, level, data);
             }
         });
+    }
+
+    /** Invoca el grimorio del jugador (también lo usa la cinemática del despertar antimagia). */
+    public static void summon(ServerPlayer player) {
+        PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
+        if (data == null || !data.hasCourtGrimoire() || data.isGrimoireSummoned()) return;
+        summon(player, player.serverLevel(), data);
+    }
+
+    private static void summon(ServerPlayer player, ServerLevel level, PlayerRpgData data) {
+        // Invocar Grimorio
+        data.setGrimoireSummoned(true);
+        discardPlayerGrimoires(level, player);
+
+        SpiritualSwordItem.BladeElement element = GrimoireElementHelper.ensurePlayerElement(player, data);
+        ItemStack grimoireStack = GrimoireElementHelper.buildGrimoireStack(player, data);
+
+        // Limpiar posibles duplicados sueltos en el inventario del jugador
+        removeStrayGrimoires(player);
+
+        Utils.setPlayerSpellbookStack(player, grimoireStack);
+
+        GrimoireEntity grimoireEntity = new GrimoireEntity(level, player, element);
+        level.addFreshEntity(grimoireEntity);
+
+        ModNetworking.syncToPlayer(player);
+        PacketDistributor.sendToPlayer(player, new EquipmentChangedPacket());
+
+        if (data.isAntiMagicMage()) {
+            // Grimorio sin magia: de sus páginas emerge la última espada elegida
+            com.pablo.tenseicraft.magic.AntiMagic.ensureBlade(player);
+            level.playSound(null, player.blockPosition(), SoundEvents.WITHER_SKELETON_AMBIENT, SoundSource.PLAYERS, 1.0F, 0.6F);
+            level.playSound(null, player.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 0.6F, 0.5F);
+            com.pablo.tenseicraft.network.SpawnVfx3dPayload.sendSpellNullify(level,
+                    player.getX(), player.getY() + 1.0, player.getZ(), 1.4F, 18);
+            player.displayClientMessage(Component.translatable("tenseicraft.grimoire.summoned_antimagic"), true);
+            return;
+        }
+
+        level.playSound(null, player.blockPosition(), SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.PLAYERS, 1.0F, 1.35F);
+        level.playSound(null, player.blockPosition(), SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 1.2F, 1.2F);
+        GrimoireElementHelper.spawnElementParticles(level, grimoireEntity.getX(), grimoireEntity.getY() + 0.3, grimoireEntity.getZ(), element);
+        player.displayClientMessage(
+                Component.translatable("tenseicraft.grimoire.summoned",
+                        Component.translatable(element.getTranslationKey()).withStyle(element.getColor())),
+                true
+        );
     }
 
     public static void discardPlayerGrimoires(ServerLevel level, ServerPlayer player) {

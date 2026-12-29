@@ -101,15 +101,26 @@ public final class ErikaDuelManager {
         LivingEntity victim = event.getEntity();
         if (victim.level().isClientSide()) return;
         if (victim instanceof ErikaEntity erika) {
-            if (erika.getState() == ErikaEntity.STATE_FIGHT && event.getNewDamage() >= erika.getHealth()) {
+            if (erika.isInAwakeningCinematic()) {
+                event.setNewDamage(0.0F);
+            } else if (erika.getState() == ErikaEntity.STATE_FIGHT && event.getNewDamage() >= erika.getHealth()) {
                 event.setNewDamage(Math.max(0.0F, erika.getHealth() - 1.0F));
-                erika.finishDuel(true);
+                ServerPlayer rival = rivalOf(erika);
+                if (rival != null && erika.shouldAwaken(rival)) {
+                    erika.startAwakening(rival.serverLevel(), rival);
+                } else {
+                    erika.finishDuel(true);
+                }
             }
         } else if (victim instanceof ServerPlayer player && isDueling(player)) {
             ErikaEntity erika = findDuelingErika(player);
-            if (erika != null && event.getNewDamage() >= player.getHealth()) {
+            if (erika != null && erika.isInAwakeningCinematic()) {
+                event.setNewDamage(0.0F); // nada interrumpe la escena
+            } else if (erika != null && event.getNewDamage() >= player.getHealth()) {
                 event.setNewDamage(Math.max(0.0F, player.getHealth() - 1.0F));
-                if (erika.getState() == ErikaEntity.STATE_FIGHT) {
+                if (erika.getState() == ErikaEntity.STATE_FIGHT && erika.shouldAwaken(player)) {
+                    erika.startAwakening(player.serverLevel(), player);
+                } else if (erika.getState() == ErikaEntity.STATE_FIGHT) {
                     erika.finishDuel(false);
                 } else {
                     erika.cancelDuel(true);
@@ -126,12 +137,13 @@ public final class ErikaDuelManager {
         if (victim instanceof ErikaEntity erika && erika.isDueling()) {
             event.setCanceled(true);
             erika.setHealth(1.0F);
-            erika.finishDuel(true);
+            if (!erika.isInAwakeningCinematic()) erika.finishDuel(true);
         } else if (victim instanceof ServerPlayer player && isDueling(player)) {
             ErikaEntity erika = findDuelingErika(player);
             if (erika != null) {
                 event.setCanceled(true);
                 player.setHealth(1.0F);
+                if (erika.isInAwakeningCinematic()) return;
                 if (erika.getState() == ErikaEntity.STATE_FIGHT) erika.finishDuel(false);
                 else erika.cancelDuel(true);
             }
@@ -145,6 +157,47 @@ public final class ErikaDuelManager {
             if (erika != null) erika.cancelDuel(false);
             markDueling(player, false);
         }
+    }
+
+    @Nullable
+    private static ServerPlayer rivalOf(ErikaEntity erika) {
+        if (!(erika.level() instanceof ServerLevel sl)) return null;
+        Entity e = sl.getEntity(erika.getDuelTargetEntityId());
+        return e instanceof ServerPlayer sp ? sp : null;
+    }
+
+    // =========================================================================
+    // Despertar antimagia
+    // =========================================================================
+
+    /** Fin de la cinemática: Erika habla en la caja de diálogo (como los dioses) y luego se retira. */
+    public static void openAwakeningDialogue(ServerPlayer player, ErikaEntity erika) {
+        String name = player.getName().getString();
+        List<Component> pages = List.of(
+                Component.translatable("tenseicraft.erika.awaken.page1"),
+                Component.translatable("tenseicraft.erika.awaken.page2", name),
+                Component.translatable("tenseicraft.erika.awaken.page3"),
+                Component.translatable("tenseicraft.erika.awaken.page4"));
+        com.pablo.tenseicraft.divine.AstralDialogue.openNpc(player, "erika", pages, p -> erika.finishAwakening());
+    }
+
+    /** El jugador recupera el control: la prueba queda cumplida y el demonio del grimorio habla. */
+    public static void onAwakeningFinished(ServerPlayer player, ErikaEntity erika) {
+        PlayerRpgData rpg = player.getData(ModAttachments.PLAYER_RPG_DATA);
+        PlayerQuestData qd = player.getData(ModAttachments.PLAYER_QUEST_DATA);
+        if (rpg == null || qd == null) return;
+        if (qd.isQuestActive(CourtProgress.Q_ERIKA_TRIAL)) {
+            qd.setProgress(CourtProgress.Q_ERIKA_TRIAL, 1);
+            ModNetworking.sendQuestToast(player, "tenseicraft.quest.court_erika_trial.title", "1/1", true);
+        }
+        if (rpg.isAntiMagicMage() && !rpg.hasCourtGrimoire()) {
+            NpcDialogueActionPayload.grantAntiMagicGrimoire(player, rpg, null, false);
+        }
+        com.pablo.tenseicraft.magic.GrimoireDemon.introducePact(player);
+        player.sendSystemMessage(Component.translatable("tenseicraft.erika.entry.return_hint")
+                .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+        ModNetworking.syncQuestsToPlayer(player);
+        ModNetworking.syncToPlayer(player);
     }
 
     // =========================================================================

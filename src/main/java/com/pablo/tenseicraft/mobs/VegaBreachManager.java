@@ -261,10 +261,15 @@ public final class VegaBreachManager {
             GrimoireElementHelper.equipPersonalGrimoire(player, data); // la página nueva aparece al momento
         }
         ModNetworking.syncToPlayer(player);
+        if (antiMagic) {
+            // Para la antimagia habla el demonio del grimorio; el aviso del portal queda en una línea corta
+            com.pablo.tenseicraft.magic.GrimoireDemon.onBladeAwakened(player, AntiMagicBlade.SWIFT);
+            ModNetworking.sendQuestToast(player, "item.tenseicraft.antimagic_swift_sword", "tenseicraft.antimagic.affinity.toast", true);
+            player.sendSystemMessage(Component.translatable("tenseicraft.vega_breach.reward.hint"));
+            return;
+        }
         player.sendSystemMessage(Component.translatable("tenseicraft.vega_breach.reward.header"));
-        player.sendSystemMessage(Component.translatable(antiMagic
-                ? "tenseicraft.vega_breach.reward.blade"
-                : "tenseicraft.vega_breach.reward.spell"));
+        player.sendSystemMessage(Component.translatable("tenseicraft.vega_breach.reward.spell"));
         player.sendSystemMessage(Component.translatable("tenseicraft.vega_breach.reward.hint"));
     }
 

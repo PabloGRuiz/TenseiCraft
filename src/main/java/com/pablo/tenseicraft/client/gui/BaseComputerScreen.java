@@ -36,6 +36,10 @@ public class BaseComputerScreen extends Screen {
     @Nullable
     private NodeInfo selectedNode;
 
+    /** Vista del panel inferior derecho cuando no inspeccionas nada: 0 producción, 1 trabajadores, 2 informes. */
+    private static int viewMode = 0;
+    private int listScroll = 0;
+
     public BaseComputerScreen(OpenBaseComputerPayload payload) {
         super(Component.translatable("tenseicraft.base_computer.title"));
         this.data = payload;
@@ -68,6 +72,16 @@ public class BaseComputerScreen extends Screen {
         int btnY = topPos + GUI_H - 26;
         int rightX = mapX + mapSize + 14;
         int rightW = (leftPos + GUI_W - 12) - rightX;
+
+        int box2Y = mapY - 2 + 84 + 8;
+        this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.base_computer.view." + viewMode), b -> {
+            viewMode = (viewMode + 1) % 3;
+            listScroll = 0;
+            this.selectedNode = null;
+            this.rebuildWidgets();
+        }).bounds(rightX + rightW - 78, box2Y + 3, 74, 12)
+                .tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.translatable("tenseicraft.base_computer.view.tip")))
+                .build());
 
         this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.base_computer.refresh"), b -> {
             PacketDistributor.sendToServer(new RefreshBaseComputerPayload(data.origin()));
@@ -277,12 +291,7 @@ public class BaseComputerScreen extends Screen {
 
         int dy = box2Y + 6;
         if (focus == null) {
-            g.drawString(this.font, I18n.get("tenseicraft.base_computer.inspect_title"), rx + 6, dy, 0xFF94A3B8, true);
-            dy += 14;
-            for (var line : this.font.split(Component.translatable("tenseicraft.base_computer.inspect_hint"), rw - 12)) {
-                g.drawString(this.font, line, rx + 6, dy, 0xFF64748B, false);
-                dy += 10;
-            }
+            renderListView(g, rx, box2Y, rw, box2H);
             return;
         }
 
@@ -297,6 +306,71 @@ public class BaseComputerScreen extends Screen {
             }
             idx++;
         }
+    }
+
+    /** Panel sin inspección: producción por minuto, fichas de trabajadores o últimos informes de ausencia. */
+    private void renderListView(GuiGraphics g, int rx, int box2Y, int rw, int box2H) {
+        int dy = box2Y + 6;
+        g.drawString(this.font, I18n.get("tenseicraft.base_computer.view_title." + viewMode), rx + 6, dy, 0xFFD8B4FE, true);
+        dy += 14;
+        List<String> lines = new ArrayList<>();
+        switch (viewMode) {
+            case 0 -> {
+                if (data.production().isEmpty()) {
+                    lines.add("§8" + I18n.get("tenseicraft.base_computer.prod.none"));
+                } else {
+                    for (OpenBaseComputerPayload.ProdRow r : data.production()) {
+                        lines.add("§f" + I18n.get(r.itemDescId()) + " §7≈ §a" + String.format(java.util.Locale.ROOT, "%.1f", r.perMin()) + "§7/min");
+                    }
+                }
+                lines.add("§8" + I18n.get("tenseicraft.base_computer.prod.note"));
+            }
+            case 1 -> {
+                if (data.workers().isEmpty()) {
+                    lines.add("§8" + I18n.get("tenseicraft.base_computer.workers.none"));
+                }
+                for (OpenBaseComputerPayload.WorkerRow w : data.workers()) {
+                    String rank = I18n.get("tenseicraft.worker.rank." + w.rank());
+                    String oficio = I18n.get("tenseicraft.worker.oficio." + com.pablo.tenseicraft.worker.WorkerOficio.byOrdinal(w.oficio()).id());
+                    lines.add("§e" + w.name() + " §8· §b" + I18n.get("tenseicraft.worker.header", rank, oficio, w.level()));
+                }
+            }
+            default -> {
+                boolean any = false;
+                for (OpenBaseComputerPayload.WorkerRow w : data.workers()) {
+                    if (w.lastReport() == null || w.lastReport().isEmpty()) continue;
+                    lines.add("§e" + w.name() + "§7: §f" + w.lastReport());
+                    any = true;
+                }
+                if (!any) lines.add("§8" + I18n.get("tenseicraft.base_computer.reports.none"));
+                lines.add("§8" + I18n.get("tenseicraft.base_computer.reports.note"));
+            }
+        }
+        List<net.minecraft.util.FormattedCharSequence> wrapped = new ArrayList<>();
+        for (String raw : lines) wrapped.addAll(this.font.split(Component.literal(raw), rw - 12));
+        int visible = Math.max(1, (box2Y + box2H - 4 - dy) / 10);
+        listScroll = Math.max(0, Math.min(listScroll, Math.max(0, wrapped.size() - visible)));
+        for (int i = listScroll; i < wrapped.size() && i < listScroll + visible; i++) {
+            g.drawString(this.font, wrapped.get(i), rx + 6, dy, 0xFFE2E8F0, false);
+            dy += 10;
+        }
+        if (wrapped.size() > visible) {
+            g.drawString(this.font, "§8▲▼", rx + rw - 18, box2Y + box2H - 11, 0xFF64748B, false);
+        }
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        listScroll = Math.max(0, listScroll - (int) Math.signum(scrollY));
+        return true;
+    }
+
+    @Nullable
+    private OpenBaseComputerPayload.WorkerRow rowFor(String name) {
+        for (OpenBaseComputerPayload.WorkerRow w : data.workers()) {
+            if (w.name().equals(name)) return w;
+        }
+        return null;
     }
 
     private List<String> buildNodeDetails(NodeInfo n) {
@@ -365,6 +439,19 @@ public class BaseComputerScreen extends Screen {
                 out.add(n.auxInt() == 1
                         ? "§a" + I18n.get("tenseicraft.base_computer.worker.station")
                         : "§b" + I18n.get("tenseicraft.base_computer.worker.homestead"));
+                OpenBaseComputerPayload.WorkerRow row = rowFor(name);
+                if (row != null) {
+                    String oficio = I18n.get("tenseicraft.worker.oficio." + com.pablo.tenseicraft.worker.WorkerOficio.byOrdinal(row.oficio()).id());
+                    String trait = I18n.get("tenseicraft.worker.trait." + com.pablo.tenseicraft.worker.WorkerTrait.byOrdinal(row.trait()).id());
+                    out.add("§b" + I18n.get("tenseicraft.worker.header", I18n.get("tenseicraft.worker.rank." + row.rank()), oficio, row.level()));
+                    out.add("§d" + I18n.get("tenseicraft.base_computer.worker.trait", trait));
+                    out.add("§a" + I18n.get("tenseicraft.base_computer.worker.rate",
+                            String.format(java.util.Locale.ROOT, "%.2f", row.efficiencyPct() / 100.0),
+                            String.format(java.util.Locale.ROOT, "%.1f", row.perMin())));
+                    if (row.lastReport() != null && !row.lastReport().isEmpty()) {
+                        out.add("§7" + I18n.get("tenseicraft.base_computer.worker.report", row.lastReport()));
+                    }
+                }
                 if (!alertKey.isEmpty()) {
                     out.add("§c!! " + I18n.get(alertKey, name));
                 }

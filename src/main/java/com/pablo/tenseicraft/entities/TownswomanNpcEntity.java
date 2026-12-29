@@ -4,6 +4,9 @@ import com.pablo.tenseicraft.blocks.BasicStoneGeneratorBlock;
 import com.pablo.tenseicraft.blocks.BasicWoodGeneratorBlock;
 import com.pablo.tenseicraft.data.AdventurerRank;
 import com.pablo.tenseicraft.energy.VoidEnergyNetwork;
+import com.pablo.tenseicraft.worker.WorkerOficio;
+import com.pablo.tenseicraft.worker.WorkerProgress;
+import com.pablo.tenseicraft.worker.WorkerTrait;
 import com.pablo.tenseicraft.entities.ai.TownswomanEscortGoal;
 import com.pablo.tenseicraft.entities.ai.TownswomanOffDutyGoal;
 import com.pablo.tenseicraft.entities.ai.TownswomanSleepGoal;
@@ -117,12 +120,23 @@ public class TownswomanNpcEntity extends PathfinderMob {
         NO_ENERGY,
         OVERLOADED,
         MISSING_BED,
-        MISSING_CHEST
+        MISSING_CHEST,
+        /** Avisos que no detienen el trabajo: herramienta gastada y listo para ascender de rango. */
+        TOOL_WORN,
+        READY_TO_PROMOTE
     }
 
     private static final EntityDataAccessor<Integer> DATA_SKIN_VARIANT =
             SynchedEntityData.defineId(TownswomanNpcEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DATA_WORKER_ALERT =
+            SynchedEntityData.defineId(TownswomanNpcEntity.class, EntityDataSerializers.INT);
+    /** Perfil empaquetado: nivel (bits 0-6), rango (8-10), oficio (12-13), rasgo (16-18), perfil asignado (24). */
+    private static final EntityDataAccessor<Integer> DATA_WORKER_PROFILE =
+            SynchedEntityData.defineId(TownswomanNpcEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_WORKER_XP =
+            SynchedEntityData.defineId(TownswomanNpcEntity.class, EntityDataSerializers.INT);
+    /** Bono de la herramienta en % (−1 sin herramienta, −2 gastada). */
+    private static final EntityDataAccessor<Integer> DATA_WORKER_TOOL =
             SynchedEntityData.defineId(TownswomanNpcEntity.class, EntityDataSerializers.INT);
 
     public static final int TOTAL_VARIANTS = 7;
@@ -136,6 +150,8 @@ public class TownswomanNpcEntity extends PathfinderMob {
     public static final int WORK_TICKS_PER_MEAL = 3600;
     /** Distancia máxima entre la estación y el Cofre Único. */
     public static final int MAX_WORKSTATION_DISTANCE = 32;
+    /** Ranura del inventario del trabajador (fila de 9) reservada a la herramienta del oficio. */
+    public static final int TOOL_SLOT = 8;
 
     private static final double ALERT_DISTANCE = 4.5;
     private static final int ALERT_COOLDOWN = 80;
@@ -184,6 +200,17 @@ public class TownswomanNpcEntity extends PathfinderMob {
 
     // 3 ranuras de carga (lo que lleva encima antes de vaciarlo en el Cofre Único)
     private final SimpleContainer workerInventory = new SimpleContainer(3);
+    /** Herramienta del oficio (azada, hacha o pico): ranura 9 del inventario del trabajador. */
+    private ItemStack workerTool = ItemStack.EMPTY;
+
+    // Farmeo a distancia (AFB/AFK): foto de la estación mientras estaba cargada y ausencia pendiente de simular
+    private double awayEvMult = 0.0D;
+    private int awayStep = 1;
+    private int awayAutonomy = 0;
+    private long pendingAwaySince = -1L;
+    private long pendingOwnerOnline = 0L;
+    private int awayRetries = 0;
+    private String lastAwayReport = "";
 
     public TownswomanNpcEntity(EntityType<? extends PathfinderMob> entityType, Level level) {
         super(entityType, level);
@@ -193,6 +220,8 @@ public class TownswomanNpcEntity extends PathfinderMob {
         }
         this.setPathfindingMalus(PathType.DOOR_OPEN, 0.0F);
         this.setPathfindingMalus(PathType.DOOR_WOOD_CLOSED, 0.0F);
+        // La mano solo muestra una copia de la herramienta: la real va en workerTool y se suelta al morir
+        this.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -216,6 +245,9 @@ public class TownswomanNpcEntity extends PathfinderMob {
         super.defineSynchedData(builder);
         builder.define(DATA_SKIN_VARIANT, 0);
         builder.define(DATA_WORKER_ALERT, 0);
+        builder.define(DATA_WORKER_PROFILE, 1);
+        builder.define(DATA_WORKER_XP, 0);
+        builder.define(DATA_WORKER_TOOL, -1);
     }
 
     public int getSkinVariant() {
@@ -408,6 +440,237 @@ public class TownswomanNpcEntity extends PathfinderMob {
         return state.getBlock() instanceof BasicStoneGeneratorBlock || state.getBlock() instanceof BasicWoodGeneratorBlock;
     }
 
+    // --- Progresión de trabajador: nivel 1-90, rango, oficio, rasgo y herramienta ---
+
+    private int profile() { return this.entityData.get(DATA_WORKER_PROFILE); }
+
+    private void setProfile(int level, int rank, int oficio, int trait, boolean set) {
+        int packed = (Math.max(1, Math.min(WorkerProgress.MAX_LEVEL, level)) & 0x7F)
+                | ((WorkerProgress.clampRank(rank) & 0x7) << 8)
+                | ((oficio & 0x3) << 12)
+                | ((trait & 0x7) << 16)
+                | (set ? 1 << 24 : 0);
+        this.entityData.set(DATA_WORKER_PROFILE, packed);
+    }
+
+    public int getWorkerLevel() { return Math.max(1, profile() & 0x7F); }
+    public int getWorkerRank() { return WorkerProgress.clampRank((profile() >> 8) & 0x7); }
+    public WorkerOficio getOficio() { return WorkerOficio.byOrdinal((profile() >> 12) & 0x3); }
+    public WorkerTrait getTrait() { return WorkerTrait.byOrdinal((profile() >> 16) & 0x7); }
+    public boolean hasWorkerProfile() { return (profile() & (1 << 24)) != 0; }
+    public int getWorkerXp() { return this.entityData.get(DATA_WORKER_XP); }
+    /** Bono de la herramienta en % (−1 sin herramienta, −2 gastada); válido también en el cliente. */
+    public int getToolBonusPercent() { return this.entityData.get(DATA_WORKER_TOOL); }
+    public ItemStack getWorkerTool() { return this.workerTool; }
+
+    public boolean isReadyToPromote() {
+        return WorkerProgress.canPromote(getWorkerLevel(), getWorkerRank());
+    }
+
+    /** Oficio y rasgo al azar (al aparecer, o la primera vez que carga un trabajador de un mundo anterior). */
+    private void rollWorkerProfile(RandomSource random) {
+        WorkerOficio oficio = WorkerOficio.random(random);
+        if (this.workRole == WorkRole.WORKSTATION && this.workstationPos != null) {
+            BlockState st = this.level().getBlockState(this.workstationPos);
+            if (st.getBlock() instanceof BasicStoneGeneratorBlock) oficio = WorkerOficio.MASON;
+            else if (st.getBlock() instanceof BasicWoodGeneratorBlock) oficio = WorkerOficio.LUMBERJACK;
+        } else if (this.workRole == WorkRole.HOMESTEAD) {
+            oficio = WorkerOficio.FARMER;
+        }
+        setProfile(getWorkerLevel(), getWorkerRank(), oficio.ordinal(), WorkerTrait.random(random).ordinal(), true);
+        applyRankAttributes();
+    }
+
+    /** ¿Trabaja en su oficio? null si aún no tiene trabajo asignado. */
+    @Nullable
+    public Boolean isWorkingOwnOficio() {
+        if (this.workRole == WorkRole.HOMESTEAD) return getOficio() == WorkerOficio.FARMER;
+        if (this.workRole == WorkRole.WORKSTATION && this.workstationPos != null) {
+            BlockState st = this.level().getBlockState(this.workstationPos);
+            if (st.getBlock() instanceof BasicStoneGeneratorBlock) return getOficio() == WorkerOficio.MASON;
+            if (st.getBlock() instanceof BasicWoodGeneratorBlock) return getOficio() == WorkerOficio.LUMBERJACK;
+        }
+        return null;
+    }
+
+    public double getWorkEfficiency() {
+        return WorkerProgress.efficiency(getWorkerLevel(), getTrait(), isWorkingOwnOficio(), WorkerProgress.toolBonus(this.workerTool));
+    }
+
+    public double getWorkProductivity() {
+        Boolean own = isWorkingOwnOficio();
+        return WorkerProgress.productivity(getWorkerLevel(), getTrait(), own != null && own);
+    }
+
+    public boolean isWorkShift() {
+        return WorkerProgress.isWorkShift(this.level().getDayTime(), getWorkerLevel(), getTrait());
+    }
+
+    public boolean isSleepTime() {
+        return WorkerProgress.isSleepTime(this.level().getDayTime(), getWorkerLevel(), getTrait());
+    }
+
+    /** XP por trabajo hecho. Al llegar al tope del rango deja de subir hasta que lo asciendas. */
+    public void addWorkerXp(int amount) {
+        if (amount <= 0 || this.level().isClientSide()) return;
+        int level = getWorkerLevel();
+        int rank = getWorkerRank();
+        int cap = WorkerProgress.levelCap(rank);
+        if (level >= cap) return;
+        int xp = getWorkerXp() + amount;
+        boolean leveled = false;
+        while (level < cap && xp >= WorkerProgress.xpToNext(level)) {
+            xp -= WorkerProgress.xpToNext(level);
+            level++;
+            leveled = true;
+        }
+        if (level >= cap) xp = 0;
+        this.entityData.set(DATA_WORKER_XP, xp);
+        if (leveled) {
+            setProfile(level, rank, getOficio().ordinal(), getTrait().ordinal(), true);
+            applyRankAttributes();
+            onWorkerLevelUp(level, level >= cap && rank < WorkerProgress.MAX_RANK);
+        }
+    }
+
+    private void onWorkerLevelUp(int level, boolean reachedCap) {
+        if (!(this.level() instanceof ServerLevel sl)) return;
+        sl.sendParticles(ParticleTypes.HAPPY_VILLAGER, getX(), getY() + 1.2, getZ(), 12, 0.4, 0.5, 0.4, 0.05);
+        sl.playSound(null, getX(), getY(), getZ(), SoundEvents.PLAYER_LEVELUP, SoundSource.NEUTRAL, 0.5F, 1.4F);
+        Player owner = getHiringPlayer();
+        if (owner instanceof ServerPlayer sp && sp.distanceToSqr(this) <= 24.0 * 24.0) {
+            sp.displayClientMessage(Component.translatable(reachedCap
+                    ? "tenseicraft.worker.level_up_cap" : "tenseicraft.worker.level_up",
+                    this.getDisplayName(), level), true);
+        }
+    }
+
+    /** Asciende al siguiente rango (el pago lo cobra quien llama). */
+    public boolean promoteWorkerRank() {
+        if (!isReadyToPromote()) return false;
+        setProfile(getWorkerLevel(), getWorkerRank() + 1, getOficio().ordinal(), getTrait().ordinal(), true);
+        this.entityData.set(DATA_WORKER_XP, 0);
+        applyRankAttributes();
+        return true;
+    }
+
+    /** Equipa una herramienta del oficio; devuelve la anterior (o la rechazada si no vale). */
+    public ItemStack equipWorkerTool(ItemStack stack) {
+        if (!stack.isEmpty() && !getOficio().acceptsTool(stack)) return stack;
+        ItemStack old = this.workerTool;
+        this.workerTool = stack.isEmpty() ? ItemStack.EMPTY : stack.copyWithCount(1);
+        refreshToolDisplay();
+        return old;
+    }
+
+    private void refreshToolDisplay() {
+        int pct;
+        if (this.workerTool.isEmpty()) pct = -1;
+        else if (WorkerProgress.isToolWorn(this.workerTool)) pct = -2;
+        else pct = (int) Math.round(WorkerProgress.toolBonus(this.workerTool) * 100.0D);
+        this.entityData.set(DATA_WORKER_TOOL, pct);
+        ItemStack hand = this.getMainHandItem();
+        if (!hand.isEmpty() && !hand.has(DataComponents.FOOD)) {
+            this.setItemSlot(EquipmentSlot.MAINHAND, this.workerTool.isEmpty() ? ItemStack.EMPTY : this.workerTool.copy());
+        }
+    }
+
+    /** Desgaste de la herramienta por cada trabajo; nunca la rompe (se queda en 1 de durabilidad). */
+    public void setNeedsMeal(boolean needs) {
+        this.needsMeal = needs;
+        if (!needs) {
+            this.producedSinceMeal = 0;
+            this.workTicksSinceMeal = 0;
+        }
+    }
+
+    /** Desgaste acumulado (farmeo a distancia): nunca baja de 1 de durabilidad. */
+    public void wearWorkerToolBy(ServerLevel sl, int uses) {
+        if (uses <= 0 || this.workerTool.isEmpty() || !this.workerTool.isDamageableItem()) return;
+        int dmg = 0;
+        for (int i = 0; i < Math.min(uses, 4096); i++) {
+            dmg += net.minecraft.world.item.enchantment.EnchantmentHelper.processDurabilityChange(sl, this.workerTool, 1);
+        }
+        if (uses > 4096) dmg = (int) Math.round(dmg * (uses / 4096.0D));
+        this.workerTool.setDamageValue(Math.min(this.workerTool.getMaxDamage() - 1, this.workerTool.getDamageValue() + dmg));
+        refreshToolDisplay();
+    }
+
+    /** Último informe de farmeo a distancia ("" si nunca hubo). */
+    public String getLastAwayReport() {
+        return this.lastAwayReport;
+    }
+
+    /** Actualiza la foto de energía de la estación (la usa el farmeo a distancia al volver). */
+    private void snapshotStation(ServerLevel sl) {
+        if (this.workRole != WorkRole.WORKSTATION || this.workstationPos == null || !sl.isLoaded(this.workstationPos)) return;
+        double ev = VoidEnergyNetwork.getReceivedEvPerSec(sl, this.workstationPos);
+        VoidEnergyNetwork.StationPowerStatus status = VoidEnergyNetwork.getBasicStationStatus(sl, this.workstationPos);
+        this.awayEvMult = status == VoidEnergyNetwork.StationPowerStatus.ACTIVE ? VoidEnergyNetwork.getBasicSpeedMultiplier(ev) : 0.0D;
+        this.awayStep = (status == VoidEnergyNetwork.StationPowerStatus.ACTIVE && ev >= 3.5) ? 2 : 1;
+        this.awayAutonomy = VoidEnergyNetwork.getAutonomyTicks(sl, this.workstationPos, 16);
+    }
+
+    /** Simula la ausencia pendiente en cuanto el Cofre Único (y la estación) vuelven a estar cargados. */
+    private void tryCatchUpAway(ServerLevel sl) {
+        if (this.pendingAwaySince < 0L) return;
+        if (!isHiredWorker() || this.workerStatus != WorkerStatus.WORKING || this.workRole == WorkRole.NONE) {
+            this.pendingAwaySince = -1L;
+            return;
+        }
+        boolean ready = getChestContainer() != null
+                && (this.workRole != WorkRole.WORKSTATION || (this.workstationPos != null && sl.isLoaded(this.workstationPos)));
+        if (!ready) {
+            if (++this.awayRetries > 30) this.pendingAwaySince = -1L;
+            return;
+        }
+        long now = sl.getGameTime();
+        long elapsed = now - this.pendingAwaySince;
+        long online = 0L;
+        if (this.hiredOwnerUuid != null) {
+            long nowOnline = com.pablo.tenseicraft.worker.WorkerPresence.get(sl.getServer()).onlineTicks(this.hiredOwnerUuid, now);
+            online = Math.max(0L, Math.min(elapsed, nowOnline - this.pendingOwnerOnline));
+        }
+        this.pendingAwaySince = -1L;
+        if (elapsed < com.pablo.tenseicraft.worker.WorkerAwaySimulator.MIN_AWAY_TICKS) return;
+        var result = com.pablo.tenseicraft.worker.WorkerAwaySimulator.simulate(this, sl, online, elapsed - online,
+                this.awayEvMult, this.awayStep, this.awayAutonomy);
+        if (result != null) {
+            this.lastAwayReport = com.pablo.tenseicraft.worker.WorkerAwaySimulator.summarize(result);
+            com.pablo.tenseicraft.worker.WorkerAwaySimulator.queueReport(sl, this.hiredOwnerUuid, result);
+        }
+    }
+
+    void wearWorkerTool(ServerLevel sl) {
+        if (this.workerTool.isEmpty() || !this.workerTool.isDamageableItem() || WorkerProgress.isToolWorn(this.workerTool)) return;
+        int dmg = net.minecraft.world.item.enchantment.EnchantmentHelper.processDurabilityChange(sl, this.workerTool, 1);
+        if (dmg <= 0) return;
+        this.workerTool.setDamageValue(Math.min(this.workerTool.getMaxDamage() - 1, this.workerTool.getDamageValue() + dmg));
+        if (WorkerProgress.isToolWorn(this.workerTool)) {
+            this.playSound(SoundEvents.ITEM_BREAK, 0.6F, 1.3F);
+        }
+        refreshToolDisplay();
+    }
+
+    void showToolInHand() {
+        if (!this.workerTool.isEmpty() && this.getMainHandItem().isEmpty()) {
+            this.setItemSlot(EquipmentSlot.MAINHAND, this.workerTool.copy());
+        }
+    }
+
+    @Override
+    protected void dropCustomDeathLoot(ServerLevel level, net.minecraft.world.damagesource.DamageSource source, boolean recentlyHit) {
+        super.dropCustomDeathLoot(level, source, recentlyHit);
+        if (!this.workerTool.isEmpty()) {
+            this.spawnAtLocation(this.workerTool.copy());
+            this.workerTool = ItemStack.EMPTY;
+        }
+        for (int i = 0; i < this.workerInventory.getContainerSize(); i++) {
+            ItemStack st = this.workerInventory.removeItemNoUpdate(i);
+            if (!st.isEmpty()) this.spawnAtLocation(st);
+        }
+    }
+
     // --- Devotion & Vassal System (Tensura Style) ---
 
     public boolean isDevoted() {
@@ -455,26 +718,27 @@ public class TownswomanNpcEntity extends PathfinderMob {
         return getVassalRankComponent().getString();
     }
 
+    /**
+     * Vida, armadura y velocidad: la base sale del nivel y el rasgo del trabajador, y el Pacto de Devoción
+     * (rango de vasallo) suma encima. Conserva el porcentaje de vida actual.
+     */
     public void applyRankAttributes() {
-        if (!isDevoted) return;
-
-        double maxHp = switch (vassalRank) {
-            case 4 -> 65.0;
-            case 3 -> 50.0;
-            case 2 -> 40.0;
-            case 1 -> 30.0;
-            default -> 20.0;
+        int vr = isDevoted ? vassalRank : 0;
+        double vassalHp = switch (vr) {
+            case 4 -> 45.0;
+            case 3 -> 30.0;
+            case 2 -> 20.0;
+            case 1 -> 10.0;
+            default -> 0.0;
         };
-
-        double armor = switch (vassalRank) {
+        double vassalArmor = switch (vr) {
             case 4 -> 16.0;
             case 3 -> 12.0;
             case 2 -> 8.0;
             case 1 -> 4.0;
             default -> 0.0;
         };
-
-        double speed = switch (vassalRank) {
+        double speed = switch (vr) {
             case 4 -> 0.33;
             case 3 -> 0.31;
             case 2 -> 0.29;
@@ -482,10 +746,17 @@ public class TownswomanNpcEntity extends PathfinderMob {
             default -> 0.25;
         };
 
+        int level = getWorkerLevel();
+        WorkerTrait trait = getTrait();
+        double maxHp = WorkerProgress.maxHealth(level, trait) + vassalHp;
+        double armor = WorkerProgress.armor(level, trait) + vassalArmor;
+
         var hpAttr = this.getAttribute(Attributes.MAX_HEALTH);
         if (hpAttr != null) {
+            float oldMax = this.getMaxHealth();
+            float ratio = oldMax > 0.0F ? Math.max(0.05F, Math.min(1.0F, this.getHealth() / oldMax)) : 1.0F;
             hpAttr.setBaseValue(maxHp);
-            this.setHealth((float) maxHp);
+            this.setHealth((float) (maxHp * ratio));
         }
 
         var armorAttr = this.getAttribute(Attributes.ARMOR);
@@ -758,6 +1029,12 @@ public class TownswomanNpcEntity extends PathfinderMob {
         this.workTicksSinceMeal = 0;
         this.setWorkerAlert(WorkerAlert.NONE);
         this.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+        if (!this.workerTool.isEmpty()) {
+            ItemStack tool = this.workerTool;
+            this.workerTool = ItemStack.EMPTY;
+            refreshToolDisplay();
+            if (player == null || !player.getInventory().add(tool)) this.spawnAtLocation(tool);
+        }
 
         if (player instanceof ServerPlayer serverPlayer) {
             serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.worker.contract_dismissed", this.getName(), reason).withStyle(ChatFormatting.RED));
@@ -822,6 +1099,13 @@ public class TownswomanNpcEntity extends PathfinderMob {
                 @Override
                 public ItemStack getItem(int slot) {
                     if (slot < 3) return workerInventory.getItem(slot);
+                    if (slot == TOOL_SLOT) return workerTool;
+                    if (slot == TOOL_SLOT - 1) {
+                        ItemStack label = new ItemStack(Blocks.YELLOW_STAINED_GLASS_PANE);
+                        label.set(DataComponents.CUSTOM_NAME, Component.translatable("tenseicraft.worker.tool_slot",
+                                getOficio().displayName()).withStyle(ChatFormatting.GOLD));
+                        return label;
+                    }
                     ItemStack locked = new ItemStack(Blocks.GRAY_STAINED_GLASS_PANE);
                     locked.set(DataComponents.CUSTOM_NAME, Component.translatable("tenseicraft.worker.slot_locked").withStyle(ChatFormatting.GRAY));
                     return locked;
@@ -832,18 +1116,32 @@ public class TownswomanNpcEntity extends PathfinderMob {
                     if (slot < 3) {
                         workerInventory.setItem(slot, stack);
                         setChanged();
+                    } else if (slot == TOOL_SLOT) {
+                        if (stack.isEmpty()) {
+                            equipWorkerTool(ItemStack.EMPTY);
+                        } else if (getOficio().acceptsTool(stack) && stack.getCount() == 1) {
+                            equipWorkerTool(stack);
+                        } else if (!p.getInventory().add(stack)) {
+                            p.drop(stack, false);
+                        }
+                        setChanged();
                     }
                 }
 
                 @Override
                 public boolean canPlaceItem(int slot, ItemStack stack) {
-                    return slot < 3;
+                    return slot < 3 || (slot == TOOL_SLOT && getOficio().acceptsTool(stack));
                 }
 
                 @Override
                 public ItemStack removeItem(int slot, int amount) {
                     if (slot < 3) {
                         ItemStack res = workerInventory.removeItem(slot, amount);
+                        setChanged();
+                        return res;
+                    }
+                    if (slot == TOOL_SLOT && amount > 0) {
+                        ItemStack res = equipWorkerTool(ItemStack.EMPTY);
                         setChanged();
                         return res;
                     }
@@ -856,6 +1154,9 @@ public class TownswomanNpcEntity extends PathfinderMob {
                         ItemStack res = workerInventory.removeItemNoUpdate(slot);
                         setChanged();
                         return res;
+                    }
+                    if (slot == TOOL_SLOT) {
+                        return equipWorkerTool(ItemStack.EMPTY);
                     }
                     return ItemStack.EMPTY;
                 }
@@ -878,6 +1179,9 @@ public class TownswomanNpcEntity extends PathfinderMob {
         super.customServerAiStep();
         if (this.tickCount % 20 != 0 || !(this.level() instanceof ServerLevel sl)) return;
 
+        if (!hasWorkerProfile()) rollWorkerProfile(this.getRandom());
+        tryCatchUpAway(sl);
+        if (this.tickCount % 100 == 0) snapshotStation(sl);
         evaluateWorkerAlert(sl);
 
         ServerPlayer owner = this.hiredOwnerUuid != null && sl.getPlayerByUUID(this.hiredOwnerUuid) instanceof ServerPlayer sp ? sp : null;
@@ -895,7 +1199,7 @@ public class TownswomanNpcEntity extends PathfinderMob {
 
         // Modo Hogar: de día cuida a su dueño herido
         if (this.workRole == WorkRole.HOMESTEAD && this.workerStatus == WorkerStatus.WORKING
-                && !this.isSleeping() && isDaytimeShift()
+                && !this.isSleeping() && isWorkShift()
                 && this.distanceToSqr(owner) <= REGEN_DISTANCE * REGEN_DISTANCE
                 && owner.getHealth() < owner.getMaxHealth() * 0.75F
                 && now - lastRegenTick >= REGEN_COOLDOWN) {
@@ -909,10 +1213,6 @@ public class TownswomanNpcEntity extends PathfinderMob {
         }
     }
 
-    private boolean isDaytimeShift() {
-        long dayTime = this.level().getDayTime() % 24000L;
-        return dayTime >= 1000L && dayTime < 11500L;
-    }
 
     /** Recalcula el aviso actual. Orden: cofre, cama, energía, comida, cofre lleno. */
     private void evaluateWorkerAlert(ServerLevel sl) {
@@ -956,13 +1256,22 @@ public class TownswomanNpcEntity extends PathfinderMob {
             }
         }
 
-        setWorkerAlert(isContainerFull(container) ? WorkerAlert.CHEST_FULL : WorkerAlert.NONE);
+        if (isContainerFull(container)) {
+            setWorkerAlert(WorkerAlert.CHEST_FULL);
+        } else if (WorkerProgress.isToolWorn(this.workerTool)) {
+            setWorkerAlert(WorkerAlert.TOOL_WORN);
+        } else if (isReadyToPromote()) {
+            setWorkerAlert(WorkerAlert.READY_TO_PROMOTE);
+        } else {
+            setWorkerAlert(WorkerAlert.NONE);
+        }
     }
 
     /** Avisos que detienen el trabajo (la cama que falta solo afecta al descanso). */
     private boolean isWorkBlocked() {
         WorkerAlert alert = getWorkerAlert();
-        return alert != WorkerAlert.NONE && alert != WorkerAlert.MISSING_BED;
+        return alert != WorkerAlert.NONE && alert != WorkerAlert.MISSING_BED
+                && alert != WorkerAlert.TOOL_WORN && alert != WorkerAlert.READY_TO_PROMOTE;
     }
 
     @Override
@@ -972,6 +1281,7 @@ public class TownswomanNpcEntity extends PathfinderMob {
 
         int variant = random.nextInt(TOTAL_VARIANTS);
         setSkinVariant(variant);
+        if (!hasWorkerProfile()) rollWorkerProfile(random);
 
         if (!this.hasCustomName()) {
             String randomName = (variant < 3)
@@ -1103,6 +1413,28 @@ public class TownswomanNpcEntity extends PathfinderMob {
         compound.putBoolean("NeedsMeal", needsMeal);
         compound.putLong("LastRegenTick", lastRegenTick);
 
+        compound.putInt("WorkerLevel", getWorkerLevel());
+        compound.putInt("WorkerXp", getWorkerXp());
+        compound.putInt("WorkerRankIdx", getWorkerRank());
+        compound.putInt("WorkerOficio", getOficio().ordinal());
+        compound.putInt("WorkerTrait", getTrait().ordinal());
+        compound.putBoolean("WorkerProfileSet", hasWorkerProfile());
+        if (this.level() instanceof ServerLevel sl && isHiredWorker()) {
+            long now = sl.getGameTime();
+            // Si aún hay una ausencia sin simular (chunk recargado y descargado al momento), se conserva su inicio
+            compound.putLong("AwaySavedAt", this.pendingAwaySince >= 0L ? this.pendingAwaySince : now);
+            long online = this.hiredOwnerUuid == null ? 0L
+                    : com.pablo.tenseicraft.worker.WorkerPresence.get(sl.getServer()).onlineTicks(this.hiredOwnerUuid, now);
+            compound.putLong("AwayOwnerOnline", this.pendingAwaySince >= 0L ? this.pendingOwnerOnline : online);
+        }
+        compound.putDouble("AwayEvMult", awayEvMult);
+        compound.putInt("AwayStep", awayStep);
+        compound.putInt("AwayAutonomy", awayAutonomy);
+        compound.putString("AwayReport", lastAwayReport);
+        if (!workerTool.isEmpty()) {
+            compound.put("WorkerTool", workerTool.save(this.registryAccess()));
+        }
+
         compound.putBoolean("IsDevoted", isDevoted);
         compound.putInt("VassalRank", vassalRank);
         if (rawName != null) {
@@ -1179,6 +1511,25 @@ public class TownswomanNpcEntity extends PathfinderMob {
             this.lastRegenTick = compound.getLong("LastRegenTick");
         }
 
+        if (compound.getBoolean("WorkerProfileSet")) {
+            setProfile(compound.getInt("WorkerLevel"), compound.getInt("WorkerRankIdx"),
+                    compound.getInt("WorkerOficio"), compound.getInt("WorkerTrait"), true);
+            this.entityData.set(DATA_WORKER_XP, Math.max(0, compound.getInt("WorkerXp")));
+        }
+        if (compound.contains("AwaySavedAt")) {
+            this.pendingAwaySince = compound.getLong("AwaySavedAt");
+            this.pendingOwnerOnline = compound.getLong("AwayOwnerOnline");
+            this.awayRetries = 0;
+        }
+        this.awayEvMult = compound.getDouble("AwayEvMult");
+        this.awayStep = Math.max(1, compound.getInt("AwayStep"));
+        this.awayAutonomy = compound.getInt("AwayAutonomy");
+        this.lastAwayReport = compound.getString("AwayReport");
+        if (compound.contains("WorkerTool", Tag.TAG_COMPOUND)) {
+            this.workerTool = ItemStack.parse(this.registryAccess(), compound.getCompound("WorkerTool")).orElse(ItemStack.EMPTY);
+        }
+        refreshToolDisplay();
+
         if (compound.contains("IsDevoted")) {
             this.isDevoted = compound.getBoolean("IsDevoted");
         }
@@ -1251,12 +1602,16 @@ public class TownswomanNpcEntity extends PathfinderMob {
             workTimer = 0;
             scanCooldown = 0;
             clearTargets();
+            worker.showToolInHand();
         }
 
         @Override
         public void stop() {
             worker.getNavigation().stop();
             clearTargets();
+            if (!worker.getMainHandItem().has(DataComponents.FOOD)) {
+                worker.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+            }
         }
 
         @Override
@@ -1330,26 +1685,35 @@ public class TownswomanNpcEntity extends PathfinderMob {
             double mult = VoidEnergyNetwork.getBasicSpeedMultiplier(ev);
             if (mult <= 0.0) return;
 
+            int lvl = worker.getWorkerLevel();
+            WorkerTrait trait = worker.getTrait();
             worker.workTicksSinceMeal++;
-            if (worker.workTicksSinceMeal >= WORK_TICKS_PER_MEAL) worker.needsMeal = true;
+            if (worker.workTicksSinceMeal >= WorkerProgress.workTicksPerMeal(lvl, trait)) worker.needsMeal = true;
 
-            int interval = Math.max(10, (int) Math.round(WORKSTATION_BASE_INTERVAL / mult));
+            double eff = worker.getWorkEfficiency();
+            int interval = Math.max(5, (int) Math.round(WORKSTATION_BASE_INTERVAL / (mult * eff)));
             if (++workTimer < interval) return;
             workTimer = 0;
 
             BlockState state = sl.getBlockState(station);
-            boolean produced;
-            if (state.getBlock() instanceof BasicStoneGeneratorBlock) {
-                produced = BasicStoneGeneratorBlock.interactWorkstation(sl, station, worker);
-            } else if (state.getBlock() instanceof BasicWoodGeneratorBlock) {
-                produced = BasicWoodGeneratorBlock.interactWorkstation(sl, station, worker);
-            } else {
-                return;
+            if (!isWorkstationBlock(state)) return;
+            // Productividad: a veces da un golpe extra en la misma tanda
+            int strikes = worker.getRandom().nextDouble() < worker.getWorkProductivity() ? 2 : 1;
+            int made = 0;
+            for (int i = 0; i < strikes; i++) {
+                boolean produced = state.getBlock() instanceof BasicStoneGeneratorBlock
+                        ? BasicStoneGeneratorBlock.interactWorkstation(sl, station, worker)
+                        : BasicWoodGeneratorBlock.interactWorkstation(sl, station, worker);
+                if (produced) made++;
+                state = sl.getBlockState(station);
+                if (!isWorkstationBlock(state)) break;
             }
             worker.swing(InteractionHand.MAIN_HAND);
-            if (produced) {
-                worker.producedSinceMeal++;
-                if (worker.producedSinceMeal >= ITEMS_PER_MEAL) worker.needsMeal = true;
+            worker.wearWorkerTool(sl);
+            if (made > 0) {
+                worker.producedSinceMeal += made;
+                worker.addWorkerXp(made);
+                if (worker.producedSinceMeal >= WorkerProgress.itemsPerMeal(lvl, trait)) worker.needsMeal = true;
             }
         }
 
@@ -1371,8 +1735,9 @@ public class TownswomanNpcEntity extends PathfinderMob {
         // ------------------------------------------------------------------ Modo Hogar
 
         private void tickHomestead(ServerLevel sl, BlockPos home) {
+            double eff = worker.getWorkEfficiency();
             if (cropTarget == null && itemTarget == null && scanCooldown <= 0) {
-                scanCooldown = 40;
+                scanCooldown = Math.max(8, (int) Math.round(40 / eff));
                 cropTarget = findMatureCrop(sl, home);
                 if (cropTarget == null) itemTarget = findLooseItem(sl, home);
                 targetTicks = 0;
@@ -1395,7 +1760,7 @@ public class TownswomanNpcEntity extends PathfinderMob {
                 if (moveNear(cropTarget, 2.0)) {
                     harvest(sl, cropTarget, state, crop);
                     cropTarget = null;
-                    scanCooldown = 10;
+                    scanCooldown = Math.max(2, (int) Math.round(10 / eff));
                 }
                 return;
             }
@@ -1476,6 +1841,16 @@ public class TownswomanNpcEntity extends PathfinderMob {
             worker.getLookControl().setLookAt(pos.getX() + 0.5, pos.getY() + 0.3, pos.getZ() + 0.5);
             worker.swing(InteractionHand.MAIN_HAND);
             List<ItemStack> drops = Block.getDrops(state, sl, pos, null, worker, ItemStack.EMPTY);
+            // Productividad: un fruto extra de la cosecha
+            if (!drops.isEmpty() && worker.getRandom().nextDouble() < worker.getWorkProductivity()) {
+                ItemStack main = drops.get(0);
+                for (ItemStack d : drops) {
+                    if (!d.is(crop.asItem())) { main = d; break; }
+                }
+                main.grow(1);
+            }
+            worker.wearWorkerTool(sl);
+            worker.addWorkerXp(2);
 
             // Replanta gastando una semilla de la cosecha (si la hay)
             ItemStack seed = new ItemStack(crop.asItem());
@@ -1511,9 +1886,14 @@ public class TownswomanNpcEntity extends PathfinderMob {
                 return true;
             }
             if (worker.getNavigation().isDone() || worker.tickCount % 20 == 0) {
-                worker.getNavigation().moveTo(center.x, pos.getY(), center.z, 0.9);
+                worker.getNavigation().moveTo(center.x, pos.getY(), center.z, walkSpeed());
             }
             return false;
+        }
+
+        /** Los trabajadores más eficientes también caminan algo más rápido entre tareas. */
+        private double walkSpeed() {
+            return 0.9D * Math.min(1.3D, 0.85D + 0.15D * worker.getWorkEfficiency());
         }
 
         private static void playChestSound(ServerLevel sl, BlockPos chest) {

@@ -4,6 +4,9 @@ Uso (desde la raíz del mod):
     python voicepacks/generar_voces.py --muestras              # unas pocas líneas con varias voces, para elegir
     python voicepacks/generar_voces.py --idiomas es en ja      # todos los clips y los 3 packs
     python voicepacks/generar_voces.py --idiomas ja --solo confirmado unica_prefijo   # regenerar algunos
+    python voicepacks/generar_voces.py --guion demonio --idiomas en ja   # las frases del demonio del grimorio
+
+Cada pack lleva los dos guiones: la Voz del Mundo (tenseicraft:voz.<id>) y el demonio (tenseicraft:demonio.<id>).
 
 Salida en voicepacks/build/: carpetas de cada pack y un .zip listo para la carpeta resourcepacks.
 Minecraft solo reproduce Ogg Vorbis: cada WAV se recorta, se normaliza y se convierte con ffmpeg.
@@ -41,6 +44,19 @@ INSTRUCCION = ("Calm, solemn and emotionless, like an omniscient system voice an
 # Eco suave para que suene "desde todas partes". Vacío = sin eco.
 FILTRO_ECO = "aecho=0.8:0.6:45|90:0.22|0.12"
 
+# El demonio del grimorio antimagia: voz juvenil y rasposa, arrogante y burlona. Solo en inglés y japonés.
+DEMONIO = {
+    "archivo": "guion_demonio.json",
+    "prefijo": "demonio",
+    "idiomas": ["en", "ja"],
+    "voz": {"en": "eric", "ja": "eric"},
+    "campo": {"en": "voz_en", "ja": "voz_ja"},
+    "instruccion": ("A young male demon with a raspy, slightly hoarse voice. Arrogant, mocking and amused, "
+                    "smirking as he speaks, as if toying with someone. Dark and intimate, not shouting."),
+    # Un poco más grave y con un roce de distorsión, como si hablara desde dentro del libro
+    "filtro": "asetrate=44100*0.94,aresample=44100,atempo=1.064,acrusher=bits=12:mix=0.12,aecho=0.6:0.4:22:0.15",
+}
+
 MUESTRA_IDS = ["analizando_alma", "revelacion_depredador_vacio", "senda_guardian"]
 MUESTRA_VOCES = {"es": ["serena", "vivian", "sohee"], "en": ["serena", "vivian", "sohee"],
                  "ja": ["ono_anna", "serena", "vivian"]}
@@ -51,7 +67,12 @@ def cargar_guion() -> list[dict]:
     return datos["lineas"]
 
 
-def a_ogg(wav: bytes, destino: Path, eco: bool):
+def cargar_demonio() -> list[dict]:
+    datos = json.loads((AQUI / DEMONIO["archivo"]).read_text(encoding="utf-8"))
+    return datos["lineas"]
+
+
+def a_ogg(wav: bytes, destino: Path, eco: bool, filtro_extra: str | None = None):
     filtros = [
         # Recorta silencio al inicio y al final
         "silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.05",
@@ -59,7 +80,9 @@ def a_ogg(wav: bytes, destino: Path, eco: bool):
         "silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.12",
         "areverse",
     ]
-    if eco and FILTRO_ECO:
+    if filtro_extra:
+        filtros.append(filtro_extra)
+    elif eco and FILTRO_ECO:
         filtros.append(FILTRO_ECO)
     filtros.append("loudnorm=I=-16:TP=-1.5:LRA=11")
     destino.parent.mkdir(parents=True, exist_ok=True)
@@ -97,11 +120,12 @@ def escribir_pack(idi: str, lineas: list[dict]):
         "description": f"§5TenseiCraft§r · {info['nombre']}",
     }}, ensure_ascii=False, indent=2), encoding="utf-8")
     sonidos = {}
-    for l in lineas:
-        if (raiz / "assets" / "tenseicraft" / "sounds" / "voz" / f"{l['id']}.ogg").exists():
-            # replace: true sustituye el sonido de respaldo que trae el mod
-            sonidos[f"voz.{l['id']}"] = {"replace": True,
-                                         "sounds": [{"name": f"tenseicraft:voz/{l['id']}", "stream": False}]}
+    for prefijo, guion in (("voz", lineas), (DEMONIO["prefijo"], cargar_demonio())):
+        for l in guion:
+            if (raiz / "assets" / "tenseicraft" / "sounds" / prefijo / f"{l['id']}.ogg").exists():
+                # replace: true sustituye el sonido de respaldo que trae el mod
+                sonidos[f"{prefijo}.{l['id']}"] = {"replace": True,
+                                                   "sounds": [{"name": f"tenseicraft:{prefijo}/{l['id']}", "stream": False}]}
     ruta = raiz / "assets" / "tenseicraft" / "sounds.json"
     ruta.parent.mkdir(parents=True, exist_ok=True)
     ruta.write_text(json.dumps(sonidos, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -127,12 +151,32 @@ def packs(motor: MotorVoz, lineas: list[dict], idiomas: list[str], solo: list[st
         escribir_pack(idi, lineas)
 
 
+def packs_demonio(motor: MotorVoz, lineas_mundo: list[dict], idiomas: list[str], solo: list[str] | None):
+    guion = cargar_demonio()
+    for idi in idiomas:
+        if idi not in DEMONIO["idiomas"]:
+            print(f"[{idi}] el demonio solo habla en {', '.join(DEMONIO['idiomas'])}: se omite")
+            continue
+        voz = DEMONIO["voz"][idi]
+        carpeta = BUILD / IDIOMAS[idi]["carpeta"] / "assets" / "tenseicraft" / "sounds" / DEMONIO["prefijo"]
+        elegidas = [l for l in guion if not solo or l["id"] in solo]
+        for n, l in enumerate(elegidas, 1):
+            texto = l[DEMONIO["campo"][idi]]
+            instruccion = l.get("instruccion", DEMONIO["instruccion"])
+            print(f"[{idi}] demonio {n}/{len(elegidas)} {l['id']}: {texto}")
+            wav = motor.con_humor(texto, voz, IDIOMAS[idi]["qwen"], SEMILLA, instruccion)
+            a_ogg(wav, carpeta / f"{l['id']}.ogg", False, DEMONIO["filtro"])
+        escribir_pack(idi, lineas_mundo)
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--idiomas", nargs="+", choices=list(IDIOMAS), default=list(IDIOMAS))
     p.add_argument("--muestras", action="store_true", help="Solo unas líneas con varias voces, para elegir")
     p.add_argument("--solo", nargs="+", help="Regenera solo estos ids")
     p.add_argument("--sin-eco", action="store_true")
+    p.add_argument("--guion", choices=["mundo", "demonio"], default="mundo",
+                   help="Qué frases generar: la Voz del Mundo (por defecto) o el demonio del grimorio")
     args = p.parse_args()
 
     lineas = cargar_guion()
@@ -140,6 +184,8 @@ def main():
     try:
         if args.muestras:
             muestras(motor, lineas, args.idiomas, not args.sin_eco)
+        elif args.guion == "demonio":
+            packs_demonio(motor, lineas, args.idiomas, args.solo)
         else:
             packs(motor, lineas, args.idiomas, args.solo, not args.sin_eco)
     except ErrorVoz as e:

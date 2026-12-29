@@ -78,6 +78,7 @@ public class ModCreativeTabs {
                         output.accept(ModItems.RESONANT_SOUL_CRYSTAL.get());
                         output.accept(ModItems.RADIANT_SOUL_GEM.get());
                         output.accept(ModItems.PRIMORDIAL_SOUL_CORE.get());
+                        output.accept(ModItems.ANCIENT_FORGE_REINFORCEMENT.get());
                         output.accept(ModBlocks.ABYSSAL_STONE.get());
                         output.accept(ModBlocks.VOIDSTEEL_ORE.get());
                         output.accept(ModItems.RAW_VOIDSTEEL.get());

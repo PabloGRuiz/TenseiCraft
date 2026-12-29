@@ -37,7 +37,8 @@ public record PerformReforgePayload(
         boolean isMagicAnvil,
         int meguEntityId,
         BlockPos anvilPos,
-        String upgradeId
+        String upgradeId,
+        boolean useInsurance
 ) implements CustomPacketPayload {
 
     public static final Type<PerformReforgePayload> TYPE =
@@ -56,7 +57,8 @@ public record PerformReforgePayload(
                             buf.readBoolean(),
                             buf.readVarInt(),
                             buf.readBlockPos(),
-                            buf.readUtf(64)
+                            buf.readUtf(64),
+                            buf.readBoolean()
                     );
                 }
 
@@ -71,6 +73,7 @@ public record PerformReforgePayload(
                     buf.writeVarInt(val.meguEntityId());
                     buf.writeBlockPos(val.anvilPos());
                     buf.writeUtf(val.upgradeId() == null ? "" : val.upgradeId(), 64);
+                    buf.writeBoolean(val.useInsurance());
                 }
             };
 
@@ -211,10 +214,20 @@ public record PerformReforgePayload(
                     }
                 }
             } else {
-                player.getInventory().setItem(slot, ItemStack.EMPTY);
+                // Refuerzo de Forja Ancestral: el objeto sobrevive con su rango actual; cristales y Tencs se pierden igual
+                boolean insured = payload.useInsurance()
+                        && (player.isCreative() || countItem(player, ModItems.ANCIENT_FORGE_REINFORCEMENT.get()) > 0);
+                if (insured) {
+                    if (!player.isCreative()) consumeItem(player, ModItems.ANCIENT_FORGE_REINFORCEMENT.get(), 1);
+                    player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
+                            net.minecraft.sounds.SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(),
+                            net.minecraft.sounds.SoundSource.PLAYERS, 0.9F, 0.8F);
+                } else {
+                    player.getInventory().setItem(slot, ItemStack.EMPTY);
+                }
                 float failArcSpan = Math.max(2.0f, 356.0f - winArcDeg);
                 finalAngle = winArcDeg + 2.0f + player.getRandom().nextFloat() * failArcSpan;
-                summary = "tenseicraft.reforge.result.fail";
+                summary = insured ? "tenseicraft.reforge.result.fail_insured" : "tenseicraft.reforge.result.fail";
 
                 if (!payload.isMagicAnvil()) {
                     int count = rpgData.getMeguReforgeCount() + 1;

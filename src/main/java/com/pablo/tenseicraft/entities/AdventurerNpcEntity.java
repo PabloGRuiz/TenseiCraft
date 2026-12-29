@@ -108,6 +108,9 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
             SynchedEntityData.defineId(AdventurerNpcEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> DATA_IS_GATE_GUARD =
             SynchedEntityData.defineId(AdventurerNpcEntity.class, EntityDataSerializers.BOOLEAN);
+    /** Rango mineral del Gremio (1 Carbón … 7 Netherita); 0 = aún sin sortear. */
+    private static final EntityDataAccessor<Integer> DATA_GUILD_TIER =
+            SynchedEntityData.defineId(AdventurerNpcEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> DATA_CLASS =
             SynchedEntityData.defineId(AdventurerNpcEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<String> DATA_ELEMENT =
@@ -206,7 +209,42 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
         builder.define(DATA_IS_ETERNAL, false);
         builder.define(DATA_IS_GATE_GUARD, false);
         builder.define(DATA_CLASS, AdventurerClass.WARRIOR.ordinal());
+        builder.define(DATA_GUILD_TIER, 0);
         builder.define(DATA_ELEMENT, com.pablo.tenseicraft.items.SpiritualSwordItem.BladeElement.ARCANA.getId());
+    }
+
+    // ------------------------------------------------------------------ rango mineral del Gremio
+
+    public int getGuildTier() {
+        return this.entityData.get(DATA_GUILD_TIER);
+    }
+
+    private void setGuildTier(int tier) {
+        this.entityData.set(DATA_GUILD_TIER, Math.max(0, Math.min(com.pablo.tenseicraft.guild.GuildMineralTier.MAX, tier)));
+    }
+
+    /** Escalones minerales por encima de sus pares del mismo rango de poder (0, 1 o 2). */
+    public int getGuildTierSteps() {
+        return com.pablo.tenseicraft.guild.GuildMineralTier.stepsAbovePeers(getGuildTier(), getRank());
+    }
+
+    /** Contrato diario: el precio de su rango de poder, más caro cuanto mejor es su rango mineral. */
+    public int getHireCost() {
+        return hireCostFor(getRank(), getGuildTier());
+    }
+
+    public static int hireCostFor(AdventurerRank rank, int guildTier) {
+        int steps = com.pablo.tenseicraft.guild.GuildMineralTier.stepsAbovePeers(guildTier, rank);
+        return (int) Math.round(rank.getHireCost() * (1.0D + steps * com.pablo.tenseicraft.guild.GuildMineralTier.PRICE_BONUS_PER_STEP));
+    }
+
+    /** Si su rango mineral no corresponde a su rango de poder (recién creado o recién ascendido), se sortea otro. */
+    private void ensureGuildTierFits(AdventurerRank rank) {
+        int tier = getGuildTier();
+        if (com.pablo.tenseicraft.guild.GuildMineralTier.fits(tier, rank)) return;
+        int rolled = com.pablo.tenseicraft.guild.GuildMineralTier.roll(rank, this.getRandom());
+        // Al ascender nunca baja de mineral
+        setGuildTier(Math.max(rolled, Math.min(tier, com.pablo.tenseicraft.guild.GuildMineralTier.highest(rank))));
     }
 
     // ------------------------------------------------------------------ clase
@@ -452,6 +490,11 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
                         && this.entityData.get(DATA_RANK) != getRank().getIndex()) {
                     this.entityData.set(DATA_RANK, getRank().getIndex());
                 }
+                if (this.tickCount % 40 == 0 && getGuildTier() == 0) {
+                    // Aventurero anterior a los rangos minerales: recibe el suyo y sus estadísticas
+                    ensureGuildTierFits(getRank());
+                    applyRankAttributes(getRank());
+                }
                 AdventurerClassKit.tickAbilities(this, sl);
                 if (this.tickCount % 40 == 0) {
                     AdventurerClassKit.ensureFloatingGrimoire(this, sl);
@@ -478,7 +521,7 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
                         // Dueño desconectado: el contrato queda en pausa (sin cobrar) y se revisa en 1 minuto
                         hireExpiryGameTime = this.level().getGameTime() + 1200L;
                     } else if (autoRenewContract && owner instanceof net.minecraft.server.level.ServerPlayer sp) {
-                        long cost = getRank().getHireCost();
+                        long cost = getHireCost();
                         if (com.pablo.tenseicraft.economy.TencEconomyHelper.spend(sp, cost)) {
                             hireExpiryGameTime = this.level().getGameTime() + 24000L;
                             sp.sendSystemMessage(Component.translatable("tenseicraft.npc.adventurer.contract_renewed",
@@ -1092,6 +1135,7 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
         this.setData(ModAttachments.MOB_RANK, rank.getIndex());
         if (this.entityData != null) {
             this.entityData.set(DATA_RANK, rank.getIndex());
+            ensureGuildTierFits(rank);
         }
         applyRankAttributes(rank);
     }
@@ -1139,6 +1183,10 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
         double[] mul = AdventurerClassKit.classMultipliers(cls, rank);
         double[] reforge = AdventurerClassKit.reforgeBonus(this);
         boolean tank = cls == AdventurerClass.TANK;
+        // Mejor rango mineral que sus pares del mismo rango de poder: más vida, daño y armadura
+        double mineral = 1.0D + com.pablo.tenseicraft.guild.GuildMineralTier.stepsAbovePeers(getGuildTier(), rank)
+                * com.pablo.tenseicraft.guild.GuildMineralTier.STAT_BONUS_PER_STEP;
+        mul = new double[]{mul[0] * mineral, mul[1] * mineral, mul[2] * mineral};
 
         var hpInst = this.getAttribute(Attributes.MAX_HEALTH);
         if (hpInst != null) {
@@ -1266,6 +1314,7 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
         compound.putBoolean("IsEternalComrade", isEternalComrade);
         compound.putInt("Stance", stance.getId());
         compound.putString("AdvClass", getAdventurerClass().id);
+        compound.putInt("AdvGuildTier", getGuildTier());
         compound.putString("AdvElement", getGrimoireElement().getId());
         compound.putBoolean("IsGateGuard", gateGuard);
         compound.putString("GuardGateKey", guardGateKey != null ? guardGateKey : "");
@@ -1331,6 +1380,9 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
         }
         if (compound.contains("AdvElement")) {
             setGrimoireElement(com.pablo.tenseicraft.items.SpiritualSwordItem.BladeElement.byId(compound.getString("AdvElement")));
+        }
+        if (compound.contains("AdvGuildTier")) {
+            setGuildTier(compound.getInt("AdvGuildTier"));
         }
         if (compound.contains("AdvClass")) {
             setAdventurerClass(AdventurerClass.byId(compound.getString("AdvClass")));

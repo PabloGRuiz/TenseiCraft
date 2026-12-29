@@ -51,6 +51,8 @@ public class VoidGeneratorBlockEntity extends BlockEntity {
     private boolean registered = false;
     /** Tick del último rechazo con aviso propio: el estado que se pide justo después no lo tapa. */
     private long rejectTick = Long.MIN_VALUE;
+    /** Tick del mundo en el último guardado; al volver a cargarse, quema lo que habría quemado mientras tanto. */
+    private long pendingOfflineSince = -1L;
 
     public VoidGeneratorBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.VOID_GENERATOR_BE.get(), pos, state);
@@ -71,6 +73,15 @@ public class VoidGeneratorBlockEntity extends BlockEntity {
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, VoidGeneratorBlockEntity be) {
         if (!(level instanceof ServerLevel sl)) return;
+        if (be.pendingOfflineSince >= 0L) {
+            // Farmeo a distancia: el combustible sigue quemándose aunque el chunk estuviera descargado
+            long elapsed = sl.getGameTime() - be.pendingOfflineSince;
+            be.pendingOfflineSince = -1L;
+            if (elapsed > 0L && be.remainingBurnTicks > 0) {
+                be.remainingBurnTicks = (int) Math.max(1L, be.remainingBurnTicks - elapsed);
+                be.setChanged();
+            }
+        }
         if (!be.registered) {
             be.registered = true;
             VoidEnergyNetwork.registerGenerator(sl, pos);
@@ -182,6 +193,7 @@ public class VoidGeneratorBlockEntity extends BlockEntity {
         super.saveAdditional(tag, registries);
         tag.putDouble("EvPerSec", currentEvPerSec);
         tag.putInt("BurnTicks", remainingBurnTicks);
+        if (level != null && !level.isClientSide()) tag.putLong("SavedAt", level.getGameTime());
     }
 
     @Override
@@ -189,6 +201,7 @@ public class VoidGeneratorBlockEntity extends BlockEntity {
         super.loadAdditional(tag, registries);
         currentEvPerSec = tag.getDouble("EvPerSec");
         remainingBurnTicks = Math.max(0, tag.getInt("BurnTicks"));
+        if (tag.contains("SavedAt") && pendingOfflineSince < 0L) pendingOfflineSince = tag.getLong("SavedAt");
     }
 
     @Override

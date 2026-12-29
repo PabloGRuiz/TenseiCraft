@@ -139,11 +139,12 @@ public final class ReforgeManager {
             case C -> 320L;
             case B -> 540L;
             case A -> 850L;
-            case HAZARD -> 1350L;
-            case CALAMITY -> 2000L;
-            case DISASTER -> 2900L;
-            case GRAND_DISASTER -> 4100L;
-            case CATASTROPHE -> 5800L;
+            // Más allá de A: equipo de mid/endgame, imprescindible pero carísimo
+            case HAZARD -> 9000L;
+            case CALAMITY -> 20000L;
+            case DISASTER -> 42000L;
+            case GRAND_DISASTER -> 85000L;
+            case CATASTROPHE -> 170000L;
             case GENESIS -> 999999L;
         };
     }
@@ -174,8 +175,30 @@ public final class ReforgeManager {
         double rank = Math.min(1.0D, (getReforgeRankOrdinal(stack) + 1) / (double) (MAX_REFORGE_RANK.ordinal() + 1));
         double min = 40.0D * Math.pow(15.0D, rank);
         double max = 120.0D * Math.pow(10.0D, rank);
-        long cost = Math.round((min + (max - min) * lost) / 5.0D) * 5L;
+        long cost = Math.round((min + (max - min) * lost) * repairRankMultiplier(getReforgeRank(stack)) / 5.0D) * 5L;
         return stack.getItem() instanceof com.pablo.tenseicraft.items.spirit.ISpiritWeapon ? cost * 2L : cost;
+    }
+
+    /** Mantener equipo más allá de A cuesta muchísimo más. */
+    private static double repairRankMultiplier(ThreatLevel rank) {
+        if (rank == null) return 1.0D;
+        return switch (rank) {
+            case HAZARD -> 4.0D;
+            case CALAMITY -> 8.0D;
+            case DISASTER -> 14.0D;
+            case GRAND_DISASTER -> 22.0D;
+            case CATASTROPHE, GENESIS -> 35.0D;
+            default -> 1.0D;
+        };
+    }
+
+    /**
+     * Gemas de Alma Radiantes que consume reparar un ítem más allá de A (1 por rango por encima de A:
+     * Hazard 1 … Catástrofe 5). 0 hasta A.
+     */
+    public static int getRepairGemCost(ItemStack stack) {
+        int ord = getReforgeRankOrdinal(stack);
+        return Math.max(0, ord - ThreatLevel.A.ordinal());
     }
 
     public static boolean isValidEquippedReforge(ItemStack stack, EquipmentSlot slot) {
@@ -289,13 +312,31 @@ public final class ReforgeManager {
             case C -> 25;
             case B -> 50;
             case A -> 100;
-            case HAZARD -> 200;
-            case CALAMITY -> 375;
-            case DISASTER -> 625;
-            case GRAND_DISASTER -> 1000;
-            case CATASTROPHE -> 1500;
+            case HAZARD -> 400;
+            case CALAMITY -> 900;
+            case DISASTER -> 1800;
+            case GRAND_DISASTER -> 3200;
+            case CATASTROPHE -> 5000;
             case GENESIS -> 2500;
         };
+    }
+
+    /** Techo de probabilidad de éxito: 95% hasta A; más allá de A nunca es seguro (por eso existe el Refuerzo de Forja Ancestral). */
+    public static double getMaxSuccessChance(ThreatLevel rank) {
+        if (rank == null) return 95.0;
+        return switch (rank) {
+            case HAZARD -> 85.0;
+            case CALAMITY -> 75.0;
+            case DISASTER -> 65.0;
+            case GRAND_DISASTER -> 55.0;
+            case CATASTROPHE, GENESIS -> 45.0;
+            default -> 95.0;
+        };
+    }
+
+    /** El seguro se activa solo por defecto cuando se reforja más allá de A. */
+    public static boolean isBeyondA(ThreatLevel rank) {
+        return rank != null && rank.ordinal() > ThreatLevel.A.ordinal();
     }
 
     public static int computeSoulPower(int lesser, int resonant, int radiant, int primordial) {
@@ -315,7 +356,7 @@ public final class ReforgeManager {
         double ratio = Math.min(1.0, (double) totalPower / Math.max(1, req));
         double baseChance = 5.0 + 90.0 * Math.pow(ratio, 0.85);
         double luckBonus = Math.max(0, playerLuckPoints - 5) * 0.25;
-        float clamped = (float) Math.min(95.0, Math.max(1.0, baseChance + luckBonus));
+        float clamped = (float) Math.min(getMaxSuccessChance(targetRank), Math.max(1.0, baseChance + luckBonus));
         return Math.round(clamped * 10.0f) / 10.0f;
     }
 

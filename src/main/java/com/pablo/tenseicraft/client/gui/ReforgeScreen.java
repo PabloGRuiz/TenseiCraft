@@ -65,6 +65,11 @@ public class ReforgeScreen extends Screen {
     /** Desplegable del selector abierto (cubre la ruleta mientras se elige). */
     private boolean upgradeListOpen = false;
 
+    /** Seguro (Refuerzo de Forja Ancestral): null = automático (activo solo más allá de A), si no, elección del jugador. */
+    private Boolean insuranceChoice = null;
+    /** El último envío iba asegurado (para el sonido y el reescaneo tras la ruleta). */
+    private boolean pendingInsured = false;
+
     private boolean isWaitingServer = false;
     private boolean isSpinning = false;
     private long spinStartMs = 0L;
@@ -108,6 +113,7 @@ public class ReforgeScreen extends Screen {
         // Selectores de equipamiento en inventario
         Button prevItemBtn = Button.builder(Component.literal("§e◀"), b -> {
             if (!eligibleSlots.isEmpty()) {
+                insuranceChoice = null;
                 selectedIdx = (selectedIdx - 1 + eligibleSlots.size()) % eligibleSlots.size();
                 this.rebuildWidgets();
             }
@@ -117,6 +123,7 @@ public class ReforgeScreen extends Screen {
 
         Button nextItemBtn = Button.builder(Component.literal("§e▶"), b -> {
             if (!eligibleSlots.isEmpty()) {
+                insuranceChoice = null;
                 selectedIdx = (selectedIdx + 1) % eligibleSlots.size();
                 this.rebuildWidgets();
             }
@@ -151,6 +158,8 @@ public class ReforgeScreen extends Screen {
         long playerTencs = (player != null) ? TencEconomyHelper.getEffectiveBalance(player) : 0L;
         boolean canAffordTencs = (player != null && player.isCreative()) || playerTencs >= tencCost;
         float chance = computeLiveChance(nextRank);
+        int insuranceCount = countCrystal(player, ModItems.ANCIENT_FORGE_REINFORCEMENT.get());
+        boolean insuranceOn = isInsuranceOn(player, nextRank);
         int totalSelected = selLesser + selResonant + selRadiant + selPrimordial;
 
         Component btnLabel = isSpinning
@@ -186,9 +195,10 @@ public class ReforgeScreen extends Screen {
             if (slot >= 0 && !isSpinning && !isWaitingServer) {
                 isWaitingServer = true;
                 resultBannerText = "";
+                pendingInsured = isInsuranceOn(Minecraft.getInstance().player, nextRank);
                 PacketDistributor.sendToServer(new PerformReforgePayload(
                         slot, selLesser, selResonant, selRadiant, selPrimordial,
-                        isMagicAnvil, meguEntityId, anvilPos, selectedUpgrade.id()
+                        isMagicAnvil, meguEntityId, anvilPos, selectedUpgrade.id(), pendingInsured
                 ));
                 this.rebuildWidgets();
             }
@@ -199,13 +209,32 @@ public class ReforgeScreen extends Screen {
         reforgeBtn.active = controlsActive && !current.isEmpty() && nextRank != null && !meguBlocked && canAffordTencs && totalSelected > 0;
         this.addRenderableWidget(reforgeBtn);
 
+        // Seguro: solo aparece si se lleva algún Refuerzo de Forja Ancestral en el inventario
+        if (insuranceCount > 0 && !current.isEmpty() && nextRank != null && !upgradeListOpen) {
+            Button insBtn = Button.builder(Component.translatable(insuranceOn
+                                    ? "tenseicraft.gui.reforge.insurance_on" : "tenseicraft.gui.reforge.insurance_off", insuranceCount),
+                            b -> {
+                                insuranceChoice = !isInsuranceOn(Minecraft.getInstance().player, nextRank);
+                                this.rebuildWidgets();
+                            })
+                    .bounds(leftPos + UPGRADE_X, topPos + 151, UPGRADE_W, 13)
+                    .tooltip(Tooltip.create(Component.translatable("tenseicraft.gui.reforge.insurance_tip")))
+                    .build();
+            insBtn.active = controlsActive;
+            this.addRenderableWidget(insBtn);
+        }
+
         // Reparar: solo aparece si el ítem seleccionado está desgastado
         if (ReforgeManager.canRepair(current)) {
             long repairCost = ReforgeManager.getRepairTencCost(current);
-            boolean canAffordRepair = player != null && TencEconomyHelper.canAfford(player, repairCost);
+            int repairGems = (player != null && player.isCreative()) ? 0 : ReforgeManager.getRepairGemCost(current);
+            boolean hasGems = repairGems <= 0 || countCrystal(player, ModItems.RADIANT_SOUL_GEM.get()) >= repairGems;
+            boolean canAffordRepair = player != null && TencEconomyHelper.canAfford(player, repairCost) && hasGems;
             int lostPct = Math.max(1, Math.round(100.0f * current.getDamageValue() / Math.max(1, current.getMaxDamage())));
             Button repairBtn = Button.builder(
-                    Component.translatable("tenseicraft.gui.reforge.btn_repair", WantedPosterItem.formatTencs(repairCost)), b -> {
+                    repairGems > 0
+                            ? Component.translatable("tenseicraft.gui.reforge.btn_repair_gems", WantedPosterItem.formatTencs(repairCost), repairGems)
+                            : Component.translatable("tenseicraft.gui.reforge.btn_repair", WantedPosterItem.formatTencs(repairCost)), b -> {
                         int slot = getCurrentSlot();
                         if (slot >= 0 && !isSpinning && !isWaitingServer && repairWaitTicks <= 0) {
                             repairWaitTicks = 40;
@@ -216,6 +245,8 @@ public class ReforgeScreen extends Screen {
                     .bounds(leftPos + UPGRADE_X, topPos + 227, UPGRADE_W, 17)
                     .tooltip(Tooltip.create(canAffordRepair
                             ? Component.translatable("tenseicraft.gui.reforge.tip_repair", lostPct)
+                            : !hasGems
+                            ? Component.translatable("tenseicraft.gui.reforge.tip_repair_gems", repairGems)
                             : Component.translatable("tenseicraft.gui.reforge.tip_no_tencs",
                                     WantedPosterItem.formatTencs(repairCost),
                                     WantedPosterItem.formatTencs(Math.max(0L, playerTencs)))))
@@ -440,6 +471,11 @@ public class ReforgeScreen extends Screen {
         return ReforgeManager.calculateSuccessChance(targetRank, selLesser, selResonant, selRadiant, selPrimordial, luck);
     }
 
+    private boolean isInsuranceOn(Player player, ThreatLevel nextRank) {
+        if (player == null || countCrystal(player, ModItems.ANCIENT_FORGE_REINFORCEMENT.get()) <= 0) return false;
+        return insuranceChoice != null ? insuranceChoice : ReforgeManager.isBeyondA(nextRank);
+    }
+
     public void startSpinResult(boolean success, float winChancePct, float finalAngleDeg, String summary) {
         this.isWaitingServer = false;
         this.isSpinning = true;
@@ -592,7 +628,9 @@ public class ReforgeScreen extends Screen {
                 graphics.drawString(this.font, lines.get(i).getString(), bx + 4, ly, 0xFFFFFFFF, false);
                 ly += 10;
             }
-        } else if (!upgradeListOpen) {
+        } else if (!upgradeListOpen && (meguBlocked || countCrystal(player, ModItems.ANCIENT_FORGE_REINFORCEMENT.get()) <= 0
+                || selected.isEmpty() || nextRank == null)) {
+            // Con Refuerzos en el inventario, el aviso lo sustituye el botón del seguro
             Component warn = Component.translatable(meguBlocked
                     ? "tenseicraft.gui.reforge.warn_anvil"
                     : "tenseicraft.gui.reforge.warn_destroy");
@@ -718,13 +756,15 @@ public class ReforgeScreen extends Screen {
             if (pendingSuccess) {
                 player.playSound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, 0.9f, 1.2f);
                 player.playSound(SoundEvents.AMETHYST_BLOCK_CHIME, 1.0f, 1.4f);
+            } else if (pendingInsured) {
+                player.playSound(SoundEvents.ANVIL_LAND, 0.7f, 0.7f);
             } else {
                 player.playSound(SoundEvents.ITEM_BREAK, 1.0f, 0.8f);
                 player.playSound(SoundEvents.ANVIL_DESTROY, 0.7f, 0.9f);
             }
         }
 
-        int preferredSlot = pendingSuccess ? getCurrentSlot() : -1;
+        int preferredSlot = (pendingSuccess || pendingInsured) ? getCurrentSlot() : -1;
         scanEligibleItems(preferredSlot);
         clampSelectedCrystals();
         this.rebuildWidgets();

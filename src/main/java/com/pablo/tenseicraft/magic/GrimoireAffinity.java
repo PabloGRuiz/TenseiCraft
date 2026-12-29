@@ -425,10 +425,8 @@ public final class GrimoireAffinity {
         for (int i = 0; i < thresholds.length; i++) {
             int t = thresholds[i];
             if (prevTier * SPELL_STEP < t && affinity >= t) {
-                if (!announced) {
-                    player.sendSystemMessage(Component.translatable("tenseicraft.antimagic.affinity.header", affinity, maxFor(data)));
-                }
-                player.sendSystemMessage(Component.translatable("tenseicraft.antimagic.affinity.unlocked." + keys[i]));
+                // El demonio del grimorio anuncia cada poder nuevo; el aviso con el nombre queda en el toast
+                GrimoireDemon.onPowerUnlocked(player, keys[i]);
                 ModNetworking.sendQuestToast(player, "item.tenseicraft.antimagic_sword." + keys[i],
                         "tenseicraft.antimagic.affinity.toast", true);
                 announced = true;
@@ -436,8 +434,8 @@ public final class GrimoireAffinity {
         }
         // Más allá de los 1000: cada centena alarga la Forma Negra
         if (!announced && affinity > AntiMagic.BLACK_FORM_AFFINITY && prevTier * SPELL_STEP >= AntiMagic.BLACK_FORM_AFFINITY) {
-            player.sendSystemMessage(Component.translatable("tenseicraft.antimagic.affinity.black_form_longer",
-                    affinity, maxFor(data), AntiMagic.blackFormDurationTicks(affinity) / 20).withStyle(ChatFormatting.DARK_GRAY));
+            GrimoireDemon.title(player, Component.translatable("tenseicraft.antimagic.affinity.black_form_longer",
+                    affinity, maxFor(data), AntiMagic.blackFormDurationTicks(affinity) / 20));
             announced = true;
         }
         if (announced && data.isGrimoireSummoned()) {

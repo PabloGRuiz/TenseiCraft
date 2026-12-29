@@ -67,14 +67,21 @@ public record RepairReforgedItemPayload(
             ItemStack stack = player.getInventory().items.get(slot);
             if (!ReforgeManager.canRepair(stack)) return;
 
-            // 3. Cobro
+            // 3. Cobro (más allá de A también consume Gemas de Alma Radiantes)
             long cost = ReforgeManager.getRepairTencCost(stack);
+            int gems = player.isCreative() ? 0 : ReforgeManager.getRepairGemCost(stack);
+            if (gems > 0 && countGems(player) < gems) {
+                player.sendSystemMessage(Component.translatable("tenseicraft.repair.not_enough_gems", gems));
+                return;
+            }
             if (!TencEconomyHelper.spend(player, cost)) {
                 player.sendSystemMessage(Component.translatable("tenseicraft.repair.not_enough_tencs",
                         WantedPosterItem.formatTencs(cost),
                         WalletActionPayload.formatSignedBalance(TencEconomyHelper.getEffectiveBalance(player))));
                 return;
             }
+
+            if (gems > 0) consumeGems(player, gems);
 
             // 4. Solo cambia el desgaste: encantamientos, reforja y demás componentes quedan intactos
             stack.setDamageValue(0);
@@ -86,5 +93,24 @@ public record RepairReforgedItemPayload(
             player.sendSystemMessage(Component.translatable("tenseicraft.repair.success",
                     stack.getHoverName(), WantedPosterItem.formatTencs(player.isCreative() ? 0L : cost)));
         });
+    }
+
+    private static int countGems(ServerPlayer player) {
+        int n = 0;
+        for (ItemStack st : player.getInventory().items) {
+            if (!st.isEmpty() && st.is(com.pablo.tenseicraft.items.ModItems.RADIANT_SOUL_GEM.get())) n += st.getCount();
+        }
+        return n;
+    }
+
+    private static void consumeGems(ServerPlayer player, int amount) {
+        for (ItemStack st : player.getInventory().items) {
+            if (amount <= 0) break;
+            if (!st.isEmpty() && st.is(com.pablo.tenseicraft.items.ModItems.RADIANT_SOUL_GEM.get())) {
+                int take = Math.min(amount, st.getCount());
+                st.shrink(take);
+                amount -= take;
+            }
+        }
     }
 }

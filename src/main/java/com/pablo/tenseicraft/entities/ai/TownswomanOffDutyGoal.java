@@ -76,12 +76,12 @@ public class TownswomanOffDutyGoal extends Goal {
         long dayTime = worker.level().getDayTime() % 24000L;
 
         // If it is bedtime (13500 - 23500) and worker has an assigned bed, let TownswomanSleepGoal handle it
-        if (dayTime >= 13500L && dayTime <= 23500L && worker.getBedPos() != null) {
+        if (worker.isSleepTime() && worker.getBedPos() != null) {
             return false;
         }
 
         // Off-duty periods: Dusk/Evening (11500 - 13500) or Morning (23500 - 1000) or Night without a bed
-        boolean isOffDutyHours = dayTime >= 11500L || dayTime < 1000L;
+        boolean isOffDutyHours = !worker.isWorkShift();
         return isOffDutyHours;
     }
 

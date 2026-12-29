@@ -243,6 +243,10 @@ public class NpcDialogueScreen extends Screen {
             } else if (!isHired) {
                 AdventurerRank rank = AdventurerRank.fromIndex(rankIndex);
                 int hireCost = rank.getHireCost();
+                if (this.minecraft != null && this.minecraft.level != null
+                        && this.minecraft.level.getEntity(entityId) instanceof com.pablo.tenseicraft.entities.AdventurerNpcEntity adv) {
+                    hireCost = com.pablo.tenseicraft.entities.AdventurerNpcEntity.hireCostFor(rank, adv.getGuildTier());
+                }
                 String hireTooltipKey = hireCost == 1
                         ? "tenseicraft.social.btn.hire_cost.tooltip_one"
                         : "tenseicraft.social.btn.hire_cost.tooltip_many";
@@ -353,6 +357,32 @@ public class NpcDialogueScreen extends Screen {
                     }).bounds(rightColumnX, thirdRowY, 72, btnHeight)
                     .tooltip(Tooltip.create(Component.translatable("tenseicraft.worker.dismiss_tooltip")))
                     .build());
+
+                    // Ficha del trabajador (nivel, rango, oficio, rasgo y estadísticas) y ascenso de rango
+                    if (cachedEntity instanceof com.pablo.tenseicraft.entities.TownswomanNpcEntity w) {
+                        int bottomY = topPos + GUI_HEIGHT - 24;
+                        this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.worker.sheet_btn"), b -> { })
+                                .bounds(rightColumnX, bottomY, 72, 18)
+                                .tooltip(Tooltip.create(buildWorkerSheet(w)))
+                                .build());
+                        if (w.isReadyToPromote()) {
+                            int rank = w.getWorkerRank();
+                            ItemStack mat = new ItemStack(com.pablo.tenseicraft.worker.WorkerProgress.promotionItem(rank));
+                            this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.worker.promote_btn",
+                                            com.pablo.tenseicraft.worker.WorkerProgress.rankName(rank + 1)), b -> {
+                                        ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_WORKER_PROMOTE);
+                                    })
+                                    .bounds(rightColumnX + 76, bottomY, 128, 18)
+                                    .tooltip(Tooltip.create(Component.translatable("tenseicraft.worker.promote_tooltip",
+                                            com.pablo.tenseicraft.worker.WorkerProgress.rankName(rank + 1),
+                                            com.pablo.tenseicraft.items.WantedPosterItem.formatTencs(
+                                                    com.pablo.tenseicraft.worker.WorkerProgress.promotionTencs(rank)),
+                                            com.pablo.tenseicraft.worker.WorkerProgress.promotionItemCount(rank),
+                                            mat.getHoverName(),
+                                            com.pablo.tenseicraft.worker.WorkerProgress.levelCap(rank + 1))))
+                                    .build());
+                        }
+                    }
 
                     if (!isDevoted && affinity >= 100) {
                         this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.worker.devotion_btn"), b -> {
@@ -1169,7 +1199,7 @@ public class NpcDialogueScreen extends Screen {
         int textY = topPos + 14;
 
         String cleanName = resolveNpcName(npcName, npcType);
-        guiGraphics.drawString(this.font, Component.literal("§6§l" + cleanName), textX, textY, 0xFFFFFFFF, true);
+        drawFitted(guiGraphics, HEADER_MAX_W, Component.literal("§6§l" + cleanName), textX, textY, 0xFFFFFFFF, true);
 
         if ("adventurer".equals(npcType)) {
             AdventurerRank rank = AdventurerRank.fromIndex(rankIndex);
@@ -1177,50 +1207,54 @@ public class NpcDialogueScreen extends Screen {
             if (this.minecraft != null && this.minecraft.level != null
                     && this.minecraft.level.getEntity(entityId) instanceof com.pablo.tenseicraft.entities.AdventurerNpcEntity adv) {
                 header = header.copy().append(Component.literal(" §7| ")).append(adv.getAdventurerClass().displayName());
+                if (adv.getGuildTier() > 0) {
+                    header = header.copy().append(Component.literal(" §7| "))
+                            .append(com.pablo.tenseicraft.guild.GuildMineralTier.title(adv.getGuildTier()));
+                }
             }
-            guiGraphics.drawString(this.font, header, textX, textY + 11, 0xFFAAAAAA, false);
+            drawFitted(guiGraphics, HEADER_MAX_W, header, textX, textY + 11, 0xFFAAAAAA, false);
         } else if ("guild_master".equals(npcType)) {
-            guiGraphics.drawString(this.font, Component.translatable("tenseicraft.social.npc_title.guild_master"), textX, textY + 11, 0xFFFFAA00, false);
+            drawFitted(guiGraphics, HEADER_MAX_W, Component.translatable("tenseicraft.social.npc_title.guild_master"), textX, textY + 11, 0xFFFFAA00, false);
         } else if ("alice".equals(npcType)) {
-            guiGraphics.drawString(this.font, Component.translatable("tenseicraft.social.npc_title.alice"), textX, textY + 11, 0xFFDA70D6, false);
+            drawFitted(guiGraphics, HEADER_MAX_W, Component.translatable("tenseicraft.social.npc_title.alice"), textX, textY + 11, 0xFFDA70D6, false);
         } else if ("megu".equals(npcType)) {
-            guiGraphics.drawString(this.font, Component.translatable("tenseicraft.social.npc_title.megu"), textX, textY + 11, 0xFFFFAA00, false);
+            drawFitted(guiGraphics, HEADER_MAX_W, Component.translatable("tenseicraft.social.npc_title.megu"), textX, textY + 11, 0xFFFFAA00, false);
         } else if ("reimu".equals(npcType)) {
-            guiGraphics.drawString(this.font, Component.translatable("tenseicraft.social.npc_title.reimu"), textX, textY + 11, 0xFFFF5555, false);
+            drawFitted(guiGraphics, HEADER_MAX_W, Component.translatable("tenseicraft.social.npc_title.reimu"), textX, textY + 11, 0xFFFF5555, false);
         } else if ("redfox".equals(npcType)) {
-            guiGraphics.drawString(this.font, Component.translatable("tenseicraft.social.npc_title.redfox"), textX, textY + 11, 0xFFE0E0E0, false);
+            drawFitted(guiGraphics, HEADER_MAX_W, Component.translatable("tenseicraft.social.npc_title.redfox"), textX, textY + 11, 0xFFE0E0E0, false);
         } else if ("elder_wizard".equals(npcType)) {
-            guiGraphics.drawString(this.font, Component.translatable("tenseicraft.social.npc_title.elder_wizard"), textX, textY + 11, 0xFFCC66FF, false);
+            drawFitted(guiGraphics, HEADER_MAX_W, Component.translatable("tenseicraft.social.npc_title.elder_wizard"), textX, textY + 11, 0xFFCC66FF, false);
         } else if ("world_traveler".equals(npcType)) {
-            guiGraphics.drawString(this.font,
+            drawFitted(guiGraphics, HEADER_MAX_W,
                     Component.translatable("tenseicraft.social.npc_title.world_traveler")
                             .append(Component.literal(" | "))
                             .append(AdventurerRank.A.getBadge()),
                     textX, textY + 11, 0xFF55DDFF, false);
         } else if ("mirai".equals(npcType)) {
-            guiGraphics.drawString(this.font, Component.translatable("tenseicraft.social.npc_title.mirai"), textX, textY + 11, 0xFF55FFFF, false);
+            drawFitted(guiGraphics, HEADER_MAX_W, Component.translatable("tenseicraft.social.npc_title.mirai"), textX, textY + 11, 0xFF55FFFF, false);
         } else if ("shadow_frog".equals(npcType)) {
-            guiGraphics.drawString(this.font, Component.translatable("tenseicraft.social.npc_title.shadow_frog"), textX, textY + 11, 0xFFC084FC, false);
+            drawFitted(guiGraphics, HEADER_MAX_W, Component.translatable("tenseicraft.social.npc_title.shadow_frog"), textX, textY + 11, 0xFFC084FC, false);
         } else if ("wind_master".equals(npcType)) {
             AdventurerRank kRank = AdventurerRank.fromIndex(rankIndex);
-            guiGraphics.drawString(this.font,
+            drawFitted(guiGraphics, HEADER_MAX_W,
                     Component.translatable("tenseicraft.social.npc_title.wind_master")
                             .append(Component.literal(" | "))
                             .append(kRank.getBadge()),
                     textX, textY + 11, 0xFF34D399, false);
         } else if ("erika".equals(npcType)) {
             AdventurerRank eRank = AdventurerRank.fromIndex(rankIndex);
-            guiGraphics.drawString(this.font,
+            drawFitted(guiGraphics, HEADER_MAX_W,
                     Component.translatable("tenseicraft.social.npc_title.erika")
                             .append(Component.literal(" | "))
                             .append(eRank.getBadge()),
                     textX, textY + 11, 0xFFF472B6, false);
         } else if ("alchemist".equals(npcType)) {
-            guiGraphics.drawString(this.font,
+            drawFitted(guiGraphics, HEADER_MAX_W,
                     Component.translatable("tenseicraft.social.npc_title.alchemist"),
                     textX, textY + 11, 0xFF34D399, false);
         } else if ("villager".equals(npcType)) {
-            guiGraphics.drawString(this.font, Component.literal("§e").append(Component.translatable("tenseicraft.social.npc_type_villager")), textX, textY + 11, 0xFFAAAAAA, false);
+            drawFitted(guiGraphics, HEADER_MAX_W, Component.literal("§e").append(Component.translatable("tenseicraft.social.npc_type_villager")), textX, textY + 11, 0xFFAAAAAA, false);
         } else {
             if (isDevoted) {
                 String rankKey = switch (vassalRank) {
@@ -1229,11 +1263,36 @@ public class NpcDialogueScreen extends Screen {
                     case 2 -> "tenseicraft.social.vassal.rank_2";
                     default -> "tenseicraft.social.vassal.rank_1";
                 };
-                guiGraphics.drawString(this.font, Component.translatable(rankKey), textX, textY + 11, 0xFFFFAA00, false);
+                drawFitted(guiGraphics, HEADER_MAX_W, Component.translatable(rankKey).append(workerHeaderSuffix()), textX, textY + 11, 0xFFFFAA00, false);
             } else {
-                guiGraphics.drawString(this.font, Component.literal("§e").append(Component.translatable("tenseicraft.social.npc_title.townswoman")), textX, textY + 11, 0xFFAAAAAA, false);
+                drawFitted(guiGraphics, HEADER_MAX_W, Component.literal("§e").append(Component.translatable("tenseicraft.social.npc_title.townswoman")).append(workerHeaderSuffix()), textX, textY + 11, 0xFFAAAAAA, false);
             }
         }
+    }
+
+    /** Marcador: el ancho disponible se calcula desde x hasta el borde derecho del panel. */
+    private static final int HEADER_MAX_W = -1;
+
+    /** Dibuja el texto encogiéndolo para que no se salga del panel (hasta 60 %; si aún no cabe, se recorta). */
+    private void drawFitted(GuiGraphics g, int maxW, Component text, int x, int y, int color, boolean shadow) {
+        int avail = maxW > 0 ? maxW : (leftPos + GUI_WIDTH - 10) - x;
+        drawFittedTo(g, avail, text, x, y, color, shadow);
+    }
+
+    private void drawFittedTo(GuiGraphics g, int avail, Component text, int x, int y, int color, boolean shadow) {
+        int w = this.font.width(text);
+        if (w <= avail || avail <= 0) {
+            g.drawString(this.font, text, x, y, color, shadow);
+            return;
+        }
+        float scale = Math.max(0.6F, avail / (float) w);
+        g.enableScissor(x, y - 2, x + avail, y + 11);
+        g.pose().pushPose();
+        g.pose().translate(x, y + (1.0F - scale) * 4.0F, 0.0F);
+        g.pose().scale(scale, scale, 1.0F);
+        g.drawString(this.font, text, 0, 0, color, shadow);
+        g.pose().popPose();
+        g.disableScissor();
     }
 
     private void renderAffinityHearts(GuiGraphics guiGraphics) {
@@ -1260,7 +1319,7 @@ public class NpcDialogueScreen extends Screen {
 
         guiGraphics.drawString(this.font, Component.literal(hearts.toString().trim()), startX, startY, 0xFFFFFFFF, false);
         Component tierComp = Component.translatable("tenseicraft.social.tier." + tier.name().toLowerCase(Locale.ROOT));
-        guiGraphics.drawString(this.font, Component.literal(tier.getColorCode()).append(tierComp).append(" §7(" + affinity + "/100)"), startX, startY + 12, 0xFFAAAAAA, false);
+        drawFittedTo(guiGraphics, 100, Component.literal(tier.getColorCode()).append(tierComp).append(" §7(" + affinity + "/100)"), startX, startY + 12, 0xFFAAAAAA, false);
     }
 
     private void renderDialogueBubble(GuiGraphics guiGraphics) {
@@ -1393,6 +1452,68 @@ public class NpcDialogueScreen extends Screen {
             return I18n.get("tenseicraft.social.npc_name.townswoman");
         }
         return clean;
+    }
+
+    /** " | Oficial Cantero · Nv. 23" para trabajadores (o el oficio solo, si aún no la has contratado). */
+    private Component workerHeaderSuffix() {
+        if (!(cachedEntity instanceof com.pablo.tenseicraft.entities.TownswomanNpcEntity w) || !w.hasWorkerProfile()) {
+            return Component.empty();
+        }
+        return Component.literal(" | ").withStyle(net.minecraft.ChatFormatting.DARK_GRAY)
+                .append(Component.translatable("tenseicraft.worker.header",
+                        com.pablo.tenseicraft.worker.WorkerProgress.rankName(w.getWorkerRank()),
+                        w.getOficio().displayName(), w.getWorkerLevel())
+                        .withColor(com.pablo.tenseicraft.worker.WorkerProgress.rankColor(w.getWorkerRank())));
+    }
+
+    private static String clock(long ticks) {
+        long t = Math.floorMod(ticks, 24000L);
+        long hour = (t / 1000L + 6L) % 24L;
+        long min = (t % 1000L) * 60L / 1000L;
+        return String.format(Locale.ROOT, "%02d:%02d", hour, min);
+    }
+
+    /** Ficha completa del trabajador (tooltip del botón «Ficha»). Se calcula en el cliente con los datos sincronizados. */
+    private Component buildWorkerSheet(com.pablo.tenseicraft.entities.TownswomanNpcEntity w) {
+        int level = w.getWorkerLevel();
+        int rank = w.getWorkerRank();
+        com.pablo.tenseicraft.worker.WorkerTrait trait = w.getTrait();
+        com.pablo.tenseicraft.worker.WorkerOficio oficio = w.getOficio();
+        Boolean own = w.isWorkingOwnOficio();
+        int toolPct = w.getToolBonusPercent();
+        double eff = com.pablo.tenseicraft.worker.WorkerProgress.efficiency(level, trait, own, Math.max(0, toolPct) / 100.0D);
+        double prod = com.pablo.tenseicraft.worker.WorkerProgress.productivity(level, trait, own != null && own);
+        int cap = com.pablo.tenseicraft.worker.WorkerProgress.levelCap(rank);
+        String xp = level >= cap ? "—" : (w.getWorkerXp() + "/" + com.pablo.tenseicraft.worker.WorkerProgress.xpToNext(level));
+
+        net.minecraft.network.chat.MutableComponent c = Component.translatable("tenseicraft.worker.sheet.title", w.getDisplayName());
+        c.append("\n").append(Component.translatable("tenseicraft.worker.sheet.rank",
+                com.pablo.tenseicraft.worker.WorkerProgress.rankName(rank).copy()
+                        .withColor(com.pablo.tenseicraft.worker.WorkerProgress.rankColor(rank)), level, cap, xp));
+        String ownKey = own == null ? "tenseicraft.worker.sheet.own_none"
+                : (own ? "tenseicraft.worker.sheet.own_yes" : "tenseicraft.worker.sheet.own_no");
+        c.append("\n").append(Component.translatable("tenseicraft.worker.sheet.oficio",
+                oficio.displayName().copy().withColor(oficio.color()), Component.translatable(ownKey)));
+        c.append("\n").append(Component.translatable("tenseicraft.worker.sheet.trait", trait.displayName(), trait.description()));
+        c.append("\n").append(Component.translatable("tenseicraft.worker.sheet.efficiency", String.format(Locale.ROOT, "%.2f", eff)));
+        c.append("\n").append(Component.translatable("tenseicraft.worker.sheet.productivity", Math.round(prod * 100.0D)));
+        c.append("\n").append(Component.translatable("tenseicraft.worker.sheet.resistance",
+                Math.round(w.getMaxHealth()), String.format(Locale.ROOT, "%.1f", w.getArmorValue() * 1.0D)));
+        c.append("\n").append(Component.translatable("tenseicraft.worker.sheet.hunger",
+                com.pablo.tenseicraft.worker.WorkerProgress.itemsPerMeal(level, trait)));
+        c.append("\n").append(Component.translatable("tenseicraft.worker.sheet.shift",
+                clock(com.pablo.tenseicraft.worker.WorkerProgress.workStart(level)),
+                clock(com.pablo.tenseicraft.worker.WorkerProgress.workEnd(level, trait)),
+                clock(com.pablo.tenseicraft.worker.WorkerProgress.sleepStart(level, trait)),
+                clock(com.pablo.tenseicraft.worker.WorkerProgress.SLEEP_END)));
+        Component tool = toolPct == -1 ? Component.translatable("tenseicraft.worker.sheet.tool_none")
+                : toolPct == -2 ? Component.translatable("tenseicraft.worker.sheet.tool_worn")
+                : Component.translatable("tenseicraft.worker.sheet.tool_bonus", toolPct);
+        c.append("\n").append(Component.translatable("tenseicraft.worker.sheet.tool", tool));
+        if (w.isReadyToPromote()) {
+            c.append("\n\n").append(Component.translatable("tenseicraft.worker.sheet.ready"));
+        }
+        return c;
     }
 
     private String getResolvedDialogueText() {

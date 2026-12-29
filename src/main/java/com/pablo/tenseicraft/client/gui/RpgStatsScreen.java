@@ -241,6 +241,9 @@ public class RpgStatsScreen extends Screen {
         guiGraphics.fillGradient(sideX, pY1, sideX + sideW, pY2, 0x55000000, 0x88000000);
         guiGraphics.renderOutline(sideX, pY1, sideW, pY2 - pY1, 0xFF4A4D60);
         InventoryScreen.renderEntityInInventoryFollowsMouse(guiGraphics, sideX, pY1, sideX + sideW, pY2, 39, 0.0625f, mouseX, mouseY, player);
+        // Nivel de objeto del equipo (armadura + accesorios), el mismo que ven los demás bajo tu nombre
+        Component ilvl = Component.translatable("tenseicraft.ilvl.nameplate", com.pablo.tenseicraft.reforge.ItemLevel.ofPlayer(player));
+        guiGraphics.drawString(this.font, ilvl, sideX + 4, pY1 + 4, 0xFFFFC040, true);
 
         renderMilestoneBar(guiGraphics, data, sideX, pY2 + 6, sideW);
         List<Component> repTooltip = renderReputationBar(guiGraphics, data, sideX, pY2 + 36, sideW, mouseX, mouseY);

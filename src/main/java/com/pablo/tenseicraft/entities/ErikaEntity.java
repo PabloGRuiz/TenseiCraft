@@ -14,6 +14,7 @@ import com.pablo.tenseicraft.guild.GuildScaling;
 import com.pablo.tenseicraft.items.ModItems;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
 import com.pablo.tenseicraft.network.OpenNpcDialoguePayload;
+import com.pablo.tenseicraft.network.NpcDialogueActionPayload;
 import com.pablo.tenseicraft.network.SpawnVfx3dPayload;
 import com.pablo.tenseicraft.party.PartyManager;
 import com.pablo.tenseicraft.quests.PlayerQuestData;
@@ -84,6 +85,21 @@ public class ErikaEntity extends PathfinderMob implements RpgCombatDuelist, Grim
     public static final int STATE_CHALLENGE = 1;
     public static final int STATE_FIGHT = 2;
     public static final int STATE_RECOVER = 3;
+    /** Despertar antimagia: su último hechizo se deshace y aparece el grimorio del rival (cinemática). */
+    public static final int STATE_AWAKEN = 4;
+
+    /** Duración de la cinemática del despertar antes del diálogo. */
+    public static final int AWAKEN_TICKS = 130;
+    /** Ticks restantes en que las partículas negras anulan su hechizo. */
+    public static final int AWAKEN_NULLIFY_TICK = 88;
+    /** Ticks restantes en que la cámara pasa a mirar de frente al jugador (hasta {@link #AWAKEN_BACK_TICK}). */
+    public static final int AWAKEN_FRONT_TICK = 76;
+    /** Ticks restantes en que se invoca el grimorio antimagia. */
+    public static final int AWAKEN_BOOK_TICK = 64;
+    /** Ticks restantes en que la cámara vuelve a Erika, sorprendida. */
+    public static final int AWAKEN_BACK_TICK = 30;
+    /** Vida (fracción) a la que cualquiera de los dos dispara el despertar en el primer duelo. */
+    private static final float AWAKEN_HEALTH_FRACTION = 0.4F;
 
     public static final int CHALLENGE_TICKS = 120;
     /** Momento de la cinemática en que libera su grimorio (ticks restantes). */
@@ -350,7 +366,11 @@ public class ErikaEntity extends PathfinderMob implements RpgCombatDuelist, Grim
 
     public boolean isDueling() {
         int s = getState();
-        return s == STATE_CHALLENGE || s == STATE_FIGHT;
+        return s == STATE_CHALLENGE || s == STATE_FIGHT || s == STATE_AWAKEN;
+    }
+
+    public boolean isInAwakeningCinematic() {
+        return getState() == STATE_AWAKEN;
     }
 
     public boolean isDuelingWith(Player player) {
@@ -379,7 +399,8 @@ public class ErikaEntity extends PathfinderMob implements RpgCombatDuelist, Grim
     @Override
     public boolean isGrimoireFloatingActive() {
         int s = getState();
-        return this.isAlive() && (s == STATE_FIGHT || (s == STATE_CHALLENGE && getCinematicTicks() <= GRIMOIRE_RELEASE_TICK));
+        return this.isAlive() && (s == STATE_FIGHT || s == STATE_AWAKEN
+                || (s == STATE_CHALLENGE && getCinematicTicks() <= GRIMOIRE_RELEASE_TICK));
     }
 
     @Override
@@ -680,6 +701,7 @@ public class ErikaEntity extends PathfinderMob implements RpgCombatDuelist, Grim
         switch (getState()) {
             case STATE_CHALLENGE -> tickChallenge(sl);
             case STATE_FIGHT -> tickFight(sl);
+            case STATE_AWAKEN -> tickAwaken(sl);
             case STATE_RECOVER -> {
                 this.getNavigation().stop();
                 if (--this.recoverTicks <= 0) {
@@ -727,6 +749,10 @@ public class ErikaEntity extends PathfinderMob implements RpgCombatDuelist, Grim
         if (this.meleeCooldown > 0) this.meleeCooldown--;
         if (this.dashCooldown > 0) this.dashCooldown--;
 
+        if (shouldAwaken(player)) {
+            startAwakening(sl, player);
+            return;
+        }
         if (!isManaZoneActive() && this.getHealth() < this.getMaxHealth() * 0.5F) {
             activateManaZone(sl, player);
         }
@@ -734,6 +760,114 @@ public class ErikaEntity extends PathfinderMob implements RpgCombatDuelist, Grim
             sl.sendParticles(ParticleTypes.END_ROD, getX(), getY() + 1.0, getZ(), 3, 0.6, 0.8, 0.6, 0.02);
         }
         if (this.tickCount % 40 == 0) ensureFloatingGrimoire(sl);
+    }
+
+    // =========================================================================
+    // Despertar antimagia (primer duelo de un rechazado)
+    // =========================================================================
+
+    /** ¿El duelo de entrada de un antimagia llegó a su clímax? */
+    public boolean shouldAwaken(@Nullable ServerPlayer player) {
+        if (player == null || getState() != STATE_FIGHT || this.duelKind != DuelKind.ENTRY) return false;
+        PlayerRpgData rpg = player.getData(ModAttachments.PLAYER_RPG_DATA);
+        if (rpg == null || !rpg.isAntiMagicMage() || rpg.hasCourtGrimoire()) return false;
+        return this.getHealth() <= this.getMaxHealth() * AWAKEN_HEALTH_FRACTION
+                || player.getHealth() <= player.getMaxHealth() * AWAKEN_HEALTH_FRACTION;
+    }
+
+    /** Detiene el combate y arranca la cinemática: Erika lanza un último hechizo que nunca llega. */
+    public void startAwakening(ServerLevel sl, ServerPlayer player) {
+        if (getState() != STATE_FIGHT) return;
+        setState(STATE_AWAKEN);
+        this.entityData.set(DATA_CINE_TICKS, AWAKEN_TICKS);
+        this.telegraph.cancel();
+        this.setTarget(null);
+        this.getNavigation().stop();
+        this.setDeltaMovement(Vec3.ZERO);
+        this.bossEvent.removeAllPlayers();
+        // Que ninguno de los dos quede al borde: la escena no se puede perder
+        if (player.getHealth() < 2.0F) player.setHealth(2.0F);
+        player.setDeltaMovement(Vec3.ZERO);
+        player.hurtMarked = true;
+        // Separación mínima para que el hechizo tenga recorrido y la cámara encuadre bien
+        Vec3 away = this.position().subtract(player.position()).multiply(1, 0, 1);
+        if (away.lengthSqr() < 25.0D && away.lengthSqr() > 1.0E-4) {
+            Vec3 spot = player.position().add(away.normalize().scale(5.5D));
+            if (sl.noCollision(this, this.getBoundingBox().move(spot.subtract(this.position())))) {
+                this.teleportTo(spot.x, this.getY(), spot.z);
+            }
+        }
+        this.getLookControl().setLookAt(player, 90.0F, 90.0F);
+    }
+
+    private void tickAwaken(ServerLevel sl) {
+        ServerPlayer player = duelPlayer();
+        if (player == null || !player.isAlive() || player.level() != this.level()) {
+            cancelDuel(false);
+            return;
+        }
+        this.getNavigation().stop();
+        this.getLookControl().setLookAt(player, 90.0F, 90.0F);
+        this.lookAt(player, 90.0F, 90.0F);
+        int ticks = getCinematicTicks();
+        if (ticks <= 0) return; // esperando a que el jugador cierre el diálogo
+        ticks--;
+        this.entityData.set(DATA_CINE_TICKS, ticks);
+        int rgb = elementRgb();
+
+        if (ticks == AWAKEN_TICKS - 1 || ticks == AWAKEN_TICKS - 21) {
+            // El último hechizo: círculo tras la espalda y sello frente a ella
+            SpawnVfx3dPayload.sendMagicCircle(sl, getX(), getY() + 0.08D, getZ(), getYRot(), 0.0F, rgb, 2.8F, 26);
+            SpawnVfx3dPayload.sendCastSeal(sl, getX(), getEyeY() - 0.12D, getZ(), getYRot(), 0.0F, rgb, 1.3F, 24);
+            this.swing(InteractionHand.OFF_HAND, true);
+            sl.playSound(null, this.blockPosition(), SoundEvents.EVOKER_PREPARE_ATTACK, SoundSource.HOSTILE, 1.2F, 1.2F);
+        } else if (ticks > AWAKEN_NULLIFY_TICK && ticks % 3 == 0) {
+            sl.sendParticles(ParticleTypes.ENCHANT, getX(), getY() + 1.3, getZ(), 8, 0.6, 0.7, 0.6, 0.6);
+        }
+        if (ticks > AWAKEN_NULLIFY_TICK && ticks <= AWAKEN_NULLIFY_TICK + 12) {
+            // Las partículas negras brotan del jugador y avanzan hacia el hechizo
+            Vec3 from = player.position().add(0, 1.1D, 0);
+            Vec3 to = this.position().add(0, 1.3D, 0);
+            float k = 1.0F - (ticks - AWAKEN_NULLIFY_TICK) / 12.0F;
+            Vec3 at = from.lerp(to, k);
+            sl.sendParticles(ParticleTypes.SQUID_INK, at.x, at.y, at.z, 10, 0.25, 0.25, 0.25, 0.02);
+            sl.sendParticles(ParticleTypes.LARGE_SMOKE, at.x, at.y, at.z, 4, 0.2, 0.2, 0.2, 0.01);
+        }
+        if (ticks == AWAKEN_NULLIFY_TICK) {
+            SpawnVfx3dPayload.sendSpellNullify(sl, getX(), getY() + 1.2D, getZ(), 2.6F, 30);
+            sl.sendParticles(ParticleTypes.SQUID_INK, getX(), getY() + 1.2, getZ(), 60, 0.8, 0.9, 0.8, 0.08);
+            sl.playSound(null, this.blockPosition(), SoundEvents.GLASS_BREAK, SoundSource.HOSTILE, 1.4F, 0.6F);
+            sl.playSound(null, this.blockPosition(), SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 0.45F, 1.7F);
+        }
+        if (ticks == AWAKEN_BOOK_TICK) {
+            // El grimorio sin magia aparece frente al jugador
+            PlayerRpgData rpg = player.getData(ModAttachments.PLAYER_RPG_DATA);
+            if (rpg != null && !rpg.hasCourtGrimoire()) {
+                NpcDialogueActionPayload.grantAntiMagicGrimoire(player, rpg, null, false);
+            }
+            com.pablo.tenseicraft.network.SummonGrimoirePayload.summon(player);
+            sl.sendParticles(ParticleTypes.SQUID_INK, player.getX(), player.getY() + 1.0, player.getZ(), 50, 0.6, 0.8, 0.6, 0.05);
+            SpawnVfx3dPayload.sendShockwave(sl, player.getX(), player.getY() + 0.1D, player.getZ(), 0x111114, 4.0F, 24);
+        }
+        if (ticks == 0) {
+            ErikaDuelManager.openAwakeningDialogue(player, this);
+        }
+    }
+
+    /** Tras el diálogo: Erika reconoce el talento del rival y se retira. */
+    public void finishAwakening() {
+        if (getState() != STATE_AWAKEN) return;
+        ServerPlayer player = duelPlayer();
+        endDuelState();
+        setState(STATE_RECOVER);
+        this.recoverTicks = 40;
+        if (player != null) {
+            player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 160, 1));
+            ErikaDuelManager.onAwakeningFinished(player, this);
+        }
+        if (this.home != null) {
+            this.getNavigation().moveTo(this.home.getX() + 0.5, this.home.getY(), this.home.getZ() + 0.5, 1.0D);
+        }
     }
 
     private boolean isValidOpponent(@Nullable ServerPlayer player) {
@@ -925,7 +1059,7 @@ public class ErikaEntity extends PathfinderMob implements RpgCombatDuelist, Grim
         @Override
         public boolean canUse() {
             int s = erika.getState();
-            return s == STATE_CHALLENGE || s == STATE_RECOVER;
+            return s == STATE_CHALLENGE || s == STATE_RECOVER || s == STATE_AWAKEN;
         }
 
         @Override

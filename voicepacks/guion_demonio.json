@@ -1,0 +1,106 @@
+{
+  "_info": {
+    "descripcion": "Frases del demonio que habita el grimorio antimagia. Arrogante y burlón, voz juvenil y rasposa; aún no dice su nombre. Cada id suena como tenseicraft:demonio.<id>.",
+    "campos": "es/en: texto en pantalla (sigue el idioma del juego). voz_en/voz_ja: lo que se graba para los packs inglés y japonés (sin pistas de teclas).",
+    "susurro": "susurro_rechazo se dice muy bajo y solo va al chat."
+  },
+  "lineas": [
+    {
+      "id": "susurro_rechazo",
+      "momento": "Rufus rechaza al jugador sin magia",
+      "es": "Sin magia... perfecto. Te elegí yo, personalmente. Serás mi juguete.",
+      "en": "No magic... perfect. I picked you myself. You'll be my toy.",
+      "voz_en": "No magic... perfect. I picked you myself. You'll be my toy.",
+      "voz_ja": "魔力なし……完璧だ。俺が直々に選んでやった。お前は俺のオモチャだ。",
+      "instruccion": "A young male demon whispering softly, raspy and intimate, amused and menacing, as if from very close to the ear."
+    },
+    {
+      "id": "pacto_felicidades",
+      "momento": "Tras la cinemática con Erika (1/5)",
+      "es": "Jajaja... ¡felicidades! Acabas de convertirte en mi nuevo juguete.",
+      "en": "Hahaha... congratulations! You just became my new toy.",
+      "voz_en": "Hahaha... congratulations! You just became my new toy.",
+      "voz_ja": "ははは……おめでとう！お前は今日から俺の新しいオモチャだ。"
+    },
+    {
+      "id": "pacto_presentacion",
+      "momento": "Tras la cinemática con Erika (2/5)",
+      "es": "¿Quién soy? Un demonio. ¿Mi nombre? Todavía no te lo has ganado.",
+      "en": "Who am I? A demon. My name? You haven't earned it yet.",
+      "voz_en": "Who am I? A demon. My name? You haven't earned it yet.",
+      "voz_ja": "俺が誰かって？悪魔さ。名前？まだ教えてやるほどの価値はねえな。"
+    },
+    {
+      "id": "pacto_involuntario",
+      "momento": "Tras la cinemática con Erika (3/5)",
+      "es": "Hicimos un pacto. Tú no lo pediste... y yo no te pregunté.",
+      "en": "We made a pact. You didn't ask for it... and I didn't ask you.",
+      "voz_en": "We made a pact. You didn't ask for it... and I didn't ask you.",
+      "voz_ja": "契約は結ばれた。お前が望んだわけじゃねえ……俺も聞いちゃいねえがな。"
+    },
+    {
+      "id": "pacto_grimorio",
+      "momento": "Tras la cinemática con Erika (4/5)",
+      "es": "Abre el grimorio [X] y empuña mi espada: corta cualquier magia. Clic derecho para cubrirte.",
+      "en": "Open the grimoire [X] and wield my sword: it cuts through any magic. Right-click to guard.",
+      "voz_en": "Open the grimoire and wield my sword. It cuts through any magic.",
+      "voz_ja": "魔導書を開いて、俺の剣を握れ。どんな魔法も斬り裂く。"
+    },
+    {
+      "id": "pacto_afinidad",
+      "momento": "Tras la cinemática con Erika (5/5)",
+      "es": "Anula magia y derrota enemigos. Si me diviertes, te prestaré más de mi poder.",
+      "en": "Nullify magic and defeat enemies. Amuse me, and I'll lend you more of my power.",
+      "voz_en": "Nullify magic and defeat enemies. Amuse me, and I'll lend you more of my power.",
+      "voz_ja": "魔法を打ち消し、敵を倒せ。俺を楽しませたら、もっと力を貸してやる。"
+    },
+    {
+      "id": "poder_tajo",
+      "momento": "Afinidad 300: Tajo Antimagia",
+      "es": "¿Ya te cansaste? Toma: el Tajo Antimagia. Búscalo en la rueda. No lo desperdicies.",
+      "en": "Tired already? Here: the Anti-Magic Slash. Find it on the wheel. Don't waste it.",
+      "voz_en": "Tired already? Here, take the Anti-Magic Slash. Don't waste it.",
+      "voz_ja": "もうバテたのか？ほらよ、反魔法の斬撃だ。無駄にすんなよ。"
+    },
+    {
+      "id": "poder_guardia",
+      "momento": "Afinidad 600: Guardia y tercera técnica",
+      "es": "La magia casi no te toca... y tu espada aprendió una técnica más. Empiezas a ser un juguete resistente.",
+      "en": "Magic barely touches you now... and your blade learned one more technique. You're becoming a sturdy toy.",
+      "voz_en": "Magic barely touches you now. You're becoming a sturdy toy.",
+      "voz_ja": "魔法がほとんど効かなくなったな。なかなか頑丈なオモチャになってきたじゃねえか。"
+    },
+    {
+      "id": "poder_forma_negra",
+      "momento": "Afinidad 1000: Forma Negra (1/2)",
+      "es": "Ahora puedes aguantar un pequeño porcentaje de mi poder real.",
+      "en": "Now you can withstand a tiny fraction of my real power.",
+      "voz_en": "Now you can withstand a tiny fraction of my real power.",
+      "voz_ja": "これでお前も、俺の本当の力のほんの一部に耐えられる。"
+    },
+    {
+      "id": "poder_forma_negra_2",
+      "momento": "Afinidad 1000: Forma Negra (2/2)",
+      "es": "La Forma Negra es tuya. Úsala desde la rueda... y no te rompas, que todavía me sirves.",
+      "en": "Black Form is yours. Use it from the wheel... and don't break. I still need you.",
+      "voz_en": "Black Form is yours. Don't break on me... I still need you.",
+      "voz_ja": "黒の形態はお前のものだ。壊れるなよ……まだ使い道があるんだからな。"
+    },
+    {
+      "id": "hoja_rasgavelos",
+      "momento": "Nueva hoja: Rasgavelos",
+      "es": "Una página nueva: la Rasgavelos. Corta el velo entre mundos... el Abismo te queda bien.",
+      "en": "A new page: the Veilrender. It cuts the veil between worlds... the Abyss suits you.",
+      "voz_en": "A new page... the Veilrender. It cuts the veil between worlds. The Abyss suits you.",
+      "voz_ja": "新しいページだ……ヴェイルレンダー。世界の境を斬る刃さ。深淵がお似合いだぜ。"
+    },
+    {
+      "id": "hoja_quiebraeclipse",
+      "momento": "Nueva hoja: Quiebraeclipse (tras Vesperion)",
+      "es": "La Quiebraeclipse. Venciste a su sacerdote... ¿y crees que se acabó? Qué ingenuidad.",
+      "en": "The Eclipsebreaker. You beat their priest... and you think it's over? How naive.",
+      "voz_en": "The Eclipsebreaker. You beat their priest... and you think it's over? How naive.",
+      "voz_ja": "エクリプスブレイカー。奴らの司祭を倒したくらいで、終わったと思ってんのか？甘いな。"
+    }
+  ]
+}

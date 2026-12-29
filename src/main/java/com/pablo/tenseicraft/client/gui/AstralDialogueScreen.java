@@ -42,6 +42,8 @@ public class AstralDialogueScreen extends Screen {
 
     private final int dialogueId;
     @Nullable private final GreekGod god;
+    /** Si no es un dios: el NPC que habla (su retrato está en textures/gui/portraits/&lt;id&gt;.png). */
+    @Nullable private final String npcId;
     private final List<Component> pages;
     private final int accent;
     private final ResourceLocation portrait;
@@ -58,20 +60,34 @@ public class AstralDialogueScreen extends Screen {
     // Disposición (se recalcula en init para cualquier escala de GUI)
     private int barH, boxX, boxY, boxW, boxH, pad, portraitSize, textX, textW, bodyY, maxLines;
 
+    /** Prefijo del id para un NPC en lugar de un dios (por ejemplo {@code npc:erika}). */
+    public static final String NPC_PREFIX = "npc:";
+    private static final int NPC_ACCENT = 0xFFE8E8F0;
+
     public static void open(int dialogueId, String godId, List<Component> pages) {
-        Minecraft.getInstance().setScreen(new AstralDialogueScreen(dialogueId, GreekGod.fromId(godId), pages));
+        if (godId.startsWith(NPC_PREFIX)) {
+            Minecraft.getInstance().setScreen(new AstralDialogueScreen(dialogueId, null, godId.substring(NPC_PREFIX.length()), pages));
+        } else {
+            Minecraft.getInstance().setScreen(new AstralDialogueScreen(dialogueId, GreekGod.fromId(godId), null, pages));
+        }
     }
 
     public AstralDialogueScreen(int dialogueId, @Nullable GreekGod god, List<Component> pages) {
+        this(dialogueId, god, null, pages);
+    }
+
+    public AstralDialogueScreen(int dialogueId, @Nullable GreekGod god, @Nullable String npcId, List<Component> pages) {
         super(Component.translatable("tenseicraft.astral_dialogue.title"));
         this.dialogueId = dialogueId;
         this.god = god;
+        this.npcId = npcId;
         this.pages = pages;
-        this.accent = accentFor(god);
-        this.portrait = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID,
-                "textures/gui/portraits/god_" + (god != null ? god.getId() : "unknown") + ".png");
+        this.accent = npcId != null ? NPC_ACCENT : accentFor(god);
+        this.portrait = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, npcId != null
+                ? "textures/gui/portraits/" + npcId + ".png"
+                : "textures/gui/portraits/god_" + (god != null ? god.getId() : "unknown") + ".png");
         this.openedAt = System.currentTimeMillis();
-        TenseiMusicClient.startAstralTheme();
+        if (npcId == null) TenseiMusicClient.startAstralTheme();
     }
 
     /** Color del dios, aclarado si es muy oscuro para que se lea sobre la caja negra. */
@@ -215,8 +231,10 @@ public class AstralDialogueScreen extends Screen {
         }
         if (in < 1F || chunks.isEmpty()) return;
 
-        Component top = Component.translatable("tenseicraft.cinematic.astral.title");
-        g.drawString(font, top, (width - font.width(top)) / 2, (barH - 8) / 2, 0xFFE5C0FF, true);
+        if (npcId == null) {
+            Component top = Component.translatable("tenseicraft.cinematic.astral.title");
+            g.drawString(font, top, (width - font.width(top)) / 2, (barH - 8) / 2, 0xFFE5C0FF, true);
+        }
 
         renderBox(g);
         renderPortrait(g);
@@ -258,7 +276,8 @@ public class AstralDialogueScreen extends Screen {
         } else {
             // Respaldo: medallón con la inicial del dios
             g.fillGradient(px, py, px + s, py + s, (accent & 0x00FFFFFF) | 0x90000000, 0xFF0A0812);
-            String initial = god != null ? god.getDisplayName().substring(0, 1) : "?";
+            String initial = god != null ? god.getDisplayName().substring(0, 1)
+                    : npcId != null ? npcName().getString().substring(0, 1) : "?";
             float scale = s / 21F;
             g.pose().pushPose();
             g.pose().translate(px + s / 2F, py + s / 2F, 0);
@@ -270,7 +289,12 @@ public class AstralDialogueScreen extends Screen {
 
     private void renderSpeaker(GuiGraphics g) {
         int y = boxY + pad;
-        if (god != null) {
+        if (npcId != null) {
+            g.drawString(font, npcName().copy().withStyle(ChatFormatting.BOLD), textX, y, accent, true);
+            Component title = Component.translatable("tenseicraft.astral_dialogue.npc." + npcId + ".title");
+            g.drawString(font, Language.getInstance().getVisualOrder(font.substrByWidth(title, textW)),
+                    textX, y + 11, 0xFFB8AFC8, false);
+        } else if (god != null) {
             Component name = god.getDisplayNameComponent().withStyle(ChatFormatting.BOLD);
             g.drawString(font, name, textX, y, accent, true);
             Component title = god.getTitleComponent();
@@ -278,6 +302,10 @@ public class AstralDialogueScreen extends Screen {
                     textX, y + 11, 0xFFB8AFC8, false);
         }
         g.fill(textX, y + 21, textX + textW, y + 22, (accent & 0x00FFFFFF) | 0x60000000);
+    }
+
+    private Component npcName() {
+        return Component.translatable("tenseicraft.astral_dialogue.npc." + npcId + ".name");
     }
 
     private void renderBody(GuiGraphics g) {
@@ -332,7 +360,7 @@ public class AstralDialogueScreen extends Screen {
         // También corre si otra pantalla la reemplaza (cambio de dimensión, muerte...)
         if (!finished) {
             finished = true;
-            TenseiMusicClient.stopAstralTheme();
+            if (npcId == null) TenseiMusicClient.stopAstralTheme();
             if (Minecraft.getInstance().getConnection() != null) {
                 PacketDistributor.sendToServer(new AstralDialogueDonePayload(dialogueId));
             }
