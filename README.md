@@ -1,5 +1,7 @@
 # ⚔️ TenseiCraft - Minecraft NeoForge Mod (1.21.1)
 
+[![Build](https://github.com/PabloGRuiz/TenseiCraft/actions/workflows/build.yml/badge.svg)](https://github.com/PabloGRuiz/TenseiCraft/actions/workflows/build.yml)
+
 Mod RPG isekai para **Minecraft 1.21.1** sobre **NeoForge**. Llegás a **Astralis** como un alma de otro mundo, despertás una **Habilidad Única** y subís de rango en el Gremio de Aventureros. Incluye árbol de habilidades y Sendas, facciones (Segadores Espirituales y Magos de la Corte), compañeros con IA táctica, party automática, Vega City con rutina día/noche, el Abismo, Gates, Gensokyo y jefes con música propia.
 
 *An isekai RPG mod for Minecraft 1.21.1 (NeoForge). English and Spanish supported.*
