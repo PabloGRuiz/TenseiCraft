@@ -51,7 +51,8 @@ public final class RpgServerConfig {
         THREAT_OVERRIDES = builder
                 .comment("Rango de Amenaza forzado para mobs de otros mods, en vez del autoasignador.",
                         "Formato: \"modid:mob=RANGO\" o \"modid:*=RANGO\" para todo un mod.",
-                        "Rangos: F, E, D, C, B, A, HAZARD, CALAMITY, DISASTER, GRAND_DISASTER, CATASTROPHE, GENESIS.",
+                        "Rangos: F, E, D, C, B, A, HAZARD. Los mobs ajenos nunca superan HAZARD (los rangos",
+                        "superiores quedan para seres propios de TenseiCraft); un valor mayor se baja a HAZARD.",
                         "Ejemplo: [\"alexsmobs:grizzly_bear=C\", \"mowziesmobs:*=B\"]")
                 .defineListAllowEmpty("threat_overrides", List.of(), () -> "modid:mob=C", o -> o instanceof String str && str.contains("="));
         builder.pop();

@@ -3,13 +3,14 @@ Memoria del proyecto entre sesiones. Máximo ~50 líneas: resume o elimina lo qu
 aporte. Reglas de trabajo: ver `AGENTS.md`. Última actualización: 2026-12-30 (Claude + Gemini).
 ## Estado actual
 - v1.0.8 en `main`, todo commiteado y pusheado. CI de GitHub activo en cada push.
-- **Casi nada de v1.0.7 en adelante está probado en el juego.** Confirmado: World Voice, trazado de Altair/Polaris y prueba rápida de exámenes/Party/Catacumbas.
+- Todo lo último tuvo una **prueba rápida** en el juego. Falta una partida larga (2-3 h) para sentir el gamefeel tras los últimos balances.
 - Historia: Cap.1 (Despertar, Catacumbas 3 pisos con bloqueo D/C/B, Castillo del Culto, Rufus, audiencia divina rango A) y Cap.2 (Abismo por rezo, Coloso del Vacío, quest iLvl>100) codeados.
-- Mundo: Vega en isla tropical. Altair (sur, mecenas + Kaelen) y Polaris (este, capital de la Casa Nova); API `getCenter`/`getPlazaPos` en ambas y `getKingThroneRoomPos` en Polaris; biomas `tenseicraft:city_*` vía `CityZones`. Aldeas remotas, senderos con carteles, cimientos/rechazo de laderas. Compatible con Lithosphere (y=512) y C2ME.
-- Sistemas: rangos de amenaza F–A, Hazard… Génesis (`ThreatLevel`; Hazard es el tope automático, lo de arriba solo seres especiales como Leo, 10k HP + regen Fénix), escalado PvE por brecha de rango (sin PvP), iLvl (F15..A90), árbol 3 ramas (pasivas desactivables), Diario unificado, Energía del Vacío + Computadora de Base + trabajadores 3 pasos, mecenas (Tomper/Croaky), Kaelen/Erika `StoryCompanion` (abatido/revivir 10 s), Magia de Sombra, Alquimista.
+- Mundo: Vega en isla tropical. Altair (sur; ya aloja a Tomper, Croaky y Kaelen) y Polaris (este, capital de la Casa Nova); API `getCenter`/`getPlazaPos` en ambas y `getKingThroneRoomPos` en Polaris; biomas `tenseicraft:city_*` vía `CityZones`. Aldeas remotas, senderos con carteles, cimientos/rechazo de laderas. Compatible con Lithosphere (y=512) y C2ME.
+- Sistemas: rangos de amenaza F–A, Hazard… Génesis (`ThreatLevel`; lo de arriba de Hazard solo para seres propios como Leo, 10k HP + regen Fénix), escalado PvE por brecha de rango (sin PvP), iLvl (F15..A90), árbol 3 ramas (pasivas desactivables), Diario unificado, Energía del Vacío + Computadora de Base + trabajadores 3 pasos, mecenas (Tomper/Croaky), Kaelen/Erika `StoryCompanion` (abatido/revivir 10 s), Magia de Sombra, Alquimista.
 - Arte: retratos pixel-art 84×84 de NPCs principales y 12 dioses; skins HD 128×128 para Alice, Jake, Erika, Megu, Alquimista, Mirai, Rufus, Maestro del Gremio y Kaelen; 5 íconos de hechizo de Tomper.
 ## Decisiones (y por qué)
 - Facciones en paralelo estilo Skyrim; todas convergen en el Abismo para abrir el mid game.
+- **Mobs ajenos (vanilla y otros mods, jefes incluidos) tienen tope Hazard** (`ThreatAutoRanker.FOREIGN_MAX`, aplica a config, raros y Cataclysm). Calamidad+ queda para seres propios; cómo balancear esos rangos altos está sin definir.
 - NPCs nunca explican mecánicas (teclas, números): eso va en UI, toasts y tooltips. Textos con tú y neutros (Tomper con voseo), siempre en es+en.
 - **No tocar ni reemplazar `textures/entity/npc/redfox.png`**: es una skin original del equipo.
 - Magia de mecenas = bonus exclusivo (una por alma); elemento dormido hasta la Corte y cancela antimagia.
@@ -33,6 +34,7 @@ aporte. Reglas de trabajo: ver `AGENTS.md`. Última actualización: 2026-12-30 (
    - Decidir si borrar `PowerControlScreen` y `TownswomanLumberjackGoal` (sin uso).
 3. Contenido pendiente:
    - Abismo fases 5, 7 y 8; retomar pociones (`ABYSSAL_WARD` sin uso); dificultad por zona; jefe Gran Conejo; rework de seguidores.
-   - Cap.2 Acto 3: el gancho "El llamado del rey" (`story_ch2_act3_kings_call`) está codeado; falta el ataque a la ciudad cercana. Invasión de Aureon después.
+   - Cap.2 Acto 3: tras vencer al Coloso, Jake avisa que el rey pide refuerzos porque **Altair está siendo invadida**. El gancho (`story_ch2_act3_kings_call`) está codeado; la invasión no.
+   - Balance de los Threat Levels altos (Calamidad+): hoy los umbrales de `ThreatLevel` no suben en orden (Calamidad pide más vida que Desastre).
 4. Mejoras técnicas: smoke test worldgen, DataVersion en `PlayerRpgData`, ~51 literales a lang, validar paquetes, partir clases gigantes, limpiar cachés por semilla al cerrar server, config.
 5. Publicar en Modrinth/CurseForge tras el playtest (subiendo versión en `gradle.properties` y `neoforge.mods.toml`).

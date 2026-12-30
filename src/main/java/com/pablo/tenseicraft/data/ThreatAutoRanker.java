@@ -31,6 +31,12 @@ import java.util.Locale;
  */
 public final class ThreatAutoRanker {
 
+    /**
+     * Tope estándar para todo mob que NO es de TenseiCraft (vanilla u otros mods, jefes incluidos): Hazard.
+     * Los rangos superiores (Calamidad a Génesis) quedan reservados para seres propios con rasgos únicos (p. ej. Leo).
+     */
+    public static final ThreatLevel FOREIGN_MAX = ThreatLevel.HAZARD;
+
     /** MOB_VARIANT 4 = rango calculado por este autoasignador y guardado en MOB_RANK. */
     public static final int AUTO_VARIANT = 4;
 
@@ -177,10 +183,25 @@ public final class ThreatAutoRanker {
         return vals[Math.max(0, Math.min(vals.length - 1, ord))];
     }
 
+    /** True si la entidad pertenece a otro mod o a vanilla (no es de TenseiCraft). */
+    public static boolean isForeign(LivingEntity entity) {
+        if (entity == null) return false;
+        ResourceLocation loc = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
+        return loc == null || !com.pablo.tenseicraft.TenseiCraftMod.MOD_ID.equals(loc.getNamespace());
+    }
+
+    /** Aplica el tope {@link #FOREIGN_MAX} a los mobs ajenos; los propios pasan sin cambios. */
+    public static ThreatLevel capForeign(LivingEntity entity, ThreatLevel rank) {
+        if (rank == null) return null;
+        if (rank.ordinal() > FOREIGN_MAX.ordinal() && isForeign(entity)) return FOREIGN_MAX;
+        return rank;
+    }
+
     /** Guarda el rango calculado. No pisa a Raros, Irregulares ni rangos fijados a mano. */
     public static void store(LivingEntity entity, ThreatLevel rank) {
         int variant = entity.hasData(ModAttachments.MOB_VARIANT) ? entity.getData(ModAttachments.MOB_VARIANT) : 0;
         if (variant != 0 && variant != AUTO_VARIANT) return;
+        rank = capForeign(entity, rank);
         entity.setData(ModAttachments.MOB_RANK, rank.ordinal());
         entity.setData(ModAttachments.MOB_VARIANT, AUTO_VARIANT);
     }

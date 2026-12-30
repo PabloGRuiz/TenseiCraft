@@ -47,7 +47,7 @@ import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
  *   a los aventureros con estadísticas y magia RPG avanzadas.
  * - Multiplica el Daño de Ataque por x2.5 (con mínimos acordes al rango de amenaza).
  * - Aumenta Armadura (+15), Dureza de Armadura (+12) y otorga 100% de Resistencia al Retroceso.
- * - Asigna rangos de amenaza característicos entre Rango A y Catástrofe (CATASTROPHE).
+ * - Asigna rangos de amenaza característicos entre Rango A y Hazard (tope estándar de los mobs ajenos).
  */
 @EventBusSubscriber(modid = TenseiCraftMod.MOD_ID)
 public class BossScalingHandler {
@@ -199,24 +199,17 @@ public class BossScalingHandler {
     }
 
     /**
-     * Mapea cada jefe de Cataclysm a su Rango de Amenaza característico (entre Rango A y Catástrofe).
+     * Mapea cada jefe de Cataclysm a su Rango de Amenaza (Rango A o Hazard). Como todo mob ajeno, el tope es Hazard
+     * ({@link com.pablo.tenseicraft.data.ThreatAutoRanker#FOREIGN_MAX}).
      */
     public static ThreatLevel getCataclysmThreat(String path) {
         return switch (path) {
-            // Nivel Catástrofe: Dioses destructores de mundos
-            case "the_leviathan", "ignis" -> ThreatLevel.CATASTROPHE;
-
-            // Gran Desastre: Titanes ancestrales colosales
-            case "netherite_monstrosity", "ender_guardian", "the_harbinger" -> ThreatLevel.GRAND_DISASTER;
-
-            // Desastre: Reyes de ruinas y palacios caídos
-            case "ancient_remnant", "maledictus", "scylla" -> ThreatLevel.DISASTER;
-
-            // Calamidad: Mini-jefes mayores de fortalezas
-            case "ender_golem", "ignited_revenant", "the_prowler" -> ThreatLevel.CALAMITY;
-
-            // Alerta (Hazard): Guardianes de tumbas y campeones de arena
-            case "kobolediator", "wadjet", "coralssus", "amethyst_crab" -> ThreatLevel.HAZARD;
+            // Hazard: jefes y mini-jefes mayores (antes Calamidad a Catástrofe, ahora con el tope estándar)
+            case "the_leviathan", "ignis",
+                 "netherite_monstrosity", "ender_guardian", "the_harbinger",
+                 "ancient_remnant", "maledictus", "scylla",
+                 "ender_golem", "ignited_revenant", "the_prowler",
+                 "kobolediator", "wadjet", "coralssus", "amethyst_crab" -> ThreatLevel.HAZARD;
 
             // Rango A: Élite de mazmorras y comandantes
             case "aptrgangr", "coral_golem", "royal_draugr", "the_watcher", "ignited_berserker" -> ThreatLevel.A;

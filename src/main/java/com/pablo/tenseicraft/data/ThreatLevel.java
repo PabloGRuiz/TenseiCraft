@@ -232,7 +232,8 @@ public enum ThreatLevel {
             return F;
 
         if (RareMobHandler.isRare(entity)) {
-            return RareMobHandler.getRareThreat(entity);
+            // Un raro sube dos rangos, pero un mob ajeno nunca pasa de Hazard
+            return ThreatAutoRanker.capForeign(entity, RareMobHandler.getRareThreat(entity));
         }
 
         if (entity.hasData(ModAttachments.MOB_VARIANT) && entity.getData(ModAttachments.MOB_VARIANT) == FIXED_VARIANT) {
@@ -309,6 +310,11 @@ public enum ThreatLevel {
     public static ThreatLevel determineBaseThreatLevel(LivingEntity entity) {
         if (entity == null)
             return F;
+        // Estándar: ningún mob ajeno (vanilla u otros mods, jefes y config incluidos) supera Hazard
+        return ThreatAutoRanker.capForeign(entity, computeBaseThreatLevel(entity));
+    }
+
+    private static ThreatLevel computeBaseThreatLevel(LivingEntity entity) {
 
         ThreatLevel fixed = getFixedLoreThreat(entity);
         if (fixed != null) {
