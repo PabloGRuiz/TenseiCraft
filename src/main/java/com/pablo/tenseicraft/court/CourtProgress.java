@@ -19,6 +19,8 @@ public final class CourtProgress {
 
     public static final String Q_INITIATION = "court_magic_initiation";
     public static final String Q_ERIKA_TRIAL = "court_erika_trial";
+    /** Duelo de entrada de quien ya tiene un grimorio especial (Tomper / Rana): sin demonio, con su propia magia. */
+    public static final String Q_ERIKA_SPECIAL_TRIAL = "court_erika_special_trial";
     public static final String Q_ROGUE_HUNT = "court_rogue_mage_hunt";
     public static final String Q_FIRST_MISSIONS = "court_first_missions";
     public static final String Q_ERIKA_REMATCH = "court_erika_rematch";
@@ -63,12 +65,16 @@ public final class CourtProgress {
 
     /** Erika solo se fija en los miembros de la Corte, y en el rechazado cuya magia "no existe". */
     public static boolean erikaNotices(@Nullable PlayerRpgData rpg, @Nullable PlayerQuestData qd) {
-        return (rpg != null && rpg.hasCourtGrimoire()) || (qd != null && qd.isQuestActive(Q_ERIKA_TRIAL));
+        return (rpg != null && rpg.hasCourtGrimoire())
+                || (qd != null && (qd.isQuestActive(Q_ERIKA_TRIAL) || qd.isQuestActive(Q_ERIKA_SPECIAL_TRIAL)));
     }
 
     public static DuelKind pendingDuel(@Nullable PlayerRpgData rpg, @Nullable PlayerQuestData qd) {
         if (rpg == null || qd == null) return DuelKind.NONE;
         if (qd.isQuestActive(Q_ERIKA_TRIAL) && !qd.isCompleted(Q_ERIKA_TRIAL)) {
+            return DuelKind.ENTRY;
+        }
+        if (qd.isQuestActive(Q_ERIKA_SPECIAL_TRIAL) && !qd.isCompleted(Q_ERIKA_SPECIAL_TRIAL)) {
             return DuelKind.ENTRY;
         }
         if (qd.isQuestActive(Q_ERIKA_REMATCH) && !qd.isCompleted(Q_ERIKA_REMATCH)

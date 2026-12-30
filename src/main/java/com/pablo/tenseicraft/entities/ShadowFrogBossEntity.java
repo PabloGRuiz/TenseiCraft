@@ -48,7 +48,7 @@ import org.joml.Vector3f;
 import java.util.UUID;
 
 /**
- * Rana Sombría: la sombra gigante de la Ranita Errante, reto final de su cadena de encargos.
+ * Rana Sombría: la sombra gigante de Croaky, su prueba de combate en el Pantano de las Sombras.
  * <ul>
  *     <li>Salto Sísmico: marca un círculo donde va a caer, salta y suelta una onda de choque al aterrizar.</li>
  *     <li>Lengüetazo Sombrío: marca una línea, lanza la lengua y atrae y golpea a quien siga en ella.</li>
@@ -443,6 +443,8 @@ public class ShadowFrogBossEntity extends Monster implements ThreatRanked {
             broadcast(sl, Component.translatable("tenseicraft.boss.shadow_frog.defeated").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
             sl.sendParticles(ParticleTypes.SQUID_INK, this.getX(), this.getY() + 1.0D, this.getZ(), 80, 1.4D, 1.0D, 1.4D, 0.06D);
             sl.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() + 1.0D, this.getZ(), 30, 1.0D, 1.0D, 1.0D, 0.05D);
+            com.pablo.tenseicraft.world.arena.PatronArenaManager.onTrialBossDefeated(sl, challengerUuid,
+                    com.pablo.tenseicraft.world.arena.PatronArenaManager.Patron.CROAKY);
         }
         super.die(source);
     }

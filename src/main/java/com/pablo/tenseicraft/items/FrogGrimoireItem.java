@@ -42,6 +42,7 @@ public class FrogGrimoireItem extends SpellBook {
         }
         tooltip.add(Component.translatable("item.tenseicraft.frog_grimoire.desc1").withStyle(ChatFormatting.DARK_PURPLE));
         tooltip.add(Component.translatable("item.tenseicraft.frog_grimoire.desc2").withStyle(ChatFormatting.GRAY));
+        com.pablo.tenseicraft.magic.SpecialGrimoireHelper.appendProgressTooltip(stack, tooltip);
         super.appendHoverText(stack, context, tooltip, flag);
     }
 }

@@ -155,12 +155,21 @@ public class ElderWizardNpcEntity extends PathfinderMob {
                             : Component.translatable("tenseicraft.npc.elder_wizard.dialogue.has_grimoire", player.getName()).getString();
                 }
             } else if (rank.getIndex() >= AdventurerRank.D.getIndex()) {
-                if (outcast && questData != null && questData.isQuestActive(CourtProgress.Q_ERIKA_TRIAL)) {
+                boolean specialDone = questData != null && (questData.isCompleted(CourtProgress.Q_ERIKA_SPECIAL_TRIAL)
+                        || questData.isQuestClaimed(CourtProgress.Q_ERIKA_SPECIAL_TRIAL));
+                if (specialDone) {
+                    dialogue = Component.translatable("tenseicraft.npc.elder_wizard.dialogue.special_passed", player.getName()).getString();
+                } else if (questData != null && questData.isQuestActive(CourtProgress.Q_ERIKA_SPECIAL_TRIAL)) {
+                    dialogue = Component.translatable("tenseicraft.npc.elder_wizard.dialogue.special_trial", player.getName()).getString();
+                } else if (outcast && questData != null && questData.isQuestActive(CourtProgress.Q_ERIKA_TRIAL)) {
                     dialogue = Component.translatable("tenseicraft.npc.elder_wizard.dialogue.rejected", player.getName()).getString();
                 } else if (trialCompleted) {
                     dialogue = Component.translatable("tenseicraft.npc.elder_wizard.dialogue.trial_passed", player.getName()).getString();
                 } else if (trialActive) {
                     dialogue = Component.translatable("tenseicraft.npc.elder_wizard.dialogue.trial_in_progress", player.getName()).getString();
+                } else if (com.pablo.tenseicraft.magic.SpecialGrimoireHelper.hasSpecialGrimoire(serverPlayer)) {
+                    // Llega con un grimorio propio que no salió de esta torre: el Anciano se sorprende
+                    dialogue = Component.translatable("tenseicraft.npc.elder_wizard.dialogue.special_noticed", player.getName()).getString();
                 } else {
                     dialogue = Component.translatable("tenseicraft.npc.elder_wizard.dialogue.awaken", rank.getName(), player.getName()).getString();
                 }

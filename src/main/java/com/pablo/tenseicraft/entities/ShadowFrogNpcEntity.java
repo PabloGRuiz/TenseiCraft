@@ -42,8 +42,9 @@ import org.jetbrains.annotations.Nullable;
 import java.util.EnumSet;
 
 /**
- * Ranita Errante: pequeña rana parlante que vaga por toda Ciudad Vega (nunca se queda en un punto fijo).
- * Reparte la cadena de encargos del Polvo del Vacío y el reto de su sombra gigante (ver {@link ShadowFrogQuests}).
+ * Croaky: pequeña rana parlante que vaga por toda Ciudad Vega (nunca se queda en un punto fijo).
+ * Pide su favor (Polvo del Vacío y vencer a su sombra gigante en el Pantano de las Sombras) a cambio de la magia
+ * de las Sombras: ver {@link com.pablo.tenseicraft.quests.PatronFavorQuests}.
  * Los jugadores no pueden herirla; si un monstruo la mata, vuelve a aparecer en la ciudad al poco tiempo
  * ({@code ShadowFrogNpcSpawner}).
  */
@@ -73,39 +74,6 @@ public class ShadowFrogNpcEntity extends PathfinderMob implements ThreatRanked {
                 .add(Attributes.MAX_HEALTH, 30.0D)
                 .add(Attributes.MOVEMENT_SPEED, 0.24D)
                 .add(Attributes.FOLLOW_RANGE, 24.0D);
-    }
-
-    // =====================================================================
-    // Contrato para marcadores (NpcExclamationRenderer, mapa, minimapa)
-    // =====================================================================
-
-    /**
-     * 0 = nada que hacer, 1 = encargo nuevo disponible, 2 = encargo cumplido, listo para entregar.
-     * Funciona en cliente: el progreso del polvo se refleja desde el inventario en el servidor.
-     */
-    public static int getQuestStageFor(@Nullable PlayerRpgData data, @Nullable PlayerQuestData questData) {
-        if (questData == null) return STAGE_NONE;
-        if (ShadowFrogQuests.chapterIndex(questData) >= ShadowFrogQuests.CHAIN.size()) return STAGE_NONE;
-        if (ShadowFrogQuests.isCurrentReady(questData)) return STAGE_TURN_IN;
-        if (ShadowFrogQuests.isNextAvailable(questData)) return STAGE_AVAILABLE;
-        return STAGE_NONE;
-    }
-
-    /** Variante con el jugador: mira el inventario directamente (sin esperar a la sincronización). */
-    public static int getQuestStageFor(@Nullable Player player, @Nullable PlayerRpgData data, @Nullable PlayerQuestData questData) {
-        if (questData == null) return STAGE_NONE;
-        if (ShadowFrogQuests.chapterIndex(questData) >= ShadowFrogQuests.CHAIN.size()) return STAGE_NONE;
-        if (ShadowFrogQuests.isCurrentReady(player, questData)) return STAGE_TURN_IN;
-        if (ShadowFrogQuests.isNextAvailable(questData)) return STAGE_AVAILABLE;
-        return STAGE_NONE;
-    }
-
-    public static boolean hasQuestAvailable(@Nullable PlayerRpgData data, @Nullable PlayerQuestData questData) {
-        return getQuestStageFor(data, questData) == STAGE_AVAILABLE;
-    }
-
-    public static boolean isQuestReadyToTurnIn(@Nullable PlayerRpgData data, @Nullable PlayerQuestData questData) {
-        return getQuestStageFor(data, questData) == STAGE_TURN_IN;
     }
 
     // =====================================================================
@@ -149,51 +117,26 @@ public class ShadowFrogNpcEntity extends PathfinderMob implements ThreatRanked {
     public void openDialogue(ServerPlayer sp, @Nullable String overrideDialogue) {
         PlayerQuestData q = sp.getData(ModAttachments.PLAYER_QUEST_DATA);
         PlayerRpgData d = sp.getData(ModAttachments.PLAYER_RPG_DATA);
-        int idx = ShadowFrogQuests.chapterIndex(q);
+        var patron = com.pablo.tenseicraft.world.arena.PatronArenaManager.Patron.CROAKY;
+        int state = com.pablo.tenseicraft.quests.PatronFavorQuests.state(sp, patron, d, q);
         String dialogue = overrideDialogue;
         if (dialogue == null || dialogue.isEmpty()) {
-            if (idx >= ShadowFrogQuests.CHAIN.size()) {
-                dialogue = Component.translatable("tenseicraft.shadow_frog.idle." + sp.getRandom().nextInt(3)).getString();
-            } else {
-                String id = ShadowFrogQuests.CHAIN.get(idx);
-                Quest quest = QuestRegistry.getQuest(id);
-                if (q != null && !q.isQuestActive(id)) {
-                    dialogue = Component.translatable("tenseicraft.shadow_frog.offer." + idx).getString();
-                } else if (ShadowFrogQuests.Q_TRIAL.equals(id)) {
-                    if (q != null && quest != null && q.getProgress(id) >= quest.targetCount()) {
-                        dialogue = Component.translatable("tenseicraft.social.frog.trial_ready").getString();
-                    } else {
-                        BlockPos arena = q != null ? q.getQuestTargetPos(id) : null;
-                        dialogue = arena != null
-                                ? Component.translatable("tenseicraft.shadow_frog.trial_reminder", arena.getX(), arena.getZ()).getString()
-                                : Component.translatable("tenseicraft.shadow_frog.offer." + idx).getString();
-                    }
-                } else {
-                    int have = sp.getInventory().countItem(com.pablo.tenseicraft.items.ModItems.VOID_DUST.get());
-                    int target = quest != null ? quest.targetCount() : 6;
-                    if (have >= target) {
-                        dialogue = Component.translatable("tenseicraft.social.frog.dust_ready", target).getString();
-                    } else {
-                        dialogue = Component.translatable("tenseicraft.shadow_frog.missing", target - have).getString();
-                    }
-                }
-            }
+            dialogue = com.pablo.tenseicraft.quests.PatronFavorQuests.defaultLine(sp, patron, state);
         }
         int rankIdx = d != null ? d.getRank().getIndex() : 0;
         boolean hasShadow = d != null && d.hasExtraElement(ExtraElement.SHADOW);
-        int stage = getQuestStageFor(d, q);
         PacketDistributor.sendToPlayer(sp, new OpenNpcDialoguePayload(
                 this.getId(),
                 this.getDisplayName().getString(),
                 "shadow_frog",
-                idx,
+                state,
                 rankIdx,
                 0,
                 false,
                 false,
                 0L,
                 hasShadow,
-                stage,
+                0,
                 false,
                 0,
                 false,

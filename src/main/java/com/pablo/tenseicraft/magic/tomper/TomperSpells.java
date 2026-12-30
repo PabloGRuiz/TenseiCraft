@@ -53,7 +53,9 @@ public final class TomperSpells {
     private static final Set<String> SPELL_IDS = Set.of(
             TenseiCraftMod.MOD_ID + ":thread_mend",
             TenseiCraftMod.MOD_ID + ":silk_aegis",
-            TenseiCraftMod.MOD_ID + ":summon_tomper_bear");
+            TenseiCraftMod.MOD_ID + ":summon_tomper_bear",
+            TenseiCraftMod.MOD_ID + ":sewing_needles",
+            TenseiCraftMod.MOD_ID + ":thousand_needle_storm");
 
     public static final DeferredHolder<AbstractSpell, AbstractSpell> THREAD_MEND =
             SPELLS.register("thread_mend", ThreadMendSpell::new);
@@ -63,6 +65,12 @@ public final class TomperSpells {
 
     public static final DeferredHolder<AbstractSpell, AbstractSpell> SUMMON_TOMPER_BEAR =
             SPELLS.register("summon_tomper_bear", SummonTomperBearSpell::new);
+
+    public static final DeferredHolder<AbstractSpell, AbstractSpell> SEWING_NEEDLES =
+            SPELLS.register("sewing_needles", SewingNeedlesSpell::new);
+
+    public static final DeferredHolder<AbstractSpell, AbstractSpell> THOUSAND_NEEDLE_STORM =
+            SPELLS.register("thousand_needle_storm", ThousandNeedleStormSpell::new);
 
     private TomperSpells() {}
 
@@ -324,6 +332,151 @@ public final class TomperSpells {
                 }
                 serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(),
                         ModSounds.TOMPER_BEAR_CHEER.get(), SoundSource.PLAYERS, 0.75F, 1.15F);
+            }
+            super.onCast(level, spellLevel, caster, castSource, playerMagicData);
+        }
+    }
+    // =========================================================================
+    // 4. Agujas de Costura (ofensivo: abanico de agujas que hieren y "cosen" al enemigo)
+    // =========================================================================
+
+    public static class SewingNeedlesSpell extends AbstractSpell {
+        private final ResourceLocation id = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "sewing_needles");
+        private final DefaultConfig config = new DefaultConfig()
+                .setMinRarity(SpellRarity.UNCOMMON)
+                .setSchoolResource(SchoolRegistry.HOLY_RESOURCE)
+                .setMaxLevel(5)
+                .setCooldownSeconds(3)
+                .build();
+
+        public SewingNeedlesSpell() {
+            this.baseManaCost = 18;
+            this.manaCostPerLevel = 3;
+            this.baseSpellPower = 5;
+            this.spellPowerPerLevel = 1;
+            this.castTime = 0;
+        }
+
+        @Override
+        public ResourceLocation getSpellResource() {
+            return id;
+        }
+
+        @Override
+        public DefaultConfig getDefaultConfig() {
+            return config;
+        }
+
+        @Override
+        public CastType getCastType() {
+            return CastType.INSTANT;
+        }
+
+        @Override
+        public Optional<SoundEvent> getCastStartSound() {
+            return Optional.of(SoundEvents.TRIDENT_THROW.value());
+        }
+
+        /** Agujas por lanzamiento: 3 en nivel 1, hasta 7 en nivel 5. */
+        public static int needleCount(int spellLevel) {
+            return 2 + spellLevel;
+        }
+
+        @Override
+        public List<net.minecraft.network.chat.MutableComponent> getUniqueInfo(int spellLevel, LivingEntity caster) {
+            return List.of(
+                    net.minecraft.network.chat.Component.translatable("ui.irons_spellbooks.damage",
+                            String.format(java.util.Locale.ROOT, "%.1f", getSpellPower(spellLevel, caster))),
+                    net.minecraft.network.chat.Component.translatable("tenseicraft.spell.needles.count", needleCount(spellLevel)));
+        }
+
+        @Override
+        public void onCast(Level level, int spellLevel, LivingEntity caster, CastSource castSource, MagicData playerMagicData) {
+            if (level instanceof ServerLevel serverLevel) {
+                int count = needleCount(spellLevel);
+                float damage = getSpellPower(spellLevel, caster);
+                float spread = 14.0F; // grados entre la primera y la última aguja
+                for (int i = 0; i < count; i++) {
+                    float yawOffset = count == 1 ? 0.0F : -spread / 2.0F + spread * i / (count - 1);
+                    com.pablo.tenseicraft.entities.ThrownNeedleEntity needle =
+                            new com.pablo.tenseicraft.entities.ThrownNeedleEntity(serverLevel, caster)
+                                    .asSpell(this, damage, 60, false);
+                    needle.shootFromRotation(caster, caster.getXRot(), caster.getYRot() + yawOffset, 0.0F, 2.5F, 0.4F);
+                    serverLevel.addFreshEntity(needle);
+                }
+                serverLevel.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
+                        SoundEvents.TRIDENT_THROW, SoundSource.PLAYERS, 0.8F, 1.5F);
+                serverLevel.sendParticles(ParticleTypes.END_ROD,
+                        caster.getX(), caster.getEyeY() - 0.2D, caster.getZ(), 6, 0.3D, 0.2D, 0.3D, 0.03D);
+            }
+            super.onCast(level, spellLevel, caster, castSource, playerMagicData);
+        }
+    }
+
+    // =========================================================================
+    // 5. Tormenta de Mil Agujas (ultimate: cientos de agujas durante unos segundos)
+    // =========================================================================
+
+    public static class ThousandNeedleStormSpell extends AbstractSpell {
+        private final ResourceLocation id = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "thousand_needle_storm");
+        private final DefaultConfig config = new DefaultConfig()
+                .setMinRarity(SpellRarity.LEGENDARY)
+                .setSchoolResource(SchoolRegistry.HOLY_RESOURCE)
+                .setMaxLevel(3)
+                .setCooldownSeconds(75)
+                .build();
+
+        /** Duración de la tormenta: 3 s en nivel 1, +0.5 s por nivel. */
+        public static int durationTicks(int spellLevel) {
+            return 60 + (spellLevel - 1) * 10;
+        }
+
+        public static final int NEEDLES_PER_TICK = 4;
+
+        public ThousandNeedleStormSpell() {
+            this.baseManaCost = 140;
+            this.manaCostPerLevel = 30;
+            this.baseSpellPower = 2;
+            this.spellPowerPerLevel = 1;
+            this.castTime = 0;
+        }
+
+        @Override
+        public ResourceLocation getSpellResource() {
+            return id;
+        }
+
+        @Override
+        public DefaultConfig getDefaultConfig() {
+            return config;
+        }
+
+        @Override
+        public CastType getCastType() {
+            return CastType.INSTANT;
+        }
+
+        @Override
+        public Optional<SoundEvent> getCastStartSound() {
+            return Optional.of(SoundEvents.BEACON_POWER_SELECT);
+        }
+
+        @Override
+        public List<net.minecraft.network.chat.MutableComponent> getUniqueInfo(int spellLevel, LivingEntity caster) {
+            return List.of(
+                    net.minecraft.network.chat.Component.translatable("tenseicraft.spell.needles.per_needle",
+                            String.format(java.util.Locale.ROOT, "%.1f", getSpellPower(spellLevel, caster))),
+                    net.minecraft.network.chat.Component.translatable("tenseicraft.spell.needles.count",
+                            durationTicks(spellLevel) * NEEDLES_PER_TICK),
+                    net.minecraft.network.chat.Component.translatable("ui.irons_spellbooks.duration",
+                            String.format(java.util.Locale.ROOT, "%.1fs", durationTicks(spellLevel) / 20.0F)));
+        }
+
+        @Override
+        public void onCast(Level level, int spellLevel, LivingEntity caster, CastSource castSource, MagicData playerMagicData) {
+            if (level instanceof ServerLevel serverLevel) {
+                NeedleStormManager.start(caster, serverLevel, this, getSpellPower(spellLevel, caster),
+                        NEEDLES_PER_TICK, durationTicks(spellLevel));
             }
             super.onCast(level, spellLevel, caster, castSource, playerMagicData);
         }

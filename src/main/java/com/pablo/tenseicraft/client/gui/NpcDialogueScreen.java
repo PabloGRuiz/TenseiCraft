@@ -775,6 +775,12 @@ public class NpcDialogueScreen extends Screen {
                     : null;
             boolean trialActive = qData != null && qData.isQuestActive("court_magic_initiation");
             boolean trialPassed = qData != null && (qData.isCompleted("court_magic_initiation") || qData.isQuestClaimed("court_magic_initiation"));
+            // Portador de un grimorio especial: su prueba es el duelo con Erika
+            boolean specialTrialDone = qData != null && (qData.isCompleted(CourtProgress.Q_ERIKA_SPECIAL_TRIAL)
+                    || qData.isQuestClaimed(CourtProgress.Q_ERIKA_SPECIAL_TRIAL));
+            boolean specialTrialActive = qData != null && !specialTrialDone
+                    && qData.isQuestActive(CourtProgress.Q_ERIKA_SPECIAL_TRIAL);
+            trialPassed = trialPassed || specialTrialDone;
 
             if (alreadyHasGrimoire) {
                 boolean mantleAwarded = checkData != null && checkData.isCourtMantleAwarded();
@@ -844,6 +850,19 @@ public class NpcDialogueScreen extends Screen {
                             .build();
                     rejectedBtn.active = false;
                     this.addRenderableWidget(rejectedBtn);
+                } else if (specialTrialActive) {
+                    Button duelBtn = Button.builder(Component.translatable("tenseicraft.social.elder_wizard.special_trial"), b -> {})
+                            .bounds(rightColumnX, secondRowY, 195, btnHeight)
+                            .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.elder_wizard.special_trial.tooltip")))
+                            .build();
+                    duelBtn.active = false;
+                    this.addRenderableWidget(duelBtn);
+                } else if (specialTrialDone) {
+                    this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.elder_wizard.join_special"), b -> {
+                        ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ELDER_WIZARD_RECEIVE_GRIMOIRE);
+                    }).bounds(rightColumnX, secondRowY, 195, btnHeight)
+                    .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.elder_wizard.join_special.tooltip")))
+                    .build());
                 } else if (trialPassed) {
                     this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.elder_wizard.receive_grimoire"), b -> {
                         ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ELDER_WIZARD_RECEIVE_GRIMOIRE);
@@ -858,10 +877,14 @@ public class NpcDialogueScreen extends Screen {
                     inProgBtn.active = false;
                     this.addRenderableWidget(inProgBtn);
                 } else {
-                    this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.elder_wizard.start_trial"), b -> {
+                    // Con un grimorio propio (Tomper / Croaky) no hay iniciación: solo el examen de combate con Erika
+                    boolean specialHolder = localPlayerCheck != null
+                            && com.pablo.tenseicraft.magic.SpecialGrimoireHelper.hasSpecialGrimoire(localPlayerCheck);
+                    String startKey = specialHolder ? "tenseicraft.social.elder_wizard.start_special" : "tenseicraft.social.elder_wizard.start_trial";
+                    this.addRenderableWidget(Button.builder(Component.translatable(startKey), b -> {
                         ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ELDER_WIZARD_START_INITIATION);
                     }).bounds(rightColumnX, secondRowY, 195, btnHeight)
-                    .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.elder_wizard.start_trial.tooltip")))
+                    .tooltip(Tooltip.create(Component.translatable(startKey + ".tooltip")))
                     .build());
                 }
             } else {
@@ -994,67 +1017,53 @@ public class NpcDialogueScreen extends Screen {
                 .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.mirai.return.tooltip")))
                 .build());
             }
-        } else if ("shadow_frog".equals(npcType)) {
+        } else if ("shadow_frog".equals(npcType) || "tomper".equals(npcType)) {
+            // Patronos de magia temprana (Croaky / Tomper): su favor por pasos y, Tomper, sanar
             int row1Y = actionY;
             int row2Y = actionY + 26;
-            boolean done = this.isStaying && this.skinVariant >= 4;
-            int stage = this.workerStatus; // 0 = en curso/nada, 1 = encargo disponible, 2 = listo para entregar
+            boolean tomper = "tomper".equals(npcType);
+            int state = this.skinVariant;
+            boolean finished = state == com.pablo.tenseicraft.quests.PatronFavorQuests.STATE_DONE
+                    || state == com.pablo.tenseicraft.quests.PatronFavorQuests.STATE_BLOCKED;
+            int interact = tomper ? NpcDialogueActionPayload.ACTION_TOMPER_TRIAL : NpcDialogueActionPayload.ACTION_FROG_INTERACT;
+            int startTrial = tomper ? NpcDialogueActionPayload.ACTION_TOMPER_START_TRIAL : NpcDialogueActionPayload.ACTION_FROG_START_TRIAL;
+            int chat = tomper ? NpcDialogueActionPayload.ACTION_TOMPER_CHAT : NpcDialogueActionPayload.ACTION_FROG_CHAT;
 
-            if (done) {
-                Button doneBtn = Button.builder(Component.translatable("tenseicraft.social.frog.btn_done"), b -> {})
+            if (!finished) {
+                String stateId = switch (state) {
+                    case com.pablo.tenseicraft.quests.PatronFavorQuests.STATE_GATHER -> "gather";
+                    case com.pablo.tenseicraft.quests.PatronFavorQuests.STATE_GATHER_READY -> "gather_ready";
+                    case com.pablo.tenseicraft.quests.PatronFavorQuests.STATE_TRIAL -> "trial";
+                    case com.pablo.tenseicraft.quests.PatronFavorQuests.STATE_RETURN -> "return";
+                    default -> "offer";
+                };
+                String btnKey = "tenseicraft.social.patron.btn." + stateId;
+                String tipKey = btnKey + "." + (tomper ? "tomper" : "croaky");
+                boolean goToArena = state == com.pablo.tenseicraft.quests.PatronFavorQuests.STATE_TRIAL;
+                this.addRenderableWidget(Button.builder(Component.translatable(btnKey), b -> {
+                    ModNetworking.sendNpcDialogueAction(entityId, goToArena ? startTrial : interact);
+                    if (goToArena) this.onClose();
+                }).bounds(rightColumnX, row1Y, 206, btnHeight)
+                .tooltip(Tooltip.create(Component.translatable(tipKey)))
+                .build());
+            } else if (tomper) {
+                this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.tomper.btn_heal"), b -> {
+                    ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_TOMPER_HEAL);
+                }).bounds(rightColumnX, row1Y, 206, btnHeight)
+                .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.tomper.btn_heal.tooltip")))
+                .build());
+            } else {
+                Button doneBtn = Button.builder(Component.translatable(state == com.pablo.tenseicraft.quests.PatronFavorQuests.STATE_DONE
+                                ? "tenseicraft.social.frog.btn_done" : "tenseicraft.social.patron.btn.blocked"), b -> {})
                         .bounds(rightColumnX, row1Y, 206, btnHeight)
                         .build();
                 doneBtn.active = false;
                 this.addRenderableWidget(doneBtn);
-            } else {
-                String btnKey = stage == 2 ? "tenseicraft.social.frog.btn_turnin"
-                        : (stage == 1 ? (this.skinVariant == 3 ? "tenseicraft.social.frog.btn_accept_trial" : "tenseicraft.social.frog.btn_accept")
-                        : "tenseicraft.social.frog.btn_progress");
-                this.addRenderableWidget(Button.builder(Component.translatable(btnKey), b -> {
-                    ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_FROG_INTERACT);
-                }).bounds(rightColumnX, row1Y, 206, btnHeight)
-                .tooltip(Tooltip.create(Component.translatable(btnKey + ".tooltip")))
-                .build());
             }
 
-            this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.frog.btn_chat"), b -> {
-                ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_FROG_CHAT);
-            }).bounds(rightColumnX, row2Y, 206, btnHeight)
-            .build());
-        } else if ("tomper".equals(npcType)) {
-            int row1Y = actionY;
-            int row2Y = actionY + 26;
-            int stage = this.skinVariant; // 0..2 = encargos, 3 = completado
-            boolean ready = this.workerStatus == 1;
-            boolean hasBear = this.isStaying;
-
-            if (stage < 3) {
-                String btnKey = ready ? "tenseicraft.social.tomper.btn_turnin" : "tenseicraft.social.tomper.btn_trial";
-                Component label = ready
-                        ? Component.translatable(btnKey)
-                        : Component.translatable(btnKey, stage + 1);
-                this.addRenderableWidget(Button.builder(label, b -> {
-                    ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_TOMPER_TRIAL);
-                }).bounds(rightColumnX, row1Y, 206, btnHeight)
-                .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.tomper.trial" + (stage + 1) + ".tooltip")))
-                .build());
-            } else {
-                String bearKey = hasBear ? "tenseicraft.social.tomper.btn_dismiss_bear" : "tenseicraft.social.tomper.btn_summon_bear";
-                this.addRenderableWidget(Button.builder(Component.translatable(bearKey), b -> {
-                    ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_TOMPER_BEAR);
-                }).bounds(rightColumnX, row1Y, 102, btnHeight)
-                .tooltip(Tooltip.create(Component.translatable(bearKey + ".tooltip")))
-                .build());
-
-                this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.tomper.btn_heal"), b -> {
-                    ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_TOMPER_HEAL);
-                }).bounds(rightColumnX + 104, row1Y, 102, btnHeight)
-                .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.tomper.btn_heal.tooltip")))
-                .build());
-            }
-
-            this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.tomper.btn_chat"), b -> {
-                ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_TOMPER_CHAT);
+            this.addRenderableWidget(Button.builder(Component.translatable(tomper
+                    ? "tenseicraft.social.tomper.btn_chat" : "tenseicraft.social.frog.btn_chat"), b -> {
+                ModNetworking.sendNpcDialogueAction(entityId, chat);
             }).bounds(rightColumnX, row2Y, 206, btnHeight)
             .build());
         } else if ("wind_master".equals(npcType)) {

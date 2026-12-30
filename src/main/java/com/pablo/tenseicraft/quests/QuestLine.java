@@ -24,6 +24,7 @@ public enum QuestLine {
     COURT("court", 0xFFAA33, FactionType.COURT_MAGES, List.of(
             "court_magic_initiation",
             "court_erika_trial",
+            "court_erika_special_trial",
             "court_outcast_trial",
             "court_outcast_grimoire",
             "court_rogue_mage_hunt",
@@ -96,6 +97,13 @@ public enum QuestLine {
                 && (data == null || (!data.isQuestActive(q.id()) && !data.isQuestClaimed(q.id()))));
         boolean onOutcastPath = data != null && COURT_OUTCAST_PATH.stream()
                 .anyMatch(id -> data.isQuestActive(id) || data.isQuestClaimed(id));
+        boolean onSpecialPath = data != null && (data.isQuestActive("court_erika_special_trial")
+                || data.isQuestClaimed("court_erika_special_trial"));
+        if (onSpecialPath) {
+            all.removeIf(q -> "court_magic_initiation".equals(q.id()) || COURT_OUTCAST_PATH.contains(q.id()));
+            return all;
+        }
+        all.removeIf(q -> "court_erika_special_trial".equals(q.id()));
         if (onOutcastPath) {
             all.removeIf(q -> "court_magic_initiation".equals(q.id())
                     || ((COURT_OUTCAST_PATH.contains(q.id()) || "court_rogue_mage_hunt".equals(q.id()))

@@ -3,7 +3,8 @@ package com.pablo.tenseicraft.client.model;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.pablo.tenseicraft.TenseiCraftMod;
-import com.pablo.tenseicraft.entities.TomperBearEntity;
+import com.pablo.tenseicraft.entities.TeddyAnimated;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.model.geom.ModelPart;
@@ -21,7 +22,7 @@ import net.minecraft.util.Mth;
  * - Centrado en X = 0 y apoyado en Y = 24.0F.
  * - Brazos separados en sus hombros para poder levantarlos y agitarlos frenéticamente al correr a pelear.
  */
-public class TomperBearModel extends EntityModel<TomperBearEntity> {
+public class TomperBearModel<T extends LivingEntity & TeddyAnimated> extends EntityModel<T> {
 
     public static final ModelLayerLocation LAYER_LOCATION = new ModelLayerLocation(
             ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "tomper_bear"), "main");
@@ -105,7 +106,7 @@ public class TomperBearModel extends EntityModel<TomperBearEntity> {
     }
 
     @Override
-    public void setupAnim(TomperBearEntity entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
+    public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw, float headPitch) {
         // Reset base
         this.body.y = BASE_BODY_Y;
         this.body.xRot = 0.0F;
@@ -127,7 +128,7 @@ public class TomperBearModel extends EntityModel<TomperBearEntity> {
         // Vaivén suave de bufanda
         this.bufanda.zRot = Mth.sin(ageInTicks * 0.12F) * 0.04F;
 
-        if (entity.isOrderedToSit()) {
+        if (entity.isTeddySitting()) {
             // Sentadito descansando
             this.body.y = BASE_BODY_Y + 3.0F;
             this.rightLeg.xRot = -1.25F;

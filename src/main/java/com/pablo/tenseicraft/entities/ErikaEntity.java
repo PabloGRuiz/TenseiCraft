@@ -543,7 +543,11 @@ public class ErikaEntity extends PathfinderMob implements RpgCombatDuelist, Grim
         this.getLookControl().setLookAt(player, 60.0F, 60.0F);
         sl.playSound(null, this.blockPosition(), SoundEvents.ARMOR_EQUIP_NETHERITE.value(), SoundSource.NEUTRAL, 1.0F, 1.1F);
         String introKey = switch (kind) {
-            case ENTRY -> "tenseicraft.erika.challenge.entry";
+            case ENTRY -> {
+                PlayerRpgData r = player.getData(ModAttachments.PLAYER_RPG_DATA);
+                yield (r != null && !r.isAntiMagicMage() && r.hasSpecialGrimoire())
+                        ? "tenseicraft.erika.challenge.entry_special" : "tenseicraft.erika.challenge.entry";
+            }
             case ASCENSION -> "tenseicraft.erika.challenge.ascension";
             default -> "tenseicraft.erika.challenge.entry";
         };
@@ -943,7 +947,8 @@ public class ErikaEntity extends PathfinderMob implements RpgCombatDuelist, Grim
                 boolean canTalk = isRecruitedBy(sp)
                         || getAffinity(sp) > 0
                         || (rpg != null && rpg.hasCourtGrimoire())
-                        || (qd != null && qd.isQuestActive(CourtProgress.Q_ERIKA_TRIAL));
+                        || (qd != null && (qd.isQuestActive(CourtProgress.Q_ERIKA_TRIAL)
+                            || qd.isQuestActive(CourtProgress.Q_ERIKA_SPECIAL_TRIAL)));
                 if (!canTalk) {
                     sp.sendSystemMessage(Component.translatable("tenseicraft.story_companion.ignoring", "Erika")
                             .withStyle(ChatFormatting.GRAY));

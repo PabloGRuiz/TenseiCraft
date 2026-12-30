@@ -380,6 +380,8 @@ public class RpgStatsScreen extends Screen {
         float curMana = (data != null) ? data.getCurrentMana(player) : maxMana;
         double relDmgBonus = (data != null) ? data.getPhysicalRelationDamageBonus(player) : 0.0;
         double spiritSwordBonus = (data != null) ? data.getSpiritualSwordSpiritBonus(player) : 0.0;
+        double rangedPct = (data != null) ? data.getRangedDamageBonus(player) * 100.0 : 0.0;
+        String rangedStr = (rangedPct >= 0 ? "+" : "") + String.format(Locale.ROOT, "%.1f", rangedPct);
         double hpDelta = (fortTotal >= 5) ? ((fortTotal - 5) * 2.0) : ((fortTotal - 5) * 1.5);
 
         int cardW = (pendingPoints > 0) ? (totalW - 22) : totalW;
@@ -422,7 +424,8 @@ public class RpgStatsScreen extends Screen {
                     formatBreakdownTooltip(dexPerm, dexActive, dexCurios),
                     Component.translatable("tenseicraft.gui.stats.dex.tt1", (dexPctAtk >= 0 ? "+" : "") + String.format(Locale.ROOT, "%.1f", dexPctAtk), String.format(Locale.ROOT, "%.1f", (dexTotal - 5) * 1.2)),
                     Component.translatable("tenseicraft.gui.stats.dex.tt2", (relDmgBonus >= 0 ? "+" : "") + String.format(Locale.ROOT, "%.2f", relDmgBonus), (dexTotal - 5)),
-                    Component.translatable("tenseicraft.gui.stats.dex.tt3", String.format(Locale.ROOT, "%.1f", Math.min(80.0, 15.0 + dexTotal * 1.2)), String.format(Locale.ROOT, "%.1f", dexCdrPct))
+                    Component.translatable("tenseicraft.gui.stats.dex.tt3", String.format(Locale.ROOT, "%.1f", Math.min(80.0, 15.0 + dexTotal * 1.2)), String.format(Locale.ROOT, "%.1f", dexCdrPct)),
+                    Component.translatable("tenseicraft.gui.stats.ranged.tt", rangedStr)
             );
         }
 
@@ -457,7 +460,8 @@ public class RpgStatsScreen extends Screen {
                     Component.translatable("tenseicraft.gui.stats.tooltip.title", "🍀 §a§l", Component.translatable("tenseicraft.stat.luck.name"), luckTotal),
                     formatBreakdownTooltip(luckPerm, luckActive, luckCurios),
                     Component.translatable("tenseicraft.gui.stats.luck.tt1", String.format(Locale.ROOT, "%.1f", critChance), String.format(Locale.ROOT, "%.2f", critMult)),
-                    Component.translatable("tenseicraft.gui.stats.luck.tt2", luckTotal * 3, String.format(Locale.ROOT, "%.1f", (luckTotal - 5) * 0.2))
+                    Component.translatable("tenseicraft.gui.stats.luck.tt2", luckTotal * 3, String.format(Locale.ROOT, "%.1f", (luckTotal - 5) * 0.2)),
+                    Component.translatable("tenseicraft.gui.stats.ranged.tt", rangedStr)
             );
         }
 

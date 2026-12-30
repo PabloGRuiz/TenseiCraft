@@ -417,6 +417,14 @@ public class ModEntities {
                     .clientTrackingRange(10)
                     .build("tomper_bear"));
 
+    // Teddy Bear gigante: invocación de la prueba de Tomper (Taller de Hilos)
+    public static final Supplier<EntityType<GiantTeddyBearEntity>> GIANT_TEDDY_BEAR =
+            ENTITIES.register("giant_teddy_bear", () -> EntityType.Builder.of(GiantTeddyBearEntity::new, MobCategory.MONSTER)
+                    .sized(2.8f, 4.3f)
+                    .eyeHeight(3.4f)
+                    .clientTrackingRange(16)
+                    .build("giant_teddy_bear"));
+
     public static final Supplier<EntityType<ThrownNeedleEntity>> THROWN_NEEDLE =
             ENTITIES.register("thrown_needle", () -> EntityType.Builder.<ThrownNeedleEntity>of(ThrownNeedleEntity::new, MobCategory.MISC)
                     .sized(0.35f, 0.35f)

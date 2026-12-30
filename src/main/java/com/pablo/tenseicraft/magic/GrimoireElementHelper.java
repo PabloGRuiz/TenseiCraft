@@ -407,6 +407,11 @@ public final class GrimoireElementHelper {
      * con los hechizos que le corresponden por Afinidad y los inscritos de su elemento actual.
      */
     public static ItemStack buildGrimoireStack(ServerPlayer player, PlayerRpgData data) {
+        // Portadores de un grimorio especial (Tomper / Rana): siguen usando ese libro, también dentro de la Corte
+        if (data != null && !data.isAntiMagicMage()
+                && !SpecialGrimoireHelper.getChosenPath(player).isEmpty()) {
+            return SpecialGrimoireHelper.buildPersonalGrimoire(player, data);
+        }
         BladeElement element = ensurePlayerElement(player, data);
         if (data != null) {
             GrimoireAffinity.migrateIfNeeded(player, data);
@@ -432,6 +437,22 @@ public final class GrimoireElementHelper {
 
         ISpellContainer.set(stack, mutable.toImmutable());
         return stack;
+    }
+
+    /** ¿Es uno de los libros que hacen de grimorio personal (Corte, Tomper o Rana)? */
+    public static boolean isPersonalGrimoireStack(ItemStack stack) {
+        return stack != null && !stack.isEmpty()
+                && (stack.is(ModItems.COURT_GRIMOIRE.get()) || SpecialGrimoireHelper.isSpecialGrimoireStack(stack));
+    }
+
+    /** El libro que le corresponde invocar a este jugador. */
+    public static boolean isExpectedGrimoireItem(ServerPlayer player, PlayerRpgData data, ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return false;
+        if (data != null && !data.isAntiMagicMage()) {
+            if (SpecialGrimoireHelper.hasTomperGrimoire(player)) return stack.is(ModItems.TOMPER_GRIMOIRE.get());
+            if (SpecialGrimoireHelper.hasFrogGrimoire(player)) return stack.is(ModItems.FROG_GRIMOIRE.get());
+        }
+        return stack.is(ModItems.COURT_GRIMOIRE.get());
     }
 
     public static void equipPersonalGrimoire(ServerPlayer player, PlayerRpgData data) {

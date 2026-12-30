@@ -1,5 +1,7 @@
 package com.pablo.tenseicraft.magic.shadow;
 
+import com.pablo.tenseicraft.magic.SpecialGrimoireHelper;
+
 import com.pablo.tenseicraft.TenseiCraftMod;
 import com.pablo.tenseicraft.data.AdventurerRank;
 import com.pablo.tenseicraft.data.ExtraElement;
@@ -100,6 +102,10 @@ public final class ShadowSummonSpells {
         return list;
     }
 
+    static boolean isFrogPath(PlayerRpgData d) {
+        return d != null && SpecialGrimoireHelper.PATH_FROG.equals(d.getSpecialGrimoirePath());
+    }
+
     /** Tope de invocaciones activas a la vez. */
     public static int maxActiveSummons(PlayerRpgData data) {
         return data != null && data.getRank().getIndex() >= AdventurerRank.B.getIndex() ? 3 : 2;
@@ -132,6 +138,8 @@ public final class ShadowSummonSpells {
         Player p = event.getEntity();
         PlayerRpgData d = p.getData(ModAttachments.PLAYER_RPG_DATA);
         if (d == null || !d.hasExtraElement(ExtraElement.SHADOW)) return;
+        // Camino de la Rana: las invocaciones viven en el Grimorio Estelar (se usan con el libro invocado [X])
+        if (isFrogPath(d)) return;
         int idx = 0;
         for (AbstractSpell spell : collectUnlockedShadowSpells(d)) {
             if (d.isWheelSpellDisabled(spell.getSpellId())) continue;
@@ -165,7 +173,12 @@ public final class ShadowSummonSpells {
         }
 
         boolean isUnlockedFor(PlayerRpgData d) {
-            return d.hasExtraElement(ExtraElement.SHADOW) && d.getRank().getIndex() >= requiredRank.getIndex();
+            if (!d.hasExtraElement(ExtraElement.SHADOW)) return false;
+            if (isFrogPath(d)) {
+                // Portadores del Grimorio Estelar: las páginas se abren con la Afinidad del Grimorio
+                return d.getGrimoireAffinity() >= Math.max(0, SpecialGrimoireHelper.frogAffinityFor(getSpellId()));
+            }
+            return d.getRank().getIndex() >= requiredRank.getIndex();
         }
 
         @Override public ResourceLocation getSpellResource() { return id; }
@@ -183,8 +196,14 @@ public final class ShadowSummonSpells {
                     return false;
                 }
                 if (!isUnlockedFor(d)) {
-                    p.displayClientMessage(Component.translatable("tenseicraft.shadow.fail.rank",
-                            Component.literal(requiredRank.getName())).withStyle(ChatFormatting.RED), true);
+                    if (isFrogPath(d)) {
+                        p.displayClientMessage(Component.translatable("tenseicraft.shadow.fail.affinity",
+                                SpecialGrimoireHelper.frogAffinityFor(getSpellId()), d.getGrimoireAffinity())
+                                .withStyle(ChatFormatting.RED), true);
+                    } else {
+                        p.displayClientMessage(Component.translatable("tenseicraft.shadow.fail.rank",
+                                Component.literal(requiredRank.getName())).withStyle(ChatFormatting.RED), true);
+                    }
                     return false;
                 }
             }

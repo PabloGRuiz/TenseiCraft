@@ -334,6 +334,8 @@ public class ClientEntityEvents {
                 com.pablo.tenseicraft.client.renderer.TomperNpcRenderer::new);
         event.registerEntityRenderer(ModEntities.TOMPER_BEAR.get(),
                 com.pablo.tenseicraft.client.renderer.TomperBearRenderer::new);
+        event.registerEntityRenderer(ModEntities.GIANT_TEDDY_BEAR.get(),
+                com.pablo.tenseicraft.client.renderer.GiantTeddyBearRenderer::new);
         event.registerEntityRenderer(ModEntities.THROWN_NEEDLE.get(),
                 com.pablo.tenseicraft.client.renderer.ThrownNeedleRenderer::new);
     }

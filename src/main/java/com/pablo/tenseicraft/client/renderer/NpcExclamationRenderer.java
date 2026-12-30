@@ -327,7 +327,9 @@ public class NpcExclamationRenderer {
 
         // 5. Hechicero Anciano (Magos de la Corte — Morado para historia de facción, Verde para contratos rotativos)
         if (entity instanceof ElderWizardNpcEntity) {
-            boolean rejected = questData != null && questData.isQuestActive(com.pablo.tenseicraft.court.CourtProgress.Q_ERIKA_TRIAL);
+            boolean rejected = questData != null && (questData.isQuestActive(com.pablo.tenseicraft.court.CourtProgress.Q_ERIKA_TRIAL)
+                    || (questData.isQuestActive(com.pablo.tenseicraft.court.CourtProgress.Q_ERIKA_SPECIAL_TRIAL)
+                        && !questData.isCompleted(com.pablo.tenseicraft.court.CourtProgress.Q_ERIKA_SPECIAL_TRIAL)));
             if (rankIdx >= AdventurerRank.D.getIndex() && !rpgData.hasCourtGrimoire() && !rejected) {
                 return new MarkerInfo(QuestCategory.FACTION, false);
             }
@@ -370,11 +372,18 @@ public class NpcExclamationRenderer {
             return null;
         }
 
-        // 8. Ranita Errante (Elemento Extra: Sombra — Secundaria Verde)
-        if (entity instanceof com.pablo.tenseicraft.entities.ShadowFrogNpcEntity) {
-            int stage = com.pablo.tenseicraft.entities.ShadowFrogNpcEntity.getQuestStageFor(rpgData, questData);
-            if (stage == 2) return new MarkerInfo(QuestCategory.SIDE, true);
-            if (stage == 1) return new MarkerInfo(QuestCategory.SIDE, false);
+        // 8. Patronos de magia temprana: Croaky y Tomper (Secundaria Verde)
+        if (entity instanceof com.pablo.tenseicraft.entities.ShadowFrogNpcEntity
+                || entity instanceof com.pablo.tenseicraft.entities.TomperNpcEntity) {
+            var patron = entity instanceof com.pablo.tenseicraft.entities.TomperNpcEntity
+                    ? com.pablo.tenseicraft.world.arena.PatronArenaManager.Patron.TOMPER
+                    : com.pablo.tenseicraft.world.arena.PatronArenaManager.Patron.CROAKY;
+            int state = com.pablo.tenseicraft.quests.PatronFavorQuests.state(localPlayer, patron, rpgData, questData);
+            if (state == com.pablo.tenseicraft.quests.PatronFavorQuests.STATE_GATHER_READY
+                    || state == com.pablo.tenseicraft.quests.PatronFavorQuests.STATE_RETURN) {
+                return new MarkerInfo(QuestCategory.SIDE, true);
+            }
+            if (state == com.pablo.tenseicraft.quests.PatronFavorQuests.STATE_OFFER) return new MarkerInfo(QuestCategory.SIDE, false);
             return null;
         }
 

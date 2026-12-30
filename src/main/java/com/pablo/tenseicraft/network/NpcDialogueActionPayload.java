@@ -134,6 +134,9 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
     public static final int ACTION_TOMPER_BEAR = 63;
     public static final int ACTION_TOMPER_HEAL = 64;
     public static final int ACTION_TOMPER_CHAT = 65;
+    /** Croaky / Tomper: entrar a la arena de su prueba de combate. */
+    public static final int ACTION_FROG_START_TRIAL = 66;
+    public static final int ACTION_TOMPER_START_TRIAL = 67;
 
     public static final Type<NpcDialogueActionPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "npc_dialogue_action"));
@@ -242,22 +245,24 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
     }
 
     private static void handleShadowFrogAction(ServerPlayer player, ShadowFrogNpcEntity frog, int action) {
+        var patron = com.pablo.tenseicraft.world.arena.PatronArenaManager.Patron.CROAKY;
         if (action == ACTION_FROG_INTERACT) {
-            com.pablo.tenseicraft.quests.ShadowFrogQuests.onInteract(player, frog);
-            frog.openDialogue(player, null);
+            frog.openDialogue(player, com.pablo.tenseicraft.quests.PatronFavorQuests.onInteract(player, patron));
+        } else if (action == ACTION_FROG_START_TRIAL) {
+            if (!com.pablo.tenseicraft.quests.PatronFavorQuests.startTrial(player, patron)) frog.openDialogue(player, null);
         } else if (action == ACTION_FROG_CHAT) {
             player.serverLevel().playSound(null, frog.getX(), frog.getY(), frog.getZ(),
                     SoundEvents.FROG_AMBIENT, SoundSource.NEUTRAL, 0.9F, 1.45F);
-            String chat = Component.translatable("tenseicraft.shadow_frog.idle." + player.getRandom().nextInt(3)).getString();
-            frog.openDialogue(player, chat);
+            frog.openDialogue(player, com.pablo.tenseicraft.quests.PatronFavorQuests.line(patron, "chat." + player.getRandom().nextInt(3)));
         }
     }
 
     private static void handleTomperAction(ServerPlayer player, com.pablo.tenseicraft.entities.TomperNpcEntity tomper, int action) {
+        var patron = com.pablo.tenseicraft.world.arena.PatronArenaManager.Patron.TOMPER;
         if (action == ACTION_TOMPER_TRIAL) {
-            tomper.handleDialogueTrial(player);
-        } else if (action == ACTION_TOMPER_BEAR) {
-            tomper.handleDialogueBearToggle(player);
+            tomper.openDialogue(player, com.pablo.tenseicraft.quests.PatronFavorQuests.onInteract(player, patron));
+        } else if (action == ACTION_TOMPER_START_TRIAL) {
+            if (!com.pablo.tenseicraft.quests.PatronFavorQuests.startTrial(player, patron)) tomper.openDialogue(player, null);
         } else if (action == ACTION_TOMPER_HEAL) {
             tomper.handleDialogueHeal(player);
         } else if (action == ACTION_TOMPER_CHAT || action == ACTION_CHAT) {
@@ -1881,14 +1886,35 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                             SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 0.9F, 0.9F);
                     responseDialogue = "tenseicraft.dialogue.elder_wizard.rank_too_low";
                 } else if (qData != null) {
+                    boolean special = com.pablo.tenseicraft.magic.SpecialGrimoireHelper.hasSpecialGrimoire(player);
                     // El camino se decide (y queda fijado) al presentarse ante el Hechicero Anciano
                     if (rpgData.getCourtPath() == com.pablo.tenseicraft.data.CourtMagePath.NONE) {
                         int spirit = rpgData.getTotalStatPoints(player, com.pablo.tenseicraft.data.StatType.SPIRIT);
-                        rpgData.setCourtPath(com.pablo.tenseicraft.data.CourtMagePath.resolve(rpgData.getSoulDensity(), spirit));
+                        com.pablo.tenseicraft.data.CourtMagePath resolved =
+                                com.pablo.tenseicraft.data.CourtMagePath.resolve(rpgData.getSoulDensity(), spirit);
+                        // Quien ya tiene un grimorio especial tiene magia propia: nunca es un rechazado sin magia.
+                        // El alma Irregular que perdió así su destino Antimagia sigue el camino Noble (manto blanco).
+                        if (special && resolved == com.pablo.tenseicraft.data.CourtMagePath.ANTIMAGIC) {
+                            resolved = com.pablo.tenseicraft.data.CourtMagePath.NOBLE;
+                        }
+                        rpgData.setCourtPath(resolved);
                         ModNetworking.syncToPlayer(player);
                     }
                     com.pablo.tenseicraft.data.CourtMagePath path = rpgData.getCourtPath();
-                    if (path == com.pablo.tenseicraft.data.CourtMagePath.ANTIMAGIC) {
+                    if (special && path != com.pablo.tenseicraft.data.CourtMagePath.ANTIMAGIC) {
+                        // Grimorio ajeno a la Corte: Erika exige probarlo en duelo (sin demonio que ayude)
+                        if (!qData.isQuestActive(CourtProgress.Q_ERIKA_SPECIAL_TRIAL)
+                                && !qData.isQuestClaimed(CourtProgress.Q_ERIKA_SPECIAL_TRIAL)) {
+                            qData.acceptQuest(CourtProgress.Q_ERIKA_SPECIAL_TRIAL);
+                            qData.setPinnedQuestId(CourtProgress.Q_ERIKA_SPECIAL_TRIAL);
+                            ModNetworking.sendQuestToast(player, "tenseicraft.quest.court_erika_special_trial.title", "0/1", false);
+                        }
+                        ModNetworking.syncQuestsToPlayer(player);
+                        player.serverLevel().playSound(null, wizard.getX(), wizard.getY(), wizard.getZ(),
+                                SoundEvents.BOOK_PAGE_TURN, SoundSource.PLAYERS, 0.9F, 0.8F);
+                        responseDialogue = OpenNpcDialoguePayload.encodeText(
+                                "tenseicraft.dialogue.elder_wizard.initiation_special", player.getName().getString());
+                    } else if (path == com.pablo.tenseicraft.data.CourtMagePath.ANTIMAGIC) {
                         // Sin magia que examinar, el Anciano lo rechaza. Será Erika quien despierte su Antimagia.
                         boolean legacyOutcast = qData.isQuestActive(CourtProgress.Q_LEGACY_OUTCAST_TRIAL)
                                 || qData.isQuestActive(CourtProgress.Q_LEGACY_OUTCAST_GRIMOIRE);
@@ -1924,7 +1950,10 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
             case ACTION_ELDER_WIZARD_RECEIVE_GRIMOIRE -> {
                 PlayerQuestData qData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
                 boolean outcast = rpgData.isAntiMagicMage();
-                boolean trialDone = qData != null && (outcast
+                boolean specialHolder = !outcast && com.pablo.tenseicraft.magic.SpecialGrimoireHelper.hasSpecialGrimoire(player);
+                boolean trialDone = qData != null && specialHolder
+                        ? isQuestDone(qData, CourtProgress.Q_ERIKA_SPECIAL_TRIAL)
+                        : qData != null && (outcast
                         ? (isQuestDone(qData, "court_outcast_trial") && isQuestDone(qData, "court_outcast_grimoire"))
                         : (qData.isCompleted("court_magic_initiation") || qData.isQuestClaimed("court_magic_initiation")));
                 if (rpgData.hasCourtGrimoire()) {
@@ -1937,10 +1966,8 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                     player.serverLevel().playSound(null, wizard.getX(), wizard.getY(), wizard.getZ(),
                             SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 0.9F, 0.95F);
                     responseDialogue = "tenseicraft.dialogue.elder_wizard.trial_not_completed";
-                } else if (com.pablo.tenseicraft.magic.SpecialGrimoireHelper.hasSpecialGrimoire(player)) {
-                    player.serverLevel().playSound(null, wizard.getX(), wizard.getY(), wizard.getZ(),
-                            SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 0.9F, 0.95F);
-                    responseDialogue = "tenseicraft.dialogue.elder_wizard.already_bound_special_grimoire";
+                } else if (specialHolder) {
+                    responseDialogue = joinCourtWithSpecialGrimoire(player, rpgData, qData);
                 } else if (outcast) {
                     responseDialogue = grantAntiMagicGrimoire(player, rpgData, qData);
                 } else {
@@ -2472,6 +2499,49 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
     }
 
     /** Otorga el Grimorio Antimagia. Con qData también entrega las pruebas antiguas de "Los Excluidos" si seguían abiertas. */
+    /**
+     * Entrada a la Corte de quien ya tiene un grimorio especial (Tomper / Rana): no recibe un libro nuevo,
+     * su grimorio queda reconocido por la Corte y desde ahora también recibe sus hechizos.
+     */
+    public static String joinCourtWithSpecialGrimoire(ServerPlayer player, PlayerRpgData rpgData,
+                                                     @org.jetbrains.annotations.Nullable PlayerQuestData qData) {
+        if (qData != null) {
+            if (qData.isQuestActive(CourtProgress.Q_ERIKA_SPECIAL_TRIAL)) {
+                qData.claimReward(CourtProgress.Q_ERIKA_SPECIAL_TRIAL, player);
+            }
+            ModNetworking.syncQuestsToPlayer(player);
+        }
+        if (rpgData.getFactionStanding(FactionType.COURT_MAGES) < 15) {
+            rpgData.setFactionStanding(FactionType.COURT_MAGES, 15);
+        }
+        SpiritualSwordItem.BladeElement element = GrimoireElementHelper.ensurePlayerElement(player, rpgData);
+        io.redspace.ironsspellbooks.api.spells.AbstractSpell starterSpell = GrimoireElementHelper.getStarterSpell(element);
+        rpgData.setHasCourtGrimoire(true);
+        rpgData.unlockSkill(MagicAdvancementEvents.SKILL_ID);
+        if (starterSpell != null) rpgData.unlockGrimoireSpell(starterSpell.getSpellId(), 1);
+        GrimoireElementHelper.tryGrantRankCSpell(player, rpgData);
+        ModAttributesHandler.updatePlayerAttributes(player);
+        if (rpgData.isGrimoireSummoned()) {
+            io.redspace.ironsspellbooks.api.util.Utils.setPlayerSpellbookStack(player,
+                    GrimoireElementHelper.buildGrimoireStack(player, rpgData));
+            PacketDistributor.sendToPlayer(player, new io.redspace.ironsspellbooks.network.EquipmentChangedPacket());
+        }
+        ModNetworking.syncToPlayer(player);
+
+        ServerLevel sl = player.serverLevel();
+        sl.playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0F, 1.15F);
+        sl.playSound(null, player.getX(), player.getY(), player.getZ(),
+                SoundEvents.ENCHANTMENT_TABLE_USE, SoundSource.PLAYERS, 1.1F, 1.3F);
+        sl.sendParticles(ParticleTypes.ENCHANT,
+                player.getX(), player.getY() + 1.2, player.getZ(), 45, 0.5, 0.7, 0.5, 0.12);
+        player.sendSystemMessage(Component.translatable("tenseicraft.elder_wizard.ceremony.title"));
+        player.sendSystemMessage(Component.translatable("tenseicraft.elder_wizard.ceremony.special"));
+        player.sendSystemMessage(Component.translatable("tenseicraft.elder_wizard.ceremony.rank_granted"));
+        return OpenNpcDialoguePayload.encodeText("tenseicraft.dialogue.elder_wizard.grimoire_granted_special",
+                player.getName().getString());
+    }
+
     public static String grantAntiMagicGrimoire(ServerPlayer player, PlayerRpgData rpgData, @org.jetbrains.annotations.Nullable PlayerQuestData qData) {
         return grantAntiMagicGrimoire(player, rpgData, qData, true);
     }

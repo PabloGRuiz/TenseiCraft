@@ -793,6 +793,12 @@ public class RpgQuestsScreen extends Screen {
         if (view != View.ACTIVE || isClaimed(q, rpg, data)) return null;
         if (q.isMain()) return Component.translatable("tenseicraft.gui.journal.hint.auto");
         if (!isReady(player, q, rpg, data)) return null;
+        if (com.pablo.tenseicraft.quests.PatronFavorQuests.Q_CROAKY.equals(q.id())) {
+            return Component.translatable("tenseicraft.gui.journal.hint.turnin", Component.translatable("entity.tenseicraft.shadow_frog_npc"));
+        }
+        if (com.pablo.tenseicraft.quests.PatronFavorQuests.Q_TOMPER.equals(q.id())) {
+            return Component.translatable("tenseicraft.gui.journal.hint.turnin", Component.translatable("entity.tenseicraft.tomper"));
+        }
         if (QuestLine.isStoryline(q) || !canInteractHere(faction)) {
             return Component.translatable("tenseicraft.gui.journal.hint.turnin", npcName(faction));
         }

@@ -308,7 +308,7 @@ public class IronsSpellsCompat {
             ItemStack stack = event.getStack();
             if (!(stack.getItem() instanceof io.redspace.ironsspellbooks.item.SpellBook)) return;
 
-            if (!stack.is(ModItems.COURT_GRIMOIRE.get())) {
+            if (!com.pablo.tenseicraft.magic.GrimoireElementHelper.isPersonalGrimoireStack(stack)) {
                 event.setEquipResult(TriState.FALSE);
                 if (!player.level().isClientSide()) {
                     player.displayClientMessage(
@@ -320,7 +320,7 @@ public class IronsSpellsCompat {
             }
 
             PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
-            if (data == null || !data.hasCourtGrimoire() || !data.isGrimoireSummoned()) {
+            if (data == null || !data.hasPersonalGrimoire() || !data.isGrimoireSummoned()) {
                 event.setEquipResult(TriState.FALSE);
             } else {
                 event.setEquipResult(TriState.TRUE);
@@ -383,7 +383,7 @@ public class IronsSpellsCompat {
 
             PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
             boolean hasSpecialGrimoire = com.pablo.tenseicraft.magic.SpecialGrimoireHelper.isWearingSpecialGrimoire(player);
-            boolean hasMagicOrGrimoire = hasSpecialGrimoire || (data != null && (data.hasSkill(MagicAdvancementEvents.SKILL_ID) || data.hasCourtGrimoire()));
+            boolean hasMagicOrGrimoire = hasSpecialGrimoire || (data != null && (data.hasSkill(MagicAdvancementEvents.SKILL_ID) || data.hasPersonalGrimoire()));
             if (!hasMagicOrGrimoire) {
                 event.setCanceled(true);
                 player.displayClientMessage(
@@ -475,7 +475,7 @@ public class IronsSpellsCompat {
             // Bloquear lanzamiento desde Grimorios comunes / Grimorio del Segador o sin Grimorio Personal invocado [X]
             if (event.getCastSource() == io.redspace.ironsspellbooks.api.spells.CastSource.SPELLBOOK) {
                 ItemStack equippedBook = io.redspace.ironsspellbooks.api.util.Utils.getPlayerSpellbookStack(player);
-                if (equippedBook == null || !equippedBook.is(ModItems.COURT_GRIMOIRE.get()) || !data.isGrimoireSummoned()) {
+                if (!com.pablo.tenseicraft.magic.GrimoireElementHelper.isPersonalGrimoireStack(equippedBook) || !data.isGrimoireSummoned()) {
                     event.setCanceled(true);
                     player.displayClientMessage(
                             Component.translatable("tenseicraft.irons.summon_personal_grimoire"),

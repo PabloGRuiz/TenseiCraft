@@ -52,6 +52,16 @@ public class ModDimensions {
     public static final ResourceLocation GATE_REALM_ID = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "gate_realm");
     public static final ResourceKey<Level> GATE_REALM_LEVEL = ResourceKey.create(Registries.DIMENSION, GATE_REALM_ID);
 
+    // Arenas de prueba de los Patronos (Croaky y Tomper): una isla aislada por jugador en cada dimensión
+    public static final ResourceLocation SHADOW_MARSH_ID = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "shadow_marsh");
+    public static final ResourceKey<Level> SHADOW_MARSH_LEVEL = ResourceKey.create(Registries.DIMENSION, SHADOW_MARSH_ID);
+    public static final ResourceLocation THREAD_WORKSHOP_ID = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "thread_workshop");
+    public static final ResourceKey<Level> THREAD_WORKSHOP_LEVEL = ResourceKey.create(Registries.DIMENSION, THREAD_WORKSHOP_ID);
+
+    public static boolean isPatronArena(Level level) {
+        return level != null && (level.dimension().equals(SHADOW_MARSH_LEVEL) || level.dimension().equals(THREAD_WORKSHOP_LEVEL));
+    }
+
     public static boolean isBetweenWorlds(Level level) {
         return level != null && level.dimension().equals(BETWEEN_WORLDS_LEVEL);
     }

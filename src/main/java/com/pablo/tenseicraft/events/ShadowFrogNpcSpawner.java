@@ -182,19 +182,4 @@ public final class ShadowFrogNpcSpawner {
             d.setDirty();
         }
     }
-
-    // =====================================================================
-    // Encargos: progreso del polvo y aparición de la Rana Sombría
-    // =====================================================================
-
-    @SubscribeEvent
-    public static void onPlayerTick(PlayerTickEvent.Post event) {
-        if (!(event.getEntity() instanceof ServerPlayer p) || p.tickCount % 40 != 0) return;
-        PlayerQuestData q = p.getData(ModAttachments.PLAYER_QUEST_DATA);
-        if (q == null) return;
-        String current = ShadowFrogQuests.currentQuestId(q);
-        if (current == null || !q.isQuestActive(current)) return;
-        ShadowFrogQuests.syncDustProgress(p, q);
-        ShadowFrogQuests.tickTrial(p, q);
-    }
 }

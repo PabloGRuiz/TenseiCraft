@@ -690,8 +690,17 @@ public class CombatEvents {
             }
         }
 
+        // Proyectil físico (flecha, virote, tridente, aguja...): no los hechizos de Iron's, que escalan con el Poder Mágico
+        String srcMsg = source.getMsgId() != null ? source.getMsgId() : "";
+        boolean spellSource = source.getClass().getName().contains("SpellDamageSource")
+                || "indirectMagic".equals(srcMsg) || "magic".equals(srcMsg) || srcMsg.contains("spell");
+        boolean physicalProjectile = attacker instanceof ServerPlayer && direct instanceof Projectile
+                && direct != attacker && !spellSource;
+
         // --- RPG CRITICAL STRIKES & SUPER-CRÍTICOS (>100% Crit Chance) ---
-        if (!isRiposte && attacker instanceof ServerPlayer player && (direct == attacker || !(direct instanceof Projectile))) {
+        // Los proyectiles físicos también pueden ser críticos (la Suerte manda)
+        if (!isRiposte && attacker instanceof ServerPlayer player
+                && (direct == attacker || !(direct instanceof Projectile) || physicalProjectile)) {
             PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
             if (data != null) {
                 double critChance = data.getCritChance(player) + bonusSwordCritChance;
@@ -737,14 +746,20 @@ public class CombatEvents {
             }
         }
 
-        // Dexterity projectile bonus
-        if (attacker instanceof ServerPlayer player && direct instanceof Projectile) {
+        // Daño a distancia: los proyectiles físicos escalan con Destreza + Suerte
+        if (physicalProjectile && attacker instanceof ServerPlayer player) {
+            PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
+            if (data != null) {
+                float multiplier = 1.0f + (float) data.getRangedDamageBonus(player);
+                event.setNewDamage(event.getNewDamage() * multiplier);
+            }
+        } else if (attacker instanceof ServerPlayer player && direct instanceof Projectile && spellSource) {
+            // Proyectiles mágicos: se mantiene el bono histórico de Destreza (no cambia el balance de la magia)
             PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
             if (data != null) {
                 int dexPoints = data.getTotalStatPoints(player, StatType.DEXTERITY);
                 if (dexPoints > 0) {
-                    float multiplier = 1.0f + (dexPoints * 0.04f);
-                    event.setNewDamage(event.getNewDamage() * multiplier);
+                    event.setNewDamage(event.getNewDamage() * (1.0f + (dexPoints * 0.04f)));
                 }
             }
         }

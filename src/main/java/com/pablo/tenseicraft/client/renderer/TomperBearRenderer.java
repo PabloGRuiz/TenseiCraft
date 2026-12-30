@@ -8,13 +8,13 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.resources.ResourceLocation;
 
-public class TomperBearRenderer extends MobRenderer<TomperBearEntity, TomperBearModel> {
+public class TomperBearRenderer extends MobRenderer<TomperBearEntity, TomperBearModel<TomperBearEntity>> {
 
     private static final ResourceLocation TEXTURE =
             ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "textures/entity/tomper_bear.png");
 
     public TomperBearRenderer(EntityRendererProvider.Context context) {
-        super(context, new TomperBearModel(context.bakeLayer(TomperBearModel.LAYER_LOCATION)), 0.4F);
+        super(context, new TomperBearModel<>(context.bakeLayer(TomperBearModel.LAYER_LOCATION)), 0.4F);
     }
 
     @Override

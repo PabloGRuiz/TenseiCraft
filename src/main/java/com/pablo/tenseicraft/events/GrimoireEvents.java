@@ -59,12 +59,16 @@ public class GrimoireEvents {
         if (data == null) return;
 
         // Afinidad del Grimorio: migración de jugadores previos + hitos pendientes (hechizos, Mana Zone, High Mana Zone, Ultimate)
-        if (data.hasCourtGrimoire()) {
-            GrimoireElementHelper.tryGrantCourtSpells(player, data);
+        if (data.hasPersonalGrimoire()) {
+            // Corte y grimorios especiales: hitos pendientes (pista elemental, Mana Zone, páginas de Tomper / Rana)
+            GrimoireAffinity.processMilestones(player, data);
             GrimoireAffinity.tickCombat(player, data);
         }
 
-        // Limpiar cualquier COURT_GRIMOIRE suelto en inventario/mano (no es un objeto común)
+        // Grimorio especial (Tomper / Rana): migrar el camino a los datos sincronizados
+        com.pablo.tenseicraft.magic.SpecialGrimoireHelper.getChosenPath(player);
+
+        // Limpiar cualquier grimorio personal suelto en inventario/mano (no es un objeto común)
         SummonGrimoirePayload.removeStrayGrimoires(player);
 
         ItemStack equippedBook = Utils.getPlayerSpellbookStack(player);
@@ -72,7 +76,7 @@ public class GrimoireEvents {
             equippedBook = ItemStack.EMPTY;
         }
         // Bloquear/expulsar grimorios comunes o el antiguo Grimorio del Segador ya equipados
-        if (!equippedBook.isEmpty() && !equippedBook.is(ModItems.COURT_GRIMOIRE.get()) && equippedBook.getItem() instanceof SpellBook) {
+        if (!equippedBook.isEmpty() && !GrimoireElementHelper.isPersonalGrimoireStack(equippedBook) && equippedBook.getItem() instanceof SpellBook) {
             ItemStack ejected = equippedBook.copy();
             Utils.setPlayerSpellbookStack(player, ItemStack.EMPTY);
             if (!player.getInventory().add(ejected)) {
@@ -94,8 +98,8 @@ public class GrimoireEvents {
             AntiMagic.removeSwords(player); // nadie más puede quedarse con una espada del grimorio
         }
 
-        if (!data.hasCourtGrimoire() || !data.isGrimoireSummoned()) {
-            if (equippedBook.is(ModItems.COURT_GRIMOIRE.get())) {
+        if (!data.hasPersonalGrimoire() || !data.isGrimoireSummoned()) {
+            if (GrimoireElementHelper.isPersonalGrimoireStack(equippedBook)) {
                 if (data.isGrimoireSummoned()) {
                     data.setGrimoireSummoned(false);
                 }
@@ -109,8 +113,18 @@ public class GrimoireEvents {
         ServerLevel level = player.serverLevel();
         SpiritualSwordItem.BladeElement element = GrimoireElementHelper.ensurePlayerElement(player, data);
 
-        boolean needsRebuild = !equippedBook.is(ModItems.COURT_GRIMOIRE.get());
-        if (!needsRebuild) {
+        boolean special = !data.isAntiMagicMage() && data.hasSpecialGrimoire();
+        boolean needsRebuild = !GrimoireElementHelper.isExpectedGrimoireItem(player, data, equippedBook);
+        if (!needsRebuild && special) {
+            ISpellContainer container = ISpellContainer.get(equippedBook);
+            var customData = equippedBook.get(DataComponents.CUSTOM_DATA);
+            String bookElem = (customData != null)
+                    ? customData.copyTag().getString(GrimoireElementHelper.TAG_GRIMOIRE_ELEMENT)
+                    : "";
+            needsRebuild = !element.getId().equals(bookElem) || container == null
+                    || container.getActiveSpellCount()
+                    != com.pablo.tenseicraft.magic.SpecialGrimoireHelper.expectedPersonalSpellCount(player, data);
+        } else if (!needsRebuild) {
             var customData = equippedBook.get(DataComponents.CUSTOM_DATA);
             String bookElem = (customData != null)
                     ? customData.copyTag().getString(GrimoireElementHelper.TAG_GRIMOIRE_ELEMENT)
@@ -163,9 +177,9 @@ public class GrimoireEvents {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         if (event.getCastSource() != CastSource.SPELLBOOK) return;
         PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
-        if (data == null || !data.hasCourtGrimoire() || !data.isGrimoireSummoned()) return;
+        if (data == null || !data.hasPersonalGrimoire() || !data.isGrimoireSummoned()) return;
         ItemStack book = Utils.getPlayerSpellbookStack(player);
-        if (book == null || !book.is(ModItems.COURT_GRIMOIRE.get())) return;
+        if (!GrimoireElementHelper.isPersonalGrimoireStack(book)) return;
         // Coste real: el grimorio invocado cobra x2 y las almas densas pagan su recargo de maná
         float spent = event.getManaCost() * 2.0F * (data.isDenseSoul() ? data.getSkillManaCostMultiplier() : 1.0F);
         GrimoireAffinity.onGrimoireCast(player, data, spent);
@@ -178,7 +192,7 @@ public class GrimoireEvents {
         if (victim.level().isClientSide() || !(victim instanceof Enemy)) return;
         if (!(event.getSource().getEntity() instanceof ServerPlayer player)) return;
         PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
-        if (data == null || !data.hasCourtGrimoire()) return;
+        if (data == null || !data.hasPersonalGrimoire()) return;
         boolean boss = victim.getType().is(Tags.EntityTypes.BOSSES);
         if (event.getSource() instanceof SpellDamageSource) {
             GrimoireAffinity.onMagicKill(player, data, victim.getMaxHealth(), boss);
@@ -303,7 +317,7 @@ public class GrimoireEvents {
 
     private static void resyncOnJoinOrDim(ServerPlayer player) {
         PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
-        if (data == null || !data.hasCourtGrimoire() || !data.isGrimoireSummoned()) return;
+        if (data == null || !data.hasPersonalGrimoire() || !data.isGrimoireSummoned()) return;
 
         ServerLevel level = player.serverLevel();
         SummonGrimoirePayload.discardPlayerGrimoires(level, player);
@@ -317,7 +331,7 @@ public class GrimoireEvents {
 
     @SubscribeEvent
     public static void onItemToss(ItemTossEvent event) {
-        if (event.getEntity().getItem().is(ModItems.COURT_GRIMOIRE.get())) {
+        if (GrimoireElementHelper.isPersonalGrimoireStack(event.getEntity().getItem())) {
             event.setCanceled(true);
             if (event.getPlayer() instanceof ServerPlayer player) {
                 SummonGrimoirePayload.removeStrayGrimoires(player);

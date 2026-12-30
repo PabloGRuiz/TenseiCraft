@@ -207,6 +207,8 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
 
     // Grimorio Personal estilo Black Clover (Hechiceros de la Corte)
     private boolean hasCourtGrimoire = false;
+    /** Grimorio especial temprano ("tomper" / "shadow_frog"; vacío = ninguno). Ver SpecialGrimoireHelper. */
+    private String specialGrimoirePath = "";
     private boolean grimoireSummoned = false;
     private boolean grimoireRankCSpellClaimed = false;
     // Examen de Ascenso del Gremio: índice del rango más alto cuyo examen fue aprobado (0 = ninguno)
@@ -1761,6 +1763,21 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
     }
 
     /**
+     * Bono de daño a distancia (flechas, ballestas, tridentes, agujas arrojadas...) según la Destreza
+     * (puntería) y la Suerte (golpes certeros). Base estándar en 5/5 = +0 %.
+     * Destreza: +3.5 % por punto sobre 5. Suerte: +2 % por punto sobre 5. Sinergia si ambas suben.
+     */
+    public double getRangedDamageBonus(Player player) {
+        int rawDex = (player != null) ? getTotalStatPoints(player, StatType.DEXTERITY) : 5;
+        int rawLuck = (player != null) ? getTotalStatPoints(player, StatType.LUCK) : 5;
+        double dDelta = (rawDex * powerOutputRatio) - 5.0;
+        double lDelta = (rawLuck * powerOutputRatio) - 5.0;
+        double base = (dDelta * 0.035) + (lDelta * 0.020);
+        double synergy = (dDelta > 0.0 && lDelta > 0.0) ? Math.sqrt(dDelta * lDelta) * 0.010 : 0.0;
+        return Math.max(-0.30, base + synergy);
+    }
+
+    /**
      * Calcula el bono multiplicativo de Poder Mágico (ISB + Técnicas Espirituales) según la relación
      * entre Espíritu y Destreza del jugador. Base estándar en 5/5 = +0.0 (100% poder base).
      */
@@ -2163,6 +2180,7 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         tag.putFloat("PrimordialFuryCharge", this.primordialFuryCharge);
         tag.putBoolean("PrimordialFuryActive", this.primordialFuryActive);
         tag.putBoolean("HasCourtGrimoire", this.hasCourtGrimoire);
+        tag.putString("SpecialGrimoirePath", this.specialGrimoirePath);
         tag.putBoolean("GrimoireSummoned", this.grimoireSummoned);
         tag.putBoolean("GrimoireRankCSpellClaimed", this.grimoireRankCSpellClaimed);
         tag.putInt("GuildExamClearedRank", this.guildExamClearedRank);
@@ -2568,6 +2586,7 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         if (tag.contains("HasCourtGrimoire", Tag.TAG_BYTE)) {
             this.hasCourtGrimoire = tag.getBoolean("HasCourtGrimoire");
         }
+        this.specialGrimoirePath = tag.getString("SpecialGrimoirePath");
         if (tag.contains("GrimoireSummoned", Tag.TAG_BYTE)) {
             this.grimoireSummoned = tag.getBoolean("GrimoireSummoned");
         }
@@ -2655,6 +2674,24 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
 
     public void setHasCourtGrimoire(boolean hasCourtGrimoire) {
         this.hasCourtGrimoire = hasCourtGrimoire;
+    }
+
+    public String getSpecialGrimoirePath() {
+        return specialGrimoirePath != null ? specialGrimoirePath : "";
+    }
+
+    public void setSpecialGrimoirePath(String path) {
+        this.specialGrimoirePath = path != null ? path : "";
+    }
+
+    /** Tiene un grimorio especial (Tomper / Rana) como grimorio personal. */
+    public boolean hasSpecialGrimoire() {
+        return !getSpecialGrimoirePath().isEmpty();
+    }
+
+    /** Tiene algún grimorio personal invocable con [X] (Corte o especial). */
+    public boolean hasPersonalGrimoire() {
+        return hasCourtGrimoire || hasSpecialGrimoire();
     }
 
     public boolean isGrimoireSummoned() {

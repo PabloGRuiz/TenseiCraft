@@ -25,6 +25,23 @@ import net.minecraft.world.phys.EntityHitResult;
 public class ThrownNeedleEntity extends AbstractArrow {
 
     private int lifeTicks = 0;
+    /** Aguja lanzada por un hechizo de Tomper: daño mágico (escala con el Poder de Hechizo, no con Destreza). */
+    @org.jetbrains.annotations.Nullable
+    private io.redspace.ironsspellbooks.api.spells.AbstractSpell sourceSpell;
+    private float spellDamage = 0.0F;
+    private int maxLifeTicks = 120;
+    /** Agujas de la Tormenta: no curan aliados ni dejan rastro pesado. */
+    private boolean stormNeedle = false;
+
+    /** Convierte la aguja en un proyectil de hechizo. */
+    public ThrownNeedleEntity asSpell(io.redspace.ironsspellbooks.api.spells.AbstractSpell spell, float damage,
+                                      int lifeTicks, boolean storm) {
+        this.sourceSpell = spell;
+        this.spellDamage = damage;
+        this.maxLifeTicks = lifeTicks;
+        this.stormNeedle = storm;
+        return this;
+    }
 
     public ThrownNeedleEntity(EntityType<? extends ThrownNeedleEntity> type, Level level) {
         super(type, level);
@@ -47,12 +64,14 @@ public class ThrownNeedleEntity extends AbstractArrow {
     public void tick() {
         super.tick();
         this.lifeTicks++;
-        if (this.level().isClientSide && !this.inGround) {
+        if (this.level().isClientSide && !this.inGround && (this.lifeTicks % 3 == 0 || this.getId() % 4 == 0)) {
             // Estela de hilo mágico brillante
             this.level().addParticle(ParticleTypes.END_ROD,
                     this.getX(), this.getY(), this.getZ(), 0.0D, 0.0D, 0.0D);
         }
-        if (!this.level().isClientSide && (this.lifeTicks > 120 || (this.inGround && this.inGroundTime > 30))) {
+        int maxLife = this.sourceSpell != null ? this.maxLifeTicks : 120;
+        int groundLife = this.sourceSpell != null ? 8 : 30;
+        if (!this.level().isClientSide && (this.lifeTicks > maxLife || (this.inGround && this.inGroundTime > groundLife))) {
             this.discard();
         }
     }
@@ -63,7 +82,12 @@ public class ThrownNeedleEntity extends AbstractArrow {
         Entity owner = this.getOwner();
 
         if (!this.level().isClientSide && target instanceof LivingEntity livingTarget) {
-            boolean isAlly = owner instanceof LivingEntity livingOwner && PartyManager.isAllied(livingOwner, livingTarget);
+            boolean isAlly = owner instanceof LivingEntity livingOwner
+                    && (livingOwner == livingTarget || PartyManager.isAllied(livingOwner, livingTarget));
+            if (isAlly && this.stormNeedle) {
+                // La Tormenta atraviesa a los aliados sin tocarlos
+                return;
+            }
             if (isAlly) {
                 // Sutura mágica sobre aliados
                 livingTarget.heal(4.0F);
@@ -79,14 +103,23 @@ public class ThrownNeedleEntity extends AbstractArrow {
             }
 
             // Enemigo: daño perforante + breve costura ralentizadora
-            livingTarget.hurt(this.damageSources().arrow(this, owner != null ? owner : this), (float) this.getBaseDamage());
+            if (this.sourceSpell != null && owner != null) {
+                // Cada aguja cuenta: cientos de agujas no se pierden en los marcos de invulnerabilidad
+                if (this.stormNeedle) livingTarget.invulnerableTime = 0;
+                io.redspace.ironsspellbooks.damage.DamageSources.applyDamage(livingTarget, this.spellDamage,
+                        this.sourceSpell.getDamageSource(this, owner));
+            } else {
+                livingTarget.hurt(this.damageSources().arrow(this, owner != null ? owner : this), (float) this.getBaseDamage());
+            }
             livingTarget.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 50, 0, false, true));
             if (this.level() instanceof ServerLevel serverLevel) {
                 serverLevel.sendParticles(ParticleTypes.CRIT,
                         livingTarget.getX(), livingTarget.getY() + livingTarget.getBbHeight() * 0.6D, livingTarget.getZ(),
-                        8, 0.25D, 0.25D, 0.25D, 0.08D);
-                serverLevel.playSound(null, livingTarget.getX(), livingTarget.getY(), livingTarget.getZ(),
-                        SoundEvents.ARROW_HIT, SoundSource.PLAYERS, 0.85F, 1.4F);
+                        this.stormNeedle ? 2 : 8, 0.25D, 0.25D, 0.25D, 0.08D);
+                if (!this.stormNeedle || this.random.nextInt(6) == 0) {
+                    serverLevel.playSound(null, livingTarget.getX(), livingTarget.getY(), livingTarget.getZ(),
+                            SoundEvents.ARROW_HIT, SoundSource.PLAYERS, 0.85F, 1.4F);
+                }
             }
             this.discard();
         }
@@ -95,7 +128,7 @@ public class ThrownNeedleEntity extends AbstractArrow {
     @Override
     protected void onHitBlock(BlockHitResult result) {
         super.onHitBlock(result);
-        if (!this.level().isClientSide) {
+        if (!this.level().isClientSide && (!this.stormNeedle || this.random.nextInt(8) == 0)) {
             this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
                     SoundEvents.TRIDENT_HIT_GROUND, SoundSource.PLAYERS, 0.5F, 1.7F);
         }

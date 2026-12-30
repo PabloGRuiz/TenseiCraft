@@ -33,6 +33,9 @@ public class GrimoireEntity extends Entity {
     /** Grimorio sin hechizos del camino Antimagia (el renderer usa una textura negra y desgastada). */
     private static final EntityDataAccessor<Boolean> DATA_ANTIMAGIC =
             SynchedEntityData.defineId(GrimoireEntity.class, EntityDataSerializers.BOOLEAN);
+    /** Camino del grimorio especial (Tomper / Rana): el renderer dibuja ese libro en vez del de la Corte. */
+    private static final EntityDataAccessor<String> DATA_SPECIAL_PATH =
+            SynchedEntityData.defineId(GrimoireEntity.class, EntityDataSerializers.STRING);
 
     public GrimoireEntity(EntityType<?> entityType, Level level) {
         super(entityType, level);
@@ -51,6 +54,7 @@ public class GrimoireEntity extends Entity {
         if (owner instanceof Player player) {
             PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
             this.setAntiMagic(data != null && data.isAntiMagicMage());
+            this.setSpecialPath(data != null && !data.isAntiMagicMage() ? data.getSpecialGrimoirePath() : "");
         }
         double[] anchor = computeTargetAnchor(owner);
         this.moveTo(anchor[0], anchor[1], anchor[2], owner.getYRot(), 0.0F);
@@ -61,6 +65,15 @@ public class GrimoireEntity extends Entity {
         builder.define(DATA_OWNER_UUID, Optional.empty());
         builder.define(DATA_ELEMENT_ID, "");
         builder.define(DATA_ANTIMAGIC, false);
+        builder.define(DATA_SPECIAL_PATH, "");
+    }
+
+    public String getSpecialPath() {
+        return this.entityData.get(DATA_SPECIAL_PATH);
+    }
+
+    public void setSpecialPath(String path) {
+        this.entityData.set(DATA_SPECIAL_PATH, path != null ? path : "");
     }
 
     public boolean isAntiMagic() {
@@ -121,7 +134,7 @@ public class GrimoireEntity extends Entity {
                 return;
             }
             PlayerRpgData data = serverPlayer.getData(ModAttachments.PLAYER_RPG_DATA);
-            if (data == null || !data.hasCourtGrimoire() || !data.isGrimoireSummoned()) {
+            if (data == null || !data.hasPersonalGrimoire() || !data.isGrimoireSummoned()) {
                 this.discard();
                 return;
             }
@@ -137,6 +150,10 @@ public class GrimoireEntity extends Entity {
             SpiritualSwordItem.BladeElement resolved = GrimoireElementHelper.resolvePlayerElement(serverPlayer, data);
             if (!resolved.getId().equals(getElementId())) {
                 setElementId(resolved.getId());
+            }
+            String special = data.isAntiMagicMage() ? "" : data.getSpecialGrimoirePath();
+            if (!special.equals(getSpecialPath())) {
+                setSpecialPath(special);
             }
             return;
         }
@@ -181,6 +198,7 @@ public class GrimoireEntity extends Entity {
             setElementId(tag.getString("ElementId"));
         }
         setAntiMagic(tag.getBoolean("AntiMagic"));
+        setSpecialPath(tag.getString("SpecialPath"));
     }
 
     @Override
@@ -191,5 +209,6 @@ public class GrimoireEntity extends Entity {
         }
         tag.putString("ElementId", getElementId());
         tag.putBoolean("AntiMagic", isAntiMagic());
+        tag.putString("SpecialPath", getSpecialPath());
     }
 }

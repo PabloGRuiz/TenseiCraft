@@ -213,6 +213,21 @@ public final class ErikaDuelManager {
 
         switch (kind) {
             case ENTRY -> {
+                if (!rpg.isAntiMagicMage() && rpg.hasSpecialGrimoire()) {
+                    // Portador de un grimorio especial: sin demonio ni despertar, solo cuenta ganarle con su magia
+                    player.sendSystemMessage(Component.translatable("tenseicraft.erika.entry.special_" + result,
+                            player.getName()));
+                    if (playerWon && qd.isQuestActive(CourtProgress.Q_ERIKA_SPECIAL_TRIAL)) {
+                        qd.setProgress(CourtProgress.Q_ERIKA_SPECIAL_TRIAL, 1);
+                        ModNetworking.sendQuestToast(player, "tenseicraft.quest.court_erika_special_trial.title", "1/1", true);
+                        player.sendSystemMessage(Component.translatable("tenseicraft.erika.entry.special_return_hint")
+                                .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+                    } else if (!playerWon) {
+                        player.sendSystemMessage(Component.translatable("tenseicraft.erika.entry.special_retry")
+                                .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
+                    }
+                    break;
+                }
                 player.sendSystemMessage(Component.translatable("tenseicraft.erika.entry." + result));
                 // Al borde de la derrota (o de la victoria) su último hechizo se deshace en las manos del rechazado
                 SpawnVfx3dPayload.sendSpellNullify(sl, player.getX(), player.getY() + 1.0, player.getZ(), 2.2F, 30);

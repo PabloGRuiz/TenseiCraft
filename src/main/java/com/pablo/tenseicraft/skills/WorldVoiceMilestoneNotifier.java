@@ -213,6 +213,7 @@ public final class WorldVoiceMilestoneNotifier {
 
     private static boolean courtTrialActive(PlayerQuestData quests) {
         return quests.isQuestActive(CourtProgress.Q_INITIATION) || quests.isQuestActive(CourtProgress.Q_ERIKA_TRIAL)
+                || quests.isQuestActive(CourtProgress.Q_ERIKA_SPECIAL_TRIAL)
                 || quests.isQuestActive(CourtProgress.Q_LEGACY_OUTCAST_TRIAL)
                 || quests.isQuestActive(CourtProgress.Q_LEGACY_OUTCAST_GRIMOIRE);
     }

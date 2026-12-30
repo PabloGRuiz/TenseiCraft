@@ -44,20 +44,20 @@ import java.util.function.Predicate;
  * Tomper: NPC sastrera y maestra de magia sanadora y de soporte.
  * - Siempre viaja acompañada de su fiel Osito ({@link TomperBearEntity}), que la defiende si alguien la ataca.
  * - Su carrete de hilo en la espalda es su grimorio vivo (Grimorio del Carrete Vital).
- * - Cadena de 3 encargos de prueba:
- *   1) 8 Hilo + 4 Lana -> entrega Grimorio del Carrete Vital con "Costura Vital".
- *   2) 3 Lingotes de Hierro + 4 Polvo de Glowstone -> entrega Aguja de Tomper + inscribe "Égida de Seda".
- *   3) 4 Azúcar + 2 Lana -> inscribe "Invocar Osito de Tomper" y desbloquea la invocación directa del osito.
+ * - Para ganarse su favor (ver {@link com.pablo.tenseicraft.quests.PatronFavorQuests}): traerle hierro y lana para
+ *   sus agujas e hilos y vencer a su Teddy Bear gigante en el Taller de Hilos. Entonces entrega el Grimorio del
+ *   Carrete Vital y su Aguja.
  */
 public class TomperNpcEntity extends PathfinderMob {
-
-    private static final String TAG_TRIAL_STAGE = "tenseicraft_tomper_stage";
 
     @Nullable
     private UUID companionBearUuid;
     private int respawnBearCooldown = 0;
     private int interactCooldown = 0;
     private int needleAttackCooldown = 0;
+    /** Puesto en la Plaza Central de Vega: pasea cerca y vuelve si se aleja. */
+    @Nullable
+    private net.minecraft.core.BlockPos homePos;
 
     public TomperNpcEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -76,11 +76,22 @@ public class TomperNpcEntity extends PathfinderMob {
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(0, new FloatGoal(this));
-        this.goalSelector.addGoal(1, new WaterAvoidingRandomStrollGoal(this, 0.85D));
-        this.goalSelector.addGoal(2, new LookAtPlayerGoal(this, Player.class, 8.0F));
-        this.goalSelector.addGoal(3, new RandomLookAroundGoal(this));
+        this.goalSelector.addGoal(1, new net.minecraft.world.entity.ai.goal.MoveTowardsRestrictionGoal(this, 0.9D));
+        this.goalSelector.addGoal(2, new WaterAvoidingRandomStrollGoal(this, 0.85D));
+        this.goalSelector.addGoal(3, new LookAtPlayerGoal(this, Player.class, 8.0F));
+        this.goalSelector.addGoal(4, new RandomLookAroundGoal(this));
 
         this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
+    }
+
+    public void setHomePos(net.minecraft.core.BlockPos pos) {
+        this.homePos = pos;
+        if (pos != null) this.restrictTo(pos, 10);
+    }
+
+    @Nullable
+    public net.minecraft.core.BlockPos getHomePos() {
+        return this.homePos;
     }
 
     @Override
@@ -266,57 +277,30 @@ public class TomperNpcEntity extends PathfinderMob {
         return InteractionResult.CONSUME;
     }
 
-    public int getTrialStage(ServerPlayer player) {
-        return player.getPersistentData().getInt(TAG_TRIAL_STAGE);
-    }
-
-    public boolean hasMaterialsForCurrentTrial(ServerPlayer player) {
-        int stage = getTrialStage(player);
-        Predicate<ItemStack> isWool = s -> s.is(ItemTags.WOOL);
-        return switch (stage) {
-            case 0 -> countItems(player, s -> s.is(Items.STRING)) >= 8 && countItems(player, isWool) >= 4;
-            case 1 -> countItems(player, s -> s.is(Items.IRON_INGOT)) >= 3 && countItems(player, s -> s.is(Items.GLOWSTONE_DUST)) >= 4;
-            case 2 -> countItems(player, s -> s.is(Items.SUGAR)) >= 4 && countItems(player, isWool) >= 2;
-            default -> false;
-        };
-    }
-
-    public boolean hasActivePlayerBear(ServerPlayer player) {
-        if (!(this.level() instanceof ServerLevel serverLevel)) return false;
-        AABB searchArea = player.getBoundingBox().inflate(48.0D);
-        return !serverLevel.getEntitiesOfClass(TomperBearEntity.class, searchArea,
-                bear -> bear.isTame() && player.getUUID().equals(bear.getOwnerUUID())).isEmpty();
-    }
-
     public void openDialogue(ServerPlayer player, @Nullable String overrideDialogue) {
-        int stage = getTrialStage(player);
-        boolean ready = hasMaterialsForCurrentTrial(player);
-        boolean hasBear = hasActivePlayerBear(player);
         PlayerRpgData rpg = player.getData(ModAttachments.PLAYER_RPG_DATA);
+        com.pablo.tenseicraft.quests.PlayerQuestData q = player.getData(ModAttachments.PLAYER_QUEST_DATA);
+        var patron = com.pablo.tenseicraft.world.arena.PatronArenaManager.Patron.TOMPER;
+        int state = com.pablo.tenseicraft.quests.PatronFavorQuests.state(player, patron, rpg, q);
         int rankIdx = rpg != null ? rpg.getRank().getIndex() : 0;
 
         String dialogue = overrideDialogue;
         if (dialogue == null || dialogue.isEmpty()) {
-            dialogue = switch (stage) {
-                case 0 -> Component.translatable(ready ? "tenseicraft.social.tomper.trial1.ready" : "tenseicraft.social.tomper.trial1.ask").getString();
-                case 1 -> Component.translatable(ready ? "tenseicraft.social.tomper.trial2.ready" : "tenseicraft.social.tomper.trial2.ask").getString();
-                case 2 -> Component.translatable(ready ? "tenseicraft.social.tomper.trial3.ready" : "tenseicraft.social.tomper.trial3.ask").getString();
-                default -> Component.translatable("tenseicraft.social.tomper.idle." + player.getRandom().nextInt(3)).getString();
-            };
+            dialogue = com.pablo.tenseicraft.quests.PatronFavorQuests.defaultLine(player, patron, state);
         }
 
         PacketDistributor.sendToPlayer(player, new OpenNpcDialoguePayload(
                 this.getId(),
                 this.getDisplayName().getString(),
                 "tomper",
-                stage,
+                state,
                 rankIdx,
                 0,
                 false,
                 false,
                 0L,
-                hasBear,
-                ready ? 1 : 0,
+                false,
+                0,
                 false,
                 0,
                 false,
@@ -324,31 +308,6 @@ public class TomperNpcEntity extends PathfinderMob {
                 false,
                 dialogue
         ));
-    }
-
-    public void handleDialogueTrial(ServerPlayer player) {
-        if (!(this.level() instanceof ServerLevel serverLevel)) return;
-        int stage = getTrialStage(player);
-        String reply = switch (stage) {
-            case 0 -> tryCompleteTrial1(serverLevel, player);
-            case 1 -> tryCompleteTrial2(serverLevel, player);
-            case 2 -> tryCompleteTrial3(serverLevel, player);
-            default -> Component.translatable("tenseicraft.social.tomper.completed").getString();
-        };
-        openDialogue(player, reply);
-    }
-
-    public void handleDialogueBearToggle(ServerPlayer player) {
-        if (!(this.level() instanceof ServerLevel serverLevel)) return;
-        if (getTrialStage(player) < 3) {
-            openDialogue(player, Component.translatable("tenseicraft.social.tomper.trial3.ask").getString());
-            return;
-        }
-        boolean summoned = togglePlayerBearSummon(serverLevel, player);
-        String reply = Component.translatable(summoned
-                ? "tenseicraft.social.tomper.bear_summoned"
-                : "tenseicraft.social.tomper.bear_dismissed").getString();
-        openDialogue(player, reply);
     }
 
     public void handleDialogueHeal(ServerPlayer player) {
@@ -361,7 +320,7 @@ public class TomperNpcEntity extends PathfinderMob {
                 10, 0.4D, 0.4D, 0.4D, 0.03D);
         serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.85F, 1.35F);
-        openDialogue(player, Component.translatable("tenseicraft.social.tomper.healed").getString());
+        openDialogue(player, "tenseicraft.social.tomper.healed");
     }
 
     public void handleDialogueChat(ServerPlayer player) {
@@ -370,121 +329,7 @@ public class TomperNpcEntity extends PathfinderMob {
                     this.getX(), this.getY() + 1.4D, this.getZ(),
                     3, 0.25D, 0.25D, 0.25D, 0.02D);
         }
-        String line = Component.translatable("tenseicraft.social.tomper.chat." + player.getRandom().nextInt(3)).getString();
-        openDialogue(player, line);
-    }
-
-    // Encargo 1: 8 Hilo + 4 Lana -> Grimorio del Carrete Vital (Costura Vital + elemento innato)
-    private String tryCompleteTrial1(ServerLevel level, ServerPlayer player) {
-        PlayerRpgData rpgData = player.getData(ModAttachments.PLAYER_RPG_DATA);
-        if (SpecialGrimoireHelper.isBlockedFrom(player, rpgData, SpecialGrimoireHelper.PATH_TOMPER)) {
-            return Component.translatable("tenseicraft.social.tomper.grimoire_blocked").getString();
-        }
-        Predicate<ItemStack> isWool = s -> s.is(ItemTags.WOOL);
-        if (countItems(player, s -> s.is(Items.STRING)) >= 8 && countItems(player, isWool) >= 4) {
-            consumeItems(player, s -> s.is(Items.STRING), 8);
-            consumeItems(player, isWool, 4);
-            player.getPersistentData().putInt(TAG_TRIAL_STAGE, 1);
-
-            SpecialGrimoireHelper.setChosenPath(player, SpecialGrimoireHelper.PATH_TOMPER);
-            SpecialGrimoireHelper.updateOrGiveTomperGrimoire(player, 1);
-            celebrate(level, player);
-            return Component.translatable("tenseicraft.social.tomper.trial1.complete").getString();
-        }
-        return Component.translatable("tenseicraft.social.tomper.trial1.ask").getString();
-    }
-
-    // Encargo 2: 3 Lingotes de Hierro + 4 Polvo de Glowstone -> inscribe Égida de Seda en el Grimorio del Carrete Vital
-    private String tryCompleteTrial2(ServerLevel level, ServerPlayer player) {
-        if (countItems(player, s -> s.is(Items.IRON_INGOT)) >= 3
-                && countItems(player, s -> s.is(Items.GLOWSTONE_DUST)) >= 4) {
-            consumeItems(player, s -> s.is(Items.IRON_INGOT), 3);
-            consumeItems(player, s -> s.is(Items.GLOWSTONE_DUST), 4);
-            player.getPersistentData().putInt(TAG_TRIAL_STAGE, 2);
-
-            SpecialGrimoireHelper.updateOrGiveTomperGrimoire(player, 2);
-            celebrate(level, player);
-            return Component.translatable("tenseicraft.social.tomper.trial2.complete").getString();
-        }
-        return Component.translatable("tenseicraft.social.tomper.trial2.ask").getString();
-    }
-
-    // Encargo 3: 4 Azúcar + 2 Lana -> inscribe Invocar Osito de Tomper en el Grimorio del Carrete Vital
-    private String tryCompleteTrial3(ServerLevel level, ServerPlayer player) {
-        Predicate<ItemStack> isWool = s -> s.is(ItemTags.WOOL);
-        if (countItems(player, s -> s.is(Items.SUGAR)) >= 4 && countItems(player, isWool) >= 2) {
-            consumeItems(player, s -> s.is(Items.SUGAR), 4);
-            consumeItems(player, isWool, 2);
-            player.getPersistentData().putInt(TAG_TRIAL_STAGE, 3);
-
-            SpecialGrimoireHelper.updateOrGiveTomperGrimoire(player, 3);
-            celebrate(level, player);
-            level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                    ModSounds.TOMPER_BEAR_CHEER.get(), SoundSource.PLAYERS, 0.75F, 1.15F);
-            return Component.translatable("tenseicraft.social.tomper.trial3.complete").getString();
-        }
-        return Component.translatable("tenseicraft.social.tomper.trial3.ask").getString();
-    }
-
-    private static int countItems(ServerPlayer player, Predicate<ItemStack> predicate) {
-        int total = 0;
-        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
-            ItemStack stack = player.getInventory().getItem(i);
-            if (!stack.isEmpty() && predicate.test(stack)) {
-                total += stack.getCount();
-            }
-        }
-        return total;
-    }
-
-    private static void consumeItems(ServerPlayer player, Predicate<ItemStack> predicate, int count) {
-        int remaining = count;
-        for (int i = 0; i < player.getInventory().getContainerSize() && remaining > 0; i++) {
-            ItemStack stack = player.getInventory().getItem(i);
-            if (!stack.isEmpty() && predicate.test(stack)) {
-                int take = Math.min(remaining, stack.getCount());
-                stack.shrink(take);
-                remaining -= take;
-            }
-        }
-    }
-
-    private void celebrate(ServerLevel level, ServerPlayer player) {
-        level.sendParticles(ParticleTypes.CHERRY_LEAVES,
-                player.getX(), player.getY() + 1.2D, player.getZ(),
-                18, 0.6D, 0.5D, 0.6D, 0.05D);
-        level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.7F, 1.35F);
-    }
-
-    private boolean togglePlayerBearSummon(ServerLevel serverLevel, Player player) {
-        AABB searchArea = player.getBoundingBox().inflate(48.0D);
-        List<TomperBearEntity> existingBears = serverLevel.getEntitiesOfClass(TomperBearEntity.class, searchArea,
-                bear -> bear.isTame() && player.getUUID().equals(bear.getOwnerUUID()));
-
-        if (!existingBears.isEmpty()) {
-            for (TomperBearEntity bear : existingBears) {
-                serverLevel.sendParticles(ParticleTypes.CLOUD,
-                        bear.getX(), bear.getY() + 0.5D, bear.getZ(),
-                        10, 0.3D, 0.3D, 0.3D, 0.02D);
-                bear.discard();
-            }
-            return false;
-        }
-
-        TomperBearEntity bear = ModEntities.TOMPER_BEAR.get().create(serverLevel);
-        if (bear != null) {
-            bear.moveTo(player.getX() + 1.0D, player.getY(), player.getZ() + 1.0D, player.getYRot(), 0.0F);
-            bear.tame(player);
-            serverLevel.addFreshEntity(bear);
-            serverLevel.sendParticles(ParticleTypes.GLOW,
-                    bear.getX(), bear.getY() + 0.6D, bear.getZ(),
-                    14, 0.4D, 0.4D, 0.4D, 0.04D);
-            serverLevel.playSound(null, bear.getX(), bear.getY(), bear.getZ(),
-                    ModSounds.TOMPER_BEAR_CHEER.get(), SoundSource.PLAYERS, 0.7F, 1.15F);
-            return true;
-        }
-        return false;
+        openDialogue(player, "tenseicraft.social.tomper.chat." + player.getRandom().nextInt(3));
     }
 
     @Override
@@ -493,6 +338,9 @@ public class TomperNpcEntity extends PathfinderMob {
         if (this.companionBearUuid != null) {
             tag.putUUID("CompanionBear", this.companionBearUuid);
         }
+        if (this.homePos != null) {
+            tag.putLong("HomePos", this.homePos.asLong());
+        }
     }
 
     @Override
@@ -500,6 +348,9 @@ public class TomperNpcEntity extends PathfinderMob {
         super.readAdditionalSaveData(tag);
         if (tag.hasUUID("CompanionBear")) {
             this.companionBearUuid = tag.getUUID("CompanionBear");
+        }
+        if (tag.contains("HomePos")) {
+            setHomePos(net.minecraft.core.BlockPos.of(tag.getLong("HomePos")));
         }
     }
 }

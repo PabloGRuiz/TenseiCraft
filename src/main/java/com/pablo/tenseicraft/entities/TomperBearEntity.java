@@ -57,7 +57,7 @@ import java.util.UUID;
  * - Al estar invocado para un jugador, otorga periódicamente regeneración de maná y mini escudos (Absorción) al dueño y su grupo.
  * - De momento es silencioso hasta definirle un sonido propio.
  */
-public class TomperBearEntity extends TamableAnimal {
+public class TomperBearEntity extends TamableAnimal implements TeddyAnimated {
 
     private static final EntityDataAccessor<Boolean> FLAILING =
             SynchedEntityData.defineId(TomperBearEntity.class, EntityDataSerializers.BOOLEAN);
@@ -88,6 +88,12 @@ public class TomperBearEntity extends TamableAnimal {
         builder.define(PUNCH_HAND, 0);
     }
 
+    @Override
+    public boolean isTeddySitting() {
+        return this.isOrderedToSit();
+    }
+
+    @Override
     public boolean isFlailing() {
         return this.entityData.get(FLAILING);
     }

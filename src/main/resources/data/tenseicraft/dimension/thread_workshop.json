@@ -1,0 +1,11 @@
+{
+  "type": "tenseicraft:thread_workshop",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "tenseicraft:thread_workshop",
+      "layers": [],
+      "structure_overrides": []
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "type": "tenseicraft:shadow_marsh",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "tenseicraft:shadow_marsh",
+      "layers": [],
+      "structure_overrides": []
+    }
+  }
+}

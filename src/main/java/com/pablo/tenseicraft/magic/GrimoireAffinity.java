@@ -70,6 +70,24 @@ public final class GrimoireAffinity {
      */
     public static int maxForRank(PlayerRpgData data) {
         if (data == null) return MAX;
+        if (data.hasSpecialGrimoire() && !data.isAntiMagicMage()) {
+            // Grimorios especiales (Tomper / Rana): la misma escalera, pero un rango antes que la Corte
+            int rankIdx = data.getRank() != null ? data.getRank().getIndex() : 0;
+            int cap = switch (rankIdx) {
+                case 0 -> 200;    // Rango F
+                case 1 -> 400;    // Rango E
+                case 2 -> 700;    // Rango D
+                case 3 -> 900;    // Rango C
+                default -> MAX;   // Rango B en adelante
+            };
+            return Math.min(maxFor(data), cap);
+        }
+        return courtCapForRank(data);
+    }
+
+    /** Tope de la escalera de la Corte: la pista elemental de la Corte nunca se adelanta a esto. */
+    public static int courtCapForRank(PlayerRpgData data) {
+        if (data == null) return MAX;
         int absMax = maxFor(data);
         int rankIdx = data.getRank() != null ? data.getRank().getIndex() : 0;
         int cap = switch (rankIdx) {
@@ -235,7 +253,10 @@ public final class GrimoireAffinity {
         if (data == null || element == null || element == BladeElement.NONE) return learned;
         if (data.isAntiMagicMage()) return learned; // el Grimorio Antimagia no tiene hechizos
         List<AbstractSpell> track = getTrack(element);
-        int count = Math.min(track.size(), unlockedTrackCount(data.getGrimoireAffinity()));
+        // Fuera de la Corte no hay pista elemental (los grimorios especiales solo traen el hechizo inicial)
+        if (!data.hasCourtGrimoire()) return learned;
+        int effective = Math.min(data.getGrimoireAffinity(), courtCapForRank(data));
+        int count = Math.min(track.size(), unlockedTrackCount(effective));
         for (int i = 0; i < count; i++) {
             AbstractSpell spell = track.get(i);
             if (!data.getUnlockedGrimoireSpells().containsKey(spell.getSpellId())) {
@@ -243,7 +264,7 @@ public final class GrimoireAffinity {
                 learned.add(spell);
             }
         }
-        if (hasUltimate(data)) {
+        if (effective >= ULTIMATE) {
             AbstractSpell ult = getUltimateSpell();
             if (ult != null && !data.getUnlockedGrimoireSpells().containsKey(ult.getSpellId())) {
                 data.unlockGrimoireSpell(ult.getSpellId(), 1);
@@ -259,7 +280,7 @@ public final class GrimoireAffinity {
 
     /** Ganancia por lanzar un hechizo con el Grimorio: proporcional al coste de maná, con cooldown anti-spam. */
     public static void onGrimoireCast(ServerPlayer player, PlayerRpgData data, float manaSpent) {
-        if (player == null || data == null || !data.hasCourtGrimoire()) return;
+        if (player == null || data == null || !data.hasPersonalGrimoire()) return;
         if (data.getGrimoireAffinity() >= maxFor(data) || manaSpent <= 0.0F) return;
         float pool = MANA_POOL.getOrDefault(player.getUUID(), 0.0F) + manaSpent;
         int gain = (int) (pool / MANA_PER_POINT);
@@ -278,7 +299,7 @@ public final class GrimoireAffinity {
     public static void tickCombat(ServerPlayer player, PlayerRpgData data) {
         if (player.tickCount % COMBAT_PULSE_TICKS != 0) return;
         long now = player.serverLevel().getGameTime();
-        if (data == null || !data.hasCourtGrimoire() || !data.isGrimoireSummoned()) return;
+        if (data == null || !data.hasPersonalGrimoire() || !data.isGrimoireSummoned()) return;
         if (data.getGrimoireAffinity() >= maxFor(data)) return;
         Long last = LAST_COMBAT_TICK.get(player.getUUID());
         if (last == null || now - last > COMBAT_WINDOW_TICKS) return;
@@ -287,7 +308,7 @@ public final class GrimoireAffinity {
 
     /** Ganancia por derrotar a un enemigo con magia (más por enemigos resistentes y jefes). */
     public static void onMagicKill(ServerPlayer player, PlayerRpgData data, float victimMaxHealth, boolean boss) {
-        if (player == null || data == null || !data.hasCourtGrimoire()) return;
+        if (player == null || data == null || !data.hasPersonalGrimoire()) return;
         if (data.getGrimoireAffinity() >= maxFor(data)) return;
         int gain = boss ? 18 : Math.max(1, Math.min(4, Math.round(victimMaxHealth / 45.0F)));
         grant(player, data, gain);
@@ -298,7 +319,7 @@ public final class GrimoireAffinity {
      * El grimorio crece con la magia; la espada solo lo acompaña.
      */
     public static void onSwordKillWithGrimoire(ServerPlayer player, PlayerRpgData data, float victimMaxHealth, boolean boss) {
-        if (player == null || data == null || !data.hasCourtGrimoire()) return;
+        if (player == null || data == null || !data.hasPersonalGrimoire()) return;
         if (data.getGrimoireAffinity() >= maxFor(data)) return;
         int gain = boss ? 4 : (victimMaxHealth >= 80.0F ? 1 : 0);
         if (gain > 0) {
@@ -347,14 +368,23 @@ public final class GrimoireAffinity {
      * @return true si hubo algún hito nuevo (ya sincronizado con el cliente)
      */
     public static boolean processMilestones(ServerPlayer player, PlayerRpgData data) {
-        if (player == null || data == null || !data.hasCourtGrimoire()) return false;
+        if (player == null || data == null) return false;
+        // Páginas del grimorio especial (Tomper / Rana), dentro o fuera de la Corte
+        boolean specialPages = !data.isAntiMagicMage() && data.hasSpecialGrimoire()
+                && SpecialGrimoireHelper.processSpecialMilestones(player, data);
+        if (!data.hasCourtGrimoire()) return specialPages;
+        return processCourtMilestones(player, data) || specialPages;
+    }
+
+    private static boolean processCourtMilestones(ServerPlayer player, PlayerRpgData data) {
         migrateIfNeeded(player, data);
         if (data.isAntiMagicMage()) {
             return processAntiMagicMilestones(player, data);
         }
 
         BladeElement element = GrimoireElementHelper.ensurePlayerElement(player, data);
-        int affinity = data.getGrimoireAffinity();
+        // La pista de la Corte nunca se adelanta a su escalera de rango (los especiales llegan con ventaja)
+        int affinity = Math.min(data.getGrimoireAffinity(), courtCapForRank(data));
         List<AbstractSpell> learned = syncTrackUnlocks(data, element);
 
         boolean manaZoneGranted = false;

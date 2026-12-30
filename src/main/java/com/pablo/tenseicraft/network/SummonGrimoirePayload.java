@@ -48,7 +48,8 @@ public record SummonGrimoirePayload() implements CustomPacketPayload {
             PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
             if (data == null) return;
 
-            if (!data.hasCourtGrimoire()) {
+            com.pablo.tenseicraft.magic.SpecialGrimoireHelper.getChosenPath(player); // migra datos antiguos
+            if (!data.hasPersonalGrimoire()) {
                 player.displayClientMessage(Component.translatable("tenseicraft.grimoire.not_owned"), true);
                 player.playNotifySound(SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 1.0F, 1.0F);
                 return;
@@ -83,7 +84,7 @@ public record SummonGrimoirePayload() implements CustomPacketPayload {
     /** Invoca el grimorio del jugador (también lo usa la cinemática del despertar antimagia). */
     public static void summon(ServerPlayer player) {
         PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
-        if (data == null || !data.hasCourtGrimoire() || data.isGrimoireSummoned()) return;
+        if (data == null || !data.hasPersonalGrimoire() || data.isGrimoireSummoned()) return;
         summon(player, player.serverLevel(), data);
     }
 
@@ -142,11 +143,11 @@ public record SummonGrimoirePayload() implements CustomPacketPayload {
     public static void removeStrayGrimoires(ServerPlayer player) {
         for (int i = 0; i < player.getInventory().items.size(); i++) {
             ItemStack st = player.getInventory().items.get(i);
-            if (st.is(ModItems.COURT_GRIMOIRE.get())) {
+            if (GrimoireElementHelper.isPersonalGrimoireStack(st)) {
                 player.getInventory().items.set(i, ItemStack.EMPTY);
             }
         }
-        if (player.getOffhandItem().is(ModItems.COURT_GRIMOIRE.get())) {
+        if (GrimoireElementHelper.isPersonalGrimoireStack(player.getOffhandItem())) {
             player.getInventory().offhand.set(0, ItemStack.EMPTY);
         }
     }
