@@ -35,6 +35,6 @@ aporte. Reglas de trabajo: ver `AGENTS.md`. Última actualización: 2026-12-30 (
 3. Contenido pendiente:
    - Abismo fases 5, 7 y 8; retomar pociones (`ABYSSAL_WARD` sin uso); dificultad por zona; jefe Gran Conejo; rework de seguidores.
    - Cap.2 Acto 3: tras vencer al Coloso, Jake avisa que el rey pide refuerzos porque **Altair está siendo invadida**. El gancho (`story_ch2_act3_kings_call`) está codeado; la invasión no.
-   - Balance de los Threat Levels altos (Calamidad+): hoy los umbrales de `ThreatLevel` no suben en orden (Calamidad pide más vida que Desastre).
+   - Balance de los Threat Levels altos (Calamidad+): hoy los umbrales de `ThreatLevel` no suben en orden (Calamidad pide más vida que Desastre). Tras la partida larga, decidir si el autoasignador suma la etiqueta `c:bosses` y umbrales configurables.
 4. Mejoras técnicas: smoke test worldgen, DataVersion en `PlayerRpgData`, ~51 literales a lang, validar paquetes, partir clases gigantes, limpiar cachés por semilla al cerrar server, config.
 5. Publicar en Modrinth/CurseForge tras el playtest (subiendo versión en `gradle.properties` y `neoforge.mods.toml`).
