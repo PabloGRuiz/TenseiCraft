@@ -5,6 +5,9 @@ Shared rules for every AI agent working on this repo (Claude Code, Gemini / Anti
 conflicts with what the maintainer says in a task, the task wins for that task; tell them if the rule
 should change.
 
+**Before starting any task, read [`MEMORY.md`](MEMORY.md)**: it is the project's shared diary (current
+state, decisions and why, lessons learned, next steps). **When you finish, update it** (section 8).
+
 ## Rules that never break
 
 1. **Only edit the files assigned to your task.**
@@ -203,6 +206,15 @@ A task is done when:
 5. If the change touches **story or lore**, say so explicitly so the lore bible gets updated. The lore
    bible is a document the maintainers keep **outside this repo**. Don't look for it or create one in the
    repo: put a "Lore:" line in your summary with what changed.
+6. **`MEMORY.md` is updated** (in Spanish):
+   - "Estado actual": what now exists and whether it was built / playtested;
+   - "Decisiones": any new maintainer decision, with its reason;
+   - "Aprendizajes": bugs or traps worth remembering;
+   - "Próximos pasos": tick off what you finished and add what is left.
+
+   Keep it to ~50 lines: merge or delete old entries instead of only appending. Never put real names or
+   personal details in it (nicknames only). If another agent is working in parallel, only the agent that
+   commits last edits it, to avoid conflicts; the other one puts its notes in its summary.
 
 ## 9. Talking to the maintainers
 
