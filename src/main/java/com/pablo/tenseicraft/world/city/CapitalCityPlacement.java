@@ -29,7 +29,8 @@ public class CapitalCityPlacement extends StructurePlacement {
     public static final int DEFAULT_SALT = 71930421;
     public static final int PROTECTION_RADIUS_CHUNKS = 14;
     public static final int SEARCH_STEP_CHUNKS = 8;
-    public static final int SEARCH_MAX_RADIUS_CHUNKS = 96;
+    /** Con Lithosphere los biomas son mucho más grandes: se busca pradera hasta ~4000 bloques del origen. */
+    public static final int SEARCH_MAX_RADIUS_CHUNKS = 256;
 
     private final int spacing;
     private final int separation;

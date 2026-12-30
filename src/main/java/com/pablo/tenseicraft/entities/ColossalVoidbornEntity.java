@@ -110,6 +110,53 @@ public class ColossalVoidbornEntity extends Monster implements ThreatRanked {
         return this.entityData.get(DATA_IS_ELITE);
     }
 
+    // ---------------------------------------------------------------- Coloso del Abismo (Cap. 2)
+
+    /** Vida fija del jefe de la historia (pensado para un grupo). */
+    public static final float STORY_MAX_HEALTH = 3000.0F;
+    private boolean storyBoss = false;
+
+    public boolean isStoryBoss() {
+        return storyBoss;
+    }
+
+    /** Lo convierte en el Coloso del Abismo de la historia principal: rango Amenaza y 3000 de vida. */
+    public void setStoryBoss() {
+        this.storyBoss = true;
+        setElite(true);
+        setBaseStat(Attributes.ATTACK_DAMAGE, 30.0D);
+        setBaseStat(Attributes.ARMOR, 20.0D);
+        setBaseStat(Attributes.ARMOR_TOUGHNESS, 10.0D);
+        setBaseStat(Attributes.KNOCKBACK_RESISTANCE, 1.0D);
+        setBaseStat(Attributes.SCALE, 5.0D);
+        setBaseStat(Attributes.FOLLOW_RANGE, 64.0D);
+        this.xpReward = 1200;
+        this.setPersistenceRequired();
+        enforceStoryHealth();
+        this.setHealth(this.getMaxHealth());
+        updateNameAndThreatTitle();
+        this.bossEvent.setColor(BossEvent.BossBarColor.RED);
+        this.bossEvent.setDarkenScreen(true);
+    }
+
+    /** Los escalados de zona y de jefe no tocan al jefe de la historia: siempre 3000. */
+    private void enforceStoryHealth() {
+        AttributeInstance hp = this.getAttribute(Attributes.MAX_HEALTH);
+        if (hp == null) return;
+        if (Math.abs(this.getMaxHealth() - STORY_MAX_HEALTH) < 0.5F && hp.getModifiers().isEmpty()) return;
+        float ratio = this.getMaxHealth() > 0 ? Math.min(1.0F, this.getHealth() / this.getMaxHealth()) : 1.0F;
+        for (var mod : java.util.List.copyOf(hp.getModifiers())) {
+            hp.removeModifier(mod.id());
+        }
+        hp.setBaseValue(STORY_MAX_HEALTH);
+        this.setHealth(STORY_MAX_HEALTH * ratio);
+    }
+
+    @Override
+    public boolean removeWhenFarAway(double distanceToClosestPlayer) {
+        return !storyBoss && super.removeWhenFarAway(distanceToClosestPlayer);
+    }
+
     public void setElite(boolean elite) {
         this.entityData.set(DATA_IS_ELITE, elite);
     }
@@ -181,7 +228,8 @@ public class ColossalVoidbornEntity extends Monster implements ThreatRanked {
         this.setData(ModAttachments.MOB_RANK, threat.getRankIndex());
 
         MutableComponent name = Component.translatable(
-                isElite() ? "tenseicraft.entity.colossal_voidborn.name.elite" : "tenseicraft.entity.colossal_voidborn.name",
+                storyBoss ? "tenseicraft.entity.colossal_voidborn.name.story"
+                        : isElite() ? "tenseicraft.entity.colossal_voidborn.name.elite" : "tenseicraft.entity.colossal_voidborn.name",
                 threat.getBadge());
         this.setCustomName(name);
         this.setCustomNameVisible(true);
@@ -204,11 +252,20 @@ public class ColossalVoidbornEntity extends Monster implements ThreatRanked {
     public void die(DamageSource damageSource) {
         this.bossEvent.removeAllPlayers();
         super.die(damageSource);
+        if (storyBoss && this.level() instanceof ServerLevel sl) {
+            com.pablo.tenseicraft.story.Chapter2Story.onStoryColossusDefeated(sl, this, damageSource);
+        }
     }
 
     @Override
     protected void dropCustomDeathLoot(ServerLevel level, DamageSource damageSource, boolean recentlyHit) {
         super.dropCustomDeathLoot(level, damageSource, recentlyHit);
+        if (storyBoss) {
+            // Botín del jefe de la historia: bastante más generoso
+            this.spawnAtLocation(new net.minecraft.world.item.ItemStack(ModItems.TENC.get(), 120 + level.getRandom().nextInt(60)));
+            this.spawnAtLocation(new net.minecraft.world.item.ItemStack(ModItems.RADIANT_SOUL_GEM.get(), 3));
+            this.spawnAtLocation(new net.minecraft.world.item.ItemStack(ModItems.VOIDSTEEL_INGOT.get(), 6));
+        }
         // Jefe opcional: Anillo del Acecho Nocturno + Tencs y Cristales de Alma
         this.spawnAtLocation(new net.minecraft.world.item.ItemStack(ModItems.NIGHT_STALKER_RING.get(), 1));
         this.spawnAtLocation(new net.minecraft.world.item.ItemStack(ModItems.TENC.get(), 12 + level.getRandom().nextInt(12)));
@@ -219,6 +276,7 @@ public class ColossalVoidbornEntity extends Monster implements ThreatRanked {
     public void customServerAiStep() {
         super.customServerAiStep();
         this.bossEvent.setProgress(this.getHealth() / Math.max(1.0F, this.getMaxHealth()));
+        if (storyBoss && this.tickCount % 20 == 0) enforceStoryHealth();
 
         if (!this.isAlive()) return;
 
@@ -368,6 +426,7 @@ public class ColossalVoidbornEntity extends Monster implements ThreatRanked {
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putBoolean("IsElite", isElite());
+        tag.putBoolean("StoryBoss", storyBoss);
     }
 
     @Override
@@ -375,6 +434,11 @@ public class ColossalVoidbornEntity extends Monster implements ThreatRanked {
         super.readAdditionalSaveData(tag);
         if (tag.contains("IsElite")) {
             setElite(tag.getBoolean("IsElite"));
+        }
+        this.storyBoss = tag.getBoolean("StoryBoss");
+        if (storyBoss) {
+            this.bossEvent.setColor(BossEvent.BossBarColor.RED);
+            this.bossEvent.setDarkenScreen(true);
         }
         updateNameAndThreatTitle();
     }

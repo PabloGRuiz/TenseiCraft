@@ -45,6 +45,14 @@ public class AstralDialogueScreen extends Screen {
     /** Si no es un dios: el NPC que habla (su retrato está en textures/gui/portraits/&lt;id&gt;.png). */
     @Nullable private final String npcId;
     private final List<Component> pages;
+    /** Opciones al final de la última página (vacío = sin opciones). */
+    private final List<Component> choices;
+    /** Opción elegida (-1 = ninguna: se cierra sin elegir). */
+    private int chosen = -1;
+    /** Opción resaltada con el teclado o el ratón. */
+    private int focus = 0;
+    private int choiceX, choiceW, choiceTop;
+    private static final int CHOICE_H = 16;
     private final int accent;
     private final ResourceLocation portrait;
     private boolean portraitExists;
@@ -65,11 +73,14 @@ public class AstralDialogueScreen extends Screen {
     private static final int NPC_ACCENT = 0xFFE8E8F0;
 
     public static void open(int dialogueId, String godId, List<Component> pages) {
-        if (godId.startsWith(NPC_PREFIX)) {
-            Minecraft.getInstance().setScreen(new AstralDialogueScreen(dialogueId, null, godId.substring(NPC_PREFIX.length()), pages));
-        } else {
-            Minecraft.getInstance().setScreen(new AstralDialogueScreen(dialogueId, GreekGod.fromId(godId), null, pages));
-        }
+        open(dialogueId, godId, pages, List.of());
+    }
+
+    public static void open(int dialogueId, String godId, List<Component> pages, List<Component> choices) {
+        AstralDialogueScreen screen = godId.startsWith(NPC_PREFIX)
+                ? new AstralDialogueScreen(dialogueId, null, godId.substring(NPC_PREFIX.length()), pages, choices)
+                : new AstralDialogueScreen(dialogueId, GreekGod.fromId(godId), null, pages, choices);
+        Minecraft.getInstance().setScreen(screen);
     }
 
     public AstralDialogueScreen(int dialogueId, @Nullable GreekGod god, List<Component> pages) {
@@ -77,11 +88,17 @@ public class AstralDialogueScreen extends Screen {
     }
 
     public AstralDialogueScreen(int dialogueId, @Nullable GreekGod god, @Nullable String npcId, List<Component> pages) {
+        this(dialogueId, god, npcId, pages, List.of());
+    }
+
+    public AstralDialogueScreen(int dialogueId, @Nullable GreekGod god, @Nullable String npcId, List<Component> pages,
+                                List<Component> choices) {
         super(Component.translatable("tenseicraft.astral_dialogue.title"));
         this.dialogueId = dialogueId;
         this.god = god;
         this.npcId = npcId;
         this.pages = pages;
+        this.choices = choices != null ? choices : List.of();
         this.accent = npcId != null ? NPC_ACCENT : accentFor(god);
         this.portrait = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, npcId != null
                 ? "textures/gui/portraits/" + npcId + ".png"
@@ -182,10 +199,34 @@ public class AstralDialogueScreen extends Screen {
 
     // ------------------------------------------------------------------ Entrada
 
+    /** Última página leída y con opciones: el jugador tiene que elegir. */
+    private boolean choicesVisible() {
+        return !choices.isEmpty() && !chunks.isEmpty() && chunk + 1 >= chunks.size() && !typing();
+    }
+
+    private void choose(int index) {
+        if (index < 0 || index >= choices.size()) return;
+        chosen = index;
+        if (minecraft != null) {
+            minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.AMETHYST_BLOCK_CHIME, 1.2F, 0.6F));
+        }
+        onClose();
+    }
+
+    private int choiceAt(double mouseX, double mouseY) {
+        if (!choicesVisible() || mouseX < choiceX || mouseX > choiceX + choiceW) return -1;
+        int i = (int) Math.floor((mouseY - choiceTop) / CHOICE_H);
+        return (mouseY >= choiceTop && i >= 0 && i < choices.size()) ? i : -1;
+    }
+
     private void advance() {
         if (chunks.isEmpty() || System.currentTimeMillis() - openedAt < INPUT_DELAY_MS) return;
         if (typing()) {
             chunkStart = 0; // completa la línea al instante
+            return;
+        }
+        if (choicesVisible()) {
+            choose(focus);
             return;
         }
         if (chunk + 1 < chunks.size()) {
@@ -200,12 +241,38 @@ public class AstralDialogueScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (choicesVisible()) {
+            int i = choiceAt(mouseX, mouseY);
+            if (i >= 0) choose(i);
+            return true;
+        }
         advance();
         return true;
     }
 
     @Override
+    public void mouseMoved(double mouseX, double mouseY) {
+        int i = choiceAt(mouseX, mouseY);
+        if (i >= 0) focus = i;
+        super.mouseMoved(mouseX, mouseY);
+    }
+
+    @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (choicesVisible()) {
+            if (keyCode >= GLFW.GLFW_KEY_1 && keyCode < GLFW.GLFW_KEY_1 + choices.size()) {
+                choose(keyCode - GLFW.GLFW_KEY_1);
+                return true;
+            }
+            if (keyCode == GLFW.GLFW_KEY_UP || keyCode == GLFW.GLFW_KEY_W) {
+                focus = (focus + choices.size() - 1) % choices.size();
+                return true;
+            }
+            if (keyCode == GLFW.GLFW_KEY_DOWN || keyCode == GLFW.GLFW_KEY_S) {
+                focus = (focus + 1) % choices.size();
+                return true;
+            }
+        }
         if (keyCode == GLFW.GLFW_KEY_SPACE || keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
             advance();
             return true;
@@ -240,9 +307,14 @@ public class AstralDialogueScreen extends Screen {
         renderPortrait(g);
         renderSpeaker(g);
         renderBody(g);
-        renderIndicator(g, now);
+        if (choicesVisible()) {
+            renderChoices(g);
+        } else {
+            renderIndicator(g, now);
+        }
 
-        Component hint = Component.translatable("tenseicraft.astral_dialogue.hint");
+        Component hint = Component.translatable(choicesVisible()
+                ? "tenseicraft.astral_dialogue.choose_hint" : "tenseicraft.astral_dialogue.hint");
         int hy = height - barH + (barH - 8) / 2;
         g.drawString(font, hint, (width - font.width(hint)) / 2, hy, 0x88FFFFFF, false);
         Component skip = Component.translatable("tenseicraft.intro.skip");
@@ -320,6 +392,31 @@ public class AstralDialogueScreen extends Screen {
         }
     }
 
+    /** Opciones apiladas sobre la caja, alineadas a su derecha (estilo JRPG). */
+    private void renderChoices(GuiGraphics g) {
+        int maxText = 0;
+        for (int i = 0; i < choices.size(); i++) {
+            maxText = Math.max(maxText, font.width((i + 1) + ". ") + font.width(choices.get(i)));
+        }
+        choiceW = Math.min(boxW - 20, Math.max(140, maxText + 24));
+        choiceX = boxX + boxW - choiceW;
+        choiceTop = boxY - 8 - choices.size() * CHOICE_H;
+        g.fillGradient(choiceX - 2, choiceTop - 3, choiceX + choiceW, boxY - 5, 0xEE141022, 0xF2070510);
+        g.renderOutline(choiceX - 3, choiceTop - 4, choiceW + 4, boxY - 5 - choiceTop + 5, accent);
+        for (int i = 0; i < choices.size(); i++) {
+            int y = choiceTop + i * CHOICE_H;
+            boolean sel = i == focus;
+            if (sel) {
+                g.fill(choiceX, y, choiceX + choiceW - 2, y + CHOICE_H - 1, (accent & 0x00FFFFFF) | 0x38000000);
+                g.drawString(font, "▶", choiceX + 3, y + 4, GOLD, true);
+            }
+            Component label = Component.literal((i + 1) + ". ").append(choices.get(i));
+            FormattedCharSequence fitted = Language.getInstance().getVisualOrder(
+                    font.substrByWidth(label, choiceW - 18));
+            g.drawString(font, fitted, choiceX + 13, y + 4, sel ? 0xFFFFFFFF : 0xFFB8AFC8, sel);
+        }
+    }
+
     private void renderIndicator(GuiGraphics g, long now) {
         if (typing()) return;
         boolean visible = (now / 450) % 2 == 0;
@@ -362,7 +459,7 @@ public class AstralDialogueScreen extends Screen {
             finished = true;
             if (npcId == null) TenseiMusicClient.stopAstralTheme();
             if (Minecraft.getInstance().getConnection() != null) {
-                PacketDistributor.sendToServer(new AstralDialogueDonePayload(dialogueId));
+                PacketDistributor.sendToServer(new AstralDialogueDonePayload(dialogueId, chosen));
             }
         }
         super.removed();

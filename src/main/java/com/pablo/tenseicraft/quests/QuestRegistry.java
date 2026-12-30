@@ -15,13 +15,13 @@ public class QuestRegistry {
     // MISIONES PRINCIPALES — HISTORIA POR CAPÍTULOS Y ACTOS (MainStoryEvents)
     // =========================================================================
 
-    /** Cap. 1 · Acto 1: Despertar (Parte 1). 5 hitos: Jake, Gremio, Nivel 10, Kaelen + Dash, Rango E. */
+    /** Cap. 1 · Acto 1: Despertar (Parte 1). 6 hitos: Jake, Gremio, Nivel 10, Jake (ir a por Kaelen), Kaelen + Dash, Rango E. */
     public static final Quest STORY_CH1_ACT1_AWAKENING = register(Quest.mainQuest(
             "story_ch1_act1_awakening",
             "tenseicraft.quest.story_ch1_act1_awakening.title",
             "tenseicraft.quest.story_ch1_act1_awakening.desc",
             "tenseicraft.quest.story_ch1_act1_awakening.objective",
-            5,
+            6,
             null
     ));
 
@@ -76,6 +76,46 @@ public class QuestRegistry {
             "tenseicraft.quest.story_ch2_act1_abyss_mysteries.objective",
             1,
             "story_ch1_act3_abyss_route"
+    ));
+
+    /** Cap. 2 · Acto 2: Informe del ejército. 1 paso: hablar con Jake (mini cinemática con opciones). */
+    public static final Quest STORY_CH2_ACT2_ARMY_REPORT = register(Quest.mainQuest(
+            "story_ch2_act2_army_report",
+            "tenseicraft.quest.story_ch2_act2_army_report.title",
+            "tenseicraft.quest.story_ch2_act2_army_report.desc",
+            "tenseicraft.quest.story_ch2_act2_army_report.objective",
+            1,
+            "story_ch2_act1_abyss_mysteries"
+    ));
+
+    /** Cap. 2 · Acto 2: Trascender el límite humano. Única meta: nivel de objeto mayor a 100. */
+    public static final Quest STORY_CH2_ACT2_TRANSCEND = register(Quest.mainQuest(
+            "story_ch2_act2_transcend",
+            "tenseicraft.quest.story_ch2_act2_transcend.title",
+            "tenseicraft.quest.story_ch2_act2_transcend.desc",
+            "tenseicraft.quest.story_ch2_act2_transcend.objective",
+            com.pablo.tenseicraft.story.Chapter2Story.TRANSCEND_ILVL,
+            "story_ch2_act2_army_report"
+    ));
+
+    /** Cap. 2 · Acto 2: El Coloso del Abismo (rango Amenaza, 3000 de vida). Derrotarlo cierra el Capítulo 2. */
+    public static final Quest STORY_CH2_ACT2_COLOSSUS = register(Quest.mainQuest(
+            "story_ch2_act2_colossus",
+            "tenseicraft.quest.story_ch2_act2_colossus.title",
+            "tenseicraft.quest.story_ch2_act2_colossus.desc",
+            "tenseicraft.quest.story_ch2_act2_colossus.objective",
+            1,
+            "story_ch2_act2_transcend"
+    ));
+
+    /** Cap. 2 · Acto 3: El llamado del rey. 1 paso: hablar con Jake sobre el ataque a Altair. */
+    public static final Quest STORY_CH2_ACT3_KINGS_CALL = register(Quest.mainQuest(
+            "story_ch2_act3_kings_call",
+            "tenseicraft.quest.story_ch2_act3_kings_call.title",
+            "tenseicraft.quest.story_ch2_act3_kings_call.desc",
+            "tenseicraft.quest.story_ch2_act3_kings_call.objective",
+            1,
+            "story_ch2_act2_colossus"
     ));
 
     public static int computeMainQuestRpgXp(AdventurerRank rank, int currentLevel) {
@@ -589,6 +629,15 @@ public class QuestRegistry {
             1, "erika_duel", 900, ModItems.TENC.get(), 150, 0, false
     ));
 
+    // Portador de un grimorio especial (Tomper / Rana): Erika exige ganarle en duelo con esa magia, sin demonio.
+    public static final Quest COURT_ERIKA_SPECIAL_TRIAL = register(Quest.factionQuest(
+            "court_erika_special_trial",
+            "tenseicraft.quest.court_erika_special_trial.title",
+            "tenseicraft.quest.court_erika_special_trial.desc",
+            FactionType.COURT_MAGES, AdventurerRank.D, QuestType.KILL_SPECIFIC_MOB,
+            1, "erika_duel", 900, ModItems.TENC.get(), 150, 0, false
+    ));
+
     // Primeras misiones como Caballero Mágico: cuenta los contratos de la Corte entregados (PlayerQuestData.claimReward)
     public static final Quest COURT_FIRST_MISSIONS = register(Quest.factionQuest(
             "court_first_missions",
@@ -759,6 +808,21 @@ public class QuestRegistry {
             null, 0, 0, null, false, false, "shadow_frog_dust_3",
             FactionType.HERALDS_OF_GODS, 0, "shadow_frog_boss", false));
 
+    // =========================================================================
+    // PATRONOS DE MAGIA TEMPRANA (Croaky y Tomper) — ver PatronFavorQuests
+    // Una sola misión por pasos cada uno: el encargo, la prueba de combate en su arena y volver a hablarle.
+    // =========================================================================
+
+    public static final Quest CROAKY_FAVOR = register(patronFavor("shadow_frog_favor"));
+    public static final Quest TOMPER_FAVOR = register(patronFavor("tomper_favor"));
+
+    private static Quest patronFavor(String id) {
+        return new Quest(id, "tenseicraft.quest." + id + ".title", "tenseicraft.quest." + id + ".desc",
+                null, AdventurerRank.F, QuestType.KILL_SPECIFIC_MOB, PatronFavorQuests.STEPS, 0, 1500,
+                null, 0, 0, null, false, false, null,
+                FactionType.HERALDS_OF_GODS, 0, null, false);
+    }
+
     private static Quest shadowFrogDust(String id, int count, int xp) {
         return new Quest(id, "tenseicraft.quest." + id + ".title", "tenseicraft.quest." + id + ".desc",
                 null, AdventurerRank.F, QuestType.COLLECT_ITEMS, count, 0, xp,
@@ -803,6 +867,7 @@ public class QuestRegistry {
                     && q.faction() != FactionType.HERALDS_OF_GODS
                     && !AdventurerPath.isPathQuest(q.id())
                     && !q.id().startsWith("shadow_frog_")
+                    && !PatronFavorQuests.isPatronQuest(q.id())
                     && rank.getIndex() >= q.requiredRank().getIndex()) {
                 result.add(q);
             }
@@ -820,6 +885,7 @@ public class QuestRegistry {
                     && !"reaper_mirai_awakening".equals(q.id())
                     && !"court_magic_initiation".equals(q.id())
                     && !"court_erika_trial".equals(q.id())
+                    && !"court_erika_special_trial".equals(q.id())
                     && !"court_first_missions".equals(q.id())
                     && !"court_erika_rematch".equals(q.id())
                     && !"court_eclipse_letter".equals(q.id())

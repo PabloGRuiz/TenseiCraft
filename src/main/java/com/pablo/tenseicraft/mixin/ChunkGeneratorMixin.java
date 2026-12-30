@@ -1,5 +1,6 @@
 package com.pablo.tenseicraft.mixin;
 
+import com.pablo.tenseicraft.world.altair.CityZones;
 import com.pablo.tenseicraft.world.city.CapitalCityPlacement;
 import com.pablo.tenseicraft.world.city.CapitalCityStructure;
 import net.minecraft.core.RegistryAccess;
@@ -22,7 +23,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
  * Impide que otras estructuras (especialmente de otros mods como Iron's Spells) se generen dentro de la
- * zona reservada de la Capital Real o de las Súper Ciudades raras del Overworld.
+ * zona reservada de Ciudad Vega, de Altair, de Polaris o de las aldeas remotas del Overworld.
  */
 @Mixin(ChunkGenerator.class)
 public abstract class ChunkGeneratorMixin {
@@ -56,6 +57,11 @@ public abstract class ChunkGeneratorMixin {
         }
 
         if (CapitalCityPlacement.isProtectedCityChunk(seed, chunkPos.x, chunkPos.z)) {
+            cir.setReturnValue(false);
+            return;
+        }
+        // Altair, Polaris y las aldeas remotas: sus llanos se aplanan después, otras estructuras quedarían flotando
+        if (CityZones.isInsideAnyZone(serverLevel, chunkPos.getMiddleBlockX(), chunkPos.getMiddleBlockZ(), 16)) {
             cir.setReturnValue(false);
         }
     }

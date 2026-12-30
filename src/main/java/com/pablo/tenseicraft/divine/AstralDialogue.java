@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 
 /**
@@ -34,10 +35,11 @@ public final class AstralDialogue {
 
     private static final class Pending {
         final int id;
-        final Consumer<ServerPlayer> onDone;
+        /** Recibe la opción elegida (-1 = ninguna: sin opciones, saltado o tiempo agotado). */
+        final BiConsumer<ServerPlayer, Integer> onDone;
         int ticksLeft = TIMEOUT_TICKS;
 
-        Pending(int id, Consumer<ServerPlayer> onDone) {
+        Pending(int id, BiConsumer<ServerPlayer, Integer> onDone) {
             this.id = id;
             this.onDone = onDone;
         }
@@ -62,15 +64,30 @@ public final class AstralDialogue {
     }
 
     private static void open(ServerPlayer player, String speakerId, List<Component> pages, Consumer<ServerPlayer> onDone) {
+        open(player, speakerId, pages, List.of(), (p, choice) -> onDone.accept(p));
+    }
+
+    /**
+     * Mini cinemática con un NPC que termina en opciones: {@code onChoice} recibe el índice elegido,
+     * o -1 si el jugador la saltó con ESC (o no respondió).
+     */
+    public static void openNpcChoices(ServerPlayer player, String npcId, List<Component> pages, List<Component> choices,
+                                      BiConsumer<ServerPlayer, Integer> onChoice) {
+        open(player, "npc:" + npcId, pages, choices, onChoice);
+    }
+
+    private static void open(ServerPlayer player, String speakerId, List<Component> pages, List<Component> choices,
+                             BiConsumer<ServerPlayer, Integer> onDone) {
         Pending previous = PENDING.remove(player.getUUID());
-        if (previous != null) previous.onDone.accept(player);
+        if (previous != null) previous.onDone.accept(player, -1);
         if (pages.isEmpty()) {
-            onDone.accept(player);
+            onDone.accept(player, -1);
             return;
         }
         int id = NEXT_ID.getAndIncrement();
         PENDING.put(player.getUUID(), new Pending(id, onDone));
-        PacketDistributor.sendToPlayer(player, new OpenAstralDialoguePayload(id, speakerId, List.copyOf(pages)));
+        PacketDistributor.sendToPlayer(player, new OpenAstralDialoguePayload(id, speakerId, List.copyOf(pages),
+                List.copyOf(choices)));
     }
 
     public static boolean isWaiting(ServerPlayer player) {
@@ -79,10 +96,14 @@ public final class AstralDialogue {
 
     /** Lo llama {@code AstralDialogueDonePayload} cuando el cliente cierra la pantalla. */
     public static void finish(ServerPlayer player, int dialogueId) {
+        finish(player, dialogueId, -1);
+    }
+
+    public static void finish(ServerPlayer player, int dialogueId, int choice) {
         Pending p = PENDING.get(player.getUUID());
         if (p == null || p.id != dialogueId) return;
         PENDING.remove(player.getUUID());
-        p.onDone.accept(player);
+        p.onDone.accept(player, choice);
     }
 
     @SubscribeEvent
@@ -94,7 +115,7 @@ public final class AstralDialogue {
             if (--e.getValue().ticksLeft > 0) continue;
             it.remove();
             ServerPlayer player = event.getServer().getPlayerList().getPlayer(e.getKey());
-            if (player != null) e.getValue().onDone.accept(player);
+            if (player != null) e.getValue().onDone.accept(player, -1);
         }
     }
 

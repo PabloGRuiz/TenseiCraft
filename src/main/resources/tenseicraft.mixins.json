@@ -6,7 +6,12 @@
     "StructureManagerAccessor",
     "ChunkGeneratorMixin",
     "RangedAttributeAccessor",
-    "FireBlockMixin"
+    "FireBlockMixin",
+    "StructureSteepSiteMixin",
+    "StructureFoundationsMixin"
+  ],
+  "client": [
+    "ItemInHandLayerMixin"
   ],
   "injectors": {
     "defaultRequire": 1

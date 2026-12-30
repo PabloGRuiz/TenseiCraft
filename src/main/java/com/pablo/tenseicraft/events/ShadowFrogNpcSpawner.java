@@ -85,7 +85,7 @@ public final class ShadowFrogNpcSpawner {
     public static void onServerTick(ServerTickEvent.Post event) {
         ServerLevel overworld = event.getServer().overworld();
         if (overworld == null || overworld.getGameTime() % CHECK_INTERVAL != 0L) return;
-        BlockPos center = CapitalCityManager.resolveVegaCenter(overworld);
+        BlockPos center = homeCenter(overworld);
         boolean anyoneNear = false;
         for (ServerPlayer p : overworld.players()) {
             double dx = p.getX() - center.getX();
@@ -128,9 +128,11 @@ public final class ShadowFrogNpcSpawner {
             return;
         }
 
-        BlockPos plazaProbe = center.offset(0, 0, 11);
+        BlockPos altairPost = com.pablo.tenseicraft.world.altair.AltairCity.getCroakyPost(overworld);
+        BlockPos plazaProbe = altairPost != null ? altairPost : center.offset(0, 0, 11);
         if (!overworld.isLoaded(plazaProbe)) return;
-        BlockPos spawn = CapitalCityManager.getCentralPlazaSpawnPos(overworld, CapitalCityManager.resolveCapitalBaseY(overworld));
+        BlockPos spawn = altairPost != null ? altairPost
+                : CapitalCityManager.getCentralPlazaSpawnPos(overworld, CapitalCityManager.resolveCapitalBaseY(overworld));
         ShadowFrogNpcEntity frog = ModEntities.SHADOW_FROG_NPC.get().create(overworld);
         if (frog == null) return;
         frog.moveTo(spawn.getX() + 0.5D, spawn.getY(), spawn.getZ() + 0.5D, overworld.getRandom().nextFloat() * 360.0F, 0.0F);
@@ -145,6 +147,12 @@ public final class ShadowFrogNpcSpawner {
         d.respawnAt = 0L;
         d.setDirty();
         overworld.sendParticles(ParticleTypes.SQUID_INK, frog.getX(), frog.getY() + 0.3D, frog.getZ(), 16, 0.3D, 0.2D, 0.3D, 0.03D);
+    }
+
+    /** Croaky vive en Altair (Jardín del Estanque); en mundos sin Altair, en Ciudad Vega. */
+    public static BlockPos homeCenter(ServerLevel overworld) {
+        BlockPos altair = com.pablo.tenseicraft.world.altair.AltairCity.getCenter(overworld);
+        return altair != null ? altair : CapitalCityManager.resolveVegaCenter(overworld);
     }
 
     private static void adopt(FrogData d, ShadowFrogNpcEntity frog, BlockPos center) {
@@ -162,13 +170,13 @@ public final class ShadowFrogNpcSpawner {
         if (!sl.dimension().equals(Level.OVERWORLD)) return;
         FrogData d = data(sl);
         if (d.frogUuid == null) {
-            adopt(d, frog, CapitalCityManager.resolveVegaCenter(sl));
+            adopt(d, frog, homeCenter(sl));
             return;
         }
         if (d.frogUuid.equals(frog.getUUID())) return;
         Entity registered = sl.getEntity(d.frogUuid);
         if (registered != null && registered.isAlive()) event.setCanceled(true);
-        else adopt(d, frog, CapitalCityManager.resolveVegaCenter(sl));
+        else adopt(d, frog, homeCenter(sl));
     }
 
     @SubscribeEvent

@@ -95,6 +95,10 @@ public final class StoryWaypointTrailClient {
                 return findNearestEntity(level, player, GuildMasterNpcEntity.class, 160.0);
             }
             if (rpg.getRpgLevel() >= 10 && !rpg.hasSkill("agility_dash")) {
+                // Paso 4: hablar con Jake; paso 5: buscar a Kaelen (en Altair)
+                if (qd.getProgress("story_ch1_act1_awakening") <= 3) {
+                    return findNearestEntity(level, player, WorldTravelerNpcEntity.class, 160.0);
+                }
                 return findNearestEntity(level, player, WindMasterNpcEntity.class, 160.0);
             }
             return null;

@@ -4,13 +4,14 @@ import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.entities.GuildMasterNpcEntity;
 import com.pablo.tenseicraft.network.ModNetworking;
+import com.pablo.tenseicraft.world.altair.AltairCity;
+import com.pablo.tenseicraft.world.altair.CityZones;
+import com.pablo.tenseicraft.world.altair.PolarisCity;
 import com.pablo.tenseicraft.world.city.CapitalCityManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
@@ -22,82 +23,30 @@ import java.util.concurrent.ConcurrentHashMap;
 
 public class KingdomVillageManager {
 
-    private static final String[] KINGDOM_PREFIXES = {
-            "Reino de", "Ducado de", "Corona de", "Principado de",
-            "Condado de", "Imperio de", "Marquesado de", "Tierras de"
-    };
-
-    private static final String[] KINGDOM_NAMES = {
-            "Valoria", "Solsticio", "Eldoria", "Valle Cenizo",
-            "Brumaverde", "Lunargenta", "Aurelia", "Viento Norte",
-            "Oakhaven", "Piedrasol", "Altacresta", "Ríos Profundos",
-            "Corona Solar", "Hierro Viejo", "Cielos Claros", "Torrebruma"
-    };
-
-    private static final String[] VILLAGE_PREFIXES = {
-            "Aldea de", "Pueblo de", "Villa", "Poblado de",
-            "Bastión de", "Fuerte", "Refugio de"
-    };
-
-    private static final String[] VILLAGE_NAMES = {
-            "Robledal", "Aguasclaras", "Fuentedorada", "Montealto",
-            "Colinaverde", "Puerto de Hielo", "Piedras Blancas", "Pinos Altos",
-            "Canto del Río", "Valle Sereno", "Sombraverde", "Sol Naciente",
-            "Brisa Cálida", "Llanura Alta", "Arenas Doradas", "Espino Blanco",
-            "Arroyo Dulce", "Cruz de Hierro", "Luz de Luna", "Bosquepuro"
-    };
-
-    public static Component getKingdomComponent(Level level, BlockPos pos) {
-        long worldSeed = (level instanceof ServerLevel sl) ? sl.getSeed() : 42L;
-        int regX = Math.floorDiv(pos.getX(), 1200);
-        int regZ = Math.floorDiv(pos.getZ(), 1200);
-
-        long hash = ((long) regX * 73856093L) ^ ((long) regZ * 19349663L) ^ worldSeed;
-        int prefixIdx = (int) (Math.abs(hash) % KINGDOM_PREFIXES.length);
-        int nameIdx = (int) (Math.abs(hash >> 8) % KINGDOM_NAMES.length);
-
-        return Component.translatable("tenseicraft.kingdom.full_name",
-                Component.translatable("tenseicraft.kingdom.prefix." + prefixIdx),
-                Component.translatable("tenseicraft.kingdom.name." + nameIdx));
+    /** Clave de traducción del lugar con nombre propio en esa posición, o null si no hay ninguno. */
+    public static String getPlaceKey(Level level, BlockPos pos) {
+        if (level == null || !level.dimension().equals(Level.OVERWORLD)) return null;
+        if (level instanceof ServerLevel sl) {
+            if (CapitalCityManager.isInsideVegaCity(sl, pos)) return "tenseicraft.city.vega_name";
+            long seed = sl.getSeed();
+            if (insideWalls(CityZones.getZone(seed, AltairCity.ZONE_ID), pos)) return "tenseicraft.city.altair_name";
+            if (insideWalls(CityZones.getZone(seed, PolarisCity.ZONE_ID), pos)) return "tenseicraft.city.polaris_name";
+        } else if (CapitalCityManager.isInsideInitialCapital(pos)) {
+            return "tenseicraft.city.vega_name";
+        }
+        return null;
     }
 
-    public static Component getVillageComponent(Level level, BlockPos pos) {
-        if (level != null && level.dimension().equals(Level.OVERWORLD)) {
-            boolean insideVega = (level instanceof ServerLevel sl)
-                    ? CapitalCityManager.isInsideVegaCity(sl, pos)
-                    : CapitalCityManager.isInsideInitialCapital(pos);
-            if (insideVega) {
-                // Los distritos siguen existiendo estructuralmente, pero toda Ciudad Vega reporta un único nombre
-                // para no spammear notificaciones cada vez que el jugador cruza de un distrito a otro.
-                return Component.translatable("tenseicraft.city.vega_name");
-            }
-        }
-
-        BlockPos anchor = findSettlementAnchor(level, pos, 56.0);
-        if (anchor == null) {
-            return null;
-        }
-
-        long worldSeed = (level instanceof ServerLevel sl) ? sl.getSeed() : 42L;
-        int cellX = Math.floorDiv(anchor.getX(), 96);
-        int cellZ = Math.floorDiv(anchor.getZ(), 96);
-
-        long hash = ((long) cellX * 83492791L) ^ ((long) cellZ * 29712157L) ^ worldSeed;
-        int prefixIdx = (int) (Math.abs(hash) % VILLAGE_PREFIXES.length);
-        int nameIdx = (int) (Math.abs(hash >> 8) % VILLAGE_NAMES.length);
-
-        return Component.translatable("tenseicraft.village.full_name",
-                Component.translatable("tenseicraft.village.prefix." + prefixIdx),
-                Component.translatable("tenseicraft.village.name." + nameIdx));
+    private static boolean insideWalls(CityZones.CityZone zone, BlockPos pos) {
+        if (zone == null) return false;
+        int r = zone.wallRadius() + 3;
+        return Math.abs(pos.getX() - zone.centerX()) <= r && Math.abs(pos.getZ() - zone.centerZ()) <= r;
     }
 
-    /**
-     * Obtiene el nombre de la Aldea si la posición está dentro de un asentamiento civil (aldeanos o gremio).
-     * Si no hay asentamiento, retorna null.
-     */
+    /** Nombre (ya traducido) de la ciudad en esa posición, o null fuera de las ciudades con nombre. */
     public static String getVillageName(Level level, BlockPos pos) {
-        Component comp = getVillageComponent(level, pos);
-        return comp != null ? comp.getString() : null;
+        String key = getPlaceKey(level, pos);
+        return key != null ? Component.translatable(key).getString() : null;
     }
 
     /**
@@ -151,40 +100,20 @@ public class KingdomVillageManager {
     }
 
     /**
-     * Actualiza y sincroniza la ubicación del jugador, enviando notificación si entra a una nueva aldea.
+     * Guarda en silencio dónde está el jugador (para la tarjeta de aventurero). Sin avisos en pantalla:
+     * las ciudades ya se reconocen por sus murallas y distritos.
      */
     public static void checkPlayerLocation(ServerPlayer player) {
         if (player.level().dimension() != Level.OVERWORLD || !player.isAlive()) {
             return;
         }
-
-        BlockPos pos = player.blockPosition();
-        Level level = player.level();
-
-        Component kingdomComp = getKingdomComponent(level, pos);
-        Component villageComp = getVillageComponent(level, pos);
-        String kingdom = kingdomComp.getString();
-        String village = (villageComp != null) ? villageComp.getString() : null;
-
-        String fullLocation = (village != null)
-                ? village + " (" + kingdom + ")"
-                : Component.translatable("tenseicraft.kingdom.wildlands", kingdom).getString();
+        String key = getPlaceKey(player.level(), player.blockPosition());
+        String location = key != null ? key : "tenseicraft.location.wilds";
 
         PlayerRpgData rpgData = player.getData(ModAttachments.PLAYER_RPG_DATA);
-        if (rpgData != null) {
-            String prevLoc = rpgData.getCurrentLocationName();
-            if (!fullLocation.equals(prevLoc)) {
-                rpgData.setCurrentLocationName(fullLocation);
-
-                // Si entró a una aldea desde fuera u otra aldea, avisar en la Action Bar
-                if (villageComp != null && village != null && (prevLoc == null || !prevLoc.startsWith(village))) {
-                    Component announcement = Component.translatable("tenseicraft.kingdom.entered_village", villageComp, kingdomComp);
-                    player.displayClientMessage(announcement, true);
-                    player.playNotifySound(SoundEvents.NOTE_BLOCK_BELL.value(), SoundSource.PLAYERS, 0.7f, 1.0f);
-                }
-
-                ModNetworking.syncToPlayer(player);
-            }
+        if (rpgData != null && !location.equals(rpgData.getCurrentLocationName())) {
+            rpgData.setCurrentLocationName(location);
+            ModNetworking.syncToPlayer(player);
         }
     }
 }

@@ -49,7 +49,7 @@ public final class KaelenVisitingSpawner {
         ServerLevel overworld = event.getServer().overworld();
         if (overworld == null || overworld.getGameTime() % CHECK_INTERVAL != 0L) return;
         try {
-            BlockPos center = CapitalCityManager.resolveVegaCenter(overworld);
+            BlockPos center = homeCenter(overworld);
             boolean anyoneNear = false;
             for (ServerPlayer p : overworld.players()) {
                 double dx = p.getX() - center.getX();
@@ -103,10 +103,9 @@ public final class KaelenVisitingSpawner {
             return;
         }
 
-        BlockPos plazaProbe = center.offset(0, 0, 11);
+        BlockPos plazaProbe = homeSpawnProbe(overworld, center);
         if (!overworld.isLoaded(plazaProbe)) return;
-        BlockPos spawn = CapitalCityManager.getCentralPlazaSpawnPos(overworld,
-                CapitalCityManager.resolveCapitalBaseY(overworld));
+        BlockPos spawn = homeSpawn(overworld);
         WindMasterNpcEntity kaelen = ModEntities.WIND_MASTER_NPC.get().create(overworld);
         if (kaelen == null) return;
         kaelen.moveTo(spawn.getX() + 0.5D, spawn.getY(), spawn.getZ() + 0.5D,
@@ -140,13 +139,32 @@ public final class KaelenVisitingSpawner {
         kaelen.restrictTo(center, HOME_RADIUS);
         if (kaelen.distanceToSqr(center.getX() + 0.5D, kaelen.getY(), center.getZ() + 0.5D)
                 > RETURN_DISTANCE * RETURN_DISTANCE) {
-            BlockPos plazaProbe = center.offset(0, 0, 11);
+            BlockPos plazaProbe = homeSpawnProbe(overworld, center);
             if (!overworld.isLoaded(plazaProbe)) return;
-            BlockPos spawn = CapitalCityManager.getCentralPlazaSpawnPos(overworld,
-                    CapitalCityManager.resolveCapitalBaseY(overworld));
+            BlockPos spawn = homeSpawn(overworld);
             kaelen.getNavigation().stop();
             kaelen.teleportTo(spawn.getX() + 0.5D, spawn.getY(), spawn.getZ() + 0.5D);
         }
+    }
+
+    /**
+     * Kaelen vive en Altair, en el Patio de los Vientos del Barrio de los Maestros; en mundos sin Altair, en Vega.
+     * El centro de su zona de paseo es su pabellón (en Vega, el centro de la ciudad).
+     */
+    public static BlockPos homeCenter(ServerLevel overworld) {
+        BlockPos post = com.pablo.tenseicraft.world.altair.AltairCity.getKaelenPost(overworld);
+        return post != null ? post : CapitalCityManager.resolveVegaCenter(overworld);
+    }
+
+    private static BlockPos homeSpawnProbe(ServerLevel overworld, BlockPos center) {
+        BlockPos post = com.pablo.tenseicraft.world.altair.AltairCity.getKaelenPost(overworld);
+        return post != null ? post : center.offset(0, 0, 11);
+    }
+
+    private static BlockPos homeSpawn(ServerLevel overworld) {
+        BlockPos post = com.pablo.tenseicraft.world.altair.AltairCity.getKaelenPost(overworld);
+        return post != null ? post : CapitalCityManager.getCentralPlazaSpawnPos(overworld,
+                CapitalCityManager.resolveCapitalBaseY(overworld));
     }
 
     private static void adopt(KaelenWorldData d, WindMasterNpcEntity kaelen) {

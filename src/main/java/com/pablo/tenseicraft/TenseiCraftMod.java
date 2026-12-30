@@ -102,6 +102,7 @@ public class TenseiCraftMod {
 
         // Register Custom Worldgen Structures (Super Ciudades)
         ModStructures.register(modEventBus);
+        com.pablo.tenseicraft.world.altair.ModAltairWorldgen.register(modEventBus);
 
         // Register Attachment Types
         ModAttachments.ATTACHMENT_TYPES.register(modEventBus);
@@ -197,6 +198,7 @@ public class TenseiCraftMod {
         event.put(ModEntities.ALCHEMIST.get(), com.pablo.tenseicraft.entities.AlchemistNpcEntity.createAttributes().build());
         event.put(ModEntities.TOMPER.get(), com.pablo.tenseicraft.entities.TomperNpcEntity.createAttributes().build());
         event.put(ModEntities.TOMPER_BEAR.get(), com.pablo.tenseicraft.entities.TomperBearEntity.createAttributes().build());
+        event.put(ModEntities.GIANT_TEDDY_BEAR.get(), com.pablo.tenseicraft.entities.GiantTeddyBearEntity.createAttributes().build());
     }
 
     private void registerSpawnPlacements(RegisterSpawnPlacementsEvent event) {

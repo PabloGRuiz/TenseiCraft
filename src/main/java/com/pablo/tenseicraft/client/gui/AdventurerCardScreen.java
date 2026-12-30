@@ -281,9 +281,11 @@ public class AdventurerCardScreen extends Screen {
         guiGraphics.drawString(font, RpgUiHelper.clip(font, Component.translatable("tenseicraft.gui.card.hp_mana", hp, maxHp, mana, maxMana).getString(), maxW), x, statY + 62, 0xFFFFFFFF, false);
 
         String loc = data.getCurrentLocationName();
-        if (loc == null || loc.isEmpty()) {
-            loc = Component.translatable("tenseicraft.gui.card.default_location").getString();
+        if (loc == null || loc.isEmpty() || !loc.startsWith("tenseicraft.")) {
+            // Vacío o guardado con el sistema viejo de nombres aleatorios
+            loc = "tenseicraft.gui.card.default_location";
         }
+        loc = Component.translatable(loc).getString();
         guiGraphics.drawString(font, RpgUiHelper.clip(font, Component.translatable("tenseicraft.gui.card.location_line", loc).getString(), maxW), x, statY + 75, 0xFFFFFFFF, false);
     }
 

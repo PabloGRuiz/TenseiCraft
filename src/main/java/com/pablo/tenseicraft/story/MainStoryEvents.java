@@ -44,7 +44,9 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 public final class MainStoryEvents {
 
     public static final String ACT1_QUEST_ID = "story_ch1_act1_awakening";
-    public static final int ACT1_STEPS = 5;
+    public static final int ACT1_STEPS = 6;
+    /** Jake already sent the player to find Kaelen (level 10 step). */
+    public static final String TAG_KAELEN_BRIEFED = "TenseiStoryKaelenBriefed";
     public static final int ACT1_LEVEL_TARGET = 10;
 
     public static final String ACT2_AWAKENING_ID = "story_ch1_act2_awakening";
@@ -107,13 +109,37 @@ public final class MainStoryEvents {
     // =====================================================================
 
     /** Milestones reached, counted in order: a later milestone never counts before the earlier ones. */
-    public static int computeAct1Progress(PlayerRpgData rpg) {
+    public static int computeAct1Progress(ServerPlayer player, PlayerRpgData rpg) {
         if (!rpg.hasMetWorldTraveler()) return 0;
         if (!rpg.isGuildRegistered()) return 1;
         if (rpg.getRpgLevel() < ACT1_LEVEL_TARGET) return 2;
-        if (!rpg.hasSkill("agility_dash")) return 3;
-        if (rpg.getRank().getIndex() < AdventurerRank.E.getIndex()) return 4;
-        return 5;
+        boolean dash = rpg.hasSkill("agility_dash");
+        if (!dash && !player.getPersistentData().getBoolean(TAG_KAELEN_BRIEFED)) return 3;
+        if (!dash) return 4;
+        if (rpg.getRank().getIndex() < AdventurerRank.E.getIndex()) return 5;
+        return 6;
+    }
+
+    /**
+     * Called by Jake's dialogue. On the "talk to Jake" step (level 10) Jake sends the player to Kaelen, in Altair
+     * (or in Vega on worlds without Altair), and the step is done. While the duel is pending he reminds it.
+     * Returns the line key, or null when it does not apply.
+     */
+    public static String onTalkToJakeAboutKaelen(ServerPlayer player) {
+        PlayerQuestData quests = player.getData(ModAttachments.PLAYER_QUEST_DATA);
+        PlayerRpgData rpg = player.getData(ModAttachments.PLAYER_RPG_DATA);
+        if (quests == null || rpg == null || !quests.isQuestActive(ACT1_QUEST_ID)) return null;
+        int progress = computeAct1Progress(player, rpg);
+        boolean altair = com.pablo.tenseicraft.world.altair.AltairCity.getCenter(player.serverLevel()) != null;
+        if (progress == 3) {
+            player.getPersistentData().putBoolean(TAG_KAELEN_BRIEFED, true);
+            syncAct1(player);
+            return altair ? "tenseicraft.story.jake.kaelen_briefing" : "tenseicraft.story.jake.kaelen_briefing_vega";
+        }
+        if (progress == 4) {
+            return altair ? "tenseicraft.story.jake.kaelen_reminder" : "tenseicraft.story.jake.kaelen_reminder_vega";
+        }
+        return null;
     }
 
     public static void syncAct1(ServerPlayer player) {
@@ -133,7 +159,7 @@ public final class MainStoryEvents {
         }
 
         int previous = quests.getProgress(ACT1_QUEST_ID);
-        int computed = Math.min(ACT1_STEPS, computeAct1Progress(rpg));
+        int computed = Math.min(ACT1_STEPS, computeAct1Progress(player, rpg));
 
         if (justAssigned && computed < ACT1_STEPS) {
             player.sendSystemMessage(Component.translatable("tenseicraft.quest.new_main.title", quest.getTitle()));
@@ -181,7 +207,7 @@ public final class MainStoryEvents {
     }
 
     /** Gives a story quest (if not given yet), pins it and announces it. Returns true if it was given now. */
-    private static boolean startQuest(ServerPlayer player, PlayerQuestData quests, String questId, Component objective) {
+    static boolean startQuest(ServerPlayer player, PlayerQuestData quests, String questId, Component objective) {
         Quest quest = QuestRegistry.getQuest(questId);
         if (quest == null || quests.isQuestActive(questId) || quests.isQuestClaimed(questId)) return false;
         quests.acceptQuest(questId);
@@ -613,6 +639,8 @@ public final class MainStoryEvents {
                     .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.ITALIC));
             player.playNotifySound(SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.6F, 1.0F);
         }
+        // Cap. 2 · Acto 2: Jake tiene noticias del ejército
+        Chapter2Story.onAct1Completed(player, quests);
         ModNetworking.syncQuestsToPlayer(player);
     }
 
@@ -623,6 +651,8 @@ public final class MainStoryEvents {
     public static final class AbyssStoryData extends net.minecraft.world.level.saveddata.SavedData {
         private final java.util.Set<java.util.UUID> graced = new java.util.HashSet<>();
         private final java.util.Set<java.util.UUID> visited = new java.util.HashSet<>();
+        /** Alguien de este mundo derrotó al Coloso del Abismo: desde entonces hay Colosos en las invasiones. */
+        private boolean colossusDefeated;
 
         public static AbyssStoryData get(net.minecraft.server.MinecraftServer server) {
             return server.overworld().getDataStorage().computeIfAbsent(
@@ -634,6 +664,7 @@ public final class MainStoryEvents {
             AbyssStoryData d = new AbyssStoryData();
             readUuids(tag, "Graced", d.graced);
             readUuids(tag, "Visited", d.visited);
+            d.colossusDefeated = tag.getBoolean("ColossusDefeated");
             return d;
         }
 
@@ -641,6 +672,7 @@ public final class MainStoryEvents {
         public net.minecraft.nbt.CompoundTag save(net.minecraft.nbt.CompoundTag tag, net.minecraft.core.HolderLookup.Provider provider) {
             writeUuids(tag, "Graced", graced);
             writeUuids(tag, "Visited", visited);
+            tag.putBoolean("ColossusDefeated", colossusDefeated);
             return tag;
         }
 
@@ -675,9 +707,21 @@ public final class MainStoryEvents {
         public void markVisited(java.util.UUID id) {
             if (visited.add(id)) setDirty();
         }
+
+        public boolean isColossusDefeated() {
+            return colossusDefeated;
+        }
+
+        /** @return true si es la primera vez en este mundo. */
+        public boolean markColossusDefeated() {
+            if (colossusDefeated) return false;
+            colossusDefeated = true;
+            setDirty();
+            return true;
+        }
     }
 
-    /** Text of milestone {@code index} (0..4). */
+    /** Text of milestone {@code index} (0..5). */
     public static String stepKey(int index) {
         int clamped = Math.max(0, Math.min(ACT1_STEPS - 1, index));
         return "tenseicraft.quest.story_ch1_act1_awakening.step" + (clamped + 1);

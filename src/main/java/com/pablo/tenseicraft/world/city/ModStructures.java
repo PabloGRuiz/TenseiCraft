@@ -49,11 +49,21 @@ public final class ModStructures {
             STRUCTURE_PIECES.register("divine_shrine",
                     () -> (StructurePieceType.ContextlessType) com.pablo.tenseicraft.world.shrine.DivineShrinePiece::new);
 
+    // Isla Grande de Ciudad Vega: da forma al terreno antes que las estructuras
+    public static final DeferredRegister<net.minecraft.world.level.levelgen.feature.Feature<?>> FEATURES =
+            DeferredRegister.create(Registries.FEATURE, TenseiCraftMod.MOD_ID);
+
+    public static final DeferredHolder<net.minecraft.world.level.levelgen.feature.Feature<?>,
+            com.pablo.tenseicraft.world.island.VegaIslandFeature> VEGA_ISLAND_FEATURE =
+            FEATURES.register("vega_island", () -> new com.pablo.tenseicraft.world.island.VegaIslandFeature(
+                    net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration.CODEC));
+
     private ModStructures() {}
 
     public static void register(IEventBus modEventBus) {
         STRUCTURE_TYPES.register(modEventBus);
         STRUCTURE_PIECES.register(modEventBus);
         STRUCTURE_PLACEMENTS.register(modEventBus);
+        FEATURES.register(modEventBus);
     }
 }

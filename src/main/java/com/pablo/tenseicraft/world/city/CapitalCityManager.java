@@ -102,6 +102,7 @@ public class CapitalCityManager {
     public static final String ROLE_REDFOX = "redfox";
     public static final String ROLE_WORLD_TRAVELER = "world_traveler";
     public static final String ROLE_ERIKA = "erika";
+    public static final String ROLE_TOMPER = "tomper";
 
     private static final int TARGET_VILLAGERS = 28;
     private static final int TARGET_YOUNG = 18;
@@ -417,7 +418,12 @@ public class CapitalCityManager {
             TenseiCraftMod.LOGGER.warn("No se pudo inspeccionar baseY de Ciudad Vega directamente: {}", t.getMessage());
         }
 
-        if (resolvedY <= overworld.getMinBuildHeight() + 5) {
+        // Mundos nuevos: la Isla Grande siempre fija la altura de Vega
+        if (resolvedY < overworld.getSeaLevel() - 10
+                && com.pablo.tenseicraft.world.island.VegaIsland.isEnabled(overworld.getSeed())) {
+            resolvedY = com.pablo.tenseicraft.world.island.VegaIsland.baseY(overworld.getSeaLevel());
+        }
+        if (resolvedY < overworld.getSeaLevel() - 10) {
             int seamX = vcx;
             int seamZ = vcz + 10;
             overworld.getChunk(seamX >> 4, seamZ >> 4);
@@ -614,6 +620,18 @@ public class CapitalCityManager {
                     cityBounds.inflate(24.0D), forceLoadLandmarks);
             if (wt != null) {
                 wt.setHomePos(wt.blockPosition());
+                spawned++;
+            }
+
+            // 5c. Tomper -> Plaza Central, al otro lado de la fuente (pasea sin alejarse de la plaza).
+            //     En los mundos con Altair vive en su taller de allí (StarCityPopulation).
+            com.pablo.tenseicraft.entities.TomperNpcEntity tomper = com.pablo.tenseicraft.world.altair.AltairCity.getCenter(overworld) != null
+                    ? null : ensureLandmark(overworld, ROLE_TOMPER,
+                    com.pablo.tenseicraft.entities.TomperNpcEntity.class, ModEntities.TOMPER.get(),
+                    plazaSpawn.getX() - 4, baseY, plazaSpawn.getZ() + 3,
+                    cityBounds.inflate(24.0D), forceLoadLandmarks);
+            if (tomper != null) {
+                tomper.setHomePos(tomper.blockPosition());
                 spawned++;
             }
         }

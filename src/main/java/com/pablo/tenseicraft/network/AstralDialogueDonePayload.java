@@ -11,13 +11,20 @@ import net.minecraft.server.level.ServerPlayer;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 /** C->S: el jugador terminó (o saltó) el diálogo astral; el encuentro puede continuar. */
-public record AstralDialogueDonePayload(int dialogueId) implements CustomPacketPayload {
+public record AstralDialogueDonePayload(int dialogueId, int choice) implements CustomPacketPayload {
+
+    /** Cerrado sin elegir (o diálogo sin opciones). */
+    public AstralDialogueDonePayload(int dialogueId) {
+        this(dialogueId, -1);
+    }
 
     public static final Type<AstralDialogueDonePayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "astral_dialogue_done"));
 
-    public static final StreamCodec<ByteBuf, AstralDialogueDonePayload> STREAM_CODEC =
-            ByteBufCodecs.VAR_INT.map(AstralDialogueDonePayload::new, AstralDialogueDonePayload::dialogueId);
+    public static final StreamCodec<ByteBuf, AstralDialogueDonePayload> STREAM_CODEC = StreamCodec.composite(
+            ByteBufCodecs.VAR_INT, AstralDialogueDonePayload::dialogueId,
+            ByteBufCodecs.VAR_INT, AstralDialogueDonePayload::choice,
+            AstralDialogueDonePayload::new);
 
     @Override
     public Type<? extends CustomPacketPayload> type() {
@@ -26,7 +33,7 @@ public record AstralDialogueDonePayload(int dialogueId) implements CustomPacketP
 
     public static void handle(AstralDialogueDonePayload payload, IPayloadContext context) {
         context.enqueueWork(() -> {
-            if (context.player() instanceof ServerPlayer player) AstralDialogue.finish(player, payload.dialogueId());
+            if (context.player() instanceof ServerPlayer player) AstralDialogue.finish(player, payload.dialogueId(), payload.choice());
         });
     }
 }

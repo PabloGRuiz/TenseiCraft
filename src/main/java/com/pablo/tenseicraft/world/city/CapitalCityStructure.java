@@ -76,55 +76,52 @@ public class CapitalCityStructure extends Structure {
     }
 
     private static ChunkPos findUniqueVegaChunk(long seed, BiomeSource biomeSource, Climate.Sampler sampler,
-                                                Predicate<Holder<Biome>> validBiomePredicate) {
+                                                Predicate<Holder<Biome>> ignoredStructureBiomes) {
+        // Siempre el mismo criterio (pradera), venga la llamada del worldgen o del servidor: el resultado debe coincidir
         return UNIQUE_VEGA_CHUNK_BY_SEED.computeIfAbsent(seed, s -> {
-            int step = CapitalCityPlacement.SEARCH_STEP_CHUNKS;
-            int maxRing = CapitalCityPlacement.SEARCH_MAX_RADIUS_CHUNKS / step;
+            // 1) Pradera rodeada de tierra firme; 2) cualquier tierra firme llana; 3) el origen
+            ChunkPos found = spiralSearch(biomeSource, sampler, biome -> biome.is(PLAINS_CITY_BIOME_TAG));
+            if (found == null) {
+                found = spiralSearch(biomeSource, sampler, biome -> !biome.is(BiomeTags.IS_MOUNTAIN)
+                        && !biome.is(BiomeTags.IS_BEACH) && !biome.is(BiomeTags.IS_BADLANDS));
+            }
+            if (found == null) {
+                TenseiCraftMod.LOGGER.warn("[Vega] No se encontró tierra firme cerca del origen: Vega se levanta en (0, 0)");
+                found = new ChunkPos(0, 0);
+            }
+            return found;
+        });
+    }
 
-            for (int ring = 0; ring <= maxRing; ring++) {
-                for (int ix = -ring; ix <= ring; ix++) {
-                    for (int iz = -ring; iz <= ring; iz++) {
-                        if (Math.max(Math.abs(ix), Math.abs(iz)) != ring) {
-                            continue;
-                        }
-                        int cx = ix * step;
-                        int cz = iz * step;
-                        int bx = (cx << 4) + 8;
-                        int bz = (cz << 4) + 8;
+    private static ChunkPos spiralSearch(BiomeSource biomeSource, Climate.Sampler sampler, Predicate<Holder<Biome>> wanted) {
+        int step = CapitalCityPlacement.SEARCH_STEP_CHUNKS;
+        int maxRing = CapitalCityPlacement.SEARCH_MAX_RADIUS_CHUNKS / step;
+        for (int ring = 0; ring <= maxRing; ring++) {
+            for (int ix = -ring; ix <= ring; ix++) {
+                for (int iz = -ring; iz <= ring; iz++) {
+                    if (Math.max(Math.abs(ix), Math.abs(iz)) != ring) continue;
+                    int cx = ix * step;
+                    int cz = iz * step;
+                    int bx = (cx << 4) + 8;
+                    int bz = (cz << 4) + 8;
 
-                        Holder<Biome> centerBiome = biomeSource.getNoiseBiome(
-                                QuartPos.fromBlock(bx),
-                                QuartPos.fromBlock(68),
-                                QuartPos.fromBlock(bz),
-                                sampler
-                        );
-                        if (!isValidPlainsCityBiome(validBiomePredicate, centerBiome)) {
-                            continue;
-                        }
+                    Holder<Biome> centerBiome = biomeSource.getNoiseBiome(
+                            QuartPos.fromBlock(bx), QuartPos.fromBlock(68), QuartPos.fromBlock(bz), sampler);
+                    if (!isValidPlainsCityBiome(wanted, centerBiome)) continue;
 
-                        // Verificar también que al menos 3 de 4 puntos alrededor del centro sean pradera/tierra firme
-                        // para evitar generar en un islote diminuto rodeado de océano
-                        int validSurrounding = 0;
-                        int[][] checks = {{-64, 0}, {64, 0}, {0, -64}, {0, 64}};
-                        for (int[] off : checks) {
-                            Holder<Biome> nb = biomeSource.getNoiseBiome(
-                                    QuartPos.fromBlock(bx + off[0]),
-                                    QuartPos.fromBlock(68),
-                                    QuartPos.fromBlock(bz + off[1]),
-                                    sampler
-                            );
-                            if (!nb.is(BiomeTags.IS_OCEAN) && !nb.is(BiomeTags.IS_DEEP_OCEAN)) {
-                                validSurrounding++;
-                            }
-                        }
-                        if (validSurrounding >= 3) {
-                            return new ChunkPos(cx, cz);
-                        }
+                    // Al menos 3 de 4 puntos alrededor deben ser tierra firme (nada de islotes diminutos)
+                    int validSurrounding = 0;
+                    int[][] checks = {{-64, 0}, {64, 0}, {0, -64}, {0, 64}};
+                    for (int[] off : checks) {
+                        Holder<Biome> nb = biomeSource.getNoiseBiome(
+                                QuartPos.fromBlock(bx + off[0]), QuartPos.fromBlock(68), QuartPos.fromBlock(bz + off[1]), sampler);
+                        if (!nb.is(BiomeTags.IS_OCEAN) && !nb.is(BiomeTags.IS_DEEP_OCEAN)) validSurrounding++;
                     }
+                    if (validSurrounding >= 3) return new ChunkPos(cx, cz);
                 }
             }
-            return new ChunkPos(0, 0);
-        });
+        }
+        return null;
     }
 
     private static boolean isValidPlainsCityBiome(Predicate<Holder<Biome>> validBiomePredicate, Holder<Biome> biome) {
@@ -162,7 +159,10 @@ public class CapitalCityStructure extends Structure {
                 sampleCount++;
             }
         }
-        int baseY = Math.max(seaLevel + 2, Math.min(96, Math.round((float) sampleSum / sampleCount)));
+        // Mundos nuevos: Vega se levanta sobre la Isla Grande, siempre llana y a la misma altura
+        int baseY = com.pablo.tenseicraft.world.island.VegaIsland.isEnabled(context.seed())
+                ? com.pablo.tenseicraft.world.island.VegaIsland.baseY(seaLevel)
+                : Math.max(seaLevel + 2, Math.min(96, Math.round((float) sampleSum / sampleCount)));
         BlockPos origin = new BlockPos(centerX, baseY, centerZ);
 
         return Optional.of(new GenerationStub(origin, builder -> generatePieces(builder, context, centerX, baseY, centerZ, true)));

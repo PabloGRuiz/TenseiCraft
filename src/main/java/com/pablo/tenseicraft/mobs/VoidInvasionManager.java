@@ -403,6 +403,15 @@ public class VoidInvasionManager {
             default -> { leeches = 5; voidborns = 3; hornless = 3; horned = 4; stalkers = 3; executors = 4; colossals = 3; }
         }
 
+        // Los Colosos solo invaden un mundo cuando alguien derrotó al Coloso del Abismo (fin del Cap. 2).
+        // Hasta entonces su lugar lo ocupan Verdugos.
+        net.minecraft.server.MinecraftServer server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer();
+        if (colossals > 0 && (server == null
+                || !com.pablo.tenseicraft.story.MainStoryEvents.AbyssStoryData.get(server).isColossusDefeated())) {
+            executors += colossals;
+            colossals = 0;
+        }
+
         InvaderKind voidbornKind = invLevel >= 5 ? InvaderKind.VOIDBORN_RANK_A : InvaderKind.VOIDBORN;
         List<InvaderKind> roster = new ArrayList<>();
         repeat(roster, InvaderKind.LEECH, leeches);

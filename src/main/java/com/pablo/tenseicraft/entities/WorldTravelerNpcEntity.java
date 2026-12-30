@@ -180,13 +180,25 @@ public class WorldTravelerNpcEntity extends PathfinderMob {
             boolean castleAlreadyDone = questData != null
                     && (questData.isQuestClaimed(com.pablo.tenseicraft.story.MainStoryEvents.ACT2_CASTLE_ID)
                         || questData.isCompleted(com.pablo.tenseicraft.story.MainStoryEvents.ACT2_CASTLE_ID));
-            boolean deliveredCipher = !firstMeeting
+            // Cap. 1 · Acto 1 (nivel 10): Jake te manda a buscar a Kaelen a Altair
+            String kaelenLine = firstMeeting ? null
+                    : com.pablo.tenseicraft.story.MainStoryEvents.onTalkToJakeAboutKaelen(serverPlayer);
+            boolean deliveredCipher = !firstMeeting && kaelenLine == null
                     && com.pablo.tenseicraft.story.MainStoryEvents.onDeliverCultCipherToJake(serverPlayer);
             boolean startedCatacombsAct2 = !firstMeeting && !deliveredCipher
                     && com.pablo.tenseicraft.story.MainStoryEvents.onTalkToJakeAct2(serverPlayer);
             // Cap. 1 · Acto 3: Jake no sabe nada del Abismo y te manda con Alice o Rufus
-            String abyssLine = (firstMeeting || deliveredCipher || startedCatacombsAct2) ? null
+            String abyssLine = (firstMeeting || kaelenLine != null || deliveredCipher || startedCatacombsAct2) ? null
                     : com.pablo.tenseicraft.story.MainStoryEvents.onTalkToJakeAct3(serverPlayer);
+
+            // Cap. 2: los momentos importantes con Jake son mini cinemáticas con opciones
+            if (!firstMeeting && kaelenLine == null && !deliveredCipher && !startedCatacombsAct2 && abyssLine == null
+                    && com.pablo.tenseicraft.story.Chapter2Story.tryOpenJakeCinematic(serverPlayer)) {
+                return InteractionResult.SUCCESS;
+            }
+            if (!firstMeeting && kaelenLine == null && !deliveredCipher && !startedCatacombsAct2 && abyssLine == null) {
+                abyssLine = com.pablo.tenseicraft.story.Chapter2Story.jakeLine(serverPlayer);
+            }
 
             if (deliveredCipher) {
                 serverPlayer.serverLevel().playSound(null, this.getX(), this.getY(), this.getZ(),
@@ -197,6 +209,7 @@ public class WorldTravelerNpcEntity extends PathfinderMob {
 
             String greeting = firstMeeting
                     ? "tenseicraft.dialogue.world_traveler.first_greeting"
+                    : kaelenLine != null ? kaelenLine
                     : (deliveredCipher
                         ? (castleAlreadyDone
                             ? "tenseicraft.story.jake.cipher_delivered_repeat"

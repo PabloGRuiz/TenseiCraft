@@ -1,0 +1,42 @@
+{
+  "has_precipitation": true,
+  "temperature": 0.05,
+  "downfall": 0.5,
+  "effects": {
+    "fog_color": 12638463,
+    "sky_color": 8364543,
+    "water_color": 4020182,
+    "water_fog_color": 329011,
+    "grass_color": 8436375,
+    "foliage_color": 6330465,
+    "mood_sound": {
+      "sound": "minecraft:ambient.cave",
+      "tick_delay": 6000,
+      "block_search_extent": 8,
+      "offset": 2.0
+    },
+    "music": {
+      "sound": "minecraft:music.overworld.frozen_peaks",
+      "min_delay": 12000,
+      "max_delay": 24000,
+      "replace_current_music": false
+    }
+  },
+  "spawners": {
+    "ambient": [],
+    "axolotls": [],
+    "creature": [
+      { "type": "minecraft:rabbit", "weight": 10, "minCount": 2, "maxCount": 3 },
+      { "type": "minecraft:fox", "weight": 6, "minCount": 1, "maxCount": 2 },
+      { "type": "minecraft:wolf", "weight": 4, "minCount": 2, "maxCount": 3 }
+    ],
+    "misc": [],
+    "monster": [],
+    "underground_water_creature": [],
+    "water_ambient": [],
+    "water_creature": []
+  },
+  "spawn_costs": {},
+  "carvers": {},
+  "features": [[], [], [], [], [], [], [], [], [], [], []]
+}
