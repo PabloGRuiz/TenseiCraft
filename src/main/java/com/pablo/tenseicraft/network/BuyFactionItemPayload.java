@@ -59,7 +59,13 @@ public record BuyFactionItemPayload(int entityId, String shopId, String offerId)
                     || (FactionShopCatalog.SHOP_ADVENTURERS_GUILD.equals(payload.shopId())
                         && npc instanceof com.pablo.tenseicraft.entities.GuildMasterNpcEntity)
                     || (FactionShopCatalog.SHOP_ALCHEMIST.equals(payload.shopId())
-                        && npc instanceof com.pablo.tenseicraft.entities.AlchemistNpcEntity);
+                        && npc instanceof com.pablo.tenseicraft.entities.AlchemistNpcEntity)
+                    || (FactionShopCatalog.SHOP_TOMPER.equals(payload.shopId())
+                        && npc instanceof com.pablo.tenseicraft.entities.TomperNpcEntity)
+                    || (FactionShopCatalog.SHOP_CROAKY.equals(payload.shopId())
+                        && npc instanceof com.pablo.tenseicraft.entities.ShadowFrogNpcEntity)
+                    || (FactionShopCatalog.SHOP_KAELEN.equals(payload.shopId())
+                        && npc instanceof com.pablo.tenseicraft.entities.WindMasterNpcEntity);
             if (!validNpc) return;
 
             PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);

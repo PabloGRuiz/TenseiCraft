@@ -563,6 +563,11 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
             baseCd = Math.max(MIN_DASH_COOLDOWN_TICKS,
                     (int) Math.round(baseCd * WindBeltItem.DASH_COOLDOWN_MULTIPLIER));
         }
+        // Pulsera del Viento (Kaelen): −15% de enfriamiento del esquive
+        if (player != null && com.pablo.tenseicraft.items.accessory.TenseiAccessoryItem.isEquipped(player,
+                com.pablo.tenseicraft.items.ModItems.WIND_BRACELET.get())) {
+            baseCd = Math.max(MIN_DASH_COOLDOWN_TICKS, (int) Math.round(baseCd * 0.85));
+        }
         if (com.pablo.tenseicraft.skills.SkillTree.level(this, com.pablo.tenseicraft.skills.SkillNode.DASH) >= 2) {
             baseCd = Math.max(MIN_DASH_COOLDOWN_TICKS, (int) Math.round(baseCd * 0.80));
         }

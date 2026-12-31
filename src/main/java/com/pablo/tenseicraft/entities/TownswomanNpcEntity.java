@@ -494,7 +494,18 @@ public class TownswomanNpcEntity extends PathfinderMob {
     }
 
     public double getWorkEfficiency() {
-        return WorkerProgress.efficiency(getWorkerLevel(), getTrait(), isWorkingOwnOficio(), WorkerProgress.toolBonus(this.workerTool));
+        double eff = WorkerProgress.efficiency(getWorkerLevel(), getTrait(), isWorkingOwnOficio(), WorkerProgress.toolBonus(this.workerTool));
+        return foremanNearby() ? eff * 1.15D : eff;
+    }
+
+    /** Anillo del Capataz: +15% de eficiencia si quien la contrató lo lleva puesto a 48 bloques o menos. */
+    private boolean foremanNearby() {
+        UUID owner = getHiringPlayerUUID();
+        if (owner == null) return false;
+        Player p = this.level().getPlayerByUUID(owner);
+        return p != null && p.distanceToSqr(this) <= 48.0D * 48.0D
+                && com.pablo.tenseicraft.items.accessory.TenseiAccessoryItem.isEquipped(p,
+                com.pablo.tenseicraft.items.ModItems.FOREMAN_RING.get());
     }
 
     public double getWorkProductivity() {

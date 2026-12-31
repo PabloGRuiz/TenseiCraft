@@ -25,13 +25,14 @@ import java.util.Map;
  * escudo, herramienta) tiene un catálogo cerrado de mejoras que el jugador puede elegir antes de reforjar.
  * "Aleatoria" mantiene el comportamiento clásico (más tiradas pero sin control) al coste base;
  * las mejoras dirigidas cuestan más y garantizan el resultado elegido.
- * Los accesorios (anillos, mantos, cinturones, amuletos) no tienen selector: siguen con su evolución aleatoria.
+ * Los accesorios arcanos (Iron's Spells y joyería de la Corte) eligen entre estadísticas mágicas; el resto de
+ * accesorios (anillos, mantos, cinturones, amuletos) no tiene selector y sigue con su evolución aleatoria.
  */
 public final class ReforgeUpgrades {
 
     private ReforgeUpgrades() {}
 
-    public enum Category { MELEE, RANGED, ARMOR, SHIELD, TOOL, ACCESSORY }
+    public enum Category { MELEE, RANGED, ARMOR, SHIELD, TOOL, ARCANE, ACCESSORY }
 
     public enum Upgrade {
         RANDOM("random", null, null, ChatFormatting.GOLD, "✦"),
@@ -50,7 +51,13 @@ public final class ReforgeUpgrades {
         FIRE_ASPECT("fire_aspect", null, ReforgeManager.EffectType.FIRE_ASPECT, ChatFormatting.GOLD, "🔥"),
         FROSTBITE("frostbite", null, ReforgeManager.EffectType.FROSTBITE, ChatFormatting.AQUA, "❄"),
         LIGHTNING("lightning", null, ReforgeManager.EffectType.LIGHTNING, ChatFormatting.YELLOW, "⚡"),
-        VENOM("venom", null, ReforgeManager.EffectType.VENOM, ChatFormatting.DARK_GREEN, "☠");
+        VENOM("venom", null, ReforgeManager.EffectType.VENOM, ChatFormatting.DARK_GREEN, "☠"),
+        MAX_MANA("max_mana", ReforgeManager.TAG_MANA, null, ChatFormatting.BLUE, "✧"),
+        MANA_REGEN("mana_regen", ReforgeManager.TAG_MANA_REGEN, null, ChatFormatting.AQUA, "↻"),
+        SPELL_POWER("spell_power", ReforgeManager.TAG_SPELL_POWER, null, ChatFormatting.LIGHT_PURPLE, "✦"),
+        COOLDOWN("cooldown", ReforgeManager.TAG_CDR, null, ChatFormatting.DARK_AQUA, "⌛"),
+        CAST_TIME("cast_time", ReforgeManager.TAG_CAST_TIME, null, ChatFormatting.YELLOW, "➤"),
+        SPELL_RESIST("spell_resist", ReforgeManager.TAG_SPELL_RESIST, null, ChatFormatting.DARK_PURPLE, "◈");
 
         private final String id;
         @Nullable private final String statTag;
@@ -95,8 +102,13 @@ public final class ReforgeUpgrades {
         }
     }
 
+    /** Estadísticas que puede recibir un accesorio arcano (selector y tiradas aleatorias). */
+    public static final List<Upgrade> ARCANE_STATS = List.of(Upgrade.MAX_MANA, Upgrade.MANA_REGEN,
+            Upgrade.SPELL_POWER, Upgrade.COOLDOWN, Upgrade.CAST_TIME, Upgrade.SPELL_RESIST);
+
     public static Category categoryOf(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return Category.ACCESSORY;
+        if (ReforgeManager.isArcaneAccessory(stack)) return Category.ARCANE;
         Item item = stack.getItem();
         if (item instanceof ArmorItem) return Category.ARMOR;
         if (item instanceof ShieldItem) return Category.SHIELD;
@@ -122,6 +134,7 @@ public final class ReforgeUpgrades {
             case SHIELD -> list.addAll(List.of(Upgrade.ARMOR, Upgrade.MAX_HEALTH, Upgrade.REGENERATION,
                     Upgrade.RESISTANCE));
             case TOOL -> list.addAll(List.of(Upgrade.MINING_SPEED, Upgrade.LUCK, Upgrade.MOVE_SPEED, Upgrade.SPEED));
+            case ARCANE -> list.addAll(ARCANE_STATS);
             case ACCESSORY -> { }
         }
         return list;

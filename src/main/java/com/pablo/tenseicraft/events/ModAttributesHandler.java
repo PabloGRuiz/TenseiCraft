@@ -55,6 +55,12 @@ public class ModAttributesHandler {
     private static final ResourceLocation MOD_REFORGE_ARMOR = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "reforge_armor");
     private static final ResourceLocation MOD_REFORGE_SPEED = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "reforge_move_speed");
     private static final ResourceLocation MOD_REFORGE_MINING = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "reforge_mining_speed");
+    private static final ResourceLocation MOD_REFORGE_MANA = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "reforge_max_mana");
+    private static final ResourceLocation MOD_REFORGE_MANA_REGEN = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "reforge_mana_regen");
+    private static final ResourceLocation MOD_REFORGE_SPELL_POWER = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "reforge_spell_power");
+    private static final ResourceLocation MOD_REFORGE_CDR = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "reforge_cooldown_reduction");
+    private static final ResourceLocation MOD_REFORGE_CAST_TIME = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "reforge_cast_time_reduction");
+    private static final ResourceLocation MOD_REFORGE_SPELL_RESIST = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "reforge_spell_resist");
     private static final ResourceLocation MOD_REFORGE_LUCK = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "reforge_luck");
 
     // Old modifier IDs for clean removal
@@ -229,6 +235,23 @@ public class ModAttributesHandler {
         applyModifier(player, Attributes.MOVEMENT_SPEED, MOD_REFORGE_SPEED, refSpeed, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
         applyModifier(player, Attributes.LUCK, MOD_REFORGE_LUCK, refLuck, AttributeModifier.Operation.ADD_VALUE);
         applyModifier(player, Attributes.BLOCK_BREAK_SPEED, MOD_REFORGE_MINING, refMining, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+
+        // 7. ESTADÍSTICAS ARCANAS REFORJADAS (accesorios de Iron's Spells y joyería de la Corte)
+        double refMana = 0.0, refManaRegen = 0.0, refSpellPower = 0.0, refCdr = 0.0, refCast = 0.0, refResist = 0.0;
+        for (ItemStack eq : ReforgeManager.getActiveEquippedStacks(player)) {
+            refMana += ReforgeManager.getStat(eq, ReforgeManager.TAG_MANA);
+            refManaRegen += ReforgeManager.getStat(eq, ReforgeManager.TAG_MANA_REGEN);
+            refSpellPower += ReforgeManager.getStat(eq, ReforgeManager.TAG_SPELL_POWER);
+            refCdr += ReforgeManager.getStat(eq, ReforgeManager.TAG_CDR);
+            refCast += ReforgeManager.getStat(eq, ReforgeManager.TAG_CAST_TIME);
+            refResist += ReforgeManager.getStat(eq, ReforgeManager.TAG_SPELL_RESIST);
+        }
+        applyModifier(player, io.redspace.ironsspellbooks.api.registry.AttributeRegistry.MAX_MANA, MOD_REFORGE_MANA, refMana, AttributeModifier.Operation.ADD_VALUE);
+        applyModifier(player, io.redspace.ironsspellbooks.api.registry.AttributeRegistry.MANA_REGEN, MOD_REFORGE_MANA_REGEN, refManaRegen, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+        applyModifier(player, io.redspace.ironsspellbooks.api.registry.AttributeRegistry.SPELL_POWER, MOD_REFORGE_SPELL_POWER, refSpellPower, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+        applyModifier(player, io.redspace.ironsspellbooks.api.registry.AttributeRegistry.COOLDOWN_REDUCTION, MOD_REFORGE_CDR, refCdr, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+        applyModifier(player, io.redspace.ironsspellbooks.api.registry.AttributeRegistry.CAST_TIME_REDUCTION, MOD_REFORGE_CAST_TIME, refCast, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+        applyModifier(player, io.redspace.ironsspellbooks.api.registry.AttributeRegistry.SPELL_RESIST, MOD_REFORGE_SPELL_RESIST, refResist, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
     }
 
     private static void applyModifier(Player player, Holder<Attribute> attribute, ResourceLocation id, double value, AttributeModifier.Operation op) {

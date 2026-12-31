@@ -24,6 +24,10 @@ public final class FactionShopCatalog {
     public static final String SHOP_MEGU_FORGE = "megu_forge";
     public static final String SHOP_ADVENTURERS_GUILD = "adventurers_guild";
     public static final String SHOP_ALCHEMIST = "alchemist";
+    /** Encargos de los maestros de Altair: cada uno hace un accesorio a pedido. */
+    public static final String SHOP_TOMPER = "tomper_atelier";
+    public static final String SHOP_CROAKY = "croaky_pond";
+    public static final String SHOP_KAELEN = "kaelen_wind";
 
     /** Material que la oferta consume del inventario además de los Tencs (forja de Megu). */
     public record ShopIngredient(Supplier<? extends ItemLike> item, int count) {
@@ -82,7 +86,10 @@ public final class FactionShopCatalog {
                     1800L, "tenseicraft.faction_shop.offer.magic_knight_mantle"),
             new ShopOffer("cm_high_exp_bottle",
                     () -> new ItemStack(ModItems.HIGH_EXPERIENCE_BOTTLE.get(), 2),
-                    350L, "tenseicraft.faction_shop.offer.high_exp_bottle")
+                    350L, "tenseicraft.faction_shop.offer.high_exp_bottle"),
+            new ShopOffer("cm_court_brooch",
+                    () -> new ItemStack(ModItems.COURT_BROOCH.get()),
+                    1600L, "tenseicraft.faction_shop.offer.court_brooch")
     );
 
     private static final List<ShopOffer> SPIRITUAL_REAPER_OFFERS = List.of(
@@ -100,7 +107,10 @@ public final class FactionShopCatalog {
                     12000L, "tenseicraft.faction_shop.offer.primordial_soul_core"),
             new ShopOffer("sr_rpg_exp_bottle",
                     () -> new ItemStack(ModItems.RPG_EXPERIENCE_BOTTLE.get()),
-                    1500L, "tenseicraft.faction_shop.offer.rpg_exp_bottle")
+                    1500L, "tenseicraft.faction_shop.offer.rpg_exp_bottle"),
+            new ShopOffer("sr_reaper_seal",
+                    () -> new ItemStack(ModItems.REAPER_SEAL.get()),
+                    1600L, "tenseicraft.faction_shop.offer.reaper_seal")
     );
 
     private static final List<ShopOffer> MEGU_FORGE_OFFERS = List.of(
@@ -134,6 +144,18 @@ public final class FactionShopCatalog {
                         return s;
                     },
                     1200L, "tenseicraft.faction_shop.offer.ancient_ring"),
+            new ShopOffer("mg_soul_reliquary",
+                    () -> new ItemStack(ModItems.SOUL_RELIQUARY.get()),
+                    2000L, "tenseicraft.faction_shop.offer.soul_reliquary",
+                    List.of(new ShopIngredient(ModItems.RESONANT_SOUL_CRYSTAL, 1))),
+            new ShopOffer("mg_void_setting_ring",
+                    () -> new ItemStack(ModItems.VOID_SETTING_RING.get()),
+                    2500L, "tenseicraft.faction_shop.offer.void_setting_ring",
+                    List.of(new ShopIngredient(ModItems.VOID_DUST, 16))),
+            new ShopOffer("mg_voidsteel_belt",
+                    () -> new ItemStack(ModItems.VOIDSTEEL_BELT.get()),
+                    6000L, "tenseicraft.faction_shop.offer.voidsteel_belt",
+                    List.of(new ShopIngredient(ModItems.VOIDSTEEL_INGOT, 4))),
             new ShopOffer("mg_anvil",
                     () -> new ItemStack(Items.ANVIL),
                     120L, "tenseicraft.faction_shop.offer.anvil"),
@@ -209,7 +231,34 @@ public final class FactionShopCatalog {
                     320L, "tenseicraft.faction_shop.offer.high_exp_bottle"),
             new ShopOffer("ag_totem",
                     () -> new ItemStack(Items.TOTEM_OF_UNDYING),
-                    2800L, "tenseicraft.faction_shop.offer.guild_totem")
+                    2800L, "tenseicraft.faction_shop.offer.guild_totem"),
+            new ShopOffer("ag_travel_compass",
+                    () -> new ItemStack(ModItems.TRAVEL_COMPASS.get()),
+                    150L, "tenseicraft.faction_shop.offer.travel_compass"),
+            new ShopOffer("ag_foreman_ring",
+                    () -> new ItemStack(ModItems.FOREMAN_RING.get()),
+                    1800L, "tenseicraft.faction_shop.offer.foreman_ring")
+    );
+
+    private static final List<ShopOffer> TOMPER_OFFERS = List.of(
+            new ShopOffer("tp_thread_spool_charm",
+                    () -> new ItemStack(ModItems.THREAD_SPOOL_CHARM.get()),
+                    900L, "tenseicraft.faction_shop.offer.thread_spool_charm",
+                    List.of(new ShopIngredient(() -> Items.STRING, 12), new ShopIngredient(() -> Items.WHITE_WOOL, 4)))
+    );
+
+    private static final List<ShopOffer> CROAKY_OFFERS = List.of(
+            new ShopOffer("ck_pond_amulet",
+                    () -> new ItemStack(ModItems.POND_AMULET.get()),
+                    900L, "tenseicraft.faction_shop.offer.pond_amulet",
+                    List.of(new ShopIngredient(() -> Items.LILY_PAD, 6), new ShopIngredient(() -> Items.PRISMARINE_SHARD, 4)))
+    );
+
+    private static final List<ShopOffer> KAELEN_OFFERS = List.of(
+            new ShopOffer("kl_wind_bracelet",
+                    () -> new ItemStack(ModItems.WIND_BRACELET.get()),
+                    1600L, "tenseicraft.faction_shop.offer.wind_bracelet",
+                    List.of(new ShopIngredient(() -> Items.FEATHER, 8), new ShopIngredient(() -> Items.PHANTOM_MEMBRANE, 2)))
     );
 
     private FactionShopCatalog() {}
@@ -338,6 +387,9 @@ public final class FactionShopCatalog {
         if (SHOP_ALCHEMIST.equals(shopId)) {
             return ALCHEMIST_OFFERS;
         }
+        if (SHOP_TOMPER.equals(shopId)) return TOMPER_OFFERS;
+        if (SHOP_CROAKY.equals(shopId)) return CROAKY_OFFERS;
+        if (SHOP_KAELEN.equals(shopId)) return KAELEN_OFFERS;
         return List.of();
     }
 
@@ -366,6 +418,9 @@ public final class FactionShopCatalog {
         if (SHOP_ALCHEMIST.equals(shopId)) {
             return "tenseicraft.faction_shop.alchemist.title";
         }
+        if (SHOP_TOMPER.equals(shopId) || SHOP_CROAKY.equals(shopId) || SHOP_KAELEN.equals(shopId)) {
+            return "tenseicraft.faction_shop." + shopId + ".title";
+        }
         return "tenseicraft.faction_shop.generic.title";
     }
 
@@ -384,6 +439,9 @@ public final class FactionShopCatalog {
         }
         if (SHOP_ALCHEMIST.equals(shopId)) {
             return "tenseicraft.faction_shop.alchemist.subtitle";
+        }
+        if (SHOP_TOMPER.equals(shopId) || SHOP_CROAKY.equals(shopId) || SHOP_KAELEN.equals(shopId)) {
+            return "tenseicraft.faction_shop." + shopId + ".subtitle";
         }
         return "tenseicraft.faction_shop.generic.subtitle";
     }
@@ -404,6 +462,9 @@ public final class FactionShopCatalog {
         if (SHOP_ALCHEMIST.equals(shopId)) {
             return 0xFF2DD4BF; // Turquesa Alquímico
         }
+        if (SHOP_TOMPER.equals(shopId)) return 0xFFF472B6; // Rosa de hilo
+        if (SHOP_CROAKY.equals(shopId)) return 0xFF22C55E; // Verde charca
+        if (SHOP_KAELEN.equals(shopId)) return 0xFF7DD3FC; // Celeste viento
         return 0xFFD4AF37;
     }
 }

@@ -2,6 +2,8 @@
   "replace": false,
   "values": [
     "tenseicraft:wind_belt",
-    "tenseicraft:undead_belt"
+    "tenseicraft:undead_belt",
+    "tenseicraft:voidsteel_belt",
+    "tenseicraft:colossus_core"
   ]
 }

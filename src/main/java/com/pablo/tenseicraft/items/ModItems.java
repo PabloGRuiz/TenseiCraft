@@ -615,6 +615,56 @@ public class ModItems {
     // Reliquias Divinas (una por dios, se ganan en la Prueba de la Reliquia)
     public static final java.util.Map<com.pablo.tenseicraft.data.GreekGod, DeferredItem<Item>> DIVINE_RELICS = registerRelics();
 
+    // =====================================================================
+    // Accesorios de Curios (efectos en items/accessory/AccessoryEvents)
+    // =====================================================================
+    private static DeferredItem<Item> accessory(String id, Rarity rarity, boolean foil) {
+        return ITEMS.register(id, () -> new com.pablo.tenseicraft.items.accessory.TenseiAccessoryItem(
+                new Item.Properties().rarity(rarity), id, foil));
+    }
+
+    /** Rango F · Gremio: marca la ciudad o aldea más cercana. */
+    public static final DeferredItem<Item> TRAVEL_COMPASS = accessory("travel_compass", Rarity.COMMON, false);
+    /** Rango E · Cofres de Gate: más Piedras Mágicas dentro de los portales. */
+    public static final DeferredItem<Item> EXPEDITION_BADGE = accessory("expedition_badge", Rarity.UNCOMMON, false);
+    /** Rango D · Encargo de Tomper: los golpes a veces enredan al enemigo. */
+    public static final DeferredItem<Item> THREAD_SPOOL_CHARM = accessory("thread_spool_charm", Rarity.UNCOMMON, false);
+    /** Rango D · Encargo de Croaky: respirar bajo el agua y moverse mejor con agua o lluvia. */
+    public static final DeferredItem<Item> POND_AMULET = accessory("pond_amulet", Rarity.UNCOMMON, false);
+    /** Rango C · Kaelen: menos enfriamiento del esquive. */
+    public static final DeferredItem<Item> WIND_BRACELET = accessory("wind_bracelet", Rarity.RARE, false);
+    /** Rango C · Gremio: los trabajadores cercanos rinden más. */
+    public static final DeferredItem<Item> FOREMAN_RING = accessory("foreman_ring", Rarity.RARE, false);
+    /** Rango C · Segadores: matar con la espada espiritual cura. */
+    public static final DeferredItem<Item> REAPER_SEAL = accessory("reaper_seal", Rarity.RARE, false);
+    /** Rango C · Corte: más regeneración de maná, el doble quieto. */
+    public static final DeferredItem<Item> COURT_BROOCH = accessory("court_brooch", Rarity.RARE, false);
+    /** Rango C · Megu: guarda el botín al morir, como en los Gates (se consume). */
+    public static final DeferredItem<Item> SOUL_RELIQUARY = accessory("soul_reliquary", Rarity.RARE, true);
+    /** Rango B · Megu (Polvo del Vacío): fuerte contra los Nacidos del Vacío. */
+    public static final DeferredItem<Item> VOID_SETTING_RING = accessory("void_setting_ring", Rarity.EPIC, false);
+    /** Rango B · Soberano del Osario: protección al quedar con poca vida. */
+    public static final DeferredItem<Item> OSSUARY_CROWN = accessory("ossuary_crown", Rarity.EPIC, true);
+    /** Rango B · Comandantes del Eclipse: mucho poder de hechizo a cambio de vida. */
+    public static final DeferredItem<Item> ECLIPSE_PENDANT = accessory("eclipse_pendant", Rarity.EPIC, true);
+    /** Rango A · Megu (Voidsteel): armadura y firmeza. */
+    public static final DeferredItem<Item> VOIDSTEEL_BELT = ITEMS.register("voidsteel_belt",
+            () -> new com.pablo.tenseicraft.items.accessory.TenseiAccessoryItem(
+                    new Item.Properties().rarity(Rarity.EPIC), "voidsteel_belt", false,
+                    (slotId, map) -> {
+                        map.put(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR,
+                                new net.minecraft.world.entity.ai.attributes.AttributeModifier(slotId.withSuffix("_armor"), 5.0D,
+                                        net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE));
+                        map.put(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR_TOUGHNESS,
+                                new net.minecraft.world.entity.ai.attributes.AttributeModifier(slotId.withSuffix("_toughness"), 2.0D,
+                                        net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE));
+                        map.put(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE,
+                                new net.minecraft.world.entity.ai.attributes.AttributeModifier(slotId.withSuffix("_kb"), 0.25D,
+                                        net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE));
+                    }));
+    /** Hazard · Coloso del Vacío: onda de choque al caer. */
+    public static final DeferredItem<Item> COLOSSUS_CORE = accessory("colossus_core", Rarity.EPIC, true);
+
     private static java.util.Map<com.pablo.tenseicraft.data.GreekGod, DeferredItem<Item>> registerRelics() {
         java.util.Map<com.pablo.tenseicraft.data.GreekGod, DeferredItem<Item>> map =
                 new java.util.EnumMap<>(com.pablo.tenseicraft.data.GreekGod.class);

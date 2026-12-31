@@ -137,6 +137,8 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
     /** Croaky / Tomper: entrar a la arena de su prueba de combate. */
     public static final int ACTION_FROG_START_TRIAL = 66;
     public static final int ACTION_TOMPER_START_TRIAL = 67;
+    /** Encargo de accesorio a un maestro de Altair (Tomper, Croaky o Kaelen): abre su tienda. */
+    public static final int ACTION_MASTER_COMMISSION = 68;
 
     public static final Type<NpcDialogueActionPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "npc_dialogue_action"));
@@ -250,6 +252,9 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
             frog.openDialogue(player, com.pablo.tenseicraft.quests.PatronFavorQuests.onInteract(player, patron));
         } else if (action == ACTION_FROG_START_TRIAL) {
             if (!com.pablo.tenseicraft.quests.PatronFavorQuests.startTrial(player, patron)) frog.openDialogue(player, null);
+        } else if (action == ACTION_MASTER_COMMISSION) {
+            PacketDistributor.sendToPlayer(player, new OpenFactionShopPayload(frog.getId(),
+                    com.pablo.tenseicraft.economy.FactionShopCatalog.SHOP_CROAKY, frog.getDisplayName().getString()));
         } else if (action == ACTION_FROG_CHAT) {
             player.serverLevel().playSound(null, frog.getX(), frog.getY(), frog.getZ(),
                     SoundEvents.FROG_AMBIENT, SoundSource.NEUTRAL, 0.9F, 1.45F);
@@ -263,6 +268,9 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
             tomper.openDialogue(player, com.pablo.tenseicraft.quests.PatronFavorQuests.onInteract(player, patron));
         } else if (action == ACTION_TOMPER_START_TRIAL) {
             if (!com.pablo.tenseicraft.quests.PatronFavorQuests.startTrial(player, patron)) tomper.openDialogue(player, null);
+        } else if (action == ACTION_MASTER_COMMISSION) {
+            PacketDistributor.sendToPlayer(player, new OpenFactionShopPayload(tomper.getId(),
+                    com.pablo.tenseicraft.economy.FactionShopCatalog.SHOP_TOMPER, tomper.getDisplayName().getString()));
         } else if (action == ACTION_TOMPER_HEAL) {
             tomper.handleDialogueHeal(player);
         } else if (action == ACTION_TOMPER_CHAT || action == ACTION_CHAT) {
@@ -279,6 +287,9 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
             }
         } else if (action == ACTION_KAELEN_DUEL) {
             kaelen.triggerRematch(player);
+        } else if (action == ACTION_MASTER_COMMISSION) {
+            PacketDistributor.sendToPlayer(player, new OpenFactionShopPayload(kaelen.getId(),
+                    com.pablo.tenseicraft.economy.FactionShopCatalog.SHOP_KAELEN, kaelen.getDisplayName().getString()));
         } else if (action == ACTION_CHAT || action == ACTION_KAELEN_CHAT) {
             if (kaelen.canChatDaily(player)) {
                 kaelen.recordChatDaily(player);

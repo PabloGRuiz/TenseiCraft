@@ -34,6 +34,12 @@ public class AbyssFogClientEvents {
 
         // Niebla atmosférica, no ceguera: se ve con claridad hasta ~40 bloques y se pierde hacia los ~130
         float far = Math.min(event.getFarPlaneDistance(), 130.0f);
+        // Engarce de Vacío: la niebla del Abismo se aleja un 30%
+        if (entity instanceof net.minecraft.world.entity.LivingEntity living
+                && com.pablo.tenseicraft.items.accessory.TenseiAccessoryItem.isEquipped(living,
+                com.pablo.tenseicraft.items.ModItems.VOID_SETTING_RING.get())) {
+            far = Math.min(event.getFarPlaneDistance(), 169.0f);
+        }
         event.setNearPlaneDistance(Math.min(40.0f, far * 0.3f));
         event.setFarPlaneDistance(far);
         event.setFogShape(FogShape.SPHERE);

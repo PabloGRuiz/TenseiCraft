@@ -196,6 +196,19 @@ public class ReforgeEvents {
         if (mining > 0.0) tooltip.add(Component.translatable("tenseicraft.reforge.stat.mining", fmt(mining * 100.0)));
         if (bonusDur > 0) tooltip.add(Component.translatable("tenseicraft.reforge.stat.durability", bonusDur));
 
+        double mana = ReforgeManager.getStat(stack, ReforgeManager.TAG_MANA);
+        double manaRegen = ReforgeManager.getStat(stack, ReforgeManager.TAG_MANA_REGEN);
+        double spellPower = ReforgeManager.getStat(stack, ReforgeManager.TAG_SPELL_POWER);
+        double cdr = ReforgeManager.getStat(stack, ReforgeManager.TAG_CDR);
+        double castTime = ReforgeManager.getStat(stack, ReforgeManager.TAG_CAST_TIME);
+        double spellResist = ReforgeManager.getStat(stack, ReforgeManager.TAG_SPELL_RESIST);
+        if (mana > 0.0) tooltip.add(Component.translatable("tenseicraft.reforge.stat.max_mana", fmt(mana)));
+        if (manaRegen > 0.0) tooltip.add(Component.translatable("tenseicraft.reforge.stat.mana_regen", fmt(manaRegen * 100.0)));
+        if (spellPower > 0.0) tooltip.add(Component.translatable("tenseicraft.reforge.stat.spell_power", fmt(spellPower * 100.0)));
+        if (cdr > 0.0) tooltip.add(Component.translatable("tenseicraft.reforge.stat.cooldown", fmt(cdr * 100.0)));
+        if (castTime > 0.0) tooltip.add(Component.translatable("tenseicraft.reforge.stat.cast_time", fmt(castTime * 100.0)));
+        if (spellResist > 0.0) tooltip.add(Component.translatable("tenseicraft.reforge.stat.spell_resist", fmt(spellResist * 100.0)));
+
         Map<ReforgeManager.EffectType, Integer> effects = ReforgeManager.getEffects(stack);
         if (!effects.isEmpty()) {
             tooltip.add(Component.translatable("tenseicraft.reforge.tooltip.soul_effects").withStyle(ChatFormatting.BOLD));

@@ -1364,6 +1364,10 @@ public final class GateManager {
         if (boss && pieces > 0 && r >= AdventurerRank.B.getIndex() && rnd.nextFloat() < 0.35F) {
             out.add(reforgedLoot(r, g.red, true, rnd));
         }
+        // Insignia de Expedición (rango E): desde Gates E, 6% en cofres normales y 15% en el del jefe
+        if (r >= AdventurerRank.E.getIndex() && rnd.nextFloat() < (boss ? 0.15F : 0.06F)) {
+            out.add(new ItemStack(ModItems.EXPEDITION_BADGE.get()));
+        }
         return out;
     }
 
@@ -1588,7 +1592,11 @@ public final class GateManager {
         if (dead.getTags().contains(TAG_MOB)) {
             event.getDrops().clear();
             Gate g = gateAt(lvl, dead.position());
-            if (g != null && lvl.random.nextFloat() < 0.12F) {
+            // Insignia de Expedición: 12% → 18% si quien lo mató la lleva puesta
+            boolean badge = event.getSource().getEntity() instanceof Player killer
+                    && com.pablo.tenseicraft.items.accessory.TenseiAccessoryItem.isEquipped(killer,
+                    ModItems.EXPEDITION_BADGE.get());
+            if (g != null && lvl.random.nextFloat() < (badge ? 0.18F : 0.12F)) {
                 event.getDrops().add(new ItemEntity(lvl, dead.getX(), dead.getY() + 0.3, dead.getZ(),
                         MagicStoneItem.create(g.rank.getIndex(), 1)));
             }

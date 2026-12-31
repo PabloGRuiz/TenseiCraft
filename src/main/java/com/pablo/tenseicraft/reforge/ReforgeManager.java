@@ -47,6 +47,32 @@ public final class ReforgeManager {
     public static final String TAG_BASE_MAX_DAMAGE = "BaseMaxDamage";
     public static final String TAG_BONUS_DURABILITY = "BonusDurability";
 
+    // Estadísticas arcanas (accesorios mágicos: Iron's Spells y joyería de la Corte)
+    public static final String TAG_MANA = "BonusMaxMana";
+    public static final String TAG_MANA_REGEN = "BonusManaRegen";
+    public static final String TAG_SPELL_POWER = "BonusSpellPower";
+    public static final String TAG_CDR = "BonusCooldownReduction";
+    public static final String TAG_CAST_TIME = "BonusCastTimeReduction";
+    public static final String TAG_SPELL_RESIST = "BonusSpellResist";
+
+    private static final net.minecraft.tags.TagKey<Item> CURIOS_SPELLBOOK = net.minecraft.tags.TagKey.create(
+            net.minecraft.core.registries.Registries.ITEM,
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("curios", "spellbook"));
+
+    /**
+     * Accesorio arcano: anillos y amuletos de Iron's Spells (no los libros de hechizos) y la joyería de la Corte.
+     * Al reforjarse reciben estadísticas mágicas en vez de físicas.
+     */
+    public static boolean isArcaneAccessory(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return false;
+        Item item = stack.getItem();
+        if (item instanceof com.pablo.tenseicraft.items.ArcaneJewelryItem) return true;
+        if (!(item instanceof top.theillusivec4.curios.api.type.capability.ICurioItem)) return false;
+        if (stack.is(CURIOS_SPELLBOOK)) return false;
+        var id = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item);
+        return "irons_spellbooks".equals(id.getNamespace());
+    }
+
     /** Límite máximo de reforja (tanto con Megu como en el Yunque Mágico): Catástrofe. Génesis es imposible por reforja. */
     public static final ThreatLevel MAX_REFORGE_RANK = ThreatLevel.CATASTROPHE;
     public static final ThreatLevel MEGU_MAX_RANK = ThreatLevel.CATASTROPHE;
@@ -426,7 +452,13 @@ public final class ReforgeManager {
                 ? 2
                 : ((nextRank.ordinal() >= ThreatLevel.B.ordinal() && random.nextFloat() < 0.70f) ? 2 : 1);
 
+        boolean arcane = isArcaneAccessory(stack);
         for (int r = 0; r < statRolls; r++) {
+            if (arcane) {
+                List<ReforgeUpgrades.Upgrade> pool = ReforgeUpgrades.ARCANE_STATS;
+                rollStat(root, pool.get(random.nextInt(pool.size())), rollMult, random, gainNotes);
+                continue;
+            }
             int pick = random.nextInt(6);
             switch (pick) {
                 case 0 -> {
@@ -571,6 +603,37 @@ public final class ReforgeManager {
                 double add = round3((0.06 + random.nextDouble() * 0.06) * mult);
                 root.putDouble(TAG_MINING, round3(root.getDouble(TAG_MINING) + add));
                 notes.add("§6+" + fmt(add * 100.0) + "% Vel. Minado");
+            }
+            // Arcanas (valores por tirada antes del multiplicador de rango; ver ReforgeUpgrades.ARCANE_STATS)
+            case MAX_MANA -> {
+                double add = round2((5.0 + random.nextDouble() * 4.0) * mult);
+                root.putDouble(TAG_MANA, round2(root.getDouble(TAG_MANA) + add));
+                notes.add("§9+" + fmt(add) + " Maná");
+            }
+            case MANA_REGEN -> {
+                double add = round3((0.008 + random.nextDouble() * 0.008) * mult);
+                root.putDouble(TAG_MANA_REGEN, round3(root.getDouble(TAG_MANA_REGEN) + add));
+                notes.add("§b+" + fmt(add * 100.0) + "% Regen. Maná");
+            }
+            case SPELL_POWER -> {
+                double add = round3((0.005 + random.nextDouble() * 0.005) * mult);
+                root.putDouble(TAG_SPELL_POWER, round3(root.getDouble(TAG_SPELL_POWER) + add));
+                notes.add("§d+" + fmt(add * 100.0) + "% Poder Hechizo");
+            }
+            case COOLDOWN -> {
+                double add = round3((0.004 + random.nextDouble() * 0.004) * mult);
+                root.putDouble(TAG_CDR, round3(root.getDouble(TAG_CDR) + add));
+                notes.add("§3+" + fmt(add * 100.0) + "% Red. Enfriamiento");
+            }
+            case CAST_TIME -> {
+                double add = round3((0.004 + random.nextDouble() * 0.004) * mult);
+                root.putDouble(TAG_CAST_TIME, round3(root.getDouble(TAG_CAST_TIME) + add));
+                notes.add("§e+" + fmt(add * 100.0) + "% Red. Lanzamiento");
+            }
+            case SPELL_RESIST -> {
+                double add = round3((0.005 + random.nextDouble() * 0.005) * mult);
+                root.putDouble(TAG_SPELL_RESIST, round3(root.getDouble(TAG_SPELL_RESIST) + add));
+                notes.add("§5+" + fmt(add * 100.0) + "% Res. Mágica");
             }
             default -> { }
         }

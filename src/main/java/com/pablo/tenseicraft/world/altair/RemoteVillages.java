@@ -93,6 +93,20 @@ public final class RemoteVillages {
         }
     }
 
+    /** Aldeas remotas de la región de (x, z) y las 8 vecinas (Brújula del Viajero). */
+    public static List<CityZones.CityZone> villagesAround(ServerLevel level, int x, int z) {
+        List<CityZones.CityZone> out = new java.util.ArrayList<>();
+        if (level.dimension() != Level.OVERWORLD || !CityZones.isEnabled(level.getSeed())) return out;
+        int rx = Math.floorDiv(x, REGION);
+        int rz = Math.floorDiv(z, REGION);
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                zoneFor(level, ChunkPos.asLong(rx + dx, rz + dz)).ifPresent(out::add);
+            }
+        }
+        return out;
+    }
+
     private static Optional<CityZones.CityZone> zoneFor(ServerLevel level, long region) {
         Map<Long, Optional<CityZones.CityZone>> bySeed = CACHE.computeIfAbsent(level.getSeed(), s -> new ConcurrentHashMap<>());
         Optional<CityZones.CityZone> cached = bySeed.get(region);
