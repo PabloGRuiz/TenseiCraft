@@ -56,6 +56,7 @@ public class NpcDialogueScreen extends Screen {
     private String dialogueText;
     private int dialogueScrollOffset = 0;
     private static final int MAX_VISIBLE_LINES = 6;
+    private boolean socialTab = false;
 
     private LivingEntity cachedEntity;
 
@@ -73,6 +74,9 @@ public class NpcDialogueScreen extends Screen {
     }
 
     public void updateState(OpenNpcDialoguePayload payload) {
+        if (this.entityId != payload.entityId()) {
+            this.socialTab = false;
+        }
         this.entityId = payload.entityId();
         this.npcName = payload.npcName();
         this.npcType = payload.npcType();
@@ -163,8 +167,58 @@ public class NpcDialogueScreen extends Screen {
         }
 
         boolean customButtonsOnly = "shadow_frog".equals(npcType) || "tomper".equals(npcType);
+        boolean usesTabs = !customButtonsOnly && (
+                "guild_master".equals(npcType)
+                || "alice".equals(npcType)
+                || "elder_wizard".equals(npcType)
+                || ("adventurer".equals(npcType) && (isHiredByPlayer || isEternalComrade))
+                || ("townswoman".equals(npcType) && isHiredByPlayer)
+        );
 
-        if (!customButtonsOnly) {
+        if (usesTabs) {
+            int tabY = topPos + 122;
+            int tabW = 104;
+            int tabH = 16;
+            String mainTabKey = "guild_master".equals(npcType)
+                    ? "tenseicraft.social.tab.guild"
+                    : ("alice".equals(npcType) || "elder_wizard".equals(npcType))
+                    ? "tenseicraft.social.tab.faction"
+                    : "tenseicraft.social.tab.actions";
+            Button mainTabBtn = Button.builder(Component.translatable(mainTabKey), b -> {
+                this.socialTab = false;
+                this.rebuildWidgets();
+            }).bounds(rightColumnX, tabY, tabW, tabH).build();
+            mainTabBtn.active = this.socialTab;
+            this.addRenderableWidget(mainTabBtn);
+
+            Component socialTabLabel = hasExclamation
+                    ? Component.translatable("tenseicraft.social.tab.social_alert")
+                    : Component.translatable("tenseicraft.social.tab.social");
+            Button socialTabBtn = Button.builder(socialTabLabel, b -> {
+                this.socialTab = true;
+                this.rebuildWidgets();
+            }).bounds(rightColumnX + tabW + 4, tabY, tabW, tabH).build();
+            socialTabBtn.active = !this.socialTab;
+            this.addRenderableWidget(socialTabBtn);
+
+            if (this.socialTab) {
+                int socialRowY = tabY + 22;
+                this.addRenderableWidget(Button.builder(chatLabel, b -> {
+                    ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_CHAT);
+                }).bounds(rightColumnX, socialRowY, btnWidth, btnHeight)
+                .tooltip(chatTooltip)
+                .build());
+
+                this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.gift"), b -> {
+                    ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_GIFT);
+                }).bounds(rightColumnX + 106, socialRowY, btnWidth, btnHeight)
+                .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.gift_tooltip")))
+                .build());
+            } else {
+                // Mueve las filas funcionales (secondRowY = actionY + 24) justo debajo de las pestañas
+                actionY = tabY - 2;
+            }
+        } else if (!customButtonsOnly) {
             this.addRenderableWidget(Button.builder(chatLabel, b -> {
                 ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_CHAT);
             }).bounds(rightColumnX, actionY, btnWidth, btnHeight)
@@ -180,7 +234,7 @@ public class NpcDialogueScreen extends Screen {
         }
 
         // 3. Adventurer specific: Hire / Stay / Stances / Rename buttons
-        if ("adventurer".equals(npcType)) {
+        if ("adventurer".equals(npcType) && (!usesTabs || !this.socialTab)) {
             int secondRowY = actionY + 24;
 
             if (isEternalComrade) {
@@ -314,7 +368,7 @@ public class NpcDialogueScreen extends Screen {
         }
 
         // 4. Townswoman specific: Worker hiring, escorting to base, Overseer Cane & Vassal progression
-        if ("townswoman".equals(npcType)) {
+        if ("townswoman".equals(npcType) && (!usesTabs || !this.socialTab)) {
             int secondRowY = actionY + 24;
             int thirdRowY = secondRowY + 24;
 
@@ -402,7 +456,7 @@ public class NpcDialogueScreen extends Screen {
         }
 
         // 5. Guild Master specific: Register in Guild / View Quests
-        if ("guild_master".equals(npcType)) {
+        if ("guild_master".equals(npcType) && (!usesTabs || !this.socialTab)) {
             Player localPlayer = Minecraft.getInstance().player;
             PlayerRpgData clientData = localPlayer != null ? localPlayer.getData(ModAttachments.PLAYER_RPG_DATA) : null;
             boolean isRegistered = clientData != null && clientData.isGuildRegistered();
@@ -472,7 +526,7 @@ public class NpcDialogueScreen extends Screen {
         }
 
         // 6. Alice specific: Start Quest / Show Progress / Claim Reward
-        if ("alice".equals(npcType)) {
+        if ("alice".equals(npcType) && (!usesTabs || !this.socialTab)) {
             Player localPlayer = Minecraft.getInstance().player;
             PlayerRpgData clientData = localPlayer != null ? localPlayer.getData(ModAttachments.PLAYER_RPG_DATA) : null;
             boolean combatTrialDone = clientData != null && clientData.isAliceCombatTrialCompleted();
@@ -765,7 +819,7 @@ public class NpcDialogueScreen extends Screen {
         }
 
         // 10. Elder Wizard specific: Court Mages Initiation Trial -> Receive Personal Grimoire & Junior Magic Knight rank at Power Rank D+
-        if ("elder_wizard".equals(npcType)) {
+        if ("elder_wizard".equals(npcType) && (!usesTabs || !this.socialTab)) {
             int secondRowY = actionY + 24;
             boolean alreadyHasGrimoire = isDevoted || (checkData != null && checkData.hasCourtGrimoire());
             boolean meetsRankD = rankIndex >= AdventurerRank.D.getIndex()
@@ -1061,10 +1115,16 @@ public class NpcDialogueScreen extends Screen {
                 this.addRenderableWidget(doneBtn);
             }
 
+            this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.master.btn_commission"), b -> {
+                ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_MASTER_COMMISSION);
+            }).bounds(rightColumnX, row2Y, 101, btnHeight)
+            .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.master.btn_commission.tooltip")))
+            .build());
+
             this.addRenderableWidget(Button.builder(Component.translatable(tomper
                     ? "tenseicraft.social.tomper.btn_chat" : "tenseicraft.social.frog.btn_chat"), b -> {
                 ModNetworking.sendNpcDialogueAction(entityId, chat);
-            }).bounds(rightColumnX, row2Y, 206, btnHeight)
+            }).bounds(rightColumnX + 105, row2Y, 101, btnHeight)
             .build());
         } else if ("wind_master".equals(npcType)) {
             int row2Y = actionY + 24;
@@ -1105,6 +1165,13 @@ public class NpcDialogueScreen extends Screen {
                 recBtn.active = canRecruit;
                 this.addRenderableWidget(recBtn);
             }
+
+            int row3Y = actionY + 48;
+            this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.master.btn_commission"), b -> {
+                ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_MASTER_COMMISSION);
+            }).bounds(rightColumnX, row3Y, 206, btnHeight)
+            .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.master.btn_commission.tooltip")))
+            .build());
         } else if ("erika".equals(npcType)) {
             int row2Y = actionY + 24;
             if (isHiredByPlayer) {

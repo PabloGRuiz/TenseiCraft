@@ -81,6 +81,13 @@ public class BanditEntity extends Monster implements RangedAttackMob, RpgCombatD
                 .add(Attributes.FOLLOW_RANGE, 32.0);
     }
 
+    /** Los bandidos solo aparecen en superficie a cielo abierto (nunca en cuevas ni subsuelos). */
+    public static boolean checkBanditSpawnRules(EntityType<BanditEntity> type, ServerLevelAccessor level,
+                                                MobSpawnType spawnType, net.minecraft.core.BlockPos pos, RandomSource random) {
+        if (!level.canSeeSky(pos)) return false;
+        return Monster.checkMonsterSpawnRules(type, level, spawnType, pos, random);
+    }
+
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);

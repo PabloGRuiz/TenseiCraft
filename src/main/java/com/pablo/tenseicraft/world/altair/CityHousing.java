@@ -37,14 +37,14 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class CityHousing {
 
     /** Tamaño de cada parcela (incluye el sendero perimetral). */
-    public static final int CELL = 24;
-    private static final int MARGIN = 2;
+    public static final int CELL = 16;
+    private static final int MARGIN = 1;
     /** Espacio útil para la casa dentro de la parcela. */
     private static final int INTERIOR = CELL - 2 * MARGIN;
     /** Las rejillas empiezan tras la Avenida Norte-Sur (|dx| <= 4) y la Este-Oeste (|dz| <= 3). */
     private static final int START_X = 5;
     private static final int START_Z = 4;
-    private static final int MAX_PLACEMENTS_PER_CALL = 1;
+    private static final int MAX_PLACEMENTS_PER_CALL = 2;
 
     /** Parcela: esquina mínima absoluta y si queda como plazoleta/jardín. */
     public record Plot(int index, int minX, int minZ, boolean park) {}
@@ -186,12 +186,20 @@ public final class CityHousing {
             if (placed >= MAX_PLACEMENTS_PER_CALL) break;
             if (builtPlots.contains(plot.index())) continue;
             if (!chunksReady(level, plot, builtChunks)) continue;
-            builtPlots.add(plot.index());
-            data.setDirty();
-            if (plot.park()) continue;
+            if (plot.park()) {
+                builtPlots.add(plot.index());
+                data.setDirty();
+                continue;
+            }
             try {
-                if (placeHouse(level, zone, layout, plot)) placed++;
+                if (placeHouse(level, zone, layout, plot, builtChunks)) {
+                    builtPlots.add(plot.index());
+                    data.setDirty();
+                    placed++;
+                }
             } catch (Throwable t) {
+                builtPlots.add(plot.index());
+                data.setDirty();
                 TenseiCraftMod.LOGGER.error("[CityHousing] Error colocando casa en {} parcela {}", zone.id(), plot.index(), t);
             }
         }
@@ -208,7 +216,8 @@ public final class CityHousing {
         return true;
     }
 
-    private static boolean placeHouse(ServerLevel level, CityZones.CityZone zone, AltairCityBuilder.Layout layout, Plot plot) {
+    private static boolean placeHouse(ServerLevel level, CityZones.CityZone zone, AltairCityBuilder.Layout layout,
+                                      Plot plot, Set<Long> builtChunks) {
         List<ResourceLocation> pool = templates(level, zone.variant(), layout);
         if (pool.isEmpty()) return false;
         long h = (plot.minX() * 341873128712L) ^ (plot.minZ() * 132897987541L) ^ level.getSeed();
@@ -238,39 +247,35 @@ public final class CityHousing {
         int targetMinX = plot.minX() + MARGIN + Math.max(0, (INTERIOR - box.getXSpan()) / 2);
         int targetMinZ = plot.minZ() + MARGIN + Math.max(0, (INTERIOR - box.getZSpan()) / 2);
         BlockPos origin = new BlockPos(targetMinX - box.minX(), zone.baseY() - 1 - jigsawY, targetMinZ - box.minZ());
+
+        // Verificar que todos los chunks tocados por el BoundingBox real ya estén construidos y cargados
+        BoundingBox worldBox = template.getBoundingBox(settings, origin);
+        for (int cx = worldBox.minX() >> 4; cx <= worldBox.maxX() >> 4; cx++) {
+            for (int cz = worldBox.minZ() >> 4; cz <= worldBox.maxZ() >> 4; cz++) {
+                if (!builtChunks.contains(ChunkPos.asLong(cx, cz))) return false;
+                if (level.getChunkSource().getChunkNow(cx, cz) == null) return false;
+            }
+        }
         return template.placeInWorld(level, origin, origin, settings, random, 2);
     }
 
-    /** Plantillas de casas del clima de la ciudad (vanilla + CTOV) que caben en una parcela. */
+    /** Plantillas de casas completas autocontenidas del clima de la ciudad que caben en una parcela de 16x16. */
     private static List<ResourceLocation> templates(ServerLevel level, CityVariant variant, AltairCityBuilder.Layout layout) {
         String key = variant.name() + ":" + layout;
         return TEMPLATES.computeIfAbsent(key, k -> {
             List<String> prefixes = new ArrayList<>();
             switch (variant) {
-                case DESERT -> {
-                    prefixes.add("minecraft:village/desert/houses/");
-                    prefixes.add("ctov:village/desert/house/");
-                    if (layout == AltairCityBuilder.Layout.POLARIS) prefixes.add("ctov:village/desert_oasis/house/");
-                }
-                case SNOWY -> {
-                    prefixes.add("minecraft:village/snowy/houses/");
-                    prefixes.add("ctov:village/snowy_igloo/house/");
-                }
-                case SAVANNA -> {
-                    prefixes.add("minecraft:village/savanna/houses/");
-                    prefixes.add("ctov:village/savanna/house/");
-                }
-                default -> {
-                    prefixes.add("minecraft:village/plains/houses/");
-                    prefixes.add("ctov:village/plains/house/");
-                    if (layout == AltairCityBuilder.Layout.POLARIS) prefixes.add("ctov:village/plains_fortified/house/");
-                }
+                case DESERT -> prefixes.add("minecraft:village/desert/houses/");
+                case SNOWY -> prefixes.add("minecraft:village/snowy/houses/");
+                case SAVANNA -> prefixes.add("minecraft:village/savanna/houses/");
+                default -> prefixes.add("minecraft:village/plains/houses/");
             }
             StructureTemplateManager manager = level.getStructureManager();
+            StructurePlaceSettings probeSettings = new StructurePlaceSettings();
             List<ResourceLocation> out = new ArrayList<>();
             manager.listTemplates().forEach(rl -> {
                 String id = rl.toString();
-                if (id.contains("zombie")) return;
+                if (id.contains("zombie") || id.contains("ruin") || id.contains("farm") || id.contains("pen")) return;
                 boolean match = false;
                 for (String p : prefixes) {
                     if (id.startsWith(p)) {
@@ -283,11 +288,15 @@ public final class CityHousing {
                     Vec3i size = t.getSize();
                     int big = Math.max(size.getX(), size.getZ());
                     int small = Math.min(size.getX(), size.getZ());
-                    if (big <= INTERIOR && small >= 5 && size.getY() <= 32) out.add(rl);
+                    // Descartar fragmentos jigsaw multipieza (más de 1 conector) o estructuras que no caben
+                    int jigsawCount = t.filterBlocks(BlockPos.ZERO, probeSettings, Blocks.JIGSAW).size();
+                    if (big <= INTERIOR && small >= 4 && size.getY() >= 4 && size.getY() <= 24 && jigsawCount <= 1) {
+                        out.add(rl);
+                    }
                 });
             });
             out.sort(java.util.Comparator.comparing(ResourceLocation::toString)); // orden estable entre sesiones
-            TenseiCraftMod.LOGGER.info("[CityHousing] {} plantillas de casas para {}", out.size(), key);
+            TenseiCraftMod.LOGGER.info("[CityHousing] {} plantillas completas de casas para {}", out.size(), key);
             return out;
         });
     }

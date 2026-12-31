@@ -213,7 +213,7 @@ public class TenseiCraftMod {
         registerGroundSpawn(event, ModEntities.COURT_MAGE.get(), CourtMageEntity::checkCourtMageSpawnRules);
         registerGroundSpawn(event, ModEntities.SPIRITUAL_REAPER.get(), SpiritualReaperEntity::checkReaperSpawnRules);
         registerGroundSpawn(event, ModEntities.OUTLAW.get(), OutlawEntity::checkOutlawSpawnRules);
-        registerGroundSpawn(event, ModEntities.BANDIT.get(), Monster::checkMonsterSpawnRules);
+        registerGroundSpawn(event, ModEntities.BANDIT.get(), BanditEntity::checkBanditSpawnRules);
 
         // Voidborn
         registerGroundSpawn(event, ModEntities.VOIDBORN.get(), VoidbornEntity::checkVoidbornSpawnRules);

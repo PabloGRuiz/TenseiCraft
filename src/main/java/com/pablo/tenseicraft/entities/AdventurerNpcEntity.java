@@ -823,6 +823,9 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
 
     public Player getHiringPlayer() {
         if (hiredOwnerUuid == null) return null;
+        if (!this.level().isClientSide() && this.level().getServer() != null) {
+            return this.level().getServer().getPlayerList().getPlayer(hiredOwnerUuid);
+        }
         return this.level().getPlayerByUUID(hiredOwnerUuid);
     }
 
@@ -835,6 +838,7 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
         long now = this.level().getGameTime();
         long baseTime = Math.max(now, hireExpiryGameTime);
         this.hireExpiryGameTime = baseTime + (days * 24000L);
+        this.autoRenewContract = true;
         this.isStaying = false;
         this.stance = CompanionStance.FOLLOW;
         if (this.entityData != null) {
@@ -1420,7 +1424,7 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
         if (compound.hasUUID("HiredOwner")) {
             this.hiredOwnerUuid = compound.getUUID("HiredOwner");
             this.hireExpiryGameTime = compound.getLong("HireExpiry");
-            this.autoRenewContract = compound.getBoolean("HireAutoRenew");
+            this.autoRenewContract = !compound.contains("HireAutoRenew") || compound.getBoolean("HireAutoRenew");
             this.isStaying = compound.getBoolean("IsStaying");
             if (this.entityData != null) {
                 this.entityData.set(DATA_IS_HIRED, this.isHired());

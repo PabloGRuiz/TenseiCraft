@@ -1,12 +1,13 @@
 # MEMORY.md — Diario de Estudio
 Memoria del proyecto entre sesiones. Máximo ~50 líneas: resume o elimina lo que ya no
-aporte. Reglas de trabajo: ver `AGENTS.md`. Última actualización: 2026-12-30 (Claude + Gemini).
+aporte. Reglas de trabajo: ver `AGENTS.md`. Última actualización: 2026-12-31 (Claude + Gemini).
 ## Estado actual
 - v1.0.8 en `main`, todo commiteado y pusheado. CI de GitHub activo en cada push.
 - Todo lo último tuvo una **prueba rápida** en el juego. Falta una partida larga (2-3 h) para sentir el gamefeel tras los últimos balances.
 - Historia: Cap.1 (Despertar, Catacumbas 3 pisos con bloqueo D/C/B, Castillo del Culto, Rufus, audiencia divina rango A) y Cap.2 (Abismo por rezo, Coloso del Vacío, quest iLvl>100) codeados.
-- Mundo: Vega en isla tropical. Altair (sur; ya aloja a Tomper, Croaky y Kaelen) y Polaris (este, capital de la Casa Nova); API `getCenter`/`getPlazaPos` en ambas y `getKingThroneRoomPos` en Polaris; biomas `tenseicraft:city_*` vía `CityZones`. Aldeas remotas, senderos con carteles, cimientos/rechazo de laderas. Compatible con Lithosphere (y=512) y C2ME.
-- Sistemas: rangos de amenaza F–A, Hazard… Génesis (`ThreatLevel`; lo de arriba de Hazard solo para seres propios como Leo, 10k HP + regen Fénix), escalado PvE por brecha de rango (sin PvP), iLvl (F15..A90), árbol 3 ramas (pasivas desactivables), Diario unificado, Energía del Vacío + Computadora de Base + trabajadores 3 pasos, mecenas (Tomper/Croaky), Kaelen/Erika `StoryCompanion` (abatido/revivir 10 s), Magia de Sombra, Alquimista.
+- Mundo: Vega en isla tropical. Altair (sur; Tomper, Croaky, Kaelen) y Polaris (este, Casa Nova); `CityHousing` en parcelas 16×16 con plantillas vanilla completas autocontenidas (sin fragmentos Jigsaw de CTOV). Aldeas remotas, senderos con carteles, cimientos/rechazo de laderas. Compatible con Lithosphere (y=512) y C2ME.
+- Sistemas: rangos F–A, Hazard… Génesis (arriba de Hazard solo seres propios como Leo 10k HP + regen Fénix), escalado PvE por brecha de rango (sin PvP), iLvl (F15..A90), árbol 3 ramas, Diario unificado, diálogos NPC con 2 pestañas compactas, Energía del Vacío + trabajadores 3 pasos, mecenas (Tomper/Croaky), Kaelen/Erika y contratados siguen a Catacumbas y renuevan con Bolsa Virtual, Bandidos solo en superficie.
+- Reforja arcana para accesorios de Iron's Spells y de la Corte + 14 accesorios de Curios (`items/accessory`, texturas 16×16 + botón Encargo en Tomper/Croaky/Kaelen), sin probar en el juego.
 - Arte: retratos pixel-art 84×84 de NPCs principales y 12 dioses; skins HD 128×128 para Alice, Jake, Erika, Megu, Alquimista, Mirai, Rufus, Maestro del Gremio y Kaelen; 5 íconos de hechizo de Tomper.
 ## Decisiones (y por qué)
 - Facciones en paralelo estilo Skyrim; todas convergen en el Abismo para abrir el mid game.
@@ -26,6 +27,7 @@ aporte. Reglas de trabajo: ver `AGENTS.md`. Última actualización: 2026-12-30 (
 - Cualquier NPC escalado (ej. examinadores del Gremio) debe fijar rango con `ThreatLevel.fixThreat`, o `ThreatAutoRanker` lo sube a Calamidad y lo vuelve inmune.
 - Quests principales se sincronizan hasta la primera sin reclamar: registrar historia después de `main_08` y usar `failQuest` (no mutar mapa inmodificable).
 - Al cambiar el builder de Catacumbas subir `FLOORS_VERSION`. Para cambios de mundo, probar siempre en un mundo nuevo.
+- No colocar plantillas `ctov:village/.../house/` sueltas con `StructureTemplate`: en CTOV son fragmentos Jigsaw multipieza y quedan cortadas.
 ## Próximos pasos
 1. **Playtest grande en mundo nuevo** (Lithosphere+C2ME+CTOV): Vega/Altair/Polaris, aldeas, carteles, cimientos, historia Cap.1-2, mecenas, clases, trabajadores, Energía del Vacío, escalado PvE y UI. Revisar mixins.
 2. Pendientes chicos:

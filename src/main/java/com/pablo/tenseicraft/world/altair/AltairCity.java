@@ -50,7 +50,7 @@ public final class AltairCity {
     public static final int WALL_RADIUS = 112;
 
 
-    private static final int MAX_BUILD_CHUNKS_PER_TICK = 2;
+    private static final int MAX_BUILD_CHUNKS_PER_TICK = 4;
 
     private static final Map<Long, Boolean> ENABLED = new ConcurrentHashMap<>();
     private static final Queue<ChunkPos> PENDING_BUILD = new ArrayDeque<>();
