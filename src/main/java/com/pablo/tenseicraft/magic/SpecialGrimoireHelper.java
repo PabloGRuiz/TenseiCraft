@@ -433,13 +433,35 @@ public final class SpecialGrimoireHelper {
         if (cd == null) return;
         CompoundTag tag = cd.copyTag();
         if (!tag.contains(TAG_BOOK_AFFINITY)) return;
+        int affinity = tag.getInt(TAG_BOOK_AFFINITY);
+        int cap = tag.getInt(TAG_BOOK_AFFINITY_CAP);
+        boolean hasNext = tag.contains(TAG_BOOK_NEXT_SPELL);
+        int nextAt = tag.getInt(TAG_BOOK_NEXT_AT);
+        String nextSpell = tag.getString(TAG_BOOK_NEXT_SPELL);
+        // Los datos del libro son una foto de cuando se armó: si lo mira su dueño, usamos sus datos sincronizados
+        if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
+            Player local = ClientAccess.localPlayer();
+            String owner = tag.getString(GrimoireElementHelper.TAG_GRIMOIRE_OWNER_UUID);
+            PlayerRpgData data = local != null ? local.getData(ModAttachments.PLAYER_RPG_DATA) : null;
+            if (data != null && data.hasSpecialGrimoire()
+                    && (owner.isEmpty() || owner.equals(local.getUUID().toString()))) {
+                affinity = data.getGrimoireAffinity();
+                cap = GrimoireAffinity.maxForRank(data);
+                SpecialStep next = nextStep(local);
+                hasNext = next != null;
+                if (next != null) {
+                    nextAt = next.affinity();
+                    nextSpell = next.spell().get().getComponentId();
+                }
+            }
+        }
         tooltip.add(net.minecraft.network.chat.Component.translatable("item.tenseicraft.court_grimoire.affinity",
-                tag.getInt(TAG_BOOK_AFFINITY), tag.getInt(TAG_BOOK_AFFINITY_CAP))
+                affinity, cap)
                 .withStyle(net.minecraft.ChatFormatting.LIGHT_PURPLE));
-        if (tag.contains(TAG_BOOK_NEXT_SPELL)) {
+        if (hasNext) {
             tooltip.add(net.minecraft.network.chat.Component.translatable("item.tenseicraft.court_grimoire.next_milestone",
-                    tag.getInt(TAG_BOOK_NEXT_AT),
-                    net.minecraft.network.chat.Component.translatable(tag.getString(TAG_BOOK_NEXT_SPELL)))
+                    nextAt,
+                    net.minecraft.network.chat.Component.translatable(nextSpell))
                     .withStyle(net.minecraft.ChatFormatting.GRAY));
         } else {
             tooltip.add(net.minecraft.network.chat.Component.translatable("item.tenseicraft.special_grimoire.all_pages")
@@ -478,5 +500,12 @@ public final class SpecialGrimoireHelper {
             }
         }
         ISpellContainer.set(stack, mutable.toImmutable());
+    }
+
+    /** Acceso aislado a clases de cliente (solo se carga si dist == CLIENT). */
+    private static final class ClientAccess {
+        private static Player localPlayer() {
+            return net.minecraft.client.Minecraft.getInstance().player;
+        }
     }
 }
