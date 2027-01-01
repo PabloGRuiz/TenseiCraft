@@ -205,7 +205,8 @@ public final class CultistSiegeManager {
                 }
                 continue;
             }
-            if (EclipseInvasionManager.isRunning()) {
+            if (EclipseInvasionManager.isRunning()
+                    || com.pablo.tenseicraft.aureon.AureonInvasionManager.isRunning()) {
                 if (overworld.getGameTime() % 600 < 20) {
                     p.displayClientMessage(Component.translatable("tenseicraft.cultist_siege.busy"), true);
                 }

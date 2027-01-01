@@ -236,7 +236,12 @@ public final class DivineTrialManager {
         };
     }
 
-    private static void buildArena(ServerLevel level, BlockPos c, GreekGod god, Def def) {
+    /** La misma arena astral del dios, sin objetivo propio (la usa la prueba de la Forma Super). */
+    public static void buildPlainArena(ServerLevel level, BlockPos c, GreekGod god) {
+        buildArena(level, c, god, null);
+    }
+
+    private static void buildArena(ServerLevel level, BlockPos c, GreekGod god, @Nullable Def def) {
         DivinePantheon.Palette pal = DivinePantheon.palette(god);
         BlockState air = Blocks.AIR.defaultBlockState();
         BlockState barrier = Blocks.BARRIER.defaultBlockState();
@@ -278,7 +283,7 @@ public final class DivineTrialManager {
             level.setBlock(new BlockPos(x, y + 5, z), pal.cap(), 2);
             level.setBlock(new BlockPos(x, y + 6, z), pal.light(), 2);
         }
-        if (def.obj() == Objective.DEFEND) {
+        if (def != null && def.obj() == Objective.DEFEND) {
             level.setBlock(c.above(), Blocks.MOSS_BLOCK.defaultBlockState(), 2);
             level.setBlock(c.above(2), Blocks.FLOWERING_AZALEA_LEAVES.defaultBlockState()
                     .setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT, true), 2);

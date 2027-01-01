@@ -338,6 +338,8 @@ public class ClientEntityEvents {
                 com.pablo.tenseicraft.client.renderer.AureonRenderer::new);
         event.registerEntityRenderer(ModEntities.DIEGO.get(),
                 com.pablo.tenseicraft.client.renderer.AureonRenderer::new);
+        event.registerEntityRenderer(ModEntities.KING_NOVA.get(),
+                com.pablo.tenseicraft.client.renderer.KingNovaRenderer::new);
         event.registerEntityRenderer(ModEntities.CULTIST_LEADER.get(),
                 com.pablo.tenseicraft.client.renderer.CultistLeaderRenderer::new);
         event.registerEntityRenderer(ModEntities.TOMPER.get(),

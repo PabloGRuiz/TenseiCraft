@@ -371,6 +371,14 @@ public class ModEntities {
                     .clientTrackingRange(16)
                     .build("diego"));
 
+    /** El rey de Astralis, en el Salón del Trono de Polaris. */
+    public static final Supplier<EntityType<KingNovaEntity>> KING_NOVA =
+            ENTITIES.register("king_nova", () -> EntityType.Builder.of(KingNovaEntity::new, MobCategory.CREATURE)
+                    .sized(0.6f, 1.8f)
+                    .eyeHeight(1.62f)
+                    .clientTrackingRange(10)
+                    .build("king_nova"));
+
     // Cap. 1 · Acto 2: Líder Cultista de Grimorio (jefe Rango B del Castillo de los Cultistas)
     public static final Supplier<EntityType<CultistLeaderEntity>> CULTIST_LEADER =
             ENTITIES.register("cultist_leader", () -> EntityType.Builder.of(CultistLeaderEntity::new, MobCategory.MONSTER)

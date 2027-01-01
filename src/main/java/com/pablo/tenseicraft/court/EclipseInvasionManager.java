@@ -185,7 +185,8 @@ public final class EclipseInvasionManager {
         }
         if (data(overworld).failedDay == today(overworld)) return RequestResult.WAIT_TOMORROW;
         // El Cultista de los Segadores está asediando Vega: la Orden del Eclipse espera su turno
-        if (com.pablo.tenseicraft.quests.CultistSiegeManager.isActive()) return RequestResult.CITY_BUSY;
+        if (com.pablo.tenseicraft.quests.CultistSiegeManager.isActive()
+                || com.pablo.tenseicraft.aureon.AureonInvasionManager.isRunning()) return RequestResult.CITY_BUSY;
 
         PlayerQuestData quests = player.getData(ModAttachments.PLAYER_QUEST_DATA);
         quests.forget(CourtProgress.Q_ECLIPSE_LETTER);
@@ -372,8 +373,9 @@ public final class EclipseInvasionManager {
         level.sendParticles(ParticleTypes.REVERSE_PORTAL, mob.getX(), mob.getY() + 1.0D, mob.getZ(), 18, 0.4D, 0.8D, 0.4D, 0.08D);
     }
 
+    /** Suelo libre a nivel de calle alrededor de un punto (también lo usa la invasión de Aureon). */
     @Nullable
-    private static BlockPos findSpawnSurface(ServerLevel level, @Nullable BlockPos center, double minR, double maxR) {
+    public static BlockPos findSpawnSurface(ServerLevel level, @Nullable BlockPos center, double minR, double maxR) {
         if (center == null) return null;
         RandomSource r = level.getRandom();
         for (int attempt = 0; attempt < 40; attempt++) {

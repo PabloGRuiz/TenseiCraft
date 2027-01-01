@@ -118,6 +118,66 @@ public class QuestRegistry {
             "story_ch2_act2_colossus"
     ));
 
+    /** Cap. 3 · Acto 1: defender Altair de la invasión de Aureon. */
+    public static final Quest STORY_CH3_ACT1_ALTAIR = register(Quest.mainQuest(
+            "story_ch3_act1_altair",
+            "tenseicraft.quest.story_ch3_act1_altair.title",
+            "tenseicraft.quest.story_ch3_act1_altair.desc",
+            "tenseicraft.quest.story_ch3_act1_altair.objective",
+            1,
+            "story_ch2_act3_kings_call"
+    ));
+
+    /** Cap. 3 · Acto 1: plantar cara a Diego. */
+    public static final Quest STORY_CH3_ACT1_COMMANDER = register(Quest.mainQuest(
+            "story_ch3_act1_commander",
+            "tenseicraft.quest.story_ch3_act1_commander.title",
+            "tenseicraft.quest.story_ch3_act1_commander.desc",
+            "tenseicraft.quest.story_ch3_act1_commander.objective",
+            1,
+            "story_ch3_act1_altair"
+    ));
+
+    /** Cap. 3 · Acto 2: 1) hablar con Jake, 2) audiencia con el rey en Polaris. */
+    public static final Quest STORY_CH3_ACT2_CAPITAL = register(Quest.mainQuest(
+            "story_ch3_act2_capital",
+            "tenseicraft.quest.story_ch3_act2_capital.title",
+            "tenseicraft.quest.story_ch3_act2_capital.desc",
+            "tenseicraft.quest.story_ch3_act2_capital.objective",
+            com.pablo.tenseicraft.story.Chapter3Story.CAPITAL_STEPS,
+            "story_ch3_act1_commander"
+    ));
+
+    /** Cap. 3 · Acto 2: dormir o rezar para hablar con el dios patrón. */
+    public static final Quest STORY_CH3_ACT2_LIMIT = register(Quest.mainQuest(
+            "story_ch3_act2_limit",
+            "tenseicraft.quest.story_ch3_act2_limit.title",
+            "tenseicraft.quest.story_ch3_act2_limit.desc",
+            "tenseicraft.quest.story_ch3_act2_limit.objective",
+            1,
+            "story_ch3_act2_capital"
+    ));
+
+    /** Cap. 3 · Acto 3: vencer al reflejo de Diego. */
+    public static final Quest STORY_CH3_ACT3_TRIAL = register(Quest.mainQuest(
+            "story_ch3_act3_trial",
+            "tenseicraft.quest.story_ch3_act3_trial.title",
+            "tenseicraft.quest.story_ch3_act3_trial.desc",
+            "tenseicraft.quest.story_ch3_act3_trial.objective",
+            1,
+            "story_ch3_act2_limit"
+    ));
+
+    /** Cap. 3 · Acto 3: volver ante el rey. */
+    public static final Quest STORY_CH3_ACT3_RANK_S = register(Quest.mainQuest(
+            "story_ch3_act3_rank_s",
+            "tenseicraft.quest.story_ch3_act3_rank_s.title",
+            "tenseicraft.quest.story_ch3_act3_rank_s.desc",
+            "tenseicraft.quest.story_ch3_act3_rank_s.objective",
+            1,
+            "story_ch3_act3_trial"
+    ));
+
     public static int computeMainQuestRpgXp(AdventurerRank rank, int currentLevel) {
         AdventurerRank safeRank = (rank != null) ? rank : AdventurerRank.F;
         int baseByRank = switch (safeRank) {

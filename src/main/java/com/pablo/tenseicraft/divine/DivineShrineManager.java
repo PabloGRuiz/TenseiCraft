@@ -98,6 +98,9 @@ public final class DivineShrineManager {
         if (data == null) return;
         ServerLevel level = player.serverLevel();
 
+        // Cap. 3: el dios patrón espera esta oración
+        if (com.pablo.tenseicraft.story.Chapter3Story.onPray(player)) return;
+
         // 1. Ofrenda pendiente
         if (data.hasDivineOffering()) {
             DivineErrandManager.tryDeliverOffering(player, data, shrineGod, pos);

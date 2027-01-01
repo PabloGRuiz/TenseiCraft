@@ -2,6 +2,7 @@ package com.pablo.tenseicraft.world.altair;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
 import com.pablo.tenseicraft.entities.AdventurerNpcEntity;
+import com.pablo.tenseicraft.entities.KingNovaEntity;
 import com.pablo.tenseicraft.entities.ModEntities;
 import com.pablo.tenseicraft.entities.TomperNpcEntity;
 import com.pablo.tenseicraft.entities.TownswomanNpcEntity;
@@ -83,6 +84,7 @@ public final class StarCityPopulation {
                 if (!playerNear(overworld, zone)) continue;
                 PopulationData data = data(overworld);
                 if (city == ALTAIR) ensureTomper(overworld, zone, data);
+                else ensureKing(overworld);
                 populate(overworld, zone, city, data);
             }
         } catch (Throwable t) {
@@ -143,6 +145,28 @@ public final class StarCityPopulation {
         data.tomper = tomper.getUUID();
         data.setDirty();
         overworld.addFreshEntity(tomper);
+    }
+
+    // ------------------------------------------------------------------ El rey
+
+    /** El rey no se mueve de su trono: si el Salón está cargado y no está allí, aparece. */
+    private static void ensureKing(ServerLevel overworld) {
+        BlockPos throne = PolarisCity.getKingThroneRoomPos(overworld);
+        if (throne == null || !isLoaded(overworld, throne)) return;
+        List<KingNovaEntity> kings = overworld.getEntitiesOfClass(KingNovaEntity.class, new AABB(throne).inflate(24.0D), Entity::isAlive);
+        for (int i = 1; i < kings.size(); i++) kings.get(i).discard();
+        if (!kings.isEmpty()) {
+            if (kings.get(0).distanceToSqr(throne.getX() + 0.5D, throne.getY(), throne.getZ() + 0.5D) > 4.0D) {
+                kings.get(0).moveTo(throne.getX() + 0.5D, throne.getY(), throne.getZ() + 0.5D, 180.0F, 0.0F);
+            }
+            return;
+        }
+        // El castillo se construye por partes: se espera a que haya suelo bajo el trono
+        if (walkable(overworld, throne.getX(), throne.getY(), throne.getZ()) == null) return;
+        KingNovaEntity king = ModEntities.KING_NOVA.get().create(overworld);
+        if (king == null) return;
+        king.moveTo(throne.getX() + 0.5D, throne.getY(), throne.getZ() + 0.5D, 180.0F, 0.0F);
+        overworld.addFreshEntity(king);
     }
 
     // ------------------------------------------------------------------ Población común

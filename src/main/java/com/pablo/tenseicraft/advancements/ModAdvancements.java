@@ -27,6 +27,9 @@ public class ModAdvancements {
     public static final String ENTER_ABYSS = "enter_abyss";
     public static final String DEFEAT_CULTIST = "defeat_cultist";
 
+    public static final String SHIELD_OF_ALTAIR = "shield_of_altair";
+    public static final String RANK_S = "rank_s";
+
     public static void award(ServerPlayer player, String advancementName) {
         if (player == null || player.server == null) return;
         ResourceLocation id = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, advancementName);

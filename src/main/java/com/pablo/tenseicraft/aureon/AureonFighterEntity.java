@@ -233,6 +233,10 @@ public abstract class AureonFighterEntity extends Monster implements RpgCombatDu
             if (stunTicks == 0) onStunEnd();
             return;
         }
+        if (this.isNoAi()) { // congelado por una escena
+            telegraph.cancel();
+            return;
+        }
         if (telegraph.tick()) return;
         if (com.pablo.tenseicraft.magic.AntiMagic.isSilenced(this)) return;
         LivingEntity target = this.getTarget();

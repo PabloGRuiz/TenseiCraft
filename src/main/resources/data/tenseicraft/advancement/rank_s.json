@@ -1,0 +1,28 @@
+{
+    "criteria":  {
+                     "impossible":  {
+                                        "trigger":  "minecraft:impossible"
+                                    }
+                 },
+    "parent":  "tenseicraft:shield_of_altair",
+    "display":  {
+                    "description":  {
+                                        "translate":  "advancement.tenseicraft.rank_s.desc"
+                                    },
+                    "show_toast":  true,
+                    "icon":  {
+                                 "id":  "minecraft:nether_star"
+                             },
+                    "hidden":  false,
+                    "announce_to_chat":  true,
+                    "title":  {
+                                  "translate":  "advancement.tenseicraft.rank_s.title"
+                              },
+                    "frame":  "challenge"
+                },
+    "requirements":  [
+                         [
+                             "impossible"
+                         ]
+                     ]
+}

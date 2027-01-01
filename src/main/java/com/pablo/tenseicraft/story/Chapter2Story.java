@@ -173,7 +173,7 @@ public final class Chapter2Story {
             StoryConversation.play(player, NPC_JAKE, kingsCallNode(player, false), Chapter2Story::finishKingsCall);
             return true;
         }
-        return false;
+        return Chapter3Story.tryOpenJakeCinematic(player);
     }
 
     /** Línea de Jake mientras dura el Acto 2 (para su diálogo normal), o null. */
@@ -188,7 +188,7 @@ public final class Chapter2Story {
         if (quests.isQuestActive(COLOSSUS_ID)) {
             return "tenseicraft.story.jake.colossus_reminder";
         }
-        return null;
+        return Chapter3Story.jakeLine(player);
     }
 
     private static final String R = "tenseicraft.story.ch2.report.";
@@ -265,8 +265,6 @@ public final class Chapter2Story {
         if (quests.completeMainQuestAuto(KINGS_CALL_ID, player) && q != null) {
             ModNetworking.sendQuestToast(player, q.titleKey(), "1/1", true);
         }
-        player.sendSystemMessage(Component.translatable("tenseicraft.story.ch2.kings_call.to_be_continued")
-                .withStyle(ChatFormatting.GOLD, ChatFormatting.ITALIC));
         ModNetworking.syncQuestsToPlayer(player);
     }
 

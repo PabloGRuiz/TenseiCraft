@@ -1,0 +1,28 @@
+{
+    "criteria":  {
+                     "impossible":  {
+                                        "trigger":  "minecraft:impossible"
+                                    }
+                 },
+    "parent":  "tenseicraft:enter_abyss",
+    "display":  {
+                    "description":  {
+                                        "translate":  "advancement.tenseicraft.shield_of_altair.desc"
+                                    },
+                    "show_toast":  true,
+                    "icon":  {
+                                 "id":  "minecraft:shield"
+                             },
+                    "hidden":  false,
+                    "announce_to_chat":  true,
+                    "title":  {
+                                  "translate":  "advancement.tenseicraft.shield_of_altair.title"
+                              },
+                    "frame":  "goal"
+                },
+    "requirements":  [
+                         [
+                             "impossible"
+                         ]
+                     ]
+}
