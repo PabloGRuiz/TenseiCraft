@@ -356,6 +356,21 @@ public class ModEntities {
                     .clientTrackingRange(16)
                     .build("vesperion"));
 
+    // Cap. 3: tropas del Sacro Imperio de Aureon y su comandante
+    public static final Supplier<EntityType<com.pablo.tenseicraft.aureon.AureonWarriorEntity>> AUREON_WARRIOR =
+            ENTITIES.register("aureon_warrior", () -> EntityType.Builder.of(com.pablo.tenseicraft.aureon.AureonWarriorEntity::new, MobCategory.MONSTER)
+                    .sized(0.6f, 1.8f)
+                    .eyeHeight(1.62f)
+                    .clientTrackingRange(16)
+                    .build("aureon_warrior"));
+
+    public static final Supplier<EntityType<com.pablo.tenseicraft.aureon.DiegoEntity>> DIEGO =
+            ENTITIES.register("diego", () -> EntityType.Builder.of(com.pablo.tenseicraft.aureon.DiegoEntity::new, MobCategory.MONSTER)
+                    .sized(0.6f, 1.8f)
+                    .eyeHeight(1.62f)
+                    .clientTrackingRange(16)
+                    .build("diego"));
+
     // Cap. 1 · Acto 2: Líder Cultista de Grimorio (jefe Rango B del Castillo de los Cultistas)
     public static final Supplier<EntityType<CultistLeaderEntity>> CULTIST_LEADER =
             ENTITIES.register("cultist_leader", () -> EntityType.Builder.of(CultistLeaderEntity::new, MobCategory.MONSTER)

@@ -5785,5 +5785,17 @@
   "spell.tenseicraft.super_holy_judgement": "Holy Judgement",
   "spell.tenseicraft.super_holy_judgement.guide": "Holy technique of the Super Form: a column of light falls one second later where you aim.",
   "tenseicraft.super.spell.light_lance.effect": "Pierces every enemy within 18 blocks",
-  "tenseicraft.super.spell.holy_judgement.effect": "Strikes a 5-block area, slows and reveals"
+  "tenseicraft.super.spell.holy_judgement.effect": "Strikes a 5-block area, slows and reveals",
+  "entity.tenseicraft.aureon_warrior": "Aureon Warrior",
+  "entity.tenseicraft.aureon_warrior.soldier": "Aureon Soldier",
+  "entity.tenseicraft.aureon_warrior.cleric": "Aureon Cleric",
+  "entity.tenseicraft.aureon_warrior.captain": "Aureon Captain",
+  "entity.tenseicraft.aureon_warrior.illuminated": "Illuminated Human",
+  "entity.tenseicraft.diego": "Diego, Commander of Aureon",
+  "entity.tenseicraft.diego.illuminated": "Diego, the Illuminated",
+  "entity.tenseicraft.diego.reflection": "Reflection of Diego",
+  "tenseicraft.aureon.illuminated": "✦ %s is wrapped in light. They no longer seem fully human.",
+  "tenseicraft.aureon.halo_hint": "The Halo absorbs almost all damage. Break it with perfect parries, with shadow, Anti-Magic or a full Voidsteel armor set (double damage to the Halo), or hold on until it fades. Clerics restore it.",
+  "tenseicraft.aureon.halo_broken": "The Halo is broken!",
+  "tenseicraft.aureon.halo_bar": "Halo"
 }

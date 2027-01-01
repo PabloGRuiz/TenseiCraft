@@ -410,6 +410,7 @@ public class CombatEvents {
             living.getPersistentData().putLong("RpgStaggerUntilTick", currentTick + PERFECT_PARRY_STUN_TICKS);
             living.setDeltaMovement(0, living.getDeltaMovement().y, 0);
             living.hurtMarked = true;
+            if (living instanceof com.pablo.tenseicraft.aureon.AureonFighterEntity fighter) fighter.onPerfectlyParried();
         }
 
         ServerLevel sl = player.serverLevel();

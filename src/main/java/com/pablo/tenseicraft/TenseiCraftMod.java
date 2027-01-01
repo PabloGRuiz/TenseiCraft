@@ -191,6 +191,8 @@ public class TenseiCraftMod {
         event.put(ModEntities.ECLIPSE_CULTIST.get(), com.pablo.tenseicraft.entities.EclipseCultistEntity.createAttributes().build());
         event.put(ModEntities.NOCTIS.get(), com.pablo.tenseicraft.entities.EclipseBossEntity.createAttributes().build());
         event.put(ModEntities.VESPERION.get(), com.pablo.tenseicraft.entities.EclipseBossEntity.createAttributes().build());
+        event.put(ModEntities.AUREON_WARRIOR.get(), com.pablo.tenseicraft.aureon.AureonWarriorEntity.createAttributes().build());
+        event.put(ModEntities.DIEGO.get(), com.pablo.tenseicraft.aureon.DiegoEntity.createAttributes().build());
         event.put(ModEntities.CULTIST_LEADER.get(), com.pablo.tenseicraft.entities.CultistLeaderEntity.createAttributes().build());
         event.put(ModEntities.SHADOW_FROG_NPC.get(), com.pablo.tenseicraft.entities.ShadowFrogNpcEntity.createAttributes().build());
         event.put(ModEntities.SPIRITUAL_BUTTERFLY.get(), com.pablo.tenseicraft.entities.SpiritualButterflyEntity.createAttributes().build());

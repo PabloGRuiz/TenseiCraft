@@ -67,7 +67,8 @@ public class MobRankHandler {
     // =========================================================================
 
     /** Marca de "ya revisado" para no reforjar dos veces al recargar el mundo. */
-    private static final String TAG_GEAR_DONE = "RpgGearReforged";
+    /** Marca de "equipo ya reforjado"; los mobs con equipo diseñado a mano la ponen para quedar fuera. */
+    public static final String TAG_GEAR_DONE = "RpgGearReforged";
 
     private static final ResourceLocation MOD_GEAR_DMG = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "mob_reforged_gear_damage");
     private static final ResourceLocation MOD_GEAR_HP = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "mob_reforged_gear_health");

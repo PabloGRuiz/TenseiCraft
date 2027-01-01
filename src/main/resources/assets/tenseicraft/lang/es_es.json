@@ -5785,5 +5785,17 @@
   "spell.tenseicraft.super_holy_judgement": "Juicio Sagrado",
   "spell.tenseicraft.super_holy_judgement.guide": "Técnica sagrada de la Forma Super: una columna de luz cae un segundo después donde apuntas.",
   "tenseicraft.super.spell.light_lance.effect": "Atraviesa a todos los enemigos en 18 bloques",
-  "tenseicraft.super.spell.holy_judgement.effect": "Golpea un área de 5 bloques, ralentiza y revela"
+  "tenseicraft.super.spell.holy_judgement.effect": "Golpea un área de 5 bloques, ralentiza y revela",
+  "entity.tenseicraft.aureon_warrior": "Guerrero de Aureon",
+  "entity.tenseicraft.aureon_warrior.soldier": "Soldado de Aureon",
+  "entity.tenseicraft.aureon_warrior.cleric": "Clérigo de Aureon",
+  "entity.tenseicraft.aureon_warrior.captain": "Capitán de Aureon",
+  "entity.tenseicraft.aureon_warrior.illuminated": "Humano Iluminado",
+  "entity.tenseicraft.diego": "Diego, Comandante de Aureon",
+  "entity.tenseicraft.diego.illuminated": "Diego, el Iluminado",
+  "entity.tenseicraft.diego.reflection": "Reflejo de Diego",
+  "tenseicraft.aureon.illuminated": "✦ %s se envuelve en luz. Ya no parece del todo humano.",
+  "tenseicraft.aureon.halo_hint": "El Halo absorbe casi todo el daño. Se rompe con paradas perfectas, con sombra, Antimagia o una armadura completa de Voidsteel (daño doble al Halo), o aguantando hasta que se apague. Los clérigos lo restauran.",
+  "tenseicraft.aureon.halo_broken": "¡El Halo se ha roto!",
+  "tenseicraft.aureon.halo_bar": "Halo"
 }

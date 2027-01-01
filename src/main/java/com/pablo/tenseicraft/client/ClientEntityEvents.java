@@ -334,6 +334,10 @@ public class ClientEntityEvents {
                 com.pablo.tenseicraft.client.renderer.ShadowFrogBossRenderer::new);
         event.registerEntityRenderer(ModEntities.SHADOW_SUMMON.get(),
                 com.pablo.tenseicraft.client.renderer.ShadowSummonRenderer::new);
+        event.registerEntityRenderer(ModEntities.AUREON_WARRIOR.get(),
+                com.pablo.tenseicraft.client.renderer.AureonRenderer::new);
+        event.registerEntityRenderer(ModEntities.DIEGO.get(),
+                com.pablo.tenseicraft.client.renderer.AureonRenderer::new);
         event.registerEntityRenderer(ModEntities.CULTIST_LEADER.get(),
                 com.pablo.tenseicraft.client.renderer.CultistLeaderRenderer::new);
         event.registerEntityRenderer(ModEntities.TOMPER.get(),
