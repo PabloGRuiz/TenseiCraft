@@ -80,7 +80,11 @@ public interface StoryCompanion {
 
     boolean isDowned();
 
+    void setDowned(boolean downed);
+
     int getReviveProgressTicks();
+
+    void setReviveProgressTicks(int ticks);
 
     int getDownedCount();
 

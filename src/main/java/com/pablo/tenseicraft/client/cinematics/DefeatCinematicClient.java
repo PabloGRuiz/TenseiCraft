@@ -8,6 +8,7 @@ import net.minecraft.Util;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
@@ -19,6 +20,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.client.event.RenderLivingEvent;
 import net.neoforged.neoforge.client.event.RenderPlayerEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import org.jetbrains.annotations.Nullable;
@@ -195,5 +197,20 @@ public final class DefeatCinematicClient {
     @SubscribeEvent
     public static void onRenderPlayerPost(RenderPlayerEvent.Post event) {
         if (isLyingOnFloor(event.getEntity())) event.getPoseStack().translate(0.0D, -0.14D, 0.0D);
+    }
+
+    /** Los compañeros NPC tumbados, igual que los jugadores. */
+    private static boolean isLyingCompanion(LivingEntity entity) {
+        return state != null && !(entity instanceof Player) && entity.hasPose(Pose.SLEEPING) && entity.getSleepingPos().isEmpty();
+    }
+
+    @SubscribeEvent
+    public static void onRenderLivingPre(RenderLivingEvent.Pre<?, ?> event) {
+        if (isLyingCompanion(event.getEntity())) event.getPoseStack().translate(0.0D, 0.14D, 0.0D);
+    }
+
+    @SubscribeEvent
+    public static void onRenderLivingPost(RenderLivingEvent.Post<?, ?> event) {
+        if (isLyingCompanion(event.getEntity())) event.getPoseStack().translate(0.0D, -0.14D, 0.0D);
     }
 }

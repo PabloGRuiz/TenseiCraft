@@ -138,7 +138,8 @@ public class WindMasterNpcEntity extends PathfinderMob implements StoryCompanion
         return this.entityData.get(DATA_DOWNED);
     }
 
-    private void setDowned(boolean downed) {
+    @Override
+    public void setDowned(boolean downed) {
         this.entityData.set(DATA_DOWNED, downed);
     }
 
@@ -147,7 +148,8 @@ public class WindMasterNpcEntity extends PathfinderMob implements StoryCompanion
         return this.entityData.get(DATA_REVIVE_TICKS);
     }
 
-    private void setReviveProgressTicks(int ticks) {
+    @Override
+    public void setReviveProgressTicks(int ticks) {
         this.entityData.set(DATA_REVIVE_TICKS, Math.max(0, Math.min(REVIVE_DURATION_TICKS, ticks)));
     }
 

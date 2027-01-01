@@ -232,7 +232,8 @@ public class ErikaEntity extends PathfinderMob implements RpgCombatDuelist, Grim
         return this.entityData.get(DATA_DOWNED);
     }
 
-    private void setDowned(boolean downed) {
+    @Override
+    public void setDowned(boolean downed) {
         this.entityData.set(DATA_DOWNED, downed);
     }
 
@@ -241,7 +242,8 @@ public class ErikaEntity extends PathfinderMob implements RpgCombatDuelist, Grim
         return this.entityData.get(DATA_REVIVE_TICKS);
     }
 
-    private void setReviveProgressTicks(int ticks) {
+    @Override
+    public void setReviveProgressTicks(int ticks) {
         this.entityData.set(DATA_REVIVE_TICKS, Math.max(0, Math.min(REVIVE_DURATION_TICKS, ticks)));
     }
 
