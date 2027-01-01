@@ -141,7 +141,27 @@ public final class SendaEffects {
     }
 
     /**
-     * Objetivo de una cura o protección: el elegido en el HUD del grupo (▲/▼), si está vivo y a alcance;
+     * Devuelve el objetivo explícito elegido en el HUD de la Party (si está vivo y a alcance), o null si está en automático.
+     */
+    @Nullable
+    public static LivingEntity getSelectedHealTarget(ServerPlayer caster, double range) {
+        if (caster == null) return null;
+        java.util.UUID chosen = HEAL_TARGETS.get(caster.getUUID());
+        if (chosen == null) return null;
+        if (chosen.equals(caster.getUUID())) return caster;
+        for (LivingEntity ally : PartyManager.getAllies(caster, range)) {
+            if (ally.getUUID().equals(chosen) && ally.isAlive()) return ally;
+        }
+        if (caster.level() instanceof ServerLevel sl) {
+            for (LivingEntity ally : com.pablo.tenseicraft.entities.TomperBearEntity.collectAllFriendlyTargets(sl, caster, range)) {
+                if (ally.getUUID().equals(chosen) && ally.isAlive()) return ally;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Objetivo de una cura o protección: el elegido en el HUD del grupo (▲/▼ o Alt+Scroll), si está vivo y a alcance;
      * si no, el aliado que miras; si no, el miembro del grupo con menos vida; si no, tú mismo (cuando {@code allowSelf}).
      */
     @Nullable
@@ -151,9 +171,8 @@ public final class SendaEffects {
             if (chosen.equals(caster.getUUID())) {
                 if (allowSelf) return caster;
             } else {
-                for (LivingEntity ally : PartyManager.getAllies(caster, range)) {
-                    if (ally.getUUID().equals(chosen) && ally.isAlive()) return ally;
-                }
+                LivingEntity selected = getSelectedHealTarget(caster, range);
+                if (selected != null && selected.isAlive()) return selected;
                 caster.displayClientMessage(Component.translatable("tenseicraft.party.heal_target.out_of_range")
                         .withStyle(net.minecraft.ChatFormatting.GOLD), true);
             }

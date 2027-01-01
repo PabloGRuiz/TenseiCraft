@@ -121,15 +121,11 @@ public final class TomperSpells {
     }
 
     private static List<LivingEntity> collectAlliesAndSelf(LivingEntity caster, double radius) {
+        if (caster instanceof ServerPlayer sp && sp.level() instanceof ServerLevel sl) {
+            return TomperBearEntity.collectAllFriendlyTargets(sl, sp, radius);
+        }
         List<LivingEntity> list = new ArrayList<>();
         list.add(caster);
-        if (caster instanceof ServerPlayer sp) {
-            for (LivingEntity ally : PartyManager.getAllies(sp, radius)) {
-                if (ally != caster && ally.isAlive()) {
-                    list.add(ally);
-                }
-            }
-        }
         return list;
     }
 
@@ -178,8 +174,17 @@ public final class TomperSpells {
         public void onCast(Level level, int spellLevel, LivingEntity caster, CastSource castSource, MagicData playerMagicData) {
             if (level instanceof ServerLevel serverLevel) {
                 float healAmount = 6.0F + spellLevel * 2.0F;
-                for (LivingEntity target : collectAlliesAndSelf(caster, 10.0D)) {
-                    target.heal(healAmount);
+                LivingEntity focus = (caster instanceof ServerPlayer sp)
+                        ? com.pablo.tenseicraft.skills.SendaEffects.getSelectedHealTarget(sp, 16.0D)
+                        : null;
+                List<LivingEntity> targets = new ArrayList<>(collectAlliesAndSelf(caster, 10.0D));
+                if (focus != null && !targets.contains(focus)) {
+                    targets.add(focus);
+                }
+                for (LivingEntity target : targets) {
+                    // Si el jugador eligió un objetivo en la Party, recibe una curación prioritaria (+25%)
+                    float amt = (focus != null && target == focus) ? healAmount * 1.25F : healAmount;
+                    target.heal(amt);
                     target.removeEffect(MobEffects.POISON);
                     target.removeEffect(MobEffects.WITHER);
                     target.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
@@ -191,7 +196,8 @@ public final class TomperSpells {
                             target.getX(), target.getY() + 1.0D, target.getZ(),
                             8, 0.5D, 0.4D, 0.5D, 0.04D);
                 }
-                serverLevel.playSound(null, caster.getX(), caster.getY(), caster.getZ(),
+                LivingEntity soundOrigin = focus != null ? focus : caster;
+                serverLevel.playSound(null, soundOrigin.getX(), soundOrigin.getY(), soundOrigin.getZ(),
                         SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.9F, 1.35F);
             }
             super.onCast(level, spellLevel, caster, castSource, playerMagicData);
@@ -244,8 +250,16 @@ public final class TomperSpells {
             if (level instanceof ServerLevel serverLevel) {
                 int duration = 240 + spellLevel * 40;
                 int absorbAmp = Math.min(2, (spellLevel - 1) / 2);
-                for (LivingEntity target : collectAlliesAndSelf(caster, 10.0D)) {
-                    target.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, duration, absorbAmp, false, true, true));
+                LivingEntity focus = (caster instanceof ServerPlayer sp)
+                        ? com.pablo.tenseicraft.skills.SendaEffects.getSelectedHealTarget(sp, 16.0D)
+                        : null;
+                List<LivingEntity> targets = new ArrayList<>(collectAlliesAndSelf(caster, 10.0D));
+                if (focus != null && !targets.contains(focus)) {
+                    targets.add(focus);
+                }
+                for (LivingEntity target : targets) {
+                    int amp = (focus != null && target == focus) ? Math.min(3, absorbAmp + 1) : absorbAmp;
+                    target.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, duration, amp, false, true, true));
                     target.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, duration, 0, false, true, true));
                     if (target instanceof ServerPlayer allyPlayer && allyPlayer != caster) {
                         PlayerRpgData rpg = allyPlayer.getData(ModAttachments.PLAYER_RPG_DATA);
@@ -263,16 +277,17 @@ public final class TomperSpells {
     }
 
     // =========================================================================
-    // 3. Invocar Osito de Tomper
+    // 3. Invocar Compañero Peluche (Teddy, Michi, Canelita o Kermit; tope por Rango)
     // =========================================================================
 
     public static class SummonTomperBearSpell extends AbstractSpell {
+        private static final int DURATION_TICKS = 20 * 180; // 3 minutos
         private final ResourceLocation id = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "summon_tomper_bear");
         private final DefaultConfig config = new DefaultConfig()
                 .setMinRarity(SpellRarity.EPIC)
                 .setSchoolResource(SchoolRegistry.HOLY_RESOURCE)
                 .setMaxLevel(3)
-                .setCooldownSeconds(20)
+                .setCooldownSeconds(30) // 30s fijo (reducible por accesorios/equipo, no por afinidad)
                 .build();
 
         public SummonTomperBearSpell() {
@@ -281,6 +296,17 @@ public final class TomperSpells {
             this.baseSpellPower = 5;
             this.spellPowerPerLevel = 2;
             this.castTime = 0;
+        }
+
+        private static int maxPlushiesForRank(ServerPlayer player) {
+            PlayerRpgData rpg = player.getData(ModAttachments.PLAYER_RPG_DATA);
+            if (rpg == null) return 1;
+            return switch (rpg.getRank()) {
+                case A -> 4;
+                case B -> 3;
+                case C -> 2;
+                default -> 1;
+            };
         }
 
         @Override
@@ -306,29 +332,59 @@ public final class TomperSpells {
         @Override
         public void onCast(Level level, int spellLevel, LivingEntity caster, CastSource castSource, MagicData playerMagicData) {
             if (level instanceof ServerLevel serverLevel && caster instanceof ServerPlayer player) {
-                AABB search = player.getBoundingBox().inflate(64.0D);
-                List<TomperBearEntity> existing = serverLevel.getEntitiesOfClass(TomperBearEntity.class, search,
-                        b -> b.isTame() && player.getUUID().equals(b.getOwnerUUID()));
+                AABB search = player.getBoundingBox().inflate(96.0D);
+                List<TomperBearEntity> active = new ArrayList<>(serverLevel.getEntitiesOfClass(TomperBearEntity.class, search,
+                        b -> b.isAlive() && b.isTame() && player.getUUID().equals(b.getOwnerUUID())));
 
-                if (!existing.isEmpty()) {
-                    // Si ya está invocado, lo llama a tu lado y lo cura al máximo
-                    TomperBearEntity bear = existing.get(0);
-                    bear.setOrderedToSit(false);
-                    bear.moveTo(player.getX() + 1.0D, player.getY(), player.getZ() + 1.0D, player.getYRot(), 0.0F);
-                    bear.setHealth(bear.getMaxHealth());
-                    serverLevel.sendParticles(ParticleTypes.GLOW,
-                            bear.getX(), bear.getY() + 0.6D, bear.getZ(),
-                            14, 0.35D, 0.35D, 0.35D, 0.04D);
-                } else {
-                    TomperBearEntity bear = ModEntities.TOMPER_BEAR.get().create(serverLevel);
-                    if (bear != null) {
-                        bear.moveTo(player.getX() + 1.0D, player.getY(), player.getZ() + 1.0D, player.getYRot(), 0.0F);
-                        bear.tame(player);
-                        serverLevel.addFreshEntity(bear);
-                        serverLevel.sendParticles(ParticleTypes.GLOW,
-                                bear.getX(), bear.getY() + 0.6D, bear.getZ(),
-                                18, 0.4D, 0.4D, 0.4D, 0.05D);
+                int maxCount = maxPlushiesForRank(player);
+                java.util.Set<TomperBearEntity.PlushieKind> activeKinds = java.util.EnumSet.noneOf(TomperBearEntity.PlushieKind.class);
+                for (TomperBearEntity b : active) {
+                    activeKinds.add(b.getPlushieKind());
+                }
+
+                // Protector anti-repetidos: sortear entre los peluches que NO están activos actualmente
+                List<TomperBearEntity.PlushieKind> pool = new ArrayList<>();
+                for (TomperBearEntity.PlushieKind k : TomperBearEntity.PlushieKind.values()) {
+                    if (!activeKinds.contains(k)) pool.add(k);
+                }
+                if (pool.isEmpty()) {
+                    // Ya están los 4 activos: descartar el más antiguo y volver a sortear evitando repetir el último invocado
+                    active.sort(java.util.Comparator.comparingLong(TomperBearEntity::getSummonedAtTick));
+                    TomperBearEntity.PlushieKind newest = active.get(active.size() - 1).getPlushieKind();
+                    for (TomperBearEntity.PlushieKind k : TomperBearEntity.PlushieKind.values()) {
+                        if (k != newest) pool.add(k);
                     }
+                }
+                TomperBearEntity.PlushieKind chosen = pool.get(player.getRandom().nextInt(pool.size()));
+
+                // Si ya alcanzó el tope de su rango, despedir al peluche más antiguo
+                if (active.size() >= maxCount) {
+                    active.sort(java.util.Comparator.comparingLong(TomperBearEntity::getSummonedAtTick));
+                    while (active.size() >= maxCount) {
+                        TomperBearEntity oldest = active.remove(0);
+                        serverLevel.sendParticles(ParticleTypes.POOF,
+                                oldest.getX(), oldest.getY() + 0.5D, oldest.getZ(),
+                                10, 0.3D, 0.3D, 0.3D, 0.04D);
+                        oldest.discard();
+                    }
+                }
+
+                TomperBearEntity plushie = ModEntities.TOMPER_BEAR.get().create(serverLevel);
+                if (plushie != null) {
+                    double ox = (player.getRandom().nextDouble() - 0.5D) * 2.2D;
+                    double oz = (player.getRandom().nextDouble() - 0.5D) * 2.2D;
+                    plushie.moveTo(player.getX() + ox, player.getY(), player.getZ() + oz, player.getYRot(), 0.0F);
+                    plushie.tame(player);
+                    plushie.configurePlushie(chosen, DURATION_TICKS);
+                    serverLevel.addFreshEntity(plushie);
+                    serverLevel.sendParticles(ParticleTypes.GLOW,
+                            plushie.getX(), plushie.getY() + 0.6D, plushie.getZ(),
+                            18, 0.4D, 0.4D, 0.4D, 0.05D);
+                    player.displayClientMessage(
+                            net.minecraft.network.chat.Component.translatable("tenseicraft.tomper.plushie_summoned",
+                                    net.minecraft.network.chat.Component.translatable(chosen.translationKey()),
+                                    active.size() + 1, maxCount),
+                            true);
                 }
                 serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(),
                         ModSounds.TOMPER_BEAR_CHEER.get(), SoundSource.PLAYERS, 0.75F, 1.15F);

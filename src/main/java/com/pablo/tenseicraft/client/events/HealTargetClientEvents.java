@@ -52,17 +52,20 @@ public class HealTargetClientEvents {
         while (ModKeyMappings.HEAL_TARGET_NEXT_KEY.get().consumeClick()) cycle(mc, 1);
     }
 
-    /** [Alt] (la tecla de Cánticos Espirituales) + rueda del mouse: rota el objetivo de curación. */
+    /** [Alt] (izquierdo o derecho, o la tecla de Cánticos Espirituales) + rueda del mouse: rota el objetivo de curación. */
     @SubscribeEvent
     public static void onScroll(net.neoforged.neoforge.client.event.InputEvent.MouseScrollingEvent event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.screen != null || !ClientPartyData.isInParty()) return;
+        boolean altDown = net.minecraft.client.gui.screens.Screen.hasAltDown();
+        boolean modDown = false;
         net.minecraft.client.KeyMapping mod = ModKeyMappings.MAGIC_MODIFIER_KEY.get();
-        if (mod.isUnbound()) return;
-        boolean down = mod.getKey().getType() == com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM
-                ? com.mojang.blaze3d.platform.InputConstants.isKeyDown(mc.getWindow().getWindow(), mod.getKey().getValue())
-                : mod.isDown();
-        if (!down || event.getScrollDeltaY() == 0) return;
+        if (!mod.isUnbound()) {
+            modDown = mod.getKey().getType() == com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM
+                    ? com.mojang.blaze3d.platform.InputConstants.isKeyDown(mc.getWindow().getWindow(), mod.getKey().getValue())
+                    : mod.isDown();
+        }
+        if ((!altDown && !modDown) || event.getScrollDeltaY() == 0) return;
         event.setCanceled(true); // que no cambie el slot de la barra
         cycle(mc, event.getScrollDeltaY() > 0 ? -1 : 1);
     }

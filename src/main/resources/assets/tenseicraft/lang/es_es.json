@@ -5448,8 +5448,8 @@
   "spell.tenseicraft.thread_mend.guide": "Teje hilos curativos alrededor tuyo y de tus aliados cercanos, sanando heridas y limpiando veneno, marchitamiento y lentitud.",
   "spell.tenseicraft.silk_aegis": "Égida de Seda",
   "spell.tenseicraft.silk_aegis.guide": "Envuelve al grupo en un escudo de seda brillante que otorga Absorción, Resistencia y un pulso de maná a tus aliados.",
-  "spell.tenseicraft.summon_tomper_bear": "Invocar Osito de Peluche",
-  "spell.tenseicraft.summon_tomper_bear.guide": "Invoca (o llama a tu lado y cura) a tu Osito de Peluche, compañero de soporte y pelea.",
+  "spell.tenseicraft.summon_tomper_bear": "Invocar Compañero Peluche",
+  "spell.tenseicraft.summon_tomper_bear.guide": "Invoca aleatoriamente a Teddy (tanque), Michi (burst cuerpo a cuerpo), Canelita (velocidad y salto) o Kermit (curación y regeneración) durante 3 min. Máximo simultáneo según Rango (F–D: 1, C: 2, B: 3, A: 4).",
   "subtitle.tenseicraft.tomper_bear.ambient": "Osito chilla suavemente",
   "subtitle.tenseicraft.tomper_bear.hurt": "Osito chilla asustado",
   "subtitle.tenseicraft.tomper_bear.cheer": "Osito chilla feliz",
@@ -5763,5 +5763,10 @@
   "tenseicraft.reforge.upgrade.cast_time": "Lanzamiento",
   "tenseicraft.reforge.upgrade.cast_time.desc": "Tirada garantizada y potenciada (×1.6) de Reducción del Tiempo de Lanzamiento mientras lleves el accesorio puesto.",
   "tenseicraft.reforge.upgrade.spell_resist": "Res. Mágica",
-  "tenseicraft.reforge.upgrade.spell_resist.desc": "Tirada garantizada y potenciada (×1.6) de Resistencia Mágica mientras lleves el accesorio puesto."
+  "tenseicraft.reforge.upgrade.spell_resist.desc": "Tirada garantizada y potenciada (×1.6) de Resistencia Mágica mientras lleves el accesorio puesto.",
+  "entity.tenseicraft.tomper_plushie.teddy": "Teddy",
+  "entity.tenseicraft.tomper_plushie.michi": "Michi",
+  "entity.tenseicraft.tomper_plushie.canelita": "Canelita",
+  "entity.tenseicraft.tomper_plushie.kermit": "Kermit",
+  "tenseicraft.tomper.plushie_summoned": "✦ ¡Aparece %s! (%s/%s peluches activos)"
 }

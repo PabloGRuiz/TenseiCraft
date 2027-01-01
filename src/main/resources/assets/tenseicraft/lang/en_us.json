@@ -5448,8 +5448,8 @@
   "spell.tenseicraft.thread_mend.guide": "Weaves healing threads around you and nearby allies, restoring health and cleansing poison, wither, and slowness.",
   "spell.tenseicraft.silk_aegis": "Silk Aegis",
   "spell.tenseicraft.silk_aegis.guide": "Wraps your party in a shimmering silk barrier granting Absorption, Resistance, and a burst of mana to allies.",
-  "spell.tenseicraft.summon_tomper_bear": "Summon Teddy Bear",
-  "spell.tenseicraft.summon_tomper_bear.guide": "Summons (or calls to your side and heals) your Teddy Bear, a support and combat companion.",
+  "spell.tenseicraft.summon_tomper_bear": "Summon Plushie Companion",
+  "spell.tenseicraft.summon_tomper_bear.guide": "Randomly summons Teddy (tank), Michi (burst melee), Canelita (speed & jump buffer), or Kermit (healer & regen) for 3 min. Simultaneous cap scales by Rank (F–D: 1, C: 2, B: 3, A: 4).",
   "subtitle.tenseicraft.tomper_bear.ambient": "Bear squeaks softly",
   "subtitle.tenseicraft.tomper_bear.hurt": "Bear squeaks in panic",
   "subtitle.tenseicraft.tomper_bear.cheer": "Bear squeaks happily",
@@ -5763,5 +5763,10 @@
   "tenseicraft.reforge.upgrade.cast_time": "Cast Time",
   "tenseicraft.reforge.upgrade.cast_time.desc": "Guaranteed boosted Cast Time Reduction roll (×1.6) while the accessory is equipped.",
   "tenseicraft.reforge.upgrade.spell_resist": "Spell Resist",
-  "tenseicraft.reforge.upgrade.spell_resist.desc": "Guaranteed boosted Spell Resistance roll (×1.6) while the accessory is equipped."
+  "tenseicraft.reforge.upgrade.spell_resist.desc": "Guaranteed boosted Spell Resistance roll (×1.6) while the accessory is equipped.",
+  "entity.tenseicraft.tomper_plushie.teddy": "Teddy",
+  "entity.tenseicraft.tomper_plushie.michi": "Michi",
+  "entity.tenseicraft.tomper_plushie.canelita": "Canelita",
+  "entity.tenseicraft.tomper_plushie.kermit": "Kermit",
+  "tenseicraft.tomper.plushie_summoned": "✦ %s joins the fight! (%s/%s active plushies)"
 }

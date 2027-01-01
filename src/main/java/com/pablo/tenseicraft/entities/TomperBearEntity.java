@@ -59,6 +59,32 @@ import java.util.UUID;
  */
 public class TomperBearEntity extends TamableAnimal implements TeddyAnimated {
 
+    public enum PlushieKind {
+        TEDDY("teddy"),
+        MICHI("michi"),
+        CANELITA("canelita"),
+        KERMIT("kermit");
+
+        private final String id;
+
+        PlushieKind(String id) {
+            this.id = id;
+        }
+
+        public String id() {
+            return id;
+        }
+
+        public String translationKey() {
+            return "entity.tenseicraft.tomper_plushie." + id;
+        }
+
+        public static PlushieKind byOrdinal(int ord) {
+            PlushieKind[] vals = values();
+            return (ord >= 0 && ord < vals.length) ? vals[ord] : TEDDY;
+        }
+    }
+
     private static final EntityDataAccessor<Boolean> FLAILING =
             SynchedEntityData.defineId(TomperBearEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> BUFFING =
@@ -67,12 +93,20 @@ public class TomperBearEntity extends TamableAnimal implements TeddyAnimated {
             SynchedEntityData.defineId(TomperBearEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> PUNCH_HAND =
             SynchedEntityData.defineId(TomperBearEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> PLUSHIE_KIND =
+            SynchedEntityData.defineId(TomperBearEntity.class, EntityDataSerializers.INT);
 
     @Nullable
     private UUID npcMasterUuid;
 
-    private int manaBuffCooldown = 100;
-    private int shieldBuffCooldown = 220;
+    /** Ticks restantes para peluches invocados (3 min = 3600 ticks); -1 = permanente (oso del NPC Tomper). */
+    private int remainingTicks = -1;
+    private long summonedAtTick = 0L;
+
+    private int roleActionCooldown = 40;
+    private int michiChainDelay = 0;
+    private final List<UUID> michiChainTargets = new ArrayList<>();
+    private boolean michiReturning = false;
     private int buffAnimTicks = 0;
 
     public TomperBearEntity(EntityType<? extends TamableAnimal> type, Level level) {
@@ -86,6 +120,61 @@ public class TomperBearEntity extends TamableAnimal implements TeddyAnimated {
         builder.define(BUFFING, false);
         builder.define(PUNCH_TICKS, 0);
         builder.define(PUNCH_HAND, 0);
+        builder.define(PLUSHIE_KIND, PlushieKind.TEDDY.ordinal());
+    }
+
+    public PlushieKind getPlushieKind() {
+        return PlushieKind.byOrdinal(this.entityData.get(PLUSHIE_KIND));
+    }
+
+    public long getSummonedAtTick() {
+        return this.summonedAtTick;
+    }
+
+    public int getRemainingTicks() {
+        return this.remainingTicks;
+    }
+
+    /** Configura tipo de peluche, estadísticas de su rol, nombre y duración en ticks (-1 = permanente). */
+    public void configurePlushie(PlushieKind kind, int durationTicks) {
+        this.entityData.set(PLUSHIE_KIND, kind.ordinal());
+        this.remainingTicks = durationTicks;
+        this.summonedAtTick = this.level().getGameTime();
+        this.setCustomName(Component.translatable(kind.translationKey()));
+        this.setCustomNameVisible(true);
+
+        var maxHp = this.getAttribute(Attributes.MAX_HEALTH);
+        var dmg = this.getAttribute(Attributes.ATTACK_DAMAGE);
+        var armor = this.getAttribute(Attributes.ARMOR);
+        var speed = this.getAttribute(Attributes.MOVEMENT_SPEED);
+
+        switch (kind) {
+            case TEDDY -> {
+                if (maxHp != null) maxHp.setBaseValue(64.0D);
+                if (dmg != null) dmg.setBaseValue(6.0D);
+                if (armor != null) armor.setBaseValue(10.0D);
+                if (speed != null) speed.setBaseValue(0.30D);
+            }
+            case MICHI -> {
+                if (maxHp != null) maxHp.setBaseValue(36.0D);
+                if (dmg != null) dmg.setBaseValue(9.0D);
+                if (armor != null) armor.setBaseValue(4.0D);
+                if (speed != null) speed.setBaseValue(0.36D);
+            }
+            case CANELITA -> {
+                if (maxHp != null) maxHp.setBaseValue(36.0D);
+                if (dmg != null) dmg.setBaseValue(3.0D);
+                if (armor != null) armor.setBaseValue(4.0D);
+                if (speed != null) speed.setBaseValue(0.34D);
+            }
+            case KERMIT -> {
+                if (maxHp != null) maxHp.setBaseValue(38.0D);
+                if (dmg != null) dmg.setBaseValue(3.0D);
+                if (armor != null) armor.setBaseValue(4.0D);
+                if (speed != null) speed.setBaseValue(0.30D);
+            }
+        }
+        this.setHealth(this.getMaxHealth());
     }
 
     @Override
@@ -218,79 +307,190 @@ public class TomperBearEntity extends TamableAnimal implements TeddyAnimated {
             this.heal(1.0F);
         }
 
-        // Buffos de soporte cuando está invocado/domesticado por un jugador
+        // Temporizador de duración para peluches invocados por jugador (3 minutos)
+        if (this.remainingTicks > 0) {
+            this.remainingTicks--;
+            if (this.remainingTicks == 0) {
+                if (this.level() instanceof ServerLevel sl) {
+                    sl.sendParticles(ParticleTypes.POOF, this.getX(), this.getY() + 0.5D, this.getZ(),
+                            12, 0.3D, 0.3D, 0.3D, 0.04D);
+                }
+                this.discard();
+                return;
+            }
+        }
+
+        // Comportamiento de rol cuando está invocado/domesticado por un jugador
         if (this.isTame() && !this.isOrderedToSit() && this.level() instanceof ServerLevel serverLevel) {
-            tickSupportBuffs(serverLevel);
+            tickPlushieRole(serverLevel);
         }
     }
 
-    private void tickSupportBuffs(ServerLevel serverLevel) {
+    private void tickPlushieRole(ServerLevel serverLevel) {
         LivingEntity owner = this.getOwner();
         if (!(owner instanceof ServerPlayer ownerPlayer) || !ownerPlayer.isAlive()) return;
-        if (this.distanceToSqr(ownerPlayer) > 256.0D) return; // Máx 16 bloques
+        if (this.distanceToSqr(ownerPlayer) > 400.0D) return; // Máx 20 bloques
 
-        List<ServerPlayer> allies = collectAllies(serverLevel, ownerPlayer);
-
-        // 1) Regeneración de maná periódica (~cada 6 segundos)
-        if (this.manaBuffCooldown > 0) {
-            this.manaBuffCooldown--;
-        } else {
-            boolean restoredAny = false;
-            for (ServerPlayer ally : allies) {
-                PlayerRpgData rpg = ally.getData(ModAttachments.PLAYER_RPG_DATA);
-                float maxMana = rpg.getMaxMana(ally);
-                float curMana = rpg.getCurrentMana(ally);
-                if (curMana < maxMana - 0.5F) {
-                    float amount = Math.max(12.0F, maxMana * 0.06F);
-                    rpg.addMana(ally, amount);
-                    serverLevel.sendParticles(ParticleTypes.GLOW,
-                            ally.getX(), ally.getY() + 1.0D, ally.getZ(),
-                            8, 0.35D, 0.45D, 0.35D, 0.02D);
-                    restoredAny = true;
-                }
-            }
-            if (restoredAny) {
-                triggerBuffAnimation(serverLevel, ParticleTypes.ENCHANT);
-                this.manaBuffCooldown = 120;
-            } else {
-                this.manaBuffCooldown = 40;
-            }
-        }
-
-        // 2) Mini escudos (Absorción +2 corazones) cada ~14s (más rápido si el dueño está peleando o herido)
-        boolean inDanger = this.isFlailing() || ownerPlayer.getHealth() < ownerPlayer.getMaxHealth() * 0.85F;
-        if (this.shieldBuffCooldown > 0) {
-            this.shieldBuffCooldown -= inDanger ? 2 : 1;
-        } else {
-            boolean shieldedAny = false;
-            for (ServerPlayer ally : allies) {
-                if (!ally.hasEffect(MobEffects.ABSORPTION)) {
-                    ally.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 200, 0, false, true, true));
-                    serverLevel.sendParticles(ParticleTypes.END_ROD,
-                            ally.getX(), ally.getY() + 1.0D, ally.getZ(),
-                            10, 0.4D, 0.5D, 0.4D, 0.03D);
-                    shieldedAny = true;
-                }
-            }
-            if (shieldedAny) {
-                triggerBuffAnimation(serverLevel, ParticleTypes.END_ROD);
-                this.shieldBuffCooldown = 280;
-            } else {
-                this.shieldBuffCooldown = 60;
-            }
+        switch (getPlushieKind()) {
+            case TEDDY -> tickTeddyTank(serverLevel, ownerPlayer);
+            case MICHI -> tickMichiBurst(serverLevel, ownerPlayer);
+            case CANELITA -> tickCanelitaBuffer(serverLevel, ownerPlayer);
+            case KERMIT -> tickKermitHealer(serverLevel, ownerPlayer);
         }
     }
 
-    private List<ServerPlayer> collectAllies(ServerLevel serverLevel, ServerPlayer owner) {
-        List<ServerPlayer> allies = new ArrayList<>();
-        allies.add(owner);
-        for (LivingEntity ally : PartyManager.getAllies(owner, 15.0D)) {
-            if (ally instanceof ServerPlayer member && member != owner && member.isAlive()
-                    && member.level() == serverLevel) {
-                allies.add(member);
+    /** Teddy (Tanque): provoca a los enemigos cercanos para que lo ataquen a él. */
+    private void tickTeddyTank(ServerLevel serverLevel, ServerPlayer owner) {
+        if (this.roleActionCooldown > 0) {
+            this.roleActionCooldown--;
+            return;
+        }
+        this.roleActionCooldown = 60; // Cada 3 s
+        var box = this.getBoundingBox().inflate(10.0D, 5.0D, 10.0D);
+        List<net.minecraft.world.entity.Mob> hostiles = serverLevel.getEntitiesOfClass(
+                net.minecraft.world.entity.Mob.class, box,
+                m -> m.isAlive() && m != this && (m instanceof net.minecraft.world.entity.monster.Enemy)
+                        && !PartyManager.isAllied(owner, m));
+        if (hostiles.isEmpty()) return;
+
+        for (net.minecraft.world.entity.Mob hostile : hostiles) {
+            hostile.setTarget(this);
+            serverLevel.sendParticles(ParticleTypes.ANGRY_VILLAGER,
+                    hostile.getX(), hostile.getY() + hostile.getBbHeight() + 0.2D, hostile.getZ(),
+                    2, 0.2D, 0.1D, 0.2D, 0.0D);
+        }
+        if (this.getTarget() == null || !this.getTarget().isAlive()) {
+            this.setTarget(hostiles.get(0));
+        }
+        triggerBuffAnimation(serverLevel, ParticleTypes.CRIT);
+    }
+
+    /** Michi (Burst cuerpo a cuerpo): salta de enemigo en enemigo golpeando y vuelve junto al invocador. */
+    private void tickMichiBurst(ServerLevel serverLevel, ServerPlayer owner) {
+        if (this.michiReturning) {
+            this.michiReturning = false;
+            double rx = owner.getX() + (this.random.nextDouble() - 0.5D) * 1.8D;
+            double rz = owner.getZ() + (this.random.nextDouble() - 0.5D) * 1.8D;
+            this.teleportTo(rx, owner.getY() + 0.2D, rz);
+            this.setTarget(null);
+            this.entityData.set(FLAILING, false);
+            serverLevel.sendParticles(ParticleTypes.CLOUD, rx, owner.getY() + 0.5D, rz, 8, 0.25D, 0.2D, 0.25D, 0.04D);
+            this.roleActionCooldown = 80; // 4 s de enfriamiento antes de la siguiente ráfaga
+            return;
+        }
+
+        if (!this.michiChainTargets.isEmpty()) {
+            this.entityData.set(FLAILING, true);
+            if (this.michiChainDelay > 0) {
+                this.michiChainDelay--;
+                return;
+            }
+            UUID nextId = this.michiChainTargets.remove(0);
+            Entity ent = serverLevel.getEntity(nextId);
+            if (ent instanceof LivingEntity enemy && enemy.isAlive() && enemy.distanceToSqr(owner) <= 256.0D) {
+                this.teleportTo(enemy.getX(), enemy.getY() + 0.2D, enemy.getZ());
+                float burstDmg = (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE);
+                enemy.hurt(this.damageSources().mobAttack(this), burstDmg);
+                serverLevel.sendParticles(ParticleTypes.SWEEP_ATTACK,
+                        enemy.getX(), enemy.getY() + enemy.getBbHeight() * 0.6D, enemy.getZ(),
+                        1, 0.0D, 0.0D, 0.0D, 0.0D);
+                serverLevel.sendParticles(ParticleTypes.CRIT,
+                        enemy.getX(), enemy.getY() + enemy.getBbHeight() * 0.5D, enemy.getZ(),
+                        8, 0.3D, 0.3D, 0.3D, 0.08D);
+                serverLevel.playSound(null, enemy.getX(), enemy.getY(), enemy.getZ(),
+                        net.minecraft.sounds.SoundEvents.CAT_HISS, SoundSource.NEUTRAL, 0.65F, 1.35F);
+            }
+            this.michiChainDelay = 7;
+            if (this.michiChainTargets.isEmpty()) {
+                this.michiReturning = true;
+            }
+            return;
+        }
+
+        if (this.roleActionCooldown > 0) {
+            this.roleActionCooldown--;
+            return;
+        }
+        var searchBox = owner.getBoundingBox().inflate(13.0D, 6.0D, 13.0D);
+        List<LivingEntity> enemies = serverLevel.getEntitiesOfClass(LivingEntity.class, searchBox,
+                e -> e.isAlive() && e != this && e != owner
+                        && (e instanceof net.minecraft.world.entity.monster.Enemy)
+                        && !PartyManager.isAllied(owner, e));
+        if (enemies.isEmpty()) {
+            this.roleActionCooldown = 20;
+            return;
+        }
+        enemies.sort(java.util.Comparator.comparingDouble(e -> e.distanceToSqr(this)));
+        int maxHits = Math.min(4, enemies.size());
+        for (int i = 0; i < maxHits; i++) {
+            this.michiChainTargets.add(enemies.get(i).getUUID());
+        }
+        this.michiChainDelay = 0;
+    }
+
+    /** Canelita (Buffer): otorga Velocidad II y Salto Elevado II al invocador, aliados e invocaciones. */
+    private void tickCanelitaBuffer(ServerLevel serverLevel, ServerPlayer owner) {
+        if (this.roleActionCooldown > 0) {
+            this.roleActionCooldown--;
+            return;
+        }
+        this.roleActionCooldown = 100; // Cada 5 s
+        List<LivingEntity> targets = collectAllFriendlyTargets(serverLevel, owner, 12.0D);
+        for (LivingEntity ally : targets) {
+            ally.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 160, 1, false, true, true));
+            ally.addEffect(new MobEffectInstance(MobEffects.JUMP, 160, 1, false, true, true));
+            serverLevel.sendParticles(ParticleTypes.CLOUD,
+                    ally.getX(), ally.getY() + 0.5D, ally.getZ(),
+                    5, 0.3D, 0.2D, 0.3D, 0.03D);
+        }
+        triggerBuffAnimation(serverLevel, ParticleTypes.END_ROD);
+    }
+
+    /** Kermit (Sanador): cura y da Regeneración II al invocador, aliados e invocaciones. */
+    private void tickKermitHealer(ServerLevel serverLevel, ServerPlayer owner) {
+        if (this.roleActionCooldown > 0) {
+            this.roleActionCooldown--;
+            return;
+        }
+        this.roleActionCooldown = 80; // Cada 4 s
+        List<LivingEntity> targets = collectAllFriendlyTargets(serverLevel, owner, 12.0D);
+        boolean any = false;
+        for (LivingEntity ally : targets) {
+            if (ally.getHealth() < ally.getMaxHealth()) {
+                ally.heal(4.0F);
+                any = true;
+            }
+            ally.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 120, 1, false, true, true));
+            serverLevel.sendParticles(ParticleTypes.HEART,
+                    ally.getX(), ally.getY() + ally.getBbHeight() * 0.75D, ally.getZ(),
+                    3, 0.3D, 0.25D, 0.3D, 0.02D);
+        }
+        if (any || !targets.isEmpty()) {
+            triggerBuffAnimation(serverLevel, ParticleTypes.HAPPY_VILLAGER);
+        }
+    }
+
+    /**
+     * Reúne al invocador, miembros de la Party, compañeros NPC y TODAS las invocaciones del invocador o aliados.
+     */
+    public static List<LivingEntity> collectAllFriendlyTargets(ServerLevel serverLevel, ServerPlayer owner, double radius) {
+        java.util.LinkedHashSet<LivingEntity> set = new java.util.LinkedHashSet<>();
+        set.add(owner);
+        for (LivingEntity ally : PartyManager.getAllies(owner, radius)) {
+            if (ally.isAlive() && ally.level() == serverLevel) {
+                set.add(ally);
             }
         }
-        return allies;
+        // Incluir explícitamente todas las invocaciones (peluches, sombras, mascotas domesticadas) del dueño o de su grupo
+        var box = owner.getBoundingBox().inflate(radius, 12.0D, radius);
+        for (LivingEntity entity : serverLevel.getEntitiesOfClass(LivingEntity.class, box, LivingEntity::isAlive)) {
+            if (set.contains(entity)) continue;
+            UUID entOwner = PartyManager.getEntityOwnerUUID(entity);
+            if ((entOwner != null && entOwner.equals(owner.getUUID())) || PartyManager.isAllied(owner, entity)) {
+                set.add(entity);
+            }
+        }
+        return new ArrayList<>(set);
     }
 
     private void triggerBuffAnimation(ServerLevel serverLevel, net.minecraft.core.particles.ParticleOptions particle) {
@@ -394,6 +594,9 @@ public class TomperBearEntity extends TamableAnimal implements TeddyAnimated {
         if (this.npcMasterUuid != null) {
             tag.putUUID("NpcMaster", this.npcMasterUuid);
         }
+        tag.putInt("PlushieKind", getPlushieKind().ordinal());
+        tag.putInt("RemainingTicks", this.remainingTicks);
+        tag.putLong("SummonedAtTick", this.summonedAtTick);
     }
 
     @Override
@@ -401,6 +604,15 @@ public class TomperBearEntity extends TamableAnimal implements TeddyAnimated {
         super.readAdditionalSaveData(tag);
         if (tag.hasUUID("NpcMaster")) {
             this.npcMasterUuid = tag.getUUID("NpcMaster");
+        }
+        if (tag.contains("PlushieKind")) {
+            this.entityData.set(PLUSHIE_KIND, PlushieKind.byOrdinal(tag.getInt("PlushieKind")).ordinal());
+        }
+        if (tag.contains("RemainingTicks")) {
+            this.remainingTicks = tag.getInt("RemainingTicks");
+        }
+        if (tag.contains("SummonedAtTick")) {
+            this.summonedAtTick = tag.getLong("SummonedAtTick");
         }
     }
 

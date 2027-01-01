@@ -161,6 +161,12 @@ public class ClientEntityEvents {
                 com.pablo.tenseicraft.client.model.TomperModel::createBodyLayer);
         event.registerLayerDefinition(com.pablo.tenseicraft.client.model.TomperBearModel.LAYER_LOCATION,
                 com.pablo.tenseicraft.client.model.TomperBearModel::createBodyLayer);
+        event.registerLayerDefinition(com.pablo.tenseicraft.client.model.TomperRabbitModel.LAYER_LOCATION,
+                com.pablo.tenseicraft.client.model.TomperRabbitModel::createBodyLayer);
+        event.registerLayerDefinition(com.pablo.tenseicraft.client.model.TomperCatModel.LAYER_LOCATION,
+                com.pablo.tenseicraft.client.model.TomperCatModel::createBodyLayer);
+        event.registerLayerDefinition(com.pablo.tenseicraft.client.model.TomperFrogModel.LAYER_LOCATION,
+                com.pablo.tenseicraft.client.model.TomperFrogModel::createBodyLayer);
     }
 
     private static MagicKnightMantleModel mantleArmorModel = null;

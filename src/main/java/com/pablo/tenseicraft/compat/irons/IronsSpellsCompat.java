@@ -120,6 +120,7 @@ public class IronsSpellsCompat {
         if (isLoaded()) {
             TenseiCraftMod.LOGGER.info("TenseiCraft: Detectado Iron's Spells 'n Spellbooks. Registrando enlace de Afinidad Mágica y Maná...");
             NeoForge.EVENT_BUS.register(new IronsSpellsEvents());
+            NeoForge.EVENT_BUS.register(new PartyHealSpellsCompat());
         }
     }
 

@@ -43,12 +43,12 @@ public class SpiritualButterflyModel<T extends Mob> extends EntityModel<T> {
                 PartPose.offset(0.0F, 24.0F, 0.0F));
 
         bbMain.addOrReplaceChild("L_wing_r1",
-                CubeListBuilder.create().texOffs(0, 7).addBox(-1.0F, -2.0F, -2.0F, 0.0F, 3.0F, 4.0F, new CubeDeformation(0.0F)),
-                PartPose.offsetAndRotation(2.5F, -2.6F, 0.0F, 0.0F, 0.0F, -1.9199F));
+                CubeListBuilder.create().texOffs(0, 7).addBox(0.1953F, 0.5634F, -2.0F, 0.0F, 3.0F, 4.0F, new CubeDeformation(0.0F)),
+                PartPose.offsetAndRotation(0.5F, -0.6F, 0.0F, 0.0F, 0.0F, -1.9199F));
 
         bbMain.addOrReplaceChild("R_wing_r1",
-                CubeListBuilder.create().texOffs(0, 0).addBox(-1.0F, -3.0F, -2.0F, 0.0F, 3.0F, 4.0F, new CubeDeformation(0.0F)),
-                PartPose.offsetAndRotation(0.4F, -1.9F, 0.0F, 0.0F, 0.0F, -1.2217F));
+                CubeListBuilder.create().texOffs(0, 0).addBox(-0.0603F, -3.3420F, -2.0F, 0.0F, 3.0F, 4.0F, new CubeDeformation(0.0F)),
+                PartPose.offsetAndRotation(0.4F, -0.9F, 0.0F, 0.0F, 0.0F, -1.2217F));
 
         return LayerDefinition.create(meshdefinition, 16, 16);
     }

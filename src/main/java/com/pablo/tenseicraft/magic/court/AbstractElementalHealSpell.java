@@ -71,8 +71,14 @@ public abstract class AbstractElementalHealSpell extends AbstractCourtSpell {
         return Optional.of(SoundEvents.AMETHYST_BLOCK_CHIME);
     }
 
-    /** Aliado bajo la mira a {@link #TARGET_RANGE} bloques o menos; si no hay ninguno, el propio mago. */
+    /** Objetivo de curación: primero el Target elegido en la Party (▲/▼ o Alt+Scroll), si no mira/aliado/mago. */
     public static LivingEntity resolveHealTarget(Level level, LivingEntity caster) {
+        if (caster instanceof net.minecraft.server.level.ServerPlayer sp) {
+            LivingEntity partyTarget = com.pablo.tenseicraft.skills.SendaEffects.supportTarget(sp, TARGET_RANGE, true);
+            if (partyTarget != null) {
+                return partyTarget;
+            }
+        }
         HitResult hit = raycast(level, caster, TARGET_RANGE);
         if (hit instanceof EntityHitResult ehr && ehr.getEntity() instanceof LivingEntity living
                 && living != caster && isFriendly(caster, living)) {

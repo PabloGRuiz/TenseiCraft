@@ -1,6 +1,6 @@
 # MEMORY.md — Diario de Estudio
 Memoria del proyecto entre sesiones. Máximo ~50 líneas: resume o elimina lo que ya no
-aporte. Reglas de trabajo: ver `AGENTS.md`. Última actualización: 2026-12-31 (Claude + Gemini).
+aporte. Reglas de trabajo: ver `AGENTS.md`. Última actualización: 2027-01-01 (Gemini).
 ## Estado actual
 - v1.0.8 en `main`, todo commiteado y pusheado. CI de GitHub activo en cada push.
 - Todo lo último tuvo una **prueba rápida** en el juego. Falta una partida larga (2-3 h) para sentir el gamefeel tras los últimos balances.
@@ -8,7 +8,8 @@ aporte. Reglas de trabajo: ver `AGENTS.md`. Última actualización: 2026-12-31 (
 - Mundo: Vega en isla tropical. Altair (sur; Tomper, Croaky, Kaelen) y Polaris (este, Casa Nova); `CityHousing` en parcelas 16×16 con plantillas vanilla completas autocontenidas (sin fragmentos Jigsaw de CTOV). Aldeas remotas, senderos con carteles, cimientos/rechazo de laderas. Compatible con Lithosphere (y=512) y C2ME.
 - Sistemas: rangos F–A, Hazard… Génesis (arriba de Hazard solo seres propios como Leo 10k HP + regen Fénix), escalado PvE por brecha de rango (sin PvP), iLvl (F15..A90), árbol 3 ramas, Diario unificado, diálogos NPC con 2 pestañas compactas, Energía del Vacío + trabajadores 3 pasos, mecenas (Tomper/Croaky), Kaelen/Erika y contratados siguen a Catacumbas y renuevan con Bolsa Virtual, Bandidos solo en superficie.
 - Reforja arcana para accesorios de Iron's Spells y de la Corte + 14 accesorios de Curios (`items/accessory`, texturas 16×16 + botón Encargo en Tomper/Croaky/Kaelen), sin probar en el juego.
-- Tiendas de facción más anchas (340-440 px) con texto que se desplaza al pasar el mouse; `/tc grimoire affinity [valor | add n]`; el tooltip de los grimorios de Tomper/Croaky lee la afinidad sincronizada del dueño (antes mostraba la foto del libro). Compila, sin probar.
+- Tiendas de facción más anchas (340-440 px) con texto que se desplaza al pasar el mouse; `/tc grimoire affinity [valor | add n]`; tooltip de grimorios de Tomper/Croaky lee afinidad sincronizada.
+- Peluches de Tomper reworkeados («Invocar Compañero Peluche»: Teddy tanque, Michi burst, Canelita buffer, Kermit sanador; 3 min, 30 s CD, tope 1/2/3/4 por rango y protector anti-repetidos), pivotes de alas de Mariposa Espiritual corregidos, curaciones propias + ISB integradas al Target de Party y `Alt + Scroll`. Compila, sin probar.
 - Arte: retratos pixel-art 84×84 de NPCs principales y 12 dioses; skins HD 128×128 para Alice, Jake, Erika, Megu, Alquimista, Mirai, Rufus, Maestro del Gremio y Kaelen; 5 íconos de hechizo de Tomper.
 ## Decisiones (y por qué)
 - Facciones en paralelo estilo Skyrim; todas convergen en el Abismo para abrir el mid game.
