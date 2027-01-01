@@ -4539,6 +4539,8 @@
   "tenseicraft.skilltree.node.pf_finale.unlock": "Aparece al entrenar la Furia Primordial con Redfox.",
   "subtitle.tenseicraft.music.kaelen_duel": "Música: Duelo contra Kaelen",
   "subtitle.tenseicraft.music.kaelen_tempest": "Música: Kaelen, la Tempestad",
+  "subtitle.tenseicraft.music.giant_teddy": "Música: El despertar del juguete gigante",
+  "subtitle.tenseicraft.music.shadow_frog": "Música: La rana de las sombras",
   "tenseicraft.party.cannot_join_companions": "§cNo cabes en ese grupo: el límite es de %s y vienes con %s compañero(s). Despide a alguno antes de unirte.",
   "tenseicraft.party.companion_full": "§cTu grupo está completo (máximo %s entre jugadores y compañeros). Solo una escolta de misión puede ocupar una 5.ª plaza.",
   "tenseicraft.party.auto_created": "§6[✦] §e%s §ese une a ti: se ha formado tu Grupo de Aventura.",

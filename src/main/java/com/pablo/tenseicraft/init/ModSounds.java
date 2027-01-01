@@ -28,6 +28,10 @@ public class ModSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> KAELEN_TEMPEST_INTRO = register("music.kaelen_tempest_intro");
     public static final DeferredHolder<SoundEvent, SoundEvent> KAELEN_TEMPEST_MUSIC = register("music.kaelen_tempest");
 
+    /** Pruebas de los Patronos ("Giant Toy Awakening" y "Shadow Toad"), recortadas a compases enteros para el bucle. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> GIANT_TEDDY_MUSIC = register("music.giant_teddy");
+    public static final DeferredHolder<SoundEvent, SoundEvent> SHADOW_FROG_MUSIC = register("music.shadow_frog");
+
     /** Sonidos únicos de peluche del Osito de Tomper. */
     public static final DeferredHolder<SoundEvent, SoundEvent> TOMPER_BEAR_AMBIENT = register("entity.tomper_bear.ambient");
     public static final DeferredHolder<SoundEvent, SoundEvent> TOMPER_BEAR_HURT = register("entity.tomper_bear.hurt");

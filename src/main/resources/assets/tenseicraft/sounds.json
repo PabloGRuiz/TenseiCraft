@@ -505,6 +505,26 @@
       }
     ]
   },
+  "music.giant_teddy": {
+    "subtitle": "subtitle.tenseicraft.music.giant_teddy",
+    "sounds": [
+      {
+        "name": "tenseicraft:music/giant_teddy",
+        "stream": true,
+        "volume": 1.0
+      }
+    ]
+  },
+  "music.shadow_frog": {
+    "subtitle": "subtitle.tenseicraft.music.shadow_frog",
+    "sounds": [
+      {
+        "name": "tenseicraft:music/shadow_frog",
+        "stream": true,
+        "volume": 1.0
+      }
+    ]
+  },
   "demonio.susurro_rechazo": {
     "subtitle": "subtitle.tenseicraft.demonio",
     "sounds": [

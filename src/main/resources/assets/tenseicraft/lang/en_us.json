@@ -4539,6 +4539,8 @@
   "tenseicraft.skilltree.node.pf_finale.unlock": "Appears once you train Primordial Fury with Redfox.",
   "subtitle.tenseicraft.music.kaelen_duel": "Music: Duel against Kaelen",
   "subtitle.tenseicraft.music.kaelen_tempest": "Music: Kaelen, the Tempest",
+  "subtitle.tenseicraft.music.giant_teddy": "Music: Giant Toy Awakening",
+  "subtitle.tenseicraft.music.shadow_frog": "Music: Shadow Toad",
   "tenseicraft.party.cannot_join_companions": "§cYou don't fit in that party: the limit is %s and you bring %s companion(s). Dismiss one before joining.",
   "tenseicraft.party.companion_full": "§cYour party is full (max %s between players and companions). Only a mission escort may take a 5th slot.",
   "tenseicraft.party.auto_created": "§6[✦] §e%s §ejoins you: your Adventure Party has been formed.",

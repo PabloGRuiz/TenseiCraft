@@ -3,6 +3,8 @@ package com.pablo.tenseicraft.client.events;
 import com.pablo.tenseicraft.TenseiCraftMod;
 import com.pablo.tenseicraft.client.gui.IntroCinematicScreen;
 import com.pablo.tenseicraft.entities.ErikaEntity;
+import com.pablo.tenseicraft.entities.GiantTeddyBearEntity;
+import com.pablo.tenseicraft.entities.ShadowFrogBossEntity;
 import com.pablo.tenseicraft.entities.WindMasterBossEntity;
 import com.pablo.tenseicraft.init.ModSounds;
 import net.minecraft.client.Minecraft;
@@ -10,6 +12,8 @@ import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.AABB;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
@@ -18,7 +22,8 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import javax.annotation.Nullable;
 
 /**
- * Música propia del mod: el tema de la cinemática inicial y los de los duelos contra Erika y Kaelen.
+ * Música propia del mod: el tema de la cinemática inicial y los de los duelos contra Erika, Kaelen y las invocaciones
+ * de los Patronos (la sombra de Croaky y el Teddy Bear gigante de Tomper).
  * Mientras suena alguna, la música ambiental de Minecraft se calla.
  */
 @EventBusSubscriber(modid = TenseiCraftMod.MOD_ID, value = Dist.CLIENT)
@@ -36,6 +41,9 @@ public final class TenseiMusicClient {
     @Nullable private static Track kaelen;
     /** 0 = sin duelo, 1 = primer duelo, 2 = revancha (intro), 3 = revancha (bucle). */
     private static int kaelenStage;
+    /** Jefe especial cercano (pruebas de los Patronos). */
+    @Nullable private static Track boss;
+    @Nullable private static SoundEvent bossTheme;
 
     private TenseiMusicClient() {
     }
@@ -99,6 +107,11 @@ public final class TenseiMusicClient {
                 kaelen = null;
             }
             kaelenStage = 0;
+            if (boss != null) {
+                mc.getSoundManager().stop(boss);
+                boss = null;
+            }
+            bossTheme = null;
             return;
         }
 
@@ -121,10 +134,11 @@ public final class TenseiMusicClient {
             else erika = null;
         }
         tickKaelen(mc);
+        tickBoss(mc);
         if (intro != null && !playing(intro)) intro = null;
         if (astral != null && !playing(astral)) astral = null;
 
-        if (playing(intro) || playing(astral) || playing(erika) || playing(kaelen)) mc.getMusicManager().stopPlaying();
+        if (playing(intro) || playing(astral) || playing(erika) || playing(kaelen) || playing(boss)) mc.getMusicManager().stopPlaying();
     }
 
     /**
@@ -169,6 +183,39 @@ public final class TenseiMusicClient {
         }
         if (playing(intro)) intro.fadeOut(0.05F);
         if (playing(erika)) erika.fadeOut(0.05F);
+    }
+
+    /** Tema del jefe vivo más relevante cerca del jugador, o null. */
+    @Nullable
+    private static SoundEvent nearbyBossTheme(Minecraft mc) {
+        if (!mc.player.isAlive()) return null;
+        AABB area = mc.player.getBoundingBox().inflate(64.0D);
+        if (!mc.level.getEntitiesOfClass(GiantTeddyBearEntity.class, area, LivingEntity::isAlive).isEmpty()) {
+            return ModSounds.GIANT_TEDDY_MUSIC.get();
+        }
+        if (!mc.level.getEntitiesOfClass(ShadowFrogBossEntity.class, area, LivingEntity::isAlive).isEmpty()) {
+            return ModSounds.SHADOW_FROG_MUSIC.get();
+        }
+        return null;
+    }
+
+    private static void tickBoss(Minecraft mc) {
+        SoundEvent wanted = nearbyBossTheme(mc);
+        if (wanted == null) {
+            if (boss != null) {
+                if (playing(boss)) boss.fadeOut(0.02F);
+                else boss = null;
+            }
+            bossTheme = null;
+            return;
+        }
+        if (wanted != bossTheme || !playing(boss)) {
+            if (playing(boss)) boss.fadeOut(0.05F);
+            boss = new Track(wanted, true, 1.0F, 0.04F);
+            bossTheme = wanted;
+            mc.getSoundManager().play(boss);
+        }
+        if (playing(intro)) intro.fadeOut(0.05F);
     }
 
     /** Pista sin posición en el canal de Música, con fundidos de entrada y salida. */
