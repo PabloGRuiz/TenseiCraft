@@ -204,6 +204,10 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
     private boolean primordialFuryTrained = false;
     private float primordialFuryCharge = 0.0f; // 0.0f a 100.0f
     private boolean primordialFuryActive = false;
+    // Forma Super (Cap. 3): la lógica vive en superform.SuperForm
+    private boolean superFormUnlocked = false;
+    private boolean superFormActive = false;
+    private float superEnergy = 0.0f; // 0 a 100
 
     // Grimorio Personal estilo Black Clover (Hechiceros de la Corte)
     private boolean hasCourtGrimoire = false;
@@ -550,7 +554,7 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
     }
 
     public int getDashCooldownTicks(Player player) {
-        int dexterity = (player != null) ? getTotalStatPoints(player, StatType.DEXTERITY) : 0;
+        int dexterity = (player != null) ? getMobilityDexterity(player) : 0;
         // Base 200 ticks (10s), reducido linealmente hasta un mínimo de 20 ticks (1s) al llegar a ~70 puntos de Destreza
         int reduction = (int) Math.round(Math.max(0, dexterity) * (180.0 / 70.0));
         int baseCd = Math.max(MIN_DASH_COOLDOWN_TICKS, BASE_DASH_COOLDOWN_TICKS - reduction);
@@ -745,7 +749,7 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
      * Reduce cooldown ticks proportionally with player Dexterity (-1.2% per point, max -60% at 50 Dex).
      */
     public int getGenericCooldownTicks(Player player, int baseTicks) {
-        int dex = (player != null) ? getTotalStatPoints(player, StatType.DEXTERITY) : 0;
+        int dex = (player != null) ? getMobilityDexterity(player) : 0;
         float cdr = Math.min(0.60f, Math.max(0, dex) * 0.012f);
         return Math.max(Math.min(baseTicks, 20), Math.round(baseTicks * (1.0f - cdr)));
     }
@@ -1040,6 +1044,30 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
 
     public void setPrimordialFuryActive(boolean active) {
         this.primordialFuryActive = active;
+    }
+
+    public boolean isSuperFormUnlocked() {
+        return superFormUnlocked;
+    }
+
+    public void setSuperFormUnlocked(boolean unlocked) {
+        this.superFormUnlocked = unlocked;
+    }
+
+    public boolean isSuperFormActive() {
+        return superFormActive;
+    }
+
+    public void setSuperFormActive(boolean active) {
+        this.superFormActive = active;
+    }
+
+    public float getSuperEnergy() {
+        return superEnergy;
+    }
+
+    public void setSuperEnergy(float energy) {
+        this.superEnergy = Math.max(0.0f, Math.min(com.pablo.tenseicraft.superform.SuperForm.MAX_ENERGY, energy));
     }
 
     public void activateSpiritualResonance(long currentTick, int durationTicks, int cinematicTicks) {
@@ -1693,7 +1721,29 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         return getPermanentPoints(statType) + getLifePoints(statType);
     }
 
+    /** Estadística con su techo blando y sin ninguna transformación ni mejora temporal. */
+    private int getPlainStatPoints(Player player, StatType statType) {
+        int raw = getPermanentPoints(statType) + getLifePoints(statType) + getCuriosBonus(player, statType);
+        return applySoftCap(raw, getEffectiveStatCap(player));
+    }
+
+    /**
+     * Destreza para lo que no debe dispararse con la Forma Super (velocidad, esquive, salto, crítico, enfriamientos y
+     * multiplicadores que se aplican encima del daño). Sin la forma es la Destreza total de siempre.
+     */
+    public int getMobilityDexterity(Player player) {
+        return superFormActive
+                ? (int) Math.round(getPlainStatPoints(player, StatType.DEXTERITY)
+                        * com.pablo.tenseicraft.superform.SuperForm.MOBILITY_MULTIPLIER)
+                : getTotalStatPoints(player, StatType.DEXTERITY);
+    }
+
     public int getTotalStatPoints(Player player, StatType statType) {
+        if (superFormActive) {
+            // Forma Super: ×5 y ninguna otra mejora se acumula. La Suerte no cambia (afecta a la reforja y al botín).
+            int plain = getPlainStatPoints(player, statType);
+            return statType == StatType.LUCK ? plain : plain * com.pablo.tenseicraft.superform.SuperForm.STAT_MULTIPLIER;
+        }
         int total = getPermanentPoints(statType) + getLifePoints(statType) + getCuriosBonus(player, statType);
         if (statType == StatType.SPIRIT && player != null && player.level() != null) {
             total += getActiveSpiritSurgeBonus(player.level().getGameTime());
@@ -1800,7 +1850,7 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
      * Reducción de tiempo de lanzamiento de hechizos (ISB) aportada por la Destreza.
      */
     public double getDexterityCastTimeReduction(Player player) {
-        int rawDex = (player != null) ? getTotalStatPoints(player, StatType.DEXTERITY) : 5;
+        int rawDex = (player != null) ? getMobilityDexterity(player) : 5;
         double dDelta = (rawDex * powerOutputRatio) - 5.0;
         return Math.min(0.45, Math.max(0.0, dDelta * 0.006));
     }
@@ -1809,7 +1859,7 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
      * Reducción de enfriamiento de hechizos (ISB) aportada por la Destreza.
      */
     public double getDexterityCooldownReduction(Player player) {
-        int rawDex = (player != null) ? getTotalStatPoints(player, StatType.DEXTERITY) : 5;
+        int rawDex = (player != null) ? getMobilityDexterity(player) : 5;
         double dDelta = (rawDex * powerOutputRatio) - 5.0;
         return Math.min(0.35, Math.max(0.0, dDelta * 0.005));
     }
@@ -1829,7 +1879,7 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
      */
     public double getCritChance(Player player) {
         int luck = (player != null) ? getTotalStatPoints(player, StatType.LUCK) : 5;
-        int dex = (player != null) ? getTotalStatPoints(player, StatType.DEXTERITY) : 5;
+        int dex = (player != null) ? getMobilityDexterity(player) : 5;
         double chance = 5.0 + ((luck - 5) * 2.0) + (Math.max(0, dex - 5) * 0.5);
         if (this.hasDivineGodBlessingUnlocked() && getPatronGod() == GreekGod.ARTEMIS) {
             int tier = GreekGod.getBlessingTier(getRank());
@@ -2080,6 +2130,9 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         this.primordialFuryTrained = false;
         this.primordialFuryCharge = 0.0f;
         this.primordialFuryActive = false;
+        this.superFormUnlocked = false;
+        this.superFormActive = false;
+        this.superEnergy = 0.0f;
     }
 
     @Override
@@ -2184,6 +2237,9 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         tag.putBoolean("PrimordialFuryTrained", this.primordialFuryTrained);
         tag.putFloat("PrimordialFuryCharge", this.primordialFuryCharge);
         tag.putBoolean("PrimordialFuryActive", this.primordialFuryActive);
+        tag.putBoolean("SuperFormUnlocked", this.superFormUnlocked);
+        tag.putBoolean("SuperFormActive", this.superFormActive);
+        tag.putFloat("SuperEnergy", this.superEnergy);
         tag.putBoolean("HasCourtGrimoire", this.hasCourtGrimoire);
         tag.putString("SpecialGrimoirePath", this.specialGrimoirePath);
         tag.putBoolean("GrimoireSummoned", this.grimoireSummoned);
@@ -2621,6 +2677,9 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         this.courtPath = CourtMagePath.byId(tag.getString("CourtMagePath"));
         this.activeAntiMagicBlade = tag.getString("ActiveAntiMagicBlade");
         this.antiMagicBlackFormUntilTick = tag.getLong("AntiMagicBlackFormUntil");
+        this.superFormUnlocked = tag.getBoolean("SuperFormUnlocked");
+        this.superFormActive = tag.getBoolean("SuperFormActive");
+        setSuperEnergy(tag.getFloat("SuperEnergy"));
         if (tag.contains("CultistBossDefeated", Tag.TAG_BYTE)) {
             this.cultistBossDefeated = tag.getBoolean("CultistBossDefeated");
         }

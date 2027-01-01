@@ -83,7 +83,7 @@ public record PerformDashPayload(float dirX, float dirY, float dirZ, boolean isA
             float rawZ = Float.isFinite(payload.dirZ()) ? payload.dirZ() : 0.0f;
 
             // Calculate speed scaling with Dexterity (Level 1 tactical dash)
-            int dexterity = data.getTotalStatPoints(player, StatType.DEXTERITY);
+            int dexterity = data.getMobilityDexterity(player);
             double baseSpeed = (1.05 + Math.min(0.20, dexterity * 0.008)) * dashDistanceMultiplier(data);
 
             Vec3 dirFlat = new Vec3(rawX, 0.0, rawZ);

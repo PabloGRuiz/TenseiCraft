@@ -5770,5 +5770,20 @@
   "entity.tenseicraft.tomper_plushie.michi": "Michi",
   "entity.tenseicraft.tomper_plushie.canelita": "Canelita",
   "entity.tenseicraft.tomper_plushie.kermit": "Kermit",
-  "tenseicraft.tomper.plushie_summoned": "✦ ¡Aparece %s! (%s/%s peluches activos)"
+  "tenseicraft.tomper.plushie_summoned": "✦ ¡Aparece %s! (%s/%s peluches activos)",
+  "key.tenseicraft.super_form": "Forma Super",
+  "tenseicraft.hud.super": "Super",
+  "tenseicraft.hud.super.active": "Super · S",
+  "tenseicraft.super.card_badge": " §e§l[S]",
+  "tenseicraft.super.on": "✦ FORMA SUPER ✦",
+  "tenseicraft.super.off": "La luz se apaga. Conservas la energía que quedaba.",
+  "tenseicraft.super.exhausted": "Tu cuerpo agotó toda su luz.",
+  "tenseicraft.super.low_energy": "Energía insuficiente: %s%% (mínimo %s%%). Se carga peleando.",
+  "tenseicraft.super.blocks_others": "La Forma Super no se combina con otros poderes.",
+  "spell.tenseicraft.super_light_lance": "Lanza de Luz",
+  "spell.tenseicraft.super_light_lance.guide": "Técnica sagrada de la Forma Super: atraviesa a todos los enemigos en línea recta.",
+  "spell.tenseicraft.super_holy_judgement": "Juicio Sagrado",
+  "spell.tenseicraft.super_holy_judgement.guide": "Técnica sagrada de la Forma Super: una columna de luz cae un segundo después donde apuntas.",
+  "tenseicraft.super.spell.light_lance.effect": "Atraviesa a todos los enemigos en 18 bloques",
+  "tenseicraft.super.spell.holy_judgement.effect": "Golpea un área de 5 bloques, ralentiza y revela"
 }

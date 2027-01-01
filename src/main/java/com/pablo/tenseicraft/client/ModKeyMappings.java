@@ -117,6 +117,14 @@ public class ModKeyMappings {
             CATEGORY_RPG
     ));
 
+    // Forma Super (se desbloquea en el Cap. 3)
+    public static final Lazy<KeyMapping> SUPER_FORM_KEY = Lazy.of(() -> new KeyMapping(
+            "key.tenseicraft.super_form",
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_Y,
+            CATEGORY_RPG
+    ));
+
     @SubscribeEvent
     public static void registerKeys(RegisterKeyMappingsEvent event) {
         event.register(OPEN_STATS_KEY.get());
@@ -133,5 +141,6 @@ public class ModKeyMappings {
         event.register(HEAL_TARGET_PREV_KEY.get());
         event.register(HEAL_TARGET_NEXT_KEY.get());
         event.register(COMPANION_ORDER_KEY.get());
+        event.register(SUPER_FORM_KEY.get());
     }
 }

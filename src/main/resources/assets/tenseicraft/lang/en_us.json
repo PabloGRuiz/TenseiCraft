@@ -5770,5 +5770,20 @@
   "entity.tenseicraft.tomper_plushie.michi": "Michi",
   "entity.tenseicraft.tomper_plushie.canelita": "Canelita",
   "entity.tenseicraft.tomper_plushie.kermit": "Kermit",
-  "tenseicraft.tomper.plushie_summoned": "✦ %s joins the fight! (%s/%s active plushies)"
+  "tenseicraft.tomper.plushie_summoned": "✦ %s joins the fight! (%s/%s active plushies)",
+  "key.tenseicraft.super_form": "Super Form",
+  "tenseicraft.hud.super": "Super",
+  "tenseicraft.hud.super.active": "Super · S",
+  "tenseicraft.super.card_badge": " §e§l[S]",
+  "tenseicraft.super.on": "✦ SUPER FORM ✦",
+  "tenseicraft.super.off": "The light fades. You keep your remaining energy.",
+  "tenseicraft.super.exhausted": "Your body has spent all its light.",
+  "tenseicraft.super.low_energy": "Not enough energy: %s%% (minimum %s%%). It charges in combat.",
+  "tenseicraft.super.blocks_others": "The Super Form does not combine with other powers.",
+  "spell.tenseicraft.super_light_lance": "Lance of Light",
+  "spell.tenseicraft.super_light_lance.guide": "Holy technique of the Super Form: pierces every enemy in a straight line.",
+  "spell.tenseicraft.super_holy_judgement": "Holy Judgement",
+  "spell.tenseicraft.super_holy_judgement.guide": "Holy technique of the Super Form: a column of light falls one second later where you aim.",
+  "tenseicraft.super.spell.light_lance.effect": "Pierces every enemy within 18 blocks",
+  "tenseicraft.super.spell.holy_judgement.effect": "Strikes a 5-block area, slows and reveals"
 }

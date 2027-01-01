@@ -86,7 +86,7 @@ public class DoubleJumpClientEvents {
             return;
         }
 
-        int dexterity = data.getTotalStatPoints(player, StatType.DEXTERITY);
+        int dexterity = data.getMobilityDexterity(player);
         double horizontalBoost = 0.28 + Math.min(0.12, dexterity * 0.005);
 
         double vx;

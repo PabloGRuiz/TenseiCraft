@@ -5,6 +5,7 @@ import com.pablo.tenseicraft.data.AdventurerRank;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.data.ThreatLevel;
+import com.pablo.tenseicraft.superform.SuperForm;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -55,7 +56,7 @@ public final class RankGapCombatEvents {
             PlayerRpgData rpg = player.getData(ModAttachments.PLAYER_RPG_DATA);
             if (rpg == null) return;
 
-            int playerRank = rpg.getRank().getIndex(); // 0=F .. 5=A
+            int playerRank = SuperForm.effectiveRankIndex(rpg); // 0=F .. 5=A, 6 en Forma Super
             int enemyRank = ThreatLevel.determineThreatLevel(victim).ordinal(); // 0=F .. 9=Génesis
             int diff = enemyRank - playerRank;
             if (diff <= 0) return;
@@ -87,7 +88,7 @@ public final class RankGapCombatEvents {
             PlayerRpgData rpg = player.getData(ModAttachments.PLAYER_RPG_DATA);
             if (rpg == null) return;
 
-            int playerRank = rpg.getRank().getIndex();
+            int playerRank = SuperForm.effectiveRankIndex(rpg);
             int enemyRank = ThreatLevel.determineThreatLevel(livingAttacker).ordinal();
             int diff = enemyRank - playerRank;
             if (diff <= 0) return;

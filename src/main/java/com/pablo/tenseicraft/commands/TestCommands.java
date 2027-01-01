@@ -103,6 +103,7 @@ public final class TestCommands {
                         .then(Commands.literal("tonormal").executes(ctx -> courtToNormal(ctx.getSource().getPlayerOrException())))
                         .then(Commands.literal("reset").executes(ctx -> courtReset(ctx.getSource().getPlayerOrException()))))
                 .then(dummyNode())
+                .then(AureonTestCommands.node())
                 .then(Commands.literal("threat").executes(ctx -> threatInfo(ctx.getSource().getPlayerOrException())))
                 .then(Commands.literal("guild")
                         .then(Commands.literal("exam").executes(ctx -> guildExam(ctx.getSource().getPlayerOrException())))

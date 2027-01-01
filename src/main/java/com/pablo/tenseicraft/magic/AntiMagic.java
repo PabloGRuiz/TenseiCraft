@@ -244,6 +244,7 @@ public final class AntiMagic {
      */
     public static boolean activateBlackForm(ServerPlayer player, PlayerRpgData data) {
         if (data == null || data.getGrimoireAffinity() < BLACK_FORM_AFFINITY) return false;
+        if (com.pablo.tenseicraft.superform.SuperForm.blocksOtherForms(player)) return false;
         long now = player.serverLevel().getGameTime();
         int duration = com.pablo.tenseicraft.skills.FactionEffects.blackFormDurationTicks(data);
         BLACK_FORM_UNTIL.put(player.getUUID(), now + duration);

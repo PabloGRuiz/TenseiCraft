@@ -63,9 +63,25 @@ public class PrimordialFuryEvents {
     private static final Map<UUID, Long> LAST_ASCENDING_TICK = new ConcurrentHashMap<>();
     private static final Map<UUID, Long> AERIAL_DROP_START_TICK = new ConcurrentHashMap<>();
 
+    /** Apaga la Furia y el Manto Celestial sin gastar la carga que quede. */
+    public static void endFury(ServerPlayer player, PlayerRpgData data) {
+        if (!data.isPrimordialFuryActive()) return;
+        data.setPrimordialFuryActive(false);
+        data.setCelestialMantleActive(false);
+        AERIAL_DROP_START_TICK.remove(player.getUUID());
+        for (var effect : java.util.List.of(MobEffects.MOVEMENT_SPEED, MobEffects.DAMAGE_BOOST,
+                MobEffects.DAMAGE_RESISTANCE, MobEffects.JUMP, MobEffects.REGENERATION)) {
+            MobEffectInstance active = player.getEffect(effect);
+            if (active != null && active.getDuration() <= 30) player.removeEffect(effect);
+        }
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new SyncEntitySmokePayload(player.getId(), false, 0L));
+        PacketDistributor.sendToPlayersTrackingEntityAndSelf(player, new SyncEntityAuraPayload(player.getId(), 0L, 0.0f, 0));
+    }
+
     public static void tryActivateFury(ServerPlayer player) {
         PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
         if (data == null || !data.isDenseSoul() || !data.isPrimordialFuryTrained()) return;
+        if (com.pablo.tenseicraft.superform.SuperForm.blocksOtherForms(player)) return;
 
         if (data.isPrimordialFuryActive()) {
             player.displayClientMessage(Component.translatable("tenseicraft.fury.already_active",

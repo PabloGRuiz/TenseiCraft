@@ -560,7 +560,17 @@ public final class DivinePowers {
         return Math.max(0, ready - p.serverLevel().getGameTime());
     }
 
+    /** Corta la Forma de Avatar y los efectos que da (al entrar en la Forma Super). */
+    public static void endAvatarForm(ServerPlayer p) {
+        if (AVATAR_FORM.remove(p.getUUID()) == null) return;
+        p.removeEffect(MobEffects.DAMAGE_BOOST);
+        p.removeEffect(MobEffects.DAMAGE_RESISTANCE);
+        p.removeEffect(MobEffects.REGENERATION);
+        p.removeEffect(MobEffects.MOVEMENT_SPEED);
+    }
+
     public static boolean tryAvatarForm(ServerPlayer p, GreekGod god) {
+        if (com.pablo.tenseicraft.superform.SuperForm.blocksOtherForms(p)) return false;
         long left = avatarFormReadyIn(p);
         if (left > 0) {
             p.displayClientMessage(Component.translatable("tenseicraft.avatar.form.cooldown", (left + 19) / 20)

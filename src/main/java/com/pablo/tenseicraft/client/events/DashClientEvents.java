@@ -74,7 +74,7 @@ public class DashClientEvents {
         data.triggerDash(currentTick, com.pablo.tenseicraft.skills.SkillTree.level(data, com.pablo.tenseicraft.skills.SkillNode.PERFECT_DODGE) >= 2 ? 10 : 8);
 
         // Dash Nivel 1: Evasión horizontal 360 grados (no 3D)
-        int dexterity = data.getTotalStatPoints(player, StatType.DEXTERITY);
+        int dexterity = data.getMobilityDexterity(player);
         double baseSpeed = (1.05 + Math.min(0.20, dexterity * 0.008)) * PerformDashPayload.dashDistanceMultiplier(data);
         if (!player.onGround() && com.pablo.tenseicraft.skills.SkillTree.level(data, com.pablo.tenseicraft.skills.SkillNode.WIND_STEP) >= 1) {
             DoubleJumpClientEvents.restoreAirJump();

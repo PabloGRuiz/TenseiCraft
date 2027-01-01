@@ -101,6 +101,10 @@ public class ModNetworking {
         registrar.playToClient(WorldVoiceLinePayload.TYPE, WorldVoiceLinePayload.STREAM_CODEC, WorldVoiceLinePayload::handle);
         registrar.playToClient(DemonVoiceLinePayload.TYPE, DemonVoiceLinePayload.STREAM_CODEC, DemonVoiceLinePayload::handle);
         registrar.playToClient(BulletTimePayload.TYPE, BulletTimePayload.STREAM_CODEC, BulletTimePayload::handle);
+        // Forma Super y Humanos Iluminados
+        registrar.playToServer(ToggleSuperFormPayload.TYPE, ToggleSuperFormPayload.STREAM_CODEC, ToggleSuperFormPayload::handle);
+        registrar.playToClient(SyncSuperEnergyPayload.TYPE, SyncSuperEnergyPayload.STREAM_CODEC, SyncSuperEnergyPayload::handle);
+        registrar.playToClient(SyncHaloPayload.TYPE, SyncHaloPayload.STREAM_CODEC, SyncHaloPayload::handle);
         // Perform Dash
         registrar.playToServer(PerformDashPayload.TYPE, PerformDashPayload.STREAM_CODEC, PerformDashPayload::handle);
         // Perform Double Jump

@@ -63,6 +63,7 @@ public final class BalanceReport {
         if (PlayerRpgData.isHoldingReleasedSpiritualSword(player)) states.append("Liberación(stats x1.5+5) ");
         if (data.isSpiritualResonanceActive(now)) states.append("Resonancia(stats x2) ");
         if (data.isPrimordialFuryActive()) states.append("Furia Primordial(stats x3, +40% espada) ");
+        if (data.isSuperFormActive()) states.append("Forma Super(FOR/DES/ESP x5, rango S) ");
         line(player, "Estados: %s", states.length() == 0 ? "ninguno" : states.toString().trim());
 
         // ---- Supervivencia ----

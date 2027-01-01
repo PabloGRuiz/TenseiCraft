@@ -355,6 +355,17 @@ public class IronsSpellsCompat {
                         .withStyle(ChatFormatting.DARK_GRAY), true);
                 return;
             }
+            // Técnicas sagradas de la Forma Super: para cualquier clase o facción, pero solo durante la forma
+            if (com.pablo.tenseicraft.superform.SuperFormSpells.isSuperSpellId(event.getSpellId())) {
+                if (!com.pablo.tenseicraft.superform.SuperForm.isActive(player)) event.setCanceled(true);
+                return;
+            }
+            // La Forma Super no se acumula con la Resonancia ni con la Zona de Maná
+            if (("tenseicraft:spiritual_resonance".equals(event.getSpellId()) || "tenseicraft:mana_zone".equals(event.getSpellId()))
+                    && com.pablo.tenseicraft.superform.SuperForm.blocksOtherForms(player)) {
+                event.setCanceled(true);
+                return;
+            }
             // Técnicas de la Espada Antimagia: no son magia, se ejecutan por su propio camino
             com.pablo.tenseicraft.magic.AntiMagicAbility ability =
                     com.pablo.tenseicraft.magic.AntiMagicAbility.bySpellId(event.getSpellId());

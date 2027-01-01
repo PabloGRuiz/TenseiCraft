@@ -113,6 +113,7 @@ public class TenseiCraftMod {
         SpiritualSpells.SPELLS.register(modEventBus);
         CourtSpells.SPELLS.register(modEventBus);
         com.pablo.tenseicraft.skills.SendaSpells.SPELLS.register(modEventBus);
+        com.pablo.tenseicraft.superform.SuperFormSpells.SPELLS.register(modEventBus);
         com.pablo.tenseicraft.magic.shadow.ShadowSummonSpells.SPELLS.register(modEventBus);
         com.pablo.tenseicraft.magic.tomper.TomperSpells.SPELLS.register(modEventBus);
         modEventBus.addListener(SpiritualAttributes::modifyEntityAttributes);

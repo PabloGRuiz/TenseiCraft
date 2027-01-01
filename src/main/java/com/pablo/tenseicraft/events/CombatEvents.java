@@ -177,7 +177,7 @@ public class CombatEvents {
         if (shieldParry && facingAttacker) {
             // PROBABILIDAD DE PARRY BASADA EN DESTREZA:
             // Base 15% + 1.2% por punto de Destreza (+ bono de Atenea), tope máximo del 80% (95% con Atenea)
-            int dex = (data != null) ? data.getTotalStatPoints(player, StatType.DEXTERITY) : 0;
+            int dex = (data != null) ? data.getMobilityDexterity(player) : 0;
             boolean hasAthena = data != null && data.hasDivineGodBlessingUnlocked()
                     && data.getPatronGod() == GreekGod.ATHENA;
             int athenaTier = hasAthena ? GreekGod.getBlessingTier(data.getRank()) : 0;
@@ -540,7 +540,7 @@ public class CombatEvents {
                 victim.removeEffect(MobEffects.WEAKNESS);
 
                 PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
-                int dex = (data != null) ? data.getTotalStatPoints(player, StatType.DEXTERITY) : 0;
+                int dex = (data != null) ? data.getMobilityDexterity(player) : 0;
                 int fort = (data != null) ? data.getTotalStatPoints(player, StatType.FORTITUDE) : 0;
                 float riposteMult = 2.5f + (dex * 0.05f) + (fort * 0.025f);
 
@@ -757,7 +757,7 @@ public class CombatEvents {
             // Proyectiles mágicos: se mantiene el bono histórico de Destreza (no cambia el balance de la magia)
             PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
             if (data != null) {
-                int dexPoints = data.getTotalStatPoints(player, StatType.DEXTERITY);
+                int dexPoints = data.getMobilityDexterity(player);
                 if (dexPoints > 0) {
                     event.setNewDamage(event.getNewDamage() * (1.0f + (dexPoints * 0.04f)));
                 }

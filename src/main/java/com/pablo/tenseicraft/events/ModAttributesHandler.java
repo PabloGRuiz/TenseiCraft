@@ -9,6 +9,7 @@ import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.data.StatType;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
 import com.pablo.tenseicraft.magic.spiritual.SpiritualAttributes;
+import com.pablo.tenseicraft.superform.SuperForm;
 import com.pablo.tenseicraft.reforge.ReforgeManager;
 import net.minecraft.core.Holder;
 import net.minecraft.resources.ResourceLocation;
@@ -98,7 +99,11 @@ public class ModAttributesHandler {
 
         // Baseline estándar = 5 puntos en cada habilidad
         double fortDelta = fortitude - 5.0;
-        double dexDelta = dexterity - 5.0;
+        // Forma Super: la velocidad no se multiplica por 5 como el resto de la Destreza
+        double mobilityDelta = data.getMobilityDexterity(player) * powerRatio - 5.0;
+        double attackSpeedDelta = data.isSuperFormActive()
+                ? (mobilityDelta + 5.0) / SuperForm.MOBILITY_MULTIPLIER * SuperForm.ATTACK_SPEED_MULTIPLIER - 5.0
+                : mobilityDelta;
         double spiritDelta = spirit - 5.0;
         double luckDelta = luck - 5.0;
 
@@ -139,10 +144,10 @@ public class ModAttributesHandler {
         applyModifier(player, Attributes.ATTACK_DAMAGE, MOD_SPIRIT_SWORD_DAMAGE, spiritSwordBonus, AttributeModifier.Operation.ADD_VALUE);
 
         // 2. DEXTERITY (Attack Speed, Movement Speed, Jump Strength, Safe Fall Distance - estándar = 0% en Destreza 5)
-        applyModifier(player, Attributes.ATTACK_SPEED, MOD_DEX_ATTACK_SPEED, dexDelta * 0.025 * atkSpeedRatio, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
-        applyModifier(player, Attributes.MOVEMENT_SPEED, MOD_DEX_SPEED, dexDelta * 0.012 * moveRatio, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
-        applyModifier(player, Attributes.JUMP_STRENGTH, MOD_DEX_JUMP, dexDelta * 0.01 * jumpRatio, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
-        applyModifier(player, Attributes.SAFE_FALL_DISTANCE, MOD_DEX_FALL, Math.max(0.0, dexDelta * 0.4 * jumpRatio), AttributeModifier.Operation.ADD_VALUE);
+        applyModifier(player, Attributes.ATTACK_SPEED, MOD_DEX_ATTACK_SPEED, attackSpeedDelta * 0.025 * atkSpeedRatio, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+        applyModifier(player, Attributes.MOVEMENT_SPEED, MOD_DEX_SPEED, mobilityDelta * 0.012 * moveRatio, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+        applyModifier(player, Attributes.JUMP_STRENGTH, MOD_DEX_JUMP, mobilityDelta * 0.01 * jumpRatio, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+        applyModifier(player, Attributes.SAFE_FALL_DISTANCE, MOD_DEX_FALL, Math.max(0.0, mobilityDelta * 0.4 * jumpRatio), AttributeModifier.Operation.ADD_VALUE);
 
         // 3. LUCK (Native Minecraft Luck: 0.0 en Suerte 5, +/-0.2 por punto)
         applyModifier(player, Attributes.LUCK, MOD_LUCK, luckDelta * 0.2, AttributeModifier.Operation.ADD_VALUE);
@@ -160,7 +165,7 @@ public class ModAttributesHandler {
                 MOD_MANA_ZONE_SPIRITUAL_POWER, manaZoneActive ? 0.50 : 0.0, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 
         if (IronsSpellsCompat.isLoaded()) {
-            boolean surge = data.isSpiritSurgeActive(player.level().getGameTime());
+            boolean surge = !data.isSuperFormActive() && data.isSpiritSurgeActive(player.level().getGameTime());
             IronsSpellsCompat.applySpiritModifiers(
                     player,
                     (int) Math.round(spirit),

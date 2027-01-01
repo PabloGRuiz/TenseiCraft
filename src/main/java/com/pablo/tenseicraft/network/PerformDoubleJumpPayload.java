@@ -67,7 +67,7 @@ public record PerformDoubleJumpPayload(float dirX, float dirZ, boolean hasInput)
             data.triggerDoubleJump(currentTick);
 
             Vec3 currentVel = player.getDeltaMovement();
-            int dexterity = data.getTotalStatPoints(player, StatType.DEXTERITY);
+            int dexterity = data.getMobilityDexterity(player);
             float jumpRatio = data.getJumpHeightRatio();
             double horizontalBoost = (0.28 + Math.min(0.12, dexterity * 0.005)) * (0.35 + 0.65 * jumpRatio);
 
