@@ -70,7 +70,7 @@ import java.util.UUID;
  *   <li>Tres oleadas, cada una con su capitán; el último llega ya iluminado.</li>
  *   <li>Diego, el comandante. Nadie muere contra él: se cae a 1 de vida. La escena empieza cuando caen todos, tres
  *       minutos después de que se ilumine, o si su vida baja al mínimo (entonces lanza su Veredicto).</li>
- *   <li>Cada participante vive la cinemática y Aureon se retira con lo que vino a buscar.</li>
+ *   <li>Todo el grupo vive junto la cinemática ({@link DefeatCinematic}): Aureon se retira y despiertan en Vega.</li>
  * </ol>
  * Uno por servidor y solo en memoria: un reinicio o una ciudad sin defensores lo suspende y se puede repetir.
  * En mundos sin Altair ocurre en Ciudad Vega.
@@ -112,7 +112,6 @@ public final class AureonInvasionManager {
     private static final Set<UUID> INVADERS = new HashSet<>();
     private static final Set<UUID> PARTICIPANTS = new HashSet<>();
     private static final Set<UUID> DOWNED = new HashSet<>();
-    private static final Set<UUID> WATCHING = new HashSet<>();
 
     private AureonInvasionManager() {}
 
@@ -196,7 +195,10 @@ public final class AureonInvasionManager {
             case VERDICT -> {
                 if (phaseTicks >= VERDICT) strikeVerdict(overworld);
             }
-            case SCENE -> tickScene(overworld);
+            case SCENE -> {
+                // La cinemática avisa al terminar; esto solo cubre un fallo inesperado
+                if (phaseTicks >= SCENE_MAX) endScene(overworld);
+            }
             default -> { }
         }
         if (phase == Phase.IDLE) return;
@@ -391,40 +393,28 @@ public final class AureonInvasionManager {
         DiegoEntity diego = diego(overworld);
         if (diego != null) {
             diego.setTarget(null);
+            if (!diego.isIlluminated()) diego.illuminate();
             diego.setNoAi(true);
         }
-        WATCHING.clear();
-        for (ServerPlayer p : defenders(overworld)) {
-            // Primero avanza la misión; la cinemática después: cerrarla o desconectarse no bloquea a nadie
-            if (Chapter3Story.onDefeatedByDiego(p)) {
-                WATCHING.add(p.getUUID());
-                Chapter3Story.playDiegoScene(p, AureonInvasionManager::release);
-            }
-        }
-        for (UUID id : new ArrayList<>(DOWNED)) {
-            ServerPlayer p = overworld.getServer().getPlayerList().getPlayer(id);
-            if (p != null && !WATCHING.contains(id)) release(p);
-        }
+        List<ServerPlayer> group = defenders(overworld);
+        // Primero avanza la misión; la cinemática después: saltarla o desconectarse no bloquea a nadie
+        for (ServerPlayer p : group) Chapter3Story.onDefeatedByDiego(p);
+        if (diego == null || group.isEmpty()) endScene(overworld);
+        else DefeatCinematic.start(overworld, diego, group, () -> endScene(overworld));
     }
 
-    private static void tickScene(ServerLevel overworld) {
-        WATCHING.removeIf(id -> overworld.getServer().getPlayerList().getPlayer(id) == null);
-        if (phaseTicks < 6 || (!WATCHING.isEmpty() && phaseTicks < SCENE_MAX)) return;
+    /** Diego se retira con la reliquia. Lo llama la cinemática con la pantalla en negro. */
+    private static void endScene(ServerLevel overworld) {
+        if (phase != Phase.SCENE) return;
         DiegoEntity diego = diego(overworld);
         if (diego != null) {
             SpawnVfx3dPayload.sendPillar(overworld, diego.getX(), diego.getY(), diego.getZ(), AureonForces.HOLY, 3.0F, 50);
-            overworld.playSound(null, diego.blockPosition(), SoundEvents.BEACON_DEACTIVATE, SoundSource.HOSTILE, 2.0F, 0.7F);
-        }
-        for (ServerPlayer p : defenders(overworld)) {
-            title(p, Component.translatable("tenseicraft.aureon.end.title").withStyle(ChatFormatting.GRAY, ChatFormatting.BOLD),
-                    Component.translatable("tenseicraft.aureon.end.subtitle").withStyle(ChatFormatting.DARK_GRAY), 70);
         }
         reset(overworld);
     }
 
     /** El jugador vuelve a ponerse en pie. */
     private static void release(ServerPlayer player) {
-        WATCHING.remove(player.getUUID());
         if (!DOWNED.remove(player.getUUID())) return;
         player.removeEffect(MobEffects.MOVEMENT_SLOWDOWN);
         player.removeEffect(MobEffects.WEAKNESS);
@@ -468,7 +458,6 @@ public final class AureonInvasionManager {
         INVADERS.clear();
         PARTICIPANTS.clear();
         DOWNED.clear();
-        WATCHING.clear();
         removeBar();
     }
 
@@ -615,6 +604,16 @@ public final class AureonInvasionManager {
         if (phase != Phase.IDLE || player.level() != player.getServer().overworld()
                 || player.level().getDifficulty() == Difficulty.PEACEFUL) return false;
         begin(player.serverLevel(), player.blockPosition(), onlyCommander);
+        return true;
+    }
+
+    /** Salta directo a la cinemática de la derrota, con quienes estén cerca. */
+    public static boolean testScene(ServerPlayer player) {
+        if (!testStart(player, true)) return false;
+        ServerLevel overworld = player.serverLevel();
+        spawnDiego(overworld);
+        if (phase != Phase.DIEGO) return false;
+        beginScene(overworld);
         return true;
     }
 

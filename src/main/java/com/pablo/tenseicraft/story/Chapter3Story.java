@@ -40,7 +40,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Consumer;
 
 /**
  * Capítulo 3: el Sacro Imperio de Aureon.
@@ -70,7 +69,6 @@ public final class Chapter3Story {
 
     private static final String NPC_JAKE = "world_traveler";
     private static final String NPC_KING = "king_nova";
-    private static final String NPC_DIEGO = "diego_illuminated";
     /** Distancia a la plaza a la que empieza la batalla. */
     private static final double ARRIVAL_RADIUS = 80.0D;
 
@@ -216,18 +214,20 @@ public final class Chapter3Story {
         advance(player, ALTAIR_ID, COMMANDER_ID);
     }
 
-    /** Devuelve true si la derrota hace avanzar la historia de este jugador (y por tanto verá la escena). */
-    public static boolean onDefeatedByDiego(ServerPlayer player) {
+    /** La derrota hace avanzar la historia antes de que empiece la cinemática conjunta. */
+    public static void onDefeatedByDiego(ServerPlayer player) {
         onWavesCleared(player);
-        return advance(player, COMMANDER_ID, CAPITAL_ID);
+        advance(player, COMMANDER_ID, CAPITAL_ID);
     }
 
-    public static void playDiegoScene(ServerPlayer player, Consumer<ServerPlayer> onEnd) {
-        StoryConversation.play(player, NPC_DIEGO, diegoNode(Set.of()), onEnd);
-    }
-
-    private static StoryConversation.Node diegoNode(Set<String> asked) {
-        return askNode(S + "diego.", 4, 4, List.of("why", "relic"), asked, Chapter3Story::diegoNode);
+    /** Jake ya dio el mensaje del rey en la cinemática: queda ir a Polaris. Sin Polaris falta leer la carta con él. */
+    public static void onBriefedByJake(ServerPlayer player) {
+        PlayerQuestData quests = quests(player);
+        if (quests == null || !quests.isQuestActive(CAPITAL_ID) || quests.getProgress(CAPITAL_ID) >= 1
+                || PolarisCity.getCenter(player.serverLevel()) == null) return;
+        quests.setProgress(CAPITAL_ID, 1);
+        quests.setQuestTargetPos(CAPITAL_ID, PolarisCity.getKingThroneRoomPos(player.serverLevel()));
+        ModNetworking.syncQuestsToPlayer(player);
     }
 
     /**

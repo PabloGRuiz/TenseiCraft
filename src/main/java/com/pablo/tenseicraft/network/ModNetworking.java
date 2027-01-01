@@ -104,6 +104,8 @@ public class ModNetworking {
         // Forma Super y Humanos Iluminados
         registrar.playToServer(ToggleSuperFormPayload.TYPE, ToggleSuperFormPayload.STREAM_CODEC, ToggleSuperFormPayload::handle);
         registrar.playToClient(SyncSuperEnergyPayload.TYPE, SyncSuperEnergyPayload.STREAM_CODEC, SyncSuperEnergyPayload::handle);
+        registrar.playToClient(DefeatScenePayload.TYPE, DefeatScenePayload.STREAM_CODEC, DefeatScenePayload::handle);
+        registrar.playToServer(DefeatSceneVotePayload.TYPE, DefeatSceneVotePayload.STREAM_CODEC, DefeatSceneVotePayload::handle);
         registrar.playToClient(SyncHaloPayload.TYPE, SyncHaloPayload.STREAM_CODEC, SyncHaloPayload::handle);
         // Perform Dash
         registrar.playToServer(PerformDashPayload.TYPE, PerformDashPayload.STREAM_CODEC, PerformDashPayload::handle);

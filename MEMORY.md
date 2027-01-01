@@ -6,6 +6,7 @@ aporte. Reglas de trabajo: ver `AGENTS.md`. Última actualización: 2027-01-01 (
 - Todo lo último tuvo una **prueba rápida** en el juego. Falta una partida larga (2-3 h) para sentir el gamefeel tras los últimos balances.
 - Historia: Cap.1 (Despertar, Catacumbas 3 pisos con bloqueo D/C/B, Castillo del Culto, Rufus, audiencia divina rango A) y Cap.2 (Abismo por rezo, Coloso del Vacío, quest iLvl>100) codeados.
 - **Cap.3 (Aureon) codeado, compila y el servidor dedicado arranca; sin probar en el juego.** `aureon/` (ejército, Halo, Diego, `AureonInvasionManager`, `SuperTrialManager`), `story/Chapter3Story` (6 quests `story_ch3_*`), rey en Polaris. Pruebas: `/tc test aureon start|diego|story|king|god|trial|rank_s|reset…`.
+- Derrota ante Diego = **cinemática conjunta** (`aureon/DefeatCinematic`): el grupo entero tumbado, discurso, fundido y despertar en Vega con Jake, que manda a Polaris. El servidor lleva el ritmo; las frases pasan solas o cuando todos están listos. Prueba: `/tc test aureon scene`. Sin probar.
 - **Forma Super** (`superform/`, rango S = Hazard, fuera de `AdventurerRank`): Fortaleza/Destreza/Espíritu ×5 tras el techo blando, no acumulable con otras formas, energía propia, 2 técnicas sagradas. Sin probar.
 - Música de las pruebas de Tomper (*Giant Toy Awakening*) y Croaky (*Shadow Toad*) en bucle; Diego y la Super aún sin tema.
 - Mundo: Vega en isla tropical. Altair (sur; Tomper, Croaky, Kaelen) y Polaris (este, Casa Nova); `CityHousing` en parcelas 16×16 con plantillas vanilla completas autocontenidas (sin fragmentos Jigsaw de CTOV). Aldeas remotas, senderos con carteles, cimientos/rechazo de laderas. Compatible con Lithosphere (y=512) y C2ME.
@@ -27,6 +28,7 @@ aporte. Reglas de trabajo: ver `AGENTS.md`. Última actualización: 2027-01-01 (
 - Contratación de Townswoman (`hireAsWorker`) pausada a propósito: NO es código muerto. Pruebas de Alice/Redfox son no letales; NPCs en combate no abren diálogo.
 - Música por IA local descartada (sí temas hechos en Flow); voces (EN/JP) y SFX locales sí. Publicación manual en Modrinth y CurseForge, MIT, créditos "Reselec y Tomper0".
 ## Aprendizajes y errores a evitar
+- Mover la cámara exige mixin (`CameraMixin`): `ComputeCameraAngles` solo gira. Tumbar jugadores: `setForcedPose(SLEEPING)` en servidor y en el cliente propio.
 - `isNoAi()` no frena técnicas propias en `tick()`: salir antes a mano. La historia avanza antes de abrir cada cinemática, así ESC o desconexión no bloquean.
 - Un jefe nuevo debe sumarse a `DivineHeraldManager.isInBossFight`, o el dios llama en plena pelea.
 - Nunca dejar un jar de tenseicraft en `run/mods` (FML carga código viejo).

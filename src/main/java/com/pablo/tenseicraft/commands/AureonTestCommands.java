@@ -22,6 +22,7 @@ final class AureonTestCommands {
         return Commands.literal("aureon")
                 .then(Commands.literal("start").executes(ctx -> invasion(ctx.getSource().getPlayerOrException(), false)))
                 .then(Commands.literal("diego").executes(ctx -> invasion(ctx.getSource().getPlayerOrException(), true)))
+                .then(Commands.literal("scene").executes(ctx -> scene(ctx.getSource().getPlayerOrException())))
                 .then(Commands.literal("story").executes(ctx -> jump(ctx.getSource().getPlayerOrException(), Chapter3Story.ALTAIR_ID)))
                 .then(Commands.literal("king").executes(ctx -> jump(ctx.getSource().getPlayerOrException(), Chapter3Story.CAPITAL_ID)))
                 .then(Commands.literal("god").executes(ctx -> jump(ctx.getSource().getPlayerOrException(), Chapter3Story.LIMIT_ID)))
@@ -48,6 +49,13 @@ final class AureonTestCommands {
         Chapter3Story.testJumpTo(player, onlyDiego ? Chapter3Story.COMMANDER_ID : Chapter3Story.ALTAIR_ID);
         return AureonInvasionManager.testStart(player, onlyDiego)
                 ? ok(player, "Invasión de Aureon iniciada aquí mismo.")
+                : fail(player, "No se pudo iniciar: ya hay una invasión, no estás en el Overworld o la dificultad es Pacífico.");
+    }
+
+    /** La cinemática de la derrota, para todos los que estén cerca. */
+    private static int scene(ServerPlayer player) {
+        Chapter3Story.testJumpTo(player, Chapter3Story.COMMANDER_ID);
+        return AureonInvasionManager.testScene(player) ? 1
                 : fail(player, "No se pudo iniciar: ya hay una invasión, no estás en el Overworld o la dificultad es Pacífico.");
     }
 
