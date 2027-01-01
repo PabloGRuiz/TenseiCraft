@@ -261,7 +261,8 @@ public class DivineHeraldManager {
                 e.isAlive() && (e instanceof ReimuBossEntity
                         || e instanceof CultistBossEntity
                         || e instanceof WindMasterBossEntity
-                        || e instanceof UndeadAdventurerBossEntity));
+                        || e instanceof UndeadAdventurerBossEntity
+                        || e instanceof com.pablo.tenseicraft.aureon.AureonFighterEntity));
         return !bosses.isEmpty();
     }
 
