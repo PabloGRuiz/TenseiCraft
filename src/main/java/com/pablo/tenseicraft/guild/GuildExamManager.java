@@ -78,7 +78,8 @@ public final class GuildExamManager {
     private static final String TAG_RETRY_AT = "TenseiGuildExamRetryAt";
 
     private static final int RETRY_COOLDOWN_TICKS = 20 * 120;
-    private static final int TIME_LIMIT_TICKS = 20 * 300;
+    /** Límite de cada ronda (se reinicia en la siguiente). */
+    private static final int TIME_LIMIT_TICKS = 20 * 180;
     private static final int MAX_SLOTS = 8;
     private static final int SPECTATOR_COUNT = 10;
 
@@ -99,7 +100,7 @@ public final class GuildExamManager {
     private static final double EXAM_HP_FACTOR = 0.8;
     private static final double EXAM_HIT_FACTOR = 0.8;
 
-    private record Opponent(AdventurerRank rank, double hpSeconds, double hitFraction, boolean champion, int weapon) {}
+    private record Opponent(AdventurerRank rank, double hpSeconds, double hitFraction, boolean champion, int weapon, double maxHp) {}
 
     private record Wave(List<Opponent> opponents) {}
 
@@ -120,6 +121,8 @@ public final class GuildExamManager {
         final Set<UUID> champions = new HashSet<>();
         final Set<UUID> secondWindUsed = new HashSet<>();
         final Map<UUID, Integer> discardTimers = new HashMap<>();
+        /** Vida máxima fijada a cada rival: ninguna otra mecánica del mod puede subirla durante el examen. */
+        final Map<UUID, Double> fixedHp = new HashMap<>();
         final List<UUID> spectators = new ArrayList<>();
         final ServerBossEvent bar;
 
@@ -141,12 +144,24 @@ public final class GuildExamManager {
 
     // ------------------------------------------------------------------ Definición de exámenes
 
+    /** Examinador normal: su vida real nunca pasa del tope de su rango, por muy fuerte que sea la build. */
     private static Opponent op(AdventurerRank r, double hp, double hit, int weapon) {
-        return new Opponent(r, hp, hit, false, weapon);
+        return new Opponent(r, hp, hit, false, weapon, switch (r) {
+            case F, E -> 60.0;
+            case D -> 90.0;
+            case C -> 130.0;
+            case B -> 180.0;
+            case A -> 220.0;
+        });
     }
 
-    private static Opponent champ(AdventurerRank r, double hp, double hit) {
-        return new Opponent(r, hp, hit, true, 3);
+    /** Examinador que cierra el examen: aguanta más que el resto. */
+    private static Opponent lead(AdventurerRank r, double hp, double hit, int weapon, double maxHp) {
+        return new Opponent(r, hp, hit, false, weapon, maxHp);
+    }
+
+    private static Opponent champ(AdventurerRank r, double hp, double hit, double maxHp) {
+        return new Opponent(r, hp, hit, true, 3, maxHp);
     }
 
     private static Wave wave(Opponent... ops) {
@@ -156,22 +171,22 @@ public final class GuildExamManager {
     private static List<Wave> wavesFor(AdventurerRank target) {
         return switch (target) {
             case F, E -> List.of(
-                    wave(op(AdventurerRank.E, 14, 0.06, 0)));
+                    wave(lead(AdventurerRank.E, 14, 0.06, 0, 90)));
             case D -> List.of(
                     wave(op(AdventurerRank.E, 8, 0.045, 0), op(AdventurerRank.E, 8, 0.045, 2)),
-                    wave(op(AdventurerRank.D, 16, 0.07, 3)));
+                    wave(lead(AdventurerRank.D, 16, 0.07, 3, 120)));
             case C -> List.of(
                     wave(op(AdventurerRank.D, 8, 0.045, 0), op(AdventurerRank.D, 8, 0.045, 1)),
                     wave(op(AdventurerRank.D, 7, 0.04, 0), op(AdventurerRank.D, 7, 0.04, 2), op(AdventurerRank.D, 7, 0.04, 1)),
-                    wave(champ(AdventurerRank.C, 22, 0.08)));
+                    wave(champ(AdventurerRank.C, 22, 0.08, 260)));
             case B -> List.of(
                     wave(op(AdventurerRank.C, 9, 0.05, 3), op(AdventurerRank.C, 9, 0.05, 2)),
                     wave(op(AdventurerRank.C, 8, 0.045, 0), op(AdventurerRank.C, 8, 0.045, 1), op(AdventurerRank.C, 8, 0.045, 2)),
-                    wave(champ(AdventurerRank.B, 26, 0.085)));
+                    wave(champ(AdventurerRank.B, 26, 0.085, 380)));
             case A -> List.of(
                     wave(op(AdventurerRank.B, 10, 0.055, 3), op(AdventurerRank.B, 10, 0.055, 2)),
                     wave(op(AdventurerRank.B, 9, 0.05, 0), op(AdventurerRank.B, 9, 0.05, 1), op(AdventurerRank.B, 9, 0.05, 2)),
-                    wave(champ(AdventurerRank.A, 30, 0.09), op(AdventurerRank.A, 12, 0.055, 2)));
+                    wave(champ(AdventurerRank.A, 30, 0.09, 550), op(AdventurerRank.A, 12, 0.055, 2)));
         };
     }
 
@@ -381,6 +396,9 @@ public final class GuildExamManager {
 
             bw.addFreshEntity(adv);
             GuildScaling.apply(adv, player, o.rank(), o.hpSeconds() * EXAM_HP_FACTOR, o.hitFraction() * EXAM_HIT_FACTOR);
+            double examHp = Math.min(adv.getMaxHealth(), o.maxHp());
+            GuildScaling.setTrueMaxHealth(adv, examHp);
+            exam.fixedHp.put(id, examHp);
             if (o.champion()) {
                 AttributeInstance spd = adv.getAttribute(Attributes.MOVEMENT_SPEED);
                 if (spd != null) spd.setBaseValue(spd.getBaseValue() * 1.12);
@@ -438,6 +456,12 @@ public final class GuildExamManager {
         }
     }
 
+    /** Los examinadores no se curan (ni solos, ni entre ellos): el tiempo del examen depende solo del aspirante. */
+    @SubscribeEvent
+    public static void onExaminerHeal(net.neoforged.neoforge.event.entity.living.LivingHealEvent event) {
+        if (OPPONENT_OWNER.containsKey(event.getEntity().getUUID())) event.setCanceled(true);
+    }
+
     private static void tickCountdown(Exam exam, ServerPlayer player, ServerLevel bw) {
         exam.phaseTicks--;
         if (exam.phaseTicks == 60 || exam.phaseTicks == 40 || exam.phaseTicks == 20) {
@@ -452,6 +476,7 @@ public final class GuildExamManager {
 
     private static void startNextWave(Exam exam, ServerPlayer player, ServerLevel bw) {
         exam.waveIndex++;
+        exam.fightTicks = 0;
         exam.phase = Phase.FIGHT;
         spawnWave(bw, exam, player);
         Component sub = (exam.waveIndex == exam.waves.size() - 1 && exam.waves.size() > 1)
@@ -480,6 +505,12 @@ public final class GuildExamManager {
                 continue;
             }
             anyStanding = true;
+            Double fixed = exam.fixedHp.get(id);
+            if (fixed != null && Math.abs(mob.getMaxHealth() - fixed) > 1.0) {
+                float ratio = mob.getHealth() / mob.getMaxHealth();
+                GuildScaling.setTrueMaxHealth(mob, fixed);
+                mob.setHealth(Math.max(1.0F, mob.getMaxHealth() * ratio));
+            }
             hp += mob.getHealth();
             max += mob.getMaxHealth();
 
@@ -489,7 +520,7 @@ public final class GuildExamManager {
             if (exam.champions.contains(id) && !exam.secondWindUsed.contains(id)
                     && mob.getHealth() < mob.getMaxHealth() * 0.5F) {
                 exam.secondWindUsed.add(id);
-                mob.heal(mob.getMaxHealth() * 0.25F);
+                mob.setHealth(Math.min(mob.getMaxHealth(), mob.getHealth() + mob.getMaxHealth() * 0.15F));
                 mob.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 20 * 20, 0));
                 mob.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 20 * 20, 0));
                 bw.sendParticles(ParticleTypes.FLAME, mob.getX(), mob.getY() + 1.0, mob.getZ(), 40, 0.5, 0.8, 0.5, 0.06);
