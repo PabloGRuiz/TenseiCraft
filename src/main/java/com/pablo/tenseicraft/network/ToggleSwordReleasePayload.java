@@ -64,8 +64,8 @@ public record ToggleSwordReleasePayload() implements CustomPacketPayload {
                 player.displayClientMessage(
                         Component.translatable(
                                 "tenseicraft.sword_release.not_soul_bound",
-                                SpiritualSwordItem.getStoredXp(stack),
-                                SpiritualSwordItem.XP_REQUIRED_TO_NAME
+                                SpiritualSwordItem.getAffinity(stack),
+                                com.pablo.tenseicraft.story.ReaperInitiation.AFFINITY_TO_NAME
                         ),
                         true
                 );

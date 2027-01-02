@@ -6,11 +6,11 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "The sword given by Alice is an inert blade. To awaken its spirit, you must forge the $(5)Master-Blade Bond$(0):$(br2)$(6)Step 1: Naming the Weapon$(0)$(br)Take the sword to an anvil and give it a proper name.$(br2)$(b)Step 2: Gather Mana$(0)$(br)Train your $(5)Spirit$(0) attribute until you have at least $(l)200 Max Mana$(0)."
+      "text": "The sword Alice gives you has no name yet. To forge the $(5)Master-Blade Bond$(0):$(br2)$(6)Step 1: Affinity$(0)$(br)Defeat enemies while carrying it until you reach $(l)50 affinity$(0)."
     },
     {
       "type": "patchouli:text",
-      "text": "$(d)Step 3: Channeling$(0)$(br)Wield the named sword with full mana and channel your power to seal the pact.$(br2)$(a)$(l)Bond Properties:$(0)$(br)• The sword becomes $(l)indestructible$(0). When damaged, it will not break.$(br)• It gradually repairs itself by consuming small amounts of your residual mana.$(br)• It begins accumulating affinity with every hit landed in combat."
+      "text": "$(d)Step 2: Its name$(0)$(br)When the sword speaks to you, wield it and press $(l)[Z]$(0) to call it by its name.$(br2)$(a)$(l)Bond Properties:$(0)$(br)• It answers only to you.$(br)• Its affinity can keep growing until it awakens."
     }
   ]
 }

@@ -504,7 +504,7 @@ public final class MainStoryEvents {
         boolean court = faction == com.pablo.tenseicraft.data.FactionType.COURT_MAGES;
         boolean member = court
                 ? rpg.hasCourtGrimoire() || rpg.getFactionStanding(faction) > 0
-                : rpg.hasReceivedSpiritualSword() || rpg.getFactionStanding(faction) > 0;
+                : rpg.isReaperOfficial() || rpg.getFactionStanding(faction) > 0;
         advanceAct3(player, quests, 2);
         return "tenseicraft.story.abyss." + (court ? "rufus" : "alice") + (member ? ".member" : ".secret");
     }

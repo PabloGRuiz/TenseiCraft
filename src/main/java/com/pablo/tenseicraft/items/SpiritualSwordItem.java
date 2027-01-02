@@ -75,7 +75,6 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
     public static final String TAG_DENSE_SOUL_BLADE = "DenseSoulBlade";
     public static final String TAG_STORED_XP = "SwordStoredXp";
     public static final String TAG_READY_TO_NAME = "SwordReadyToName";
-    public static final int XP_REQUIRED_TO_NAME = 200;
 
     public static boolean isValidCombatTarget(Entity attacker, Entity target) {
         if (target == null || !target.isAlive() || target == attacker) return false;
@@ -419,12 +418,13 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
     }
 
     /**
-     * Tope de afinidad de la Espada Espiritual según el Rango de Aventurero:
+     * Tope de afinidad de la Espada Espiritual según el Rango de Aventurero (sin nombre se queda en 50):
      * - Rango F/E/D: tope 80 (dominas la espada base; Primera Liberación se desbloquea en Rango C).
      * - Rango C: tope 100 (desbloquea Primera Liberación; Resonancia se desbloquea en Rango B).
      * - Rango B+: hasta 200 (Resonancia completa).
      */
     public static int getMaxAffinityForRank(ItemStack stack, PlayerRpgData data) {
+        if (!isSoulBound(stack)) return com.pablo.tenseicraft.story.ReaperInitiation.AFFINITY_TO_NAME;
         int baseMax = getMaxAffinity(stack);
         if (data == null || data.getRank() == null) return baseMax;
         int rankIdx = data.getRank().getIndex();
@@ -475,11 +475,6 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
         CompoundTag tag = customData.copyTag();
         tag.putInt(TAG_STORED_XP, Math.max(0, xp));
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
-    }
-
-    public static void addStoredXp(ItemStack stack, int amount) {
-        if (amount <= 0) return;
-        setStoredXp(stack, Math.min(XP_REQUIRED_TO_NAME, getStoredXp(stack) + amount));
     }
 
     public static boolean isReadyToName(ItemStack stack) {
@@ -1416,13 +1411,14 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
                     slashRgb, released ? 1.65F : 1.05F, 10);
 
             // Progresión de Afinidad con 4% de probabilidad por golpe a mobs vivos (con tope por Rango)
-            if (soulBound && attacker instanceof ServerPlayer serverPlayer) {
+            if (attacker instanceof ServerPlayer serverPlayer) {
                 PlayerRpgData rpgData = serverPlayer.getData(ModAttachments.PLAYER_RPG_DATA);
                 int maxAff = getMaxAffinityForRank(stack, rpgData);
                 if (affinity < maxAff && serverPlayer.getRandom().nextFloat() < 0.04f) {
                     int newAffinity = affinity + 1;
                     setAffinity(stack, newAffinity);
                     affinity = newAffinity;
+                    if (!soulBound) com.pablo.tenseicraft.story.ReaperInitiation.refreshUnboundSword(serverPlayer, stack);
 
                     if (newAffinity == 100 && !isFirstReleaseUnlocked(stack)) {
                         serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.spiritual_sword.affinity_100.line1"));
@@ -1598,10 +1594,11 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
 
         if (!soulBound) {
             tooltipComponents.add(Component.translatable("tenseicraft.spiritual_sword.unbound.title").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
-            int storedXp = Math.min(XP_REQUIRED_TO_NAME, getStoredXp(stack));
-            int filledBars = Math.min(10, Math.max(0, (storedXp * 10) / XP_REQUIRED_TO_NAME));
-            String xpBar = "§b" + "■".repeat(filledBars) + "§8" + "■".repeat(10 - filledBars);
-            tooltipComponents.add(Component.translatable("tenseicraft.spiritual_sword.unbound.energy_line", storedXp, XP_REQUIRED_TO_NAME, xpBar));
+            int toName = com.pablo.tenseicraft.story.ReaperInitiation.AFFINITY_TO_NAME;
+            int current = Math.min(toName, getAffinity(stack));
+            int filledBars = Math.min(10, current * 10 / toName);
+            String nameBar = "§b" + "■".repeat(filledBars) + "§8" + "■".repeat(10 - filledBars);
+            tooltipComponents.add(Component.translatable("tenseicraft.spiritual_sword.unbound.energy_line", current, toName, nameBar));
             if (isReadyToName(stack)) {
                 tooltipComponents.add(Component.translatable("tenseicraft.spiritual_sword.unbound.ready_line").withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
             } else {

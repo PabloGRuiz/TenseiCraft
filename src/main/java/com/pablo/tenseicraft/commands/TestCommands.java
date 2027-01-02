@@ -515,7 +515,7 @@ public final class TestCommands {
             VegaBreachManager.teachPortalKey(player, data);
             return 1;
         }
-        if (data.hasReceivedSpiritualSword()) {
+        if (data.isReaperOfficial()) {
             CultistHuntManager.teachConnectRealities(player);
             resync(player);
             return 1;

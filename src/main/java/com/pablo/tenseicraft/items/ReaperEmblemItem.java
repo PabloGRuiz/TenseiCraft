@@ -56,7 +56,7 @@ public class ReaperEmblemItem extends Item {
             }
 
             PlayerRpgData rpg = sp.getData(ModAttachments.PLAYER_RPG_DATA);
-            if (rpg == null || !rpg.hasReceivedSpiritualSword()) {
+            if (rpg == null || !rpg.isReaperOfficial()) {
                 sp.displayClientMessage(Component.translatable("tenseicraft.item.reaper_emblem.not_reaper")
                         .withStyle(ChatFormatting.RED), true);
                 sp.playNotifySound(SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 0.9F, 0.9F);

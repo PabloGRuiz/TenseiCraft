@@ -17,8 +17,8 @@ public enum QuestLine {
 
     STORY("story", 0xCC66FF, null, List.of()),
     REAPERS("reapers", 0x55DDFF, FactionType.SPIRITUAL_REAPERS, List.of(
-            "alice_spiritual_trial",
-            "reaper_squad_voidborns",
+            "reaper_sword_name",
+            "reaper_awaken_sword",
             "reaper_mirai_awakening",
             "alice_cultist_hunt")),
     COURT("court", 0xFFAA33, FactionType.COURT_MAGES, List.of(

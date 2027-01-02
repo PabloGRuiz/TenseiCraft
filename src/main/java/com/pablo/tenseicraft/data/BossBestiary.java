@@ -71,6 +71,11 @@ public enum BossBestiary {
         this.exclusiveDrops = exclusiveDrops;
     }
 
+    /** Jefes que ya no se pueden enfrentar: solo se muestran a quien los venció en su día. */
+    public boolean isRetired() {
+        return this == ALICE;
+    }
+
     public String getId() {
         return id;
     }

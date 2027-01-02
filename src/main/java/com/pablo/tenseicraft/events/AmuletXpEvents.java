@@ -20,7 +20,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.player.PlayerXpEvent;
@@ -30,7 +29,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Gestiona el multiplicador de XP del Collar de Experiencia y la carga de XP de la Espada Espiritual.
+ * Gestiona el multiplicador de XP del Collar de Experiencia y el susurro de la Espada Espiritual sin nombre.
  * (La antigua mecánica de imbuir/evolucionar accesorios con rayos fue eliminada: ahora se mejoran mediante la Reforja de Megu.)
  */
 @EventBusSubscriber(modid = TenseiCraftMod.MOD_ID)
@@ -86,48 +85,6 @@ public class AmuletXpEvents {
                 break;
             }
         }
-    }
-
-    @SubscribeEvent(priority = EventPriority.LOW)
-    public static void onSwordXpGain(PlayerXpEvent.XpChange event) {
-        if (!(event.getEntity() instanceof ServerPlayer serverPlayer) || event.getEntity().level().isClientSide()) {
-            return;
-        }
-        int gained = event.getAmount();
-        if (gained <= 0) {
-            return;
-        }
-
-        ItemStack targetSword = findUnboundChargeableSword(serverPlayer);
-        if (targetSword.isEmpty()) {
-            return;
-        }
-
-        SpiritualSwordItem.addStoredXp(targetSword, gained);
-        if (SpiritualSwordItem.getStoredXp(targetSword) >= SpiritualSwordItem.XP_REQUIRED_TO_NAME) {
-            SpiritualSwordItem.setReadyToName(targetSword, true);
-            notifySwordReadyToName(serverPlayer);
-        }
-    }
-
-    private static ItemStack findUnboundChargeableSword(ServerPlayer player) {
-        ItemStack main = player.getMainHandItem();
-        if (isUnboundChargeableSword(main)) return main;
-        ItemStack off = player.getOffhandItem();
-        if (isUnboundChargeableSword(off)) return off;
-        for (ItemStack invStack : player.getInventory().items) {
-            if (isUnboundChargeableSword(invStack)) {
-                return invStack;
-            }
-        }
-        return ItemStack.EMPTY;
-    }
-
-    private static boolean isUnboundChargeableSword(ItemStack stack) {
-        return !stack.isEmpty()
-                && stack.getItem() instanceof SpiritualSwordItem
-                && !SpiritualSwordItem.isSoulBound(stack)
-                && !SpiritualSwordItem.isReadyToName(stack);
     }
 
     public static void notifySwordReadyToName(ServerPlayer player) {

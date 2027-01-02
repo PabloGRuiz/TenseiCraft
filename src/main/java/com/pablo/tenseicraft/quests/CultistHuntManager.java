@@ -82,7 +82,7 @@ public final class CultistHuntManager {
     // --- Misión ---
 
     public static boolean meetsRequirements(PlayerRpgData data) {
-        return data != null && data.hasReceivedSpiritualSword()
+        return data != null && data.isReaperOfficial()
                 && data.getRank().getIndex() >= AdventurerRank.B.getIndex();
     }
 
@@ -302,7 +302,7 @@ public final class CultistHuntManager {
         if (!(event.getEntity() instanceof ServerPlayer player)) return;
         PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
         PlayerQuestData quests = player.getData(ModAttachments.PLAYER_QUEST_DATA);
-        if (data.hasReceivedSpiritualSword() && (quests.isQuestClaimed(QUEST_ID) || quests.isCompleted(QUEST_ID))) {
+        if (data.isReaperOfficial() && (quests.isQuestClaimed(QUEST_ID) || quests.isCompleted(QUEST_ID))) {
             teachConnectRealities(player);
         }
     }

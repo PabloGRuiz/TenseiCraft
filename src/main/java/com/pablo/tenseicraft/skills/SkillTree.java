@@ -251,7 +251,7 @@ public final class SkillTree {
     public static int factionMilestones(PlayerRpgData data) {
         int n = 0;
         if (data.isGuildRegistered()) n++;
-        if (data.hasReceivedSpiritualSword()) n++;
+        if (data.isReaperOfficial()) n++;
         if (data.hasCourtGrimoire()) n++;
         if (data.isMiraiRecruited()) n++;
         return n;

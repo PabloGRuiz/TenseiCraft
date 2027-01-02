@@ -1,5 +1,6 @@
 package com.pablo.tenseicraft.client.gui;
 
+import com.pablo.tenseicraft.story.ReaperInitiation;
 import com.pablo.tenseicraft.court.CourtProgress;
 import com.pablo.tenseicraft.data.AdventurerRank;
 import com.pablo.tenseicraft.data.ModAttachments;
@@ -529,49 +530,20 @@ public class NpcDialogueScreen extends Screen {
         if ("alice".equals(npcType) && (!usesTabs || !this.socialTab)) {
             Player localPlayer = Minecraft.getInstance().player;
             PlayerRpgData clientData = localPlayer != null ? localPlayer.getData(ModAttachments.PLAYER_RPG_DATA) : null;
-            boolean combatTrialDone = clientData != null && clientData.isAliceCombatTrialCompleted();
-            boolean redfoxTrialDone = clientData != null && clientData.isRedfoxCombatTrialCompleted();
-            boolean isRankD = clientData != null && clientData.getRank().getIndex() >= AdventurerRank.D.getIndex();
-            boolean questActive = clientData != null && clientData.isAliceQuestActive();
-            boolean questCompleted = clientData != null && clientData.isAliceQuestCompleted();
+            ReaperInitiation.Stage stage = localPlayer != null
+                    ? ReaperInitiation.stageOf(localPlayer) : ReaperInitiation.Stage.RANK_LOCKED;
             boolean receivedSword = clientData != null && clientData.hasReceivedSpiritualSword();
-            int kills = clientData != null ? clientData.getAliceDMonstersKilled() : 0;
 
             int secondRowY = actionY + 24;
 
-            if (!receivedSword && !isRankD) {
+            if (stage == ReaperInitiation.Stage.RANK_LOCKED) {
                 Button lockedBtn = Button.builder(Component.translatable("tenseicraft.social.alice.rank_d_locked"), b -> {})
                         .bounds(rightColumnX, secondRowY, 175, btnHeight)
                         .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.alice.rank_d_locked.tooltip")))
                         .build();
                 lockedBtn.active = false;
                 this.addRenderableWidget(lockedBtn);
-            } else if (!receivedSword && !combatTrialDone) {
-                this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.alice.trial1_duel"), b -> {
-                    ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ALICE_START_COMBAT_TRIAL);
-                    this.onClose();
-                }).bounds(rightColumnX, secondRowY, 175, btnHeight)
-                .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.alice.trial1_duel.tooltip")))
-                .build());
-            } else if (!receivedSword && !redfoxTrialDone) {
-                this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.alice.trial2_duel"), b -> {
-                    ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ALICE_START_REDFOX_TRIAL);
-                    this.onClose();
-                }).bounds(rightColumnX, secondRowY, 175, btnHeight)
-                .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.alice.trial2_duel.tooltip")))
-                .build());
-            } else if (!questActive && !questCompleted) {
-                this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.alice.accept_quest"), b -> {
-                    ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ALICE_START_QUEST);
-                }).bounds(rightColumnX, secondRowY, 175, btnHeight)
-                .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.alice.accept_quest.tooltip")))
-                .build());
-            } else if (questActive && !questCompleted) {
-                this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.alice.quest_progress", kills), b -> {})
-                .bounds(rightColumnX, secondRowY, 160, btnHeight)
-                .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.alice.quest_progress.tooltip")))
-                .build());
-            } else if (questCompleted && !receivedSword) {
+            } else if (stage == ReaperInitiation.Stage.RECEIVE_SWORD) {
                 this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.alice.claim_sword"), b -> {
                     ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ALICE_CLAIM_REWARD);
                 }).bounds(rightColumnX, secondRowY, 170, btnHeight)
@@ -696,12 +668,7 @@ public class NpcDialogueScreen extends Screen {
                 .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.alice.reroll.tooltip")))
                 .build());
 
-                // Progresión de Escuadrón & Emblema de los Segadores (Mirai)
-                boolean emblemUnlocked = clientData != null && clientData.isReaperEmblemUnlocked();
-                boolean squadActive = clientQuestData != null && clientQuestData.isQuestActive("reaper_squad_voidborns");
-                boolean squadDone = clientQuestData != null && (clientQuestData.isCompleted("reaper_squad_voidborns") || clientQuestData.isQuestClaimed("reaper_squad_voidborns"));
-                int squadProg = clientQuestData != null ? clientQuestData.getProgress("reaper_squad_voidborns") : 0;
-
+                // Iniciación y Emblema de los Segadores
                 boolean hasEmblemInInv = false;
                 if (localPlayer != null) {
                     if (localPlayer.getOffhandItem().is(ModItems.REAPER_EMBLEM.get())) {
@@ -716,26 +683,29 @@ public class NpcDialogueScreen extends Screen {
                     }
                 }
 
-                if (!emblemUnlocked && !squadActive && !squadDone) {
-                    this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.alice.squad_start"), b -> {
-                        ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ALICE_START_SQUAD_QUEST);
+                if (stage == ReaperInitiation.Stage.REDFOX) {
+                    this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.alice.trial2_duel"), b -> {
+                        ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ALICE_START_REDFOX_TRIAL);
+                        this.onClose();
                     }).bounds(rightColumnX, topPos + GUI_HEIGHT - 24, 132, 18)
-                    .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.alice.squad_start.tooltip")))
+                    .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.alice.trial2_duel.tooltip")))
                     .build());
-                } else if (!emblemUnlocked && squadActive && !squadDone) {
-                    Button progBtn = Button.builder(Component.translatable("tenseicraft.social.alice.squad_progress", squadProg), b -> {})
+                } else if (stage == ReaperInitiation.Stage.FIND_NAME || stage == ReaperInitiation.Stage.AWAKEN) {
+                    String key = stage == ReaperInitiation.Stage.FIND_NAME
+                            ? "tenseicraft.social.alice.find_name" : "tenseicraft.social.alice.awaken";
+                    Button stepBtn = Button.builder(Component.translatable(key), b -> {})
                             .bounds(rightColumnX, topPos + GUI_HEIGHT - 24, 132, 18)
-                            .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.alice.squad_progress.tooltip")))
+                            .tooltip(Tooltip.create(Component.translatable(key + ".tooltip")))
                             .build();
-                    progBtn.active = false;
-                    this.addRenderableWidget(progBtn);
-                } else if (!emblemUnlocked && squadDone) {
+                    stepBtn.active = false;
+                    this.addRenderableWidget(stepBtn);
+                } else if (stage == ReaperInitiation.Stage.CLAIM_EMBLEM) {
                     this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.alice.claim_emblem"), b -> {
                         ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ALICE_CLAIM_EMBLEM);
                     }).bounds(rightColumnX, topPos + GUI_HEIGHT - 24, 132, 18)
                     .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.alice.claim_emblem.tooltip")))
                     .build());
-                } else if (emblemUnlocked && !hasEmblemInInv) {
+                } else if (!hasEmblemInInv) {
                     this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.alice.buy_emblem"), b -> {
                         ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ALICE_BUY_EMBLEM);
                     }).bounds(rightColumnX, topPos + GUI_HEIGHT - 24, 132, 18)

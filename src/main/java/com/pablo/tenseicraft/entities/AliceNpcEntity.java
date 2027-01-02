@@ -1,5 +1,6 @@
 package com.pablo.tenseicraft.entities;
 
+import com.pablo.tenseicraft.story.ReaperInitiation;
 import com.pablo.tenseicraft.data.AdventurerRank;
 import com.pablo.tenseicraft.data.ModAttachments;
 import com.pablo.tenseicraft.data.PlayerRpgData;
@@ -277,8 +278,7 @@ public class AliceNpcEntity extends PathfinderMob {
             boolean hasActiveQuestNearby = false;
             for (Player player : this.level().players()) {
                 if (player.distanceToSqr(this) <= 4096.0) {
-                    PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
-                    if (data != null && data.isAliceQuestActive() && !data.hasReceivedSpiritualSword()) {
+                    if (ReaperInitiation.isWaitingForAlice(player)) {
                         hasActiveQuestNearby = true;
                         break;
                     }
@@ -370,19 +370,7 @@ public class AliceNpcEntity extends PathfinderMob {
                 return InteractionResult.SUCCESS;
             }
 
-            if (data.isAliceQuestActive() && !data.isAliceQuestCompleted()) {
-                PlayerQuestData questData = serverPlayer.getData(ModAttachments.PLAYER_QUEST_DATA);
-                if (questData != null && !questData.isQuestActive("alice_spiritual_trial") && !questData.isQuestClaimed("alice_spiritual_trial")) {
-                    questData.acceptQuest("alice_spiritual_trial");
-                    if (data.getAliceDMonstersKilled() > 0) {
-                        questData.setProgress("alice_spiritual_trial", data.getAliceDMonstersKilled());
-                    }
-                    ModNetworking.syncQuestsToPlayer(serverPlayer);
-                }
-            }
-
             String dialogue;
-            boolean isRankD = data.getRank().getIndex() >= AdventurerRank.D.getIndex();
             // Cap. 1 · Acto 3: preguntar por el Abismo (paso 2) tiene prioridad sobre la conversación normal
             String abyssLine = com.pablo.tenseicraft.story.MainStoryEvents.onAskAboutAbyss(serverPlayer,
                     com.pablo.tenseicraft.data.FactionType.SPIRITUAL_REAPERS);
@@ -390,49 +378,12 @@ public class AliceNpcEntity extends PathfinderMob {
                 dialogue = abyssLine;
                 this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
                         SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.NEUTRAL, 0.9F, 0.8F);
-            } else if (!data.hasReceivedSpiritualSword() && !isRankD) {
-                dialogue = Component.translatable("tenseicraft.npc.alice.dialogue.rank_d_required").getString();
+            } else if (ReaperInitiation.stageOf(player) != ReaperInitiation.Stage.DONE) {
+                ReaperInitiation.Stage stage = ReaperInitiation.stageOf(player);
+                dialogue = Component.translatable(ReaperInitiation.talkToAlice(serverPlayer)).getString();
                 this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
-                        SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.9F, 1.1F);
-            } else if (!data.hasReceivedSpiritualSword() && !data.isAliceCombatTrialCompleted()) {
-                dialogue = Component.translatable("tenseicraft.npc.alice.dialogue.trial1_intro").getString();
-                this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
-                        SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 0.9F, 1.2F);
-            } else if (!data.hasReceivedSpiritualSword() && !data.isRedfoxCombatTrialCompleted()) {
-                dialogue = Component.translatable("tenseicraft.npc.alice.dialogue.trial2_intro").getString();
-                this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
-                        SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 0.9F, 1.2F);
-            } else if (!data.isAliceQuestActive()) {
-                dialogue = Component.translatable("tenseicraft.npc.alice.dialogue.start").getString();
-                this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
-                        SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 0.9F, 1.2F);
-            } else if (!data.isAliceQuestCompleted()) {
-                int killed = data.getAliceDMonstersKilled();
-                dialogue = Component.translatable("tenseicraft.npc.alice.dialogue.progress", killed).getString();
-                this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
-                        SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 0.9F, 1.1F);
-            } else if (!data.hasReceivedSpiritualSword()) {
-                dialogue = Component.translatable("tenseicraft.npc.alice.dialogue.completed").getString();
-                this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
-                        SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.NEUTRAL, 1.0F, 1.2F);
-            } else if (!data.isReaperEmblemUnlocked()) {
-                PlayerQuestData qd = serverPlayer.getData(ModAttachments.PLAYER_QUEST_DATA);
-                boolean squadActive = qd != null && qd.isQuestActive("reaper_squad_voidborns");
-                boolean squadDone = qd != null && qd.isCompleted("reaper_squad_voidborns");
-                if (squadDone) {
-                    dialogue = Component.translatable("tenseicraft.npc.alice.dialogue.squad_ready").getString();
-                    this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
-                            SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.NEUTRAL, 0.9F, 1.2F);
-                } else if (squadActive) {
-                    int prog = qd.getProgress("reaper_squad_voidborns");
-                    dialogue = Component.translatable("tenseicraft.npc.alice.dialogue.squad_progress", prog).getString();
-                    this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
-                            SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 0.9F, 1.1F);
-                } else {
-                    dialogue = Component.translatable("tenseicraft.npc.alice.dialogue.squad_intro").getString();
-                    this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
-                            SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 0.9F, 1.2F);
-                }
+                        stage == ReaperInitiation.Stage.RANK_LOCKED ? SoundEvents.VILLAGER_NO : SoundEvents.VILLAGER_YES,
+                        SoundSource.NEUTRAL, 0.9F, 1.15F);
             } else if (data.getRank().getIndex() >= AdventurerRank.B.getIndex()) {
                 dialogue = Component.translatable("tenseicraft.npc.alice.dialogue.cultist").getString();
                 this.level().playSound(null, this.getX(), this.getY(), this.getZ(),

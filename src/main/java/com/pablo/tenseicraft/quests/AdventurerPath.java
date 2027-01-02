@@ -82,7 +82,7 @@ public final class AdventurerPath {
         step("e_ascend", E, 1, (p, r, q) -> r.getRank().getIndex() >= 2 ? 1 : 0);
 
         // ---- Capítulo D: el camino se divide
-        step("d_faction", D, 1, (p, r, q) -> (r.hasReceivedSpiritualSword() || r.hasCourtGrimoire()) ? 1 : 0);
+        step("d_faction", D, 1, (p, r, q) -> (r.isReaperOfficial() || r.hasCourtGrimoire()) ? 1 : 0);
         step("d_standing", D, 50, (p, r, q) -> Math.max(r.getFactionStanding(FactionType.SPIRITUAL_REAPERS),
                 r.getFactionStanding(FactionType.COURT_MAGES)));
         step("d_void", D, 1, (p, r, q) -> r.getVoidInvasionsCleared());

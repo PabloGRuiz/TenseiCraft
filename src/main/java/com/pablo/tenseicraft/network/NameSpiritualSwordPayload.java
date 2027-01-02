@@ -1,6 +1,8 @@
 package com.pablo.tenseicraft.network;
 
 import com.pablo.tenseicraft.TenseiCraftMod;
+import com.pablo.tenseicraft.data.ModAttachments;
+import com.pablo.tenseicraft.data.PlayerRpgData;
 import com.pablo.tenseicraft.items.SpiritualSwordItem;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
@@ -60,8 +62,16 @@ public record NameSpiritualSwordPayload(String swordName) implements CustomPacke
                 return;
             }
 
-            sword.set(DataComponents.CUSTOM_NAME, Component.literal(cleanName).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
+            PlayerRpgData rpg = player.getData(ModAttachments.PLAYER_RPG_DATA);
+            rpg.setSwordNameSpoken(true);
+            ModNetworking.syncToPlayer(player);
             SpiritualSwordItem.setReadyToName(sword, false);
+            if (rpg.hasPrimordialDestiny()) {
+                refuseName(player, sword, cleanName);
+                return;
+            }
+
+            sword.set(DataComponents.CUSTOM_NAME, Component.literal(cleanName).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD));
             SpiritualSwordItem.bindSoulVassal(sword, player);
 
             ServerLevel sl = player.serverLevel();
@@ -85,6 +95,19 @@ public record NameSpiritualSwordPayload(String swordName) implements CustomPacke
                     true
             );
         });
+    }
+
+    /** Destino Primordial: la hoja queda ligada, pero no acepta ningún nombre. */
+    private static void refuseName(ServerPlayer player, ItemStack sword, String spokenName) {
+        SpiritualSwordItem.bindSoulVassal(sword, player);
+        ServerLevel sl = player.serverLevel();
+        sl.playSound(null, player.blockPosition(), SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 1.0F, 0.7F);
+        sl.playSound(null, player.blockPosition(), SoundEvents.FIRE_EXTINGUISH, SoundSource.PLAYERS, 0.8F, 0.8F);
+        sl.sendParticles(ParticleTypes.SMOKE, player.getX(), player.getY() + 1.0, player.getZ(), 40, 0.45, 0.7, 0.45, 0.05);
+        player.sendSystemMessage(Component.translatable("tenseicraft.spiritual_sword.voice.header"));
+        player.sendSystemMessage(Component.translatable("tenseicraft.spiritual_sword.refused.line1", spokenName));
+        player.sendSystemMessage(Component.translatable("tenseicraft.spiritual_sword.refused.line2"));
+        player.sendSystemMessage(Component.translatable("tenseicraft.spiritual_sword.refused.hint"));
     }
 
     private static ItemStack findReadyToNameSword(ServerPlayer player) {

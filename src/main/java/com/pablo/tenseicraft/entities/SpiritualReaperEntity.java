@@ -248,7 +248,7 @@ public class SpiritualReaperEntity extends PathfinderMob implements RpgCombatDue
             return InteractionResult.SUCCESS;
         }
         PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
-        if (data == null || !data.hasReceivedSpiritualSword()) {
+        if (data == null || !data.isReaperOfficial()) {
             return InteractionResult.PASS; // A quien no es Segador le abre la tienda, como siempre
         }
         if (!data.isMiraiSubLieutenant()) {

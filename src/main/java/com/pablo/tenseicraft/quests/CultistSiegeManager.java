@@ -453,7 +453,7 @@ public final class CultistSiegeManager {
             quests.clearQuestTargetPos(QUEST_ID);
             quests.claimReward(QUEST_ID, player);
         }
-        if (data.hasReceivedSpiritualSword()) {
+        if (data.isReaperOfficial()) {
             data.recordVoidInvasionVictory(5); // Mirai también lo cuenta en sus informes
         }
         ModNetworking.syncQuestsToPlayer(player);

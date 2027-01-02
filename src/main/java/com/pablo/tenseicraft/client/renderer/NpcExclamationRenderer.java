@@ -286,17 +286,15 @@ public class NpcExclamationRenderer {
 
         // 3. Alice (Segadores Espirituales — Morado)
         if (entity instanceof AliceNpcEntity) {
-            if (rpgData.isAliceQuestActive() && rpgData.isAliceQuestCompleted()) {
-                return new MarkerInfo(QuestCategory.FACTION, true);
-            }
-            if (rankIdx >= AdventurerRank.D.getIndex() && !rpgData.hasReceivedSpiritualSword() && !rpgData.isAliceQuestActive()) {
-                return new MarkerInfo(QuestCategory.FACTION, false);
-            }
-            if (rpgData.hasReceivedSpiritualSword() && !rpgData.isReaperEmblemUnlocked()) {
-                boolean active = questData != null && questData.isQuestActive("reaper_squad_voidborns");
-                boolean done = questData != null && questData.isCompleted("reaper_squad_voidborns");
-                if (done) return new MarkerInfo(QuestCategory.FACTION, true);
-                if (!active) return new MarkerInfo(QuestCategory.FACTION, false);
+            switch (com.pablo.tenseicraft.story.ReaperInitiation.stageOf(localPlayer)) {
+                case RECEIVE_SWORD -> { return new MarkerInfo(QuestCategory.FACTION, false); }
+                case REDFOX, CLAIM_EMBLEM -> { return new MarkerInfo(QuestCategory.FACTION, true); }
+                case AWAKEN -> {
+                    if (questData != null && !questData.isQuestActive(com.pablo.tenseicraft.story.ReaperInitiation.Q_AWAKEN)) {
+                        return new MarkerInfo(QuestCategory.FACTION, false);
+                    }
+                }
+                default -> { }
             }
             // Contratos repetibles de cacería de Alice -> SIDE (pruebas y trama de facción siguen en FACTION)
             int reaperAct = hasFactionQuestActivity(FactionType.SPIRITUAL_REAPERS, rankIdx, questData);
@@ -317,7 +315,7 @@ public class NpcExclamationRenderer {
                     && MiraiCaptainNpcEntity.hasAwakenedSwordOrPrimordial(localPlayer, rpgData)) {
                 return new MarkerInfo(QuestCategory.FACTION, true);
             }
-            if (rankIdx >= AdventurerRank.B.getIndex() && rpgData.hasReceivedSpiritualSword()
+            if (rankIdx >= AdventurerRank.B.getIndex() && rpgData.isReaperOfficial()
                     && (questData == null || !questData.isQuestClaimed("alice_cultist_hunt"))) {
                 boolean done = questData != null && questData.isCompleted("alice_cultist_hunt");
                 return new MarkerInfo(QuestCategory.FACTION, done);

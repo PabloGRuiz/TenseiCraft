@@ -82,7 +82,9 @@ public class BossChecklistScreen extends Screen {
         g.fill(0, 0, this.width, this.height, 0xB8080A12);
         RpgUiHelper.drawPanelFrame(g, leftPos, topPos, GUI_WIDTH, guiHeight);
 
-        BossBestiary[] bosses = BossBestiary.values();
+        BossBestiary[] bosses = java.util.Arrays.stream(BossBestiary.values())
+                .filter(b -> !b.isRetired() || (data != null && data.hasDefeatedBoss(b.getId())))
+                .toArray(BossBestiary[]::new);
         int defeated = 0;
         for (BossBestiary boss : bosses) {
             if (data != null && data.hasDefeatedBoss(boss.getId())) defeated++;

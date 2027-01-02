@@ -73,7 +73,8 @@ public record QuestActionPayload(String questId, int actionType) implements Cust
                     return;
                 }
 
-                boolean isAliceQuest = "alice_spiritual_trial".equals(qId) || "alice_cultist_hunt".equals(qId);
+                boolean isAliceQuest = "alice_spiritual_trial".equals(qId) || "alice_cultist_hunt".equals(qId)
+                        || "reaper_sword_name".equals(qId) || "reaper_awaken_sword".equals(qId);
                 if (isAliceQuest) {
                     player.sendSystemMessage(Component.translatable(
                             "tenseicraft.quest.action.alice_direct"));

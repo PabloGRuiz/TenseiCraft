@@ -1434,10 +1434,10 @@ public class RpgStatsCommand {
         }
 
         if (!SpiritualSwordItem.isReadyToName(unboundSword)) {
-            int stored = SpiritualSwordItem.getStoredXp(unboundSword);
+            int stored = SpiritualSwordItem.getAffinity(unboundSword);
             player.sendSystemMessage(Component.translatable(
                     "tenseicraft.spiritual_sword.name_cmd.not_ready",
-                    stored, SpiritualSwordItem.XP_REQUIRED_TO_NAME)
+                    stored, com.pablo.tenseicraft.story.ReaperInitiation.AFFINITY_TO_NAME)
                     .withStyle(ChatFormatting.YELLOW));
             return 0;
         }

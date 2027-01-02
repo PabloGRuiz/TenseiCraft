@@ -122,6 +122,7 @@ public class QuestEvents {
                 syncMainQuests(player, true);
                 PlayerQuestData qd = player.getData(ModAttachments.PLAYER_QUEST_DATA);
                 PlayerRpgData rd = player.getData(ModAttachments.PLAYER_RPG_DATA);
+                com.pablo.tenseicraft.story.ReaperInitiation.refresh(player);
                 if (qd != null && rd != null && qd.isQuestActive("reaper_mirai_awakening")
                         && qd.getProgress("reaper_mirai_awakening") < 1
                         && MiraiCaptainNpcEntity.hasAwakenedSwordOrPrimordial(player, rd)) {
@@ -231,17 +232,6 @@ public class QuestEvents {
                 }
                 syncMainQuests(member, true);
 
-                // Auto-sincronizar misión de Alice en PlayerQuestData si se inició en PlayerRpgData
-                if (memberRpgData != null && memberRpgData.isAliceQuestActive() && !memberRpgData.isAliceQuestCompleted()) {
-                    if (!memberQuestData.isQuestActive("alice_spiritual_trial") && !memberQuestData.isQuestClaimed("alice_spiritual_trial")) {
-                        memberQuestData.acceptQuest("alice_spiritual_trial");
-                        int currentKills = memberRpgData.getAliceDMonstersKilled();
-                        if (currentKills > 0) {
-                            memberQuestData.setProgress("alice_spiritual_trial", currentKills);
-                        }
-                        ModNetworking.syncQuestsToPlayer(member);
-                    }
-                }
             }
 
             for (Map.Entry<String, Integer> entry : memberQuestData.getActiveQuests().entrySet()) {

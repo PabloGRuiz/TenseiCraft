@@ -6,11 +6,11 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "The $(5)Spiritual Reapers$(0) hunt agents of the Void. At $(l)Rank D$(0), speak to $(5)Alice$(0) in the Shadow District to begin your trials in $(d)Between Worlds$(0): a duel against $(5)Alice$(0) and another against $(c)Redfox$(0)."
+      "text": "The $(5)Spiritual Reapers$(0) hunt agents of the Void. At $(l)Rank D$(0), speak to $(5)Alice$(0) in the Shadow District: she will hand you a nameless $(l)Spiritual Sword$(0)."
     },
     {
       "type": "patchouli:text",
-      "text": "Passing both grants your $(l)Spiritual Sword$(0) as an $(8)Unranked Reaper$(0).$(br)$(li)$(b)Officer:$(0) hunt 5 Voidborns for Alice; when you return, she sends you to $(l)Captain Mirai$(0), who recruits you into her squad.$(li)$(6)Sub-Lieutenant:$(0) awaken your sword ($(l)First Release$(0)) or unlock $(c)Primordial Fury$(0)."
+      "text": "Discover your sword's name (50 affinity) and defeat $(c)Redfox$(0) in $(d)Between Worlds$(0) to become a Reaper.$(br)$(li)$(b)Officer:$(0) awaken your sword ($(l)First Release$(0)) or $(c)Primordial Fury$(0); Alice gives you the emblem and $(l)Captain Mirai$(0) recruits you.$(li)$(6)Sub-Lieutenant:$(0) talk to Mirai again."
     },
     {
       "type": "patchouli:text",

@@ -843,6 +843,22 @@ public class QuestRegistry {
             5, "any_voidborn", 500, ModItems.TENC.get(), 60, 0, false
     ));
 
+    public static final Quest REAPER_SWORD_NAME = register(Quest.factionQuest(
+            "reaper_sword_name",
+            "tenseicraft.quest.reaper_sword_name.title",
+            "tenseicraft.quest.reaper_sword_name.desc",
+            FactionType.SPIRITUAL_REAPERS, AdventurerRank.D, QuestType.KILL_SPECIFIC_MOB,
+            1, "speak_sword_name", 500, null, 0, 0, false
+    ));
+
+    public static final Quest REAPER_AWAKEN_SWORD = register(Quest.factionQuest(
+            "reaper_awaken_sword",
+            "tenseicraft.quest.reaper_awaken_sword.title",
+            "tenseicraft.quest.reaper_awaken_sword.desc",
+            FactionType.SPIRITUAL_REAPERS, AdventurerRank.D, QuestType.KILL_SPECIFIC_MOB,
+            1, "awaken_sword_or_primordial", 500, ModItems.TENC.get(), 60, 0, false
+    ));
+
     public static final Quest REAPER_MIRAI_AWAKENING = register(Quest.factionQuest(
             "reaper_mirai_awakening",
             "tenseicraft.quest.reaper_mirai_awakening.title",
@@ -942,6 +958,8 @@ public class QuestRegistry {
                     && !"alice_spiritual_trial".equals(q.id())
                     && !"alice_cultist_hunt".equals(q.id())
                     && !"reaper_squad_voidborns".equals(q.id())
+                    && !"reaper_sword_name".equals(q.id())
+                    && !"reaper_awaken_sword".equals(q.id())
                     && !"reaper_mirai_awakening".equals(q.id())
                     && !"court_magic_initiation".equals(q.id())
                     && !"court_erika_trial".equals(q.id())

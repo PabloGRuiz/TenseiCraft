@@ -199,6 +199,8 @@ public class RpgKitCommand {
         if (data != null) {
             prepareBaseRpgState(player, data, AdventurerRank.A, targetLevel, targetDensity, GreekGod.ARES.getId());
             distributePointsRandomly(player, data, false);
+            data.setReceivedSpiritualSword(true);
+            data.setReaperOfficial(true);
 
             if (densePrimordial) {
                 data.setSwordRejectionTriggered(true);
@@ -223,7 +225,6 @@ public class RpgKitCommand {
 
         // Espada Espiritual sin nombrar con afinidad máxima esperando ser nombrada
         ItemStack sword = new ItemStack(ModItems.SPIRITUAL_SWORD.get());
-        SpiritualSwordItem.setStoredXp(sword, SpiritualSwordItem.XP_REQUIRED_TO_NAME);
         SpiritualSwordItem.setReadyToName(sword, true);
         if (!densePrimordial) {
             SpiritualSwordItem.setFirstReleaseUnlocked(sword, true);

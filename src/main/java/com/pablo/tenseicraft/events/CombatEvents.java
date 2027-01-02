@@ -882,14 +882,14 @@ public class CombatEvents {
                 sword = serverPlayer.getOffhandItem();
             } else {
                 for (ItemStack item : serverPlayer.getInventory().items) {
-                    if (item.getItem() instanceof SpiritualSwordItem && SpiritualSwordItem.isSoulBound(item)) {
+                    if (item.getItem() instanceof SpiritualSwordItem) {
                         sword = item;
                         break;
                     }
                 }
             }
 
-            if (sword != null && SpiritualSwordItem.isSoulBound(sword)) {
+            if (sword != null) {
                 int affinityGain = switch (threat) {
                     case GENESIS, CATASTROPHE, GRAND_DISASTER -> 6;
                     case DISASTER -> 5;
@@ -912,6 +912,9 @@ public class CombatEvents {
                             true
                     );
 
+                    if (!SpiritualSwordItem.isSoulBound(sword)) {
+                        com.pablo.tenseicraft.story.ReaperInitiation.refreshUnboundSword(serverPlayer, sword);
+                    }
                     if (newAff >= 100 && !SpiritualSwordItem.isFirstReleaseUnlocked(sword) && currentAff < 100) {
                         serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.combat.spiritual_sword.max_affinity.title"));
                         serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.combat.spiritual_sword.max_affinity.desc1"));

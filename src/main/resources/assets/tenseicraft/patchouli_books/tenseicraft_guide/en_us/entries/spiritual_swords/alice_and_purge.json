@@ -6,11 +6,11 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "$(5)Alice$(0), engineer of the Spiritual Reapers, waits in the Shadow District of Vega City. Once you reach $(l)Power Rank D$(0), she will send you to $(d)Between Worlds$(0) to face the faction's two initiation trials."
+      "text": "$(5)Alice$(0), engineer of the Spiritual Reapers, waits in the Shadow District of Vega City. Once you reach $(l)Power Rank D$(0), she will hand you a nameless $(l)Spiritual Sword$(0)."
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Trial 1:$(0) a duel against $(5)Alice, Spiritual Engineer$(0).$(br2)$(l)Trial 2:$(0) a duel against $(c)Redfox, Combat Specialist$(0).$(br2)Win both to return and claim your blank $(l)Spiritual Sword$(0), awaken your soul and join as an $(8)Unranked Reaper$(0)."
+      "text": "$(l)1.$(0) Fight with the sword until 50 affinity and speak its name.$(br2)$(l)2.$(0) Return to Alice and defeat $(c)Redfox, Combat Specialist$(0), in $(d)Between Worlds$(0). You become an $(8)Unranked Reaper$(0).$(br2)$(l)3.$(0) Awaken your sword."
     },
     {
       "type": "patchouli:text",
@@ -19,7 +19,7 @@
     {
       "type": "patchouli:spotlight",
       "item": "tenseicraft:reaper_emblem",
-      "text": "Hunt 5 Voidborns for Alice to join a squad: she will hand you the $(l)Reaper Emblem$(0) (it can be bought again from her if lost). $(l)Captain Mirai$(0) then recruits you as an Officer; show her the Emblem to claim the Tenc and RPG XP bounty for every Void Invasion you repel."
+      "text": "After you awaken your sword, Alice will hand you the $(l)Reaper Emblem$(0) (it can be bought again from her if lost). $(l)Captain Mirai$(0) then recruits you as an Officer; show her the Emblem to claim the Tenc and RPG XP bounty for every Void Invasion you repel."
     }
   ]
 }

@@ -298,7 +298,7 @@ public class VoidInvasionManager {
         for (ServerPlayer sp : overworld.players()) {
             double dist = Math.sqrt(instance.distSqTo(sp));
             PlayerRpgData rpg = sp.getData(ModAttachments.PLAYER_RPG_DATA);
-            if (rpg != null && rpg.hasReceivedSpiritualSword()) {
+            if (rpg != null && rpg.isReaperOfficial()) {
                 sp.playNotifySound(SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 1.0F, 1.25F);
                 sp.sendSystemMessage(Component.translatable("tenseicraft.void_invasion.alice_telepathy.header")
                         .withStyle(ChatFormatting.DARK_PURPLE, ChatFormatting.BOLD));
@@ -718,7 +718,7 @@ public class VoidInvasionManager {
             }
 
             PlayerRpgData rpg = sp.getData(ModAttachments.PLAYER_RPG_DATA);
-            if (rpg != null && rpg.hasReceivedSpiritualSword()) {
+            if (rpg != null && rpg.isReaperOfficial()) {
                 rpg.recordVoidInvasionVictory(inv.level);
                 ModNetworking.syncToPlayer(sp);
                 sp.sendSystemMessage(Component.translatable(
@@ -756,7 +756,7 @@ public class VoidInvasionManager {
                 .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC);
         for (ServerPlayer sp : overworld.players()) {
             PlayerRpgData rpg = sp.getData(ModAttachments.PLAYER_RPG_DATA);
-            if ((rpg != null && rpg.hasReceivedSpiritualSword()) || inv.distSqTo(sp) <= DEFENDER_RADIUS * DEFENDER_RADIUS * 4.0D) {
+            if ((rpg != null && rpg.isReaperOfficial()) || inv.distSqTo(sp) <= DEFENDER_RADIUS * DEFENDER_RADIUS * 4.0D) {
                 sp.sendSystemMessage(msg);
             }
         }

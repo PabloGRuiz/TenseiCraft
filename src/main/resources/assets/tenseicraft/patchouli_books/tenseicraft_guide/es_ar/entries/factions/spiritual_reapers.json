@@ -6,11 +6,11 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Los $(5)Segadores Espirituales$(0) cazan a los agentes del Vacío. Al llegar al $(l)Rango D$(0), habla con $(5)Alice$(0) en el Distrito de las Sombras para iniciar las pruebas en $(d)Entre Mundos$(0): un duelo contra $(5)Alice$(0) y otro contra $(c)Redfox$(0)."
+      "text": "Los $(5)Segadores Espirituales$(0) cazan a los agentes del Vacío. Al llegar al $(l)Rango D$(0), habla con $(5)Alice$(0) en el Distrito de las Sombras: te entregará una $(l)Espada Espiritual$(0) sin nombre."
     },
     {
       "type": "patchouli:text",
-      "text": "Al superarlas recibes tu $(l)Espada Espiritual$(0) como $(8)Sin Rango$(0).$(br)$(li)$(b)Oficial:$(0) caza 5 Voidborns para Alice; al volver, te dirá que la $(l)Capitana Mirai$(0) quiere conocerte y ella te reclutará en su escuadrón.$(li)$(6)Subteniente:$(0) despierta tu espada ($(l)Primera Liberación$(0)) o desbloquea la $(c)Furia Primordial$(0)."
+      "text": "Descubre el nombre de tu espada (50 de afinidad) y vence a $(c)Redfox$(0) en $(d)Entre Mundos$(0) para ser Segador.$(br)$(li)$(b)Oficial:$(0) despierta tu espada ($(l)Primera Liberación$(0)) o la $(c)Furia Primordial$(0); Alice te dará el emblema y la $(l)Capitana Mirai$(0) te reclutará.$(li)$(6)Subteniente:$(0) vuelve a hablar con Mirai."
     },
     {
       "type": "patchouli:text",

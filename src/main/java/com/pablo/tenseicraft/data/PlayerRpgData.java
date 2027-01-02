@@ -157,6 +157,10 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
     private int aliceDMonstersKilled = 0;
     private boolean aliceQuestCompleted = false;
     private boolean receivedSpiritualSword = false;
+    /** Superó a Redfox: es Segador oficial (tener la espada ya no basta). */
+    private boolean reaperOfficial = false;
+    /** Ya intentó llamar a su espada por su nombre. */
+    private boolean swordNameSpoken = false;
     private boolean firstReleaseUnlocked = false;
 
     // Espada Espiritual Única por Partida (se genera aleatoriamente una sola vez por mundo/partida)
@@ -375,6 +379,22 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
 
     public void setReceivedSpiritualSword(boolean received) {
         this.receivedSpiritualSword = received;
+    }
+
+    public boolean isReaperOfficial() {
+        return reaperOfficial;
+    }
+
+    public void setReaperOfficial(boolean official) {
+        this.reaperOfficial = official;
+    }
+
+    public boolean isSwordNameSpoken() {
+        return swordNameSpoken;
+    }
+
+    public void setSwordNameSpoken(boolean spoken) {
+        this.swordNameSpoken = spoken;
     }
 
     public boolean isFirstReleaseUnlocked() {
@@ -2212,6 +2232,8 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         tag.putInt("AliceDMonstersKilled", aliceDMonstersKilled);
         tag.putBoolean("AliceQuestCompleted", aliceQuestCompleted);
         tag.putBoolean("ReceivedSpiritualSword", receivedSpiritualSword);
+        tag.putBoolean("ReaperOfficial", reaperOfficial);
+        tag.putBoolean("SwordNameSpoken", swordNameSpoken);
         tag.putBoolean("FirstReleaseUnlocked", firstReleaseUnlocked);
         tag.putBoolean("SoulBladeRolled", soulBladeRolled);
         tag.putString("SoulBladeStyle", soulBladeStyle);
@@ -2454,6 +2476,11 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         if (tag.contains("ReceivedSpiritualSword", Tag.TAG_BYTE)) {
             this.receivedSpiritualSword = tag.getBoolean("ReceivedSpiritualSword");
         }
+        // Partidas anteriores: la espada solo se recibía tras vencer a Redfox, así que su dueño ya es oficial
+        this.reaperOfficial = tag.contains("ReaperOfficial", Tag.TAG_BYTE)
+                ? tag.getBoolean("ReaperOfficial") : this.receivedSpiritualSword;
+        this.swordNameSpoken = tag.contains("SwordNameSpoken", Tag.TAG_BYTE)
+                ? tag.getBoolean("SwordNameSpoken") : this.reaperOfficial;
         if (tag.contains("FirstReleaseUnlocked", Tag.TAG_BYTE)) {
             this.firstReleaseUnlocked = tag.getBoolean("FirstReleaseUnlocked");
         }

@@ -9,6 +9,8 @@ import com.pablo.tenseicraft.entities.AliceBossEntity;
 import com.pablo.tenseicraft.entities.MagicSpellProjectileEntity;
 import com.pablo.tenseicraft.entities.MiraiCaptainNpcEntity;
 import com.pablo.tenseicraft.entities.ModEntities;
+import com.pablo.tenseicraft.guild.GuildExamManager;
+import com.pablo.tenseicraft.story.ReaperInitiation;
 import com.pablo.tenseicraft.entities.RedfoxBossEntity;
 import com.pablo.tenseicraft.entities.ShadowCloneEntity;
 import com.pablo.tenseicraft.items.ModItems;
@@ -439,34 +441,21 @@ public class BetweenWorldsDimensionEvents {
 
     private static void grantRedfoxTrialRewards(ServerLevel bw) {
         for (ServerPlayer sp : bw.players()) {
+            // Entre Mundos se comparte con los exámenes del Gremio: solo cuenta para quien está en este paso
+            if (ReaperInitiation.stageOf(sp) != ReaperInitiation.Stage.REDFOX) {
+                if (!GuildExamManager.isInExam(sp)) PENDING_RETURN_TICKS.put(sp.getUUID(), 100);
+                continue;
+            }
             PlayerRpgData rpg = sp.getData(ModAttachments.PLAYER_RPG_DATA);
-            if (rpg != null) {
-                rpg.setRedfoxCombatTrialCompleted(true);
-                rpg.setAliceQuestActive(true);
-                rpg.setAliceQuestCompleted(true);
-                if (!rpg.hasReceivedSpiritualSword()) {
-                    rpg.unlockSkill("magic_affinity");
-                    rpg.setReceivedSpiritualSword(true);
-                    rpg.addFactionStanding(FactionType.SPIRITUAL_REAPERS, 25);
-                    ItemStack sword =
-                            new ItemStack(ModItems.SPIRITUAL_SWORD.get());
-                    if (!sp.addItem(sword)) {
-                        sp.drop(sword, false);
-                    }
-                    ModAdvancements.award(
-                            sp, ModAdvancements.OBTAIN_SPIRITUAL_SWORD);
-                }
-                if (rpg.hasDivineBlessingUnlocked()) {
-                    rpg.addRpgXp(sp, 1500);
-                }
-                sp.giveExperiencePoints(450);
-                ModNetworking.syncToPlayer(sp);
-
-                // Detalle de lore: si el alma es Alta o Irregular, Redfox anticipa su futuro reencuentro (Fuerza Primordial)
-                if (rpg.getSoulDensity() != null && rpg.getSoulDensity().isDenseSoul()) {
-                    sp.sendSystemMessage(Component.translatable("tenseicraft.boss.redfox.dense_soul_foreshadow")
-                            .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.ITALIC));
-                }
+            rpg.addFactionStanding(FactionType.SPIRITUAL_REAPERS, 25);
+            if (rpg.hasDivineBlessingUnlocked()) {
+                rpg.addRpgXp(sp, 1500);
+            }
+            sp.giveExperiencePoints(450);
+            ReaperInitiation.becomeOfficial(sp);
+            if (rpg.hasPrimordialDestiny()) {
+                sp.sendSystemMessage(Component.translatable("tenseicraft.boss.redfox.dense_soul_foreshadow")
+                        .withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.ITALIC));
             }
             sp.sendSystemMessage(Component.translatable("tenseicraft.between_worlds.trial2_passed")
                     .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));

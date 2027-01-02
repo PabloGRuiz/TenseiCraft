@@ -28,6 +28,7 @@ import com.pablo.tenseicraft.entities.RogueMageEntity;
 import com.pablo.tenseicraft.entities.TownswomanNpcEntity;
 import com.pablo.tenseicraft.entities.WorldTravelerNpcEntity;
 import com.pablo.tenseicraft.events.BetweenWorldsDimensionEvents;
+import com.pablo.tenseicraft.story.ReaperInitiation;
 import com.pablo.tenseicraft.events.MagicAdvancementEvents;
 import com.pablo.tenseicraft.events.ModAttributesHandler;
 import com.pablo.tenseicraft.events.QuestEvents;
@@ -81,7 +82,6 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
     public static final int ACTION_DEVOTION_PACT = 11;
     public static final int ACTION_MANA_BAPTISM = 12;
     public static final int ACTION_REGISTER_GUILD = 13;
-    public static final int ACTION_ALICE_START_QUEST = 14;
     public static final int ACTION_ALICE_CLAIM_REWARD = 15;
     public static final int ACTION_ALICE_TECHNIQUES_GUIDE = 16;
     public static final int ACTION_GUILD_ASCEND = 17;
@@ -101,9 +101,7 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
     public static final int ACTION_REDFOX_TRAIN_PRIMORDIAL_FURY = 33;
     public static final int ACTION_ELDER_WIZARD_RECEIVE_GRIMOIRE = 34;
     public static final int ACTION_ELDER_WIZARD_START_INITIATION = 35;
-    public static final int ACTION_ALICE_START_COMBAT_TRIAL = 36;
     public static final int ACTION_ALICE_START_REDFOX_TRIAL = 37;
-    public static final int ACTION_ALICE_START_SQUAD_QUEST = 38;
     public static final int ACTION_ALICE_CLAIM_EMBLEM = 39;
     public static final int ACTION_ALICE_BUY_EMBLEM = 40;
     public static final int ACTION_MIRAI_RECRUIT = 41;
@@ -1149,95 +1147,29 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                             SoundEvents.VILLAGER_YES, SoundSource.NEUTRAL, 1.0F, 1.1F);
                 }
             }
-            case ACTION_ALICE_START_COMBAT_TRIAL -> {
-                if (rpgData.getRank().getIndex() < AdventurerRank.D.getIndex()) {
-                    responseDialogue = "tenseicraft.npc.alice.dialogue.rank_d_required";
-                    player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
-                            SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.9F, 1.0F);
-                } else {
-                    BetweenWorldsDimensionEvents.startAliceCombatTrial(player);
-                    return; // Teletransporta directo a Between Worlds sin reabrir el diálogo
-                }
-            }
             case ACTION_ALICE_START_REDFOX_TRIAL -> {
-                if (!rpgData.isAliceCombatTrialCompleted()) {
-                    responseDialogue = "tenseicraft.npc.alice.dialogue.trial1_intro";
-                    player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
-                            SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.9F, 1.0F);
-                } else {
+                if (ReaperInitiation.stageOf(player) == ReaperInitiation.Stage.REDFOX) {
                     BetweenWorldsDimensionEvents.startRedfoxCombatTrial(player);
-                    return;
+                    return; // Teletransporta directo a Entre Mundos sin reabrir el diálogo
                 }
-            }
-            case ACTION_ALICE_START_QUEST -> {
-                if (rpgData.getRank().getIndex() < AdventurerRank.D.getIndex()) {
-                    responseDialogue = "tenseicraft.npc.alice.dialogue.rank_d_required";
-                    player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
-                            SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.9F, 1.0F);
-                    break;
-                }
-                if (!rpgData.isAliceCombatTrialCompleted()) {
-                    responseDialogue = "tenseicraft.npc.alice.dialogue.trial1_intro";
-                    player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
-                            SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.9F, 1.0F);
-                    break;
-                }
-                rpgData.setAliceQuestActive(true);
-                rpgData.setAliceDMonstersKilled(0);
-                rpgData.setAliceQuestCompleted(false);
-                ModNetworking.syncToPlayer(player);
-
-                PlayerQuestData questData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
-                if (questData != null) {
-                    questData.acceptQuest("alice_spiritual_trial");
-                    ModNetworking.sendQuestToast(player, "tenseicraft.quest.alice_trial.title", "0/5", false);
-                    ModNetworking.syncQuestsToPlayer(player);
-                }
-
-                responseDialogue = OpenNpcDialoguePayload.encodeText("tenseicraft.dialogue.alice.quest_started", playerName);
-                player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
-                        SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.8F, 1.2F);
+                String line = ReaperInitiation.talkToAlice(player);
+                responseDialogue = line != null ? line : "tenseicraft.npc.alice.dialogue.reminder";
             }
             case ACTION_ALICE_CLAIM_REWARD -> {
-                if (rpgData.isAliceQuestCompleted() && !rpgData.hasReceivedSpiritualSword()) {
-                    rpgData.unlockSkill("magic_affinity"); // Despierta la afinidad espiritual del jugador
-                    rpgData.setReceivedSpiritualSword(true);
-                    ModNetworking.syncToPlayer(player);
+                if (ReaperInitiation.stageOf(player) == ReaperInitiation.Stage.RECEIVE_SWORD) {
+                    ReaperInitiation.giveSword(player);
 
-                    boolean claimedFromQuest = false;
-                    PlayerQuestData questData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
-                    if (questData != null) {
-                        claimedFromQuest = questData.claimReward("alice_spiritual_trial", player);
-                        ModNetworking.syncQuestsToPlayer(player);
-                    }
-
-                    // Entregar Espada Espiritual solo si no vino ya de la recompensa de la misión
-                    if (!claimedFromQuest) {
-                        rpgData.addFactionStanding(FactionType.SPIRITUAL_REAPERS, 25);
-                        ModNetworking.syncToPlayer(player);
-                        ItemStack sword = new ItemStack(ModItems.SPIRITUAL_SWORD.get());
-                        if (!player.addItem(sword)) {
-                            player.drop(sword, false);
-                        }
-                    }
-
-                    player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
-                            SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0F, 1.2F);
                     player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                             SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0F, 1.0F);
-
-                    ModAdvancements.award(player, ModAdvancements.OBTAIN_SPIRITUAL_SWORD);
-
                     player.serverLevel().sendParticles(ParticleTypes.TOTEM_OF_UNDYING,
                             player.getX(), player.getY() + 1.0, player.getZ(), 25, 0.4, 0.5, 0.4, 0.1);
                     player.serverLevel().sendParticles(ParticleTypes.ENCHANTED_HIT,
                             player.getX(), player.getY() + 1.0, player.getZ(), 30, 0.4, 0.5, 0.4, 0.15);
 
-                    sendAliceTeachingsMessage(player);
-
-                    responseDialogue = OpenNpcDialoguePayload.encodeText("tenseicraft.dialogue.alice.quest_claimed", playerName);
+                    responseDialogue = OpenNpcDialoguePayload.encodeText("tenseicraft.dialogue.alice.sword_given", playerName);
                 } else {
-                    responseDialogue = "tenseicraft.dialogue.alice.quest_incomplete";
+                    String line = ReaperInitiation.talkToAlice(player);
+                    responseDialogue = line != null ? line : "tenseicraft.npc.alice.dialogue.reminder";
                 }
             }
             case ACTION_ALICE_TECHNIQUES_GUIDE -> {
@@ -1251,13 +1183,13 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
             case ACTION_ALICE_START_CULTIST_QUEST -> {
                 PlayerQuestData questData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
                 // Desde la 1.0.7 la misión del Cultista la encarga la Capitana Mirai
-                if (rpgData.hasReceivedSpiritualSword() && questData != null
+                if (rpgData.isReaperOfficial() && questData != null
                         && !questData.isQuestClaimed(CultistHuntManager.QUEST_ID)
                         && !questData.isCompleted(CultistHuntManager.QUEST_ID)) {
                     responseDialogue = OpenNpcDialoguePayload.encodeText(questData.isQuestActive(CultistHuntManager.QUEST_ID)
                             ? "tenseicraft.dialogue.alice.cultist_defend_vega"
                             : "tenseicraft.dialogue.alice.cultist_ask_mirai", playerName);
-                } else if (!rpgData.hasReceivedSpiritualSword()) {
+                } else if (!rpgData.isReaperOfficial()) {
                     responseDialogue = "tenseicraft.dialogue.alice.cultist_not_initiated";
                 } else if (!CultistHuntManager.meetsRequirements(rpgData)) {
                     responseDialogue = "tenseicraft.dialogue.alice.cultist_rank";
@@ -1443,45 +1375,15 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                     );
                 }
             }
-            case ACTION_ALICE_START_SQUAD_QUEST -> {
-                if (!rpgData.hasReceivedSpiritualSword()) {
-                    responseDialogue = "tenseicraft.dialogue.alice.squad_not_reaper";
-                } else if (rpgData.isReaperEmblemUnlocked()) {
-                    responseDialogue = "tenseicraft.dialogue.alice.emblem_already_unlocked";
-                } else {
-                    PlayerQuestData qd = player.getData(ModAttachments.PLAYER_QUEST_DATA);
-                    if (qd != null && !qd.isQuestActive("reaper_squad_voidborns") && !qd.isQuestClaimed("reaper_squad_voidborns")) {
-                        qd.acceptQuest("reaper_squad_voidborns");
-                        ModNetworking.sendQuestToast(player, "tenseicraft.quest.reaper_squad_voidborns.title", "0/5", false);
-                        ModNetworking.syncQuestsToPlayer(player);
-                    }
-                    player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
-                            SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.8F, 1.2F);
-                    responseDialogue = OpenNpcDialoguePayload.encodeText("tenseicraft.dialogue.alice.squad_quest_started", playerName);
-                }
-            }
             case ACTION_ALICE_CLAIM_EMBLEM -> {
-                PlayerQuestData qd = player.getData(ModAttachments.PLAYER_QUEST_DATA);
-                boolean ready = qd != null && (qd.isCompleted("reaper_squad_voidborns") || qd.isQuestClaimed("reaper_squad_voidborns"));
-                if (!rpgData.hasReceivedSpiritualSword() || !ready) {
-                    responseDialogue = "tenseicraft.dialogue.alice.squad_incomplete";
+                if (rpgData.isReaperEmblemUnlocked()) {
+                    responseDialogue = "tenseicraft.dialogue.alice.emblem_already_unlocked";
+                } else if (!ReaperInitiation.claimEmblem(player)) {
+                    String line = ReaperInitiation.talkToAlice(player);
+                    responseDialogue = line != null ? line : "tenseicraft.dialogue.alice.emblem_locked";
                     player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                             SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.9F, 1.0F);
-                } else if (rpgData.isReaperEmblemUnlocked()) {
-                    responseDialogue = "tenseicraft.dialogue.alice.emblem_already_unlocked";
                 } else {
-                    if (qd.isCompleted("reaper_squad_voidborns") && !qd.isQuestClaimed("reaper_squad_voidborns")) {
-                        qd.claimReward("reaper_squad_voidborns", player);
-                        ModNetworking.syncQuestsToPlayer(player);
-                    }
-                    rpgData.setReaperEmblemUnlocked(true);
-                    ModNetworking.syncToPlayer(player);
-
-                    ItemStack emblem = new ItemStack(ModItems.REAPER_EMBLEM.get());
-                    if (!player.addItem(emblem)) {
-                        player.drop(emblem, false);
-                    }
-
                     player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                             SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 1.0F, 1.1F);
                     player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
@@ -2280,7 +2182,7 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                         SoundEvents.VILLAGER_NO, SoundSource.NEUTRAL, 0.85F, 1.05F);
             }
             case ACTION_MIRAI_RECRUIT -> {
-                if (!rpgData.hasReceivedSpiritualSword()) {
+                if (!rpgData.isReaperOfficial()) {
                     responseDialogue = "tenseicraft.dialogue.mirai.not_reaper";
                 } else if (rpgData.isMiraiRecruited()) {
                     responseDialogue = "tenseicraft.dialogue.mirai.already_recruited";
