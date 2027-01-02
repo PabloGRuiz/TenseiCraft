@@ -631,19 +631,19 @@ public class CombatEvents {
                         // B. RESONANCIA DEL ALMA (Sinergia con Estadísticas RPG)
                         switch (resonance) {
                             case SPIRIT -> {
-                                int spirit = data.getTotalStatPoints(player, StatType.SPIRIT);
+                                int spirit = com.pablo.tenseicraft.data.AdaptiveDamage.offense(data, player, StatType.SPIRIT);
                                 event.setNewDamage(event.getNewDamage() + (spirit * 0.22f * overdriveMult));
                                 data.regenerateMana(player, 1.5f * overdriveMult);
                                 ModNetworking.syncMana(player);
                             }
                             case FORTITUDE -> {
-                                int fort = data.getTotalStatPoints(player, StatType.FORTITUDE);
+                                int fort = com.pablo.tenseicraft.data.AdaptiveDamage.offense(data, player, StatType.FORTITUDE);
                                 event.setNewDamage(event.getNewDamage() + (fort * 0.20f * overdriveMult));
                                 Vec3 kb = player.getLookAngle().normalize().scale(0.35);
                                 victim.push(kb.x, 0.1, kb.z);
                             }
                             case DEXTERITY -> {
-                                int dex = data.getTotalStatPoints(player, StatType.DEXTERITY);
+                                int dex = com.pablo.tenseicraft.data.AdaptiveDamage.offense(data, player, StatType.DEXTERITY);
                                 event.setNewDamage(event.getNewDamage() + (dex * 0.16f * overdriveMult));
                                 bonusSwordCritChance = 12.0 * overdriveMult;
                                 bonusSwordCritMult = 0.22 * overdriveMult;
@@ -755,13 +755,11 @@ public class CombatEvents {
                 event.setNewDamage(event.getNewDamage() * multiplier);
             }
         } else if (attacker instanceof ServerPlayer player && direct instanceof Projectile && spellSource) {
-            // Proyectiles mágicos: se mantiene el bono histórico de Destreza (no cambia el balance de la magia)
+            // Proyectiles mágicos: una parte la pone la Destreza y el resto el stat de Daño
             PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
             if (data != null) {
-                int dexPoints = data.getMobilityDexterity(player);
-                if (dexPoints > 0) {
-                    event.setNewDamage(event.getNewDamage() * (1.0f + (dexPoints * 0.04f)));
-                }
+                event.setNewDamage(event.getNewDamage()
+                        * com.pablo.tenseicraft.data.AdaptiveDamage.spellProjectileMultiplier(data, player));
             }
         }
 
@@ -783,6 +781,12 @@ public class CombatEvents {
                 if (fort > 0) {
                     float reduction = Math.min(0.10f, fort * 0.0012f);
                     event.setNewDamage(event.getNewDamage() * (1.0f - reduction));
+                }
+
+                // 1a. Armadura reforjada. Va antes de la penetración: los jefes de alto rango siguen doliendo
+                if (!source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+                    event.setNewDamage(event.getNewDamage()
+                            * (1.0f - com.pablo.tenseicraft.reforge.ArmorResistance.total(player)));
                 }
 
                 // 1b. Penetración de defensa de monstruos/jefes de alto rango (C+) para que Hazard+ sigan doliendo

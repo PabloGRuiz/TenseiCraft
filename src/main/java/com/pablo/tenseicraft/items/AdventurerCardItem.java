@@ -38,6 +38,7 @@ public class AdventurerCardItem extends Item {
     public static final String TAG_DEXTERITY = "Dexterity";
     public static final String TAG_SPIRIT = "Spirit";
     public static final String TAG_LUCK = "Luck";
+    public static final String TAG_DAMAGE = "Damage";
     public static final String TAG_HEALTH = "Health";
     public static final String TAG_MAX_HEALTH = "MaxHealth";
     public static final String TAG_MANA = "Mana";
@@ -73,6 +74,7 @@ public class AdventurerCardItem extends Item {
         tag.putInt(TAG_DEXTERITY, data.getTotalStatPoints(owner, StatType.DEXTERITY));
         tag.putInt(TAG_SPIRIT, data.getTotalStatPoints(owner, StatType.SPIRIT));
         tag.putInt(TAG_LUCK, data.getTotalStatPoints(owner, StatType.LUCK));
+        tag.putInt(TAG_DAMAGE, data.getTotalStatPoints(owner, StatType.DAMAGE));
         tag.putInt(TAG_HEALTH, Math.round(owner.getHealth()));
         tag.putInt(TAG_MAX_HEALTH, Math.round(owner.getMaxHealth()));
         tag.putInt(TAG_MANA, Math.round(data.getCurrentMana(owner)));

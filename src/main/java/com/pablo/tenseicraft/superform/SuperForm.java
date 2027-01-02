@@ -26,8 +26,8 @@ import net.minecraft.world.entity.player.Player;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 /**
- * Forma Super (Cap. 3): la iluminación humana alcanzada con ayuda del dios patrón. Mientras dura, Fortaleza, Destreza y
- * Espíritu valen ×5 (la Suerte no cambia), el jugador cuenta como rango Hazard (el "rango S", que no existe en los
+ * Forma Super (Cap. 3): la iluminación humana alcanzada con ayuda del dios patrón. Mientras dura, Fortaleza, Destreza,
+ * Espíritu y Daño valen ×5 (la Suerte no cambia), el jugador cuenta como rango Hazard (el "rango S", que no existe en los
  * papeles del Gremio) y dispone de dos técnicas sagradas.
  * <p>
  * No se acumula con ninguna otra mejora: al activarse apaga Resonancia, Furia, Forma Negra, Zona de Maná y Forma de

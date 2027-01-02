@@ -79,12 +79,20 @@ public class LevelCheckEvents {
                 int dex = data.getPermanentPoints(StatType.DEXTERITY);
                 int spi = data.getPermanentPoints(StatType.SPIRIT);
                 int luck = data.getPermanentPoints(StatType.LUCK);
+                int damage = data.getPermanentPoints(StatType.DAMAGE);
 
                 serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.level.awakening.header").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
-                serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.level.awakening.stats_line", fort, dex, spi, luck));
+                serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.level.awakening.stats_line", fort, dex, spi, luck, damage));
                 serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.level.awakening.first_quest",
                         Component.translatable("tenseicraft.quest.main_01_traveler.title")));
                 serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.level.awakening.journal_hint"));
+            }
+
+            if (data != null && data.hasFreeStatReset()) {
+                serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.stat.free_reset.offer"));
+                serverPlayer.sendSystemMessage(Component.translatable("tenseicraft.stat.free_reset.button")
+                        .withStyle(st -> st.withClickEvent(new net.minecraft.network.chat.ClickEvent(
+                                net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND, "/tenseicraft freereset"))));
             }
 
             ModNetworking.syncToPlayer(serverPlayer);

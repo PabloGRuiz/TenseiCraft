@@ -100,8 +100,8 @@ public class SpiritDominionSpell extends AbstractSpell {
         if (entity instanceof Player player) {
             PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
             if (data != null) {
-                spirit = data.getTotalStatPoints(player, StatType.SPIRIT);
-                fortitude = data.getTotalStatPoints(player, StatType.FORTITUDE);
+                spirit = com.pablo.tenseicraft.data.AdaptiveDamage.offense(data, player, StatType.SPIRIT);
+                fortitude = com.pablo.tenseicraft.data.AdaptiveDamage.offense(data, player, StatType.FORTITUDE);
             }
         }
 

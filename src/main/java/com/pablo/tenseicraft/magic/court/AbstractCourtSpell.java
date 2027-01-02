@@ -107,11 +107,18 @@ public abstract class AbstractCourtSpell extends AbstractSpell {
     }
 
     protected float scaledPower(int spellLevel, LivingEntity caster, double spiritWeight) {
+        return scaledPower(spellLevel, caster, spiritWeight, true);
+    }
+
+    /** @param offensive true para daño (cuenta el stat de Daño); false para curaciones, que solo miran el Espíritu */
+    protected float scaledPower(int spellLevel, LivingEntity caster, double spiritWeight, boolean offensive) {
         float power = getSpellPower(spellLevel, caster);
         if (caster instanceof Player player) {
             PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
             if (data != null) {
-                power += (float) (data.getTotalStatPoints(player, StatType.SPIRIT) * spiritWeight);
+                power += (float) ((offensive
+                        ? com.pablo.tenseicraft.data.AdaptiveDamage.offense(data, player, StatType.SPIRIT)
+                        : data.getTotalStatPoints(player, StatType.SPIRIT)) * spiritWeight);
             }
         }
         return power;

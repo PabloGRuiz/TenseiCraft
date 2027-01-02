@@ -52,9 +52,10 @@ public final class BalanceReport {
         line(player, "Facciones: Corte %d · Segadores %d | Rama de Corte: %s",
                 data.getFactionStanding(FactionType.COURT_MAGES), data.getFactionStanding(FactionType.SPIRITUAL_REAPERS),
                 data.getCourtPath().name());
-        line(player, "Stats efectivos: FOR %d · DES %d · ESP %d · SUE %d",
+        line(player, "Stats efectivos: FOR %d · DES %d · ESP %d · SUE %d · DAÑ %d (%s)",
                 data.getTotalStatPoints(player, StatType.FORTITUDE), data.getTotalStatPoints(player, StatType.DEXTERITY),
-                data.getTotalStatPoints(player, StatType.SPIRIT), data.getTotalStatPoints(player, StatType.LUCK));
+                data.getTotalStatPoints(player, StatType.SPIRIT), data.getTotalStatPoints(player, StatType.LUCK),
+                data.getTotalStatPoints(player, StatType.DAMAGE), com.pablo.tenseicraft.data.AdaptiveDamage.typeOf(data).name());
 
         // ---- Estados activos ----
         StringBuilder states = new StringBuilder();
@@ -63,7 +64,7 @@ public final class BalanceReport {
         if (PlayerRpgData.isHoldingReleasedSpiritualSword(player)) states.append("Liberación(stats x1.5+5) ");
         if (data.isSpiritualResonanceActive(now)) states.append("Resonancia(stats x2) ");
         if (data.isPrimordialFuryActive()) states.append("Furia Primordial(stats x3, +40% espada) ");
-        if (data.isSuperFormActive()) states.append("Forma Super(FOR/DES/ESP x5, rango S) ");
+        if (data.isSuperFormActive()) states.append("Forma Super(FOR/DES/ESP/DAÑ x5, rango S) ");
         line(player, "Estados: %s", states.length() == 0 ? "ninguno" : states.toString().trim());
 
         // ---- Supervivencia ----
@@ -75,6 +76,9 @@ public final class BalanceReport {
         double ehp = afterArmor > 0.0F ? maxHp * (REFERENCE_HIT / afterArmor) : maxHp;
         line(player, "Vida %.0f | Armadura %.1f | Dureza %.1f | Vida efectiva (golpe de %.0f) %.0f",
                 maxHp, armor, toughness, REFERENCE_HIT, ehp);
+        line(player, "Reducción por reforja %.0f%% | Daño a distancia +%.0f%% | Poder mágico por stats +%.0f%%",
+                com.pablo.tenseicraft.reforge.ArmorResistance.total(player) * 100.0F,
+                data.getRangedDamageBonus(player) * 100.0, data.getMagicRelationSpellPowerBonus(player) * 100.0);
 
         // ---- Cuerpo a cuerpo ----
         section(player, "Cuerpo a cuerpo (" + player.getMainHandItem().getHoverName().getString() + ")");
@@ -110,7 +114,7 @@ public final class BalanceReport {
             return 1;
         }
         section(player, "Hechizos: poder | maná | enfriamiento | poder/s | lanzamientos con maná lleno");
-        int spirit = data.getTotalStatPoints(player, StatType.SPIRIT);
+        int spirit = com.pablo.tenseicraft.data.AdaptiveDamage.offense(data, player, StatType.SPIRIT);
         double cdFactor = Math.max(0.25, 2.0 - Math.min(cdr, 1.75));
         for (Map.Entry<AbstractSpell, Integer> e : spells.entrySet()) {
             AbstractSpell spell = e.getKey();

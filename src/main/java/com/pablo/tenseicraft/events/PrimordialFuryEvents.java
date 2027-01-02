@@ -419,8 +419,8 @@ public class PrimordialFuryEvents {
     }
 
     private static float computeComboDamage(ServerPlayer player, PlayerRpgData data, float base) {
-        int fort = data.getTotalStatPoints(player, StatType.FORTITUDE);
-        int spi = data.getTotalStatPoints(player, StatType.SPIRIT);
+        int fort = com.pablo.tenseicraft.data.AdaptiveDamage.offense(data, player, StatType.FORTITUDE);
+        int spi = com.pablo.tenseicraft.data.AdaptiveDamage.offense(data, player, StatType.SPIRIT);
         return base + (fort * 0.65f) + (spi * 0.45f);
     }
 

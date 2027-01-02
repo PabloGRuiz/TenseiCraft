@@ -218,14 +218,17 @@ public class AdventurerCardScreen extends Screen {
         int dexterity = tag.getInt(AdventurerCardItem.TAG_DEXTERITY);
         int spirit = tag.getInt(AdventurerCardItem.TAG_SPIRIT);
         int luck = tag.getInt(AdventurerCardItem.TAG_LUCK);
+        // Cartas guardadas antes del stat de Daño: valor base
+        int damage = tag.contains(AdventurerCardItem.TAG_DAMAGE) ? tag.getInt(AdventurerCardItem.TAG_DAMAGE) : 5;
         int maxMana = tag.getInt(AdventurerCardItem.TAG_MAX_MANA);
-        float auraStat = Math.max(1.0f, (fortitude + dexterity + spirit + luck) / 4.0f);
+        float auraStat = Math.max(1.0f, (fortitude + dexterity + spirit + luck + damage - 5) / 4.0f);
 
         guiGraphics.drawString(font, RpgUiHelper.clip(font, Component.translatable("tenseicraft.gui.card.stat_fort", fortitude, Math.round(fortitude * 1.5)).getString(), maxW), x, statY, 0xFFFFFFFF, false);
-        guiGraphics.drawString(font, RpgUiHelper.clip(font, Component.translatable("tenseicraft.gui.card.stat_dex", dexterity, String.format(Locale.US, "%.1f", dexterity * 1.2)).getString(), maxW), x, statY + 13, 0xFFFFFFFF, false);
-        guiGraphics.drawString(font, RpgUiHelper.clip(font, Component.translatable("tenseicraft.gui.card.stat_spi", spirit, maxMana).getString(), maxW), x, statY + 26, 0xFFFFFFFF, false);
-        guiGraphics.drawString(font, RpgUiHelper.clip(font, Component.translatable("tenseicraft.gui.card.stat_luck", luck, luck * 2).getString(), maxW), x, statY + 39, 0xFFFFFFFF, false);
-        guiGraphics.drawString(font, RpgUiHelper.clip(font, Component.translatable("tenseicraft.gui.card.stat_aura", String.format(Locale.US, "%.1f", auraStat)).getString(), maxW), x, statY + 52, 0xFFFFFFFF, false);
+        guiGraphics.drawString(font, RpgUiHelper.clip(font, Component.translatable("tenseicraft.gui.card.stat_dex", dexterity, String.format(Locale.US, "%.1f", dexterity * 1.2)).getString(), maxW), x, statY + 11, 0xFFFFFFFF, false);
+        guiGraphics.drawString(font, RpgUiHelper.clip(font, Component.translatable("tenseicraft.gui.card.stat_spi", spirit, maxMana).getString(), maxW), x, statY + 22, 0xFFFFFFFF, false);
+        guiGraphics.drawString(font, RpgUiHelper.clip(font, Component.translatable("tenseicraft.gui.card.stat_luck", luck, luck * 2).getString(), maxW), x, statY + 33, 0xFFFFFFFF, false);
+        guiGraphics.drawString(font, RpgUiHelper.clip(font, Component.translatable("tenseicraft.gui.card.stat_damage", damage).getString(), maxW), x, statY + 44, 0xFFFFFFFF, false);
+        guiGraphics.drawString(font, RpgUiHelper.clip(font, Component.translatable("tenseicraft.gui.card.stat_aura", String.format(Locale.US, "%.1f", auraStat)).getString(), maxW), x, statY + 55, 0xFFFFFFFF, false);
 
         int hp = tag.getInt(AdventurerCardItem.TAG_HEALTH);
         int maxHp = tag.getInt(AdventurerCardItem.TAG_MAX_HEALTH);
@@ -267,13 +270,15 @@ public class AdventurerCardScreen extends Screen {
         int dexterity = data.getTotalStatPoints(player, StatType.DEXTERITY);
         int spirit = data.getTotalStatPoints(player, StatType.SPIRIT);
         int luck = data.getTotalStatPoints(player, StatType.LUCK);
+        int damage = data.getTotalStatPoints(player, StatType.DAMAGE);
         float auraStat = data.getAuraStat(player);
 
         guiGraphics.drawString(font, RpgUiHelper.clip(font, Component.translatable("tenseicraft.gui.card.stat_fort", fortitude, Math.round(fortitude * 1.5)).getString(), maxW), x, statY, 0xFFFFFFFF, false);
-        guiGraphics.drawString(font, RpgUiHelper.clip(font, Component.translatable("tenseicraft.gui.card.stat_dex", dexterity, String.format(Locale.US, "%.1f", dexterity * 1.2)).getString(), maxW), x, statY + 12, 0xFFFFFFFF, false);
-        guiGraphics.drawString(font, RpgUiHelper.clip(font, Component.translatable("tenseicraft.gui.card.stat_spi", spirit, (int) data.getMaxMana(player)).getString(), maxW), x, statY + 24, 0xFFFFFFFF, false);
-        guiGraphics.drawString(font, RpgUiHelper.clip(font, Component.translatable("tenseicraft.gui.card.stat_luck", luck, luck * 2).getString(), maxW), x, statY + 36, 0xFFFFFFFF, false);
-        guiGraphics.drawString(font, RpgUiHelper.clip(font, Component.translatable("tenseicraft.gui.card.stat_aura", String.format(Locale.US, "%.1f", auraStat)).getString(), maxW), x, statY + 48, 0xFFFFFFFF, false);
+        guiGraphics.drawString(font, RpgUiHelper.clip(font, Component.translatable("tenseicraft.gui.card.stat_dex", dexterity, String.format(Locale.US, "%.1f", dexterity * 1.2)).getString(), maxW), x, statY + 10, 0xFFFFFFFF, false);
+        guiGraphics.drawString(font, RpgUiHelper.clip(font, Component.translatable("tenseicraft.gui.card.stat_spi", spirit, (int) data.getMaxMana(player)).getString(), maxW), x, statY + 20, 0xFFFFFFFF, false);
+        guiGraphics.drawString(font, RpgUiHelper.clip(font, Component.translatable("tenseicraft.gui.card.stat_luck", luck, luck * 2).getString(), maxW), x, statY + 30, 0xFFFFFFFF, false);
+        guiGraphics.drawString(font, RpgUiHelper.clip(font, Component.translatable("tenseicraft.gui.card.stat_damage", damage).getString(), maxW), x, statY + 40, 0xFFFFFFFF, false);
+        guiGraphics.drawString(font, RpgUiHelper.clip(font, Component.translatable("tenseicraft.gui.card.stat_aura", String.format(Locale.US, "%.1f", auraStat)).getString(), maxW), x, statY + 50, 0xFFFFFFFF, false);
 
         int hp = (int) player.getHealth();
         int maxHp = (int) player.getMaxHealth();

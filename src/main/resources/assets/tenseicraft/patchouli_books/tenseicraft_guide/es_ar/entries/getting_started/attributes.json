@@ -6,11 +6,15 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "Al subir de nivel mediante combate y misiones, obtendrás $(6)Puntos de Atributo$(0) que puedes distribuir pulsando la tecla $(l)[R]$(0).$(br2)Existen 4 atributos fundamentales que definen el estilo y poder de tu personaje en combate."
+      "text": "Al subir de nivel mediante combate y misiones, obtendrás $(6)Puntos de Atributo$(0) que puedes distribuir pulsando la tecla $(l)[R]$(0).$(br2)Existen 5 atributos fundamentales que definen el estilo y poder de tu personaje en combate."
     },
     {
       "type": "patchouli:text",
       "text": "$(c)$(l)🛡 Fortaleza:$(0)$(br)Aumenta tu salud máxima (+2 HP por punto) y resistencia al daño físico.$(br2)$(b)$(l)🎯 Destreza:$(0)$(br)Incrementa tu velocidad de movimiento (+2%), agilidad y presteza en combate.$(br2)$(5)$(l)✨ Espíritu:$(0)$(br)Incrementa tu reserva máxima de maná y potencia el daño de tus hechizos.$(br2)$(a)$(l)🍀 Suerte:$(0)$(br)Aumenta la probabilidad de impacto crítico (+2%) y el botín al derrotar enemigos."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(6)$(l)⚔ Daño:$(0)$(br)Refuerza el tipo de daño de tu atributo más alto, sin contar accesorios: $(c)Fortaleza$(0) para el cuerpo a cuerpo, $(b)Destreza$(0) para arcos y ballestas, $(5)Espíritu$(0) para la magia y la espada espiritual.$(br2)Rinde más si repartes puntos entre ese atributo y el Daño."
     }
   ]
 }

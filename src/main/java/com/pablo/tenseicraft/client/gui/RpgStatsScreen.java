@@ -278,7 +278,7 @@ public class RpgStatsScreen extends Screen {
 
         // --- SECCIÓN 1: ATRIBUTOS RPG ---
         hoveredTooltip = renderStatsSection(guiGraphics, player, data, currentLevel, rightX, y, rightW, mouseX, mouseY, insideViewport);
-        y += 178;
+        y += statsSectionHeight(data);
 
         // --- SECCIÓN 2: CONTROL DE PODER ---
         renderPowerControlSection(guiGraphics, rightX, y, rightW, mouseX, mouseY, insideViewport);
@@ -340,6 +340,11 @@ public class RpgStatsScreen extends Screen {
         dynamicClickBoxes.add(new ClickBox(x, y, w, h, action, tooltip));
     }
 
+    /** Alto de la sección de atributos: cinco tarjetas y, si queda pendiente, la fila del reinicio gratis. */
+    private static int statsSectionHeight(PlayerRpgData data) {
+        return 217 + (data != null && data.hasFreeStatReset() ? 20 : 0);
+    }
+
     private List<Component> renderStatsSection(GuiGraphics g, Player player, PlayerRpgData data, int currentLevel,
                                                int startX, int startY, int totalW, int mouseX, int mouseY, boolean insideViewport) {
         int pendingPoints = (data != null) ? data.getPendingPointsCount() : 0;
@@ -368,6 +373,11 @@ public class RpgStatsScreen extends Screen {
         int luckCurios = (data != null) ? data.getCuriosBonus(player, StatType.LUCK) : 0;
         int luckTotal = (data != null) ? data.getTotalStatPoints(player, StatType.LUCK) : 0;
 
+        int dmgPerm = (data != null) ? data.getPermanentPoints(StatType.DAMAGE) : 0;
+        int dmgActive = (data != null) ? data.getLifePoints(StatType.DAMAGE) : 0;
+        int dmgCurios = (data != null) ? data.getCuriosBonus(player, StatType.DAMAGE) : 0;
+        int dmgTotal = (data != null) ? data.getTotalStatPoints(player, StatType.DAMAGE) : 0;
+
         double critChance = (data != null) ? data.getCritChance(player) : 5.0;
         double critMult = (data != null) ? data.getCritDamageMultiplier(critChance) : 1.5;
 
@@ -384,9 +394,23 @@ public class RpgStatsScreen extends Screen {
         String rangedStr = (rangedPct >= 0 ? "+" : "") + String.format(Locale.ROOT, "%.1f", rangedPct);
         double hpDelta = (fortTotal >= 5) ? ((fortTotal - 5) * 2.0) : ((fortTotal - 5) * 1.5);
 
+        // Lo mismo que aplica CombatEvents: Fortaleza (0.12 % por punto, tope 10 %) y después la armadura reforjada
+        double armorReduction = com.pablo.tenseicraft.reforge.ArmorResistance.total(player) * 100.0;
+        double mitigation = 100.0 - (100.0 - Math.min(10.0, fortTotal * 0.12)) * (1.0 - armorReduction / 100.0);
+
         int cardW = (pendingPoints > 0) ? (totalW - 22) : totalW;
         int cardH = 35;
         int cardStartY = startY + 17;
+        if (data != null && data.hasFreeStatReset()) {
+            drawMiniButton(g, startX, cardStartY, totalW, 16,
+                    RpgUiHelper.clip(this.font, Component.translatable("tenseicraft.gui.stats.free_reset").getString(), totalW - 6),
+                    mouseX, mouseY, insideViewport, () -> {
+                        if (this.minecraft != null && this.minecraft.player != null) {
+                            this.minecraft.player.connection.sendCommand("tenseicraft freereset");
+                        }
+                    }, List.of(Component.translatable("tenseicraft.gui.stats.free_reset.tt")));
+            cardStartY += 20;
+        }
         int cardStep = 39;
         List<Component> hovered = null;
 
@@ -397,14 +421,15 @@ public class RpgStatsScreen extends Screen {
                 Component.translatable("tenseicraft.gui.stats.card_title", "🛡️ §c§l", Component.translatable("tenseicraft.stat.fortitude.name"), fortTotal).getString(),
                 formatStatBadge(fortPerm, fortActive, fortCurios),
                 Component.translatable("tenseicraft.gui.stats.fort.line1", (int) liveHealth, String.format(Locale.ROOT, "%.1f", liveArmor)).getString(),
-                Component.translatable("tenseicraft.gui.stats.fort.line2", String.format(Locale.ROOT, "%.1f", deflectChance), String.format(Locale.ROOT, "%.1f", Math.min(35.0, fortTotal * 0.45))).getString());
+                Component.translatable("tenseicraft.gui.stats.fort.line2", String.format(Locale.ROOT, "%.1f", deflectChance), String.format(Locale.ROOT, "%.1f", mitigation)).getString());
         if (h0) {
             hovered = List.of(
                     Component.translatable("tenseicraft.gui.stats.tooltip.title", "🛡️ §c§l", Component.translatable("tenseicraft.stat.fortitude.name"), fortTotal),
                     formatBreakdownTooltip(fortPerm, fortActive, fortCurios),
                     Component.translatable("tenseicraft.gui.stats.fort.tt1", (hpDelta >= 0 ? "+" : "") + String.format(Locale.ROOT, "%.1f", hpDelta), (int) (liveHealth / 2.0)),
                     Component.translatable("tenseicraft.gui.stats.fort.tt2", String.format(Locale.ROOT, "%.1f", liveArmor), (relDmgBonus >= 0 ? "+" : "") + String.format(Locale.ROOT, "%.2f", relDmgBonus)),
-                    Component.translatable("tenseicraft.gui.stats.fort.tt3", String.format(Locale.ROOT, "%.1f", deflectChance), String.format(Locale.ROOT, "%.1f", Math.min(35.0, fortTotal * 0.45)))
+                    Component.translatable("tenseicraft.gui.stats.fort.tt3", String.format(Locale.ROOT, "%.1f", deflectChance), String.format(Locale.ROOT, "%.1f", mitigation)),
+                    Component.translatable("tenseicraft.gui.stats.fort.tt4", String.format(Locale.ROOT, "%.1f", armorReduction))
             );
         }
 
@@ -465,6 +490,37 @@ public class RpgStatsScreen extends Screen {
             );
         }
 
+        // Card 5: Daño adaptable
+        int y4 = cardStartY + cardStep * 4;
+        boolean h4 = insideViewport && isHover(mouseX, mouseY, startX, y4, cardW, cardH);
+        com.pablo.tenseicraft.data.AdaptiveDamage.Type dmgType = (data != null)
+                ? com.pablo.tenseicraft.data.AdaptiveDamage.typeOf(data) : com.pablo.tenseicraft.data.AdaptiveDamage.Type.MELEE;
+        Component dmgTypeName = Component.translatable(dmgType.getTranslationKey());
+        Component dmgStatName = Component.translatable(dmgType.getStat().getTranslationKey());
+        double magicPct = (data != null) ? data.getMagicRelationSpellPowerBonus(player) * 100.0 : 0.0;
+        String dmgValue = switch (dmgType) {
+            case MELEE -> Component.translatable("tenseicraft.gui.stats.dmg.melee", String.format(Locale.ROOT, "%+.1f", relDmgBonus)).getString();
+            case RANGED -> Component.translatable("tenseicraft.gui.stats.dmg.ranged", rangedStr).getString();
+            case MAGIC -> Component.translatable("tenseicraft.gui.stats.dmg.magic", String.format(Locale.ROOT, "%+.0f", magicPct),
+                    String.format(Locale.ROOT, "%.1f", spiritSwordBonus)).getString();
+        };
+        drawStatCard(g, startX, y4, cardW, cardH, h4,
+                Component.translatable("tenseicraft.gui.stats.card_title", "⚔️ §6§l", Component.translatable("tenseicraft.stat.damage.name"), dmgTotal).getString(),
+                formatStatBadge(dmgPerm, dmgActive, dmgCurios),
+                Component.translatable("tenseicraft.gui.stats.dmg.line1", dmgTypeName, dmgStatName).getString(),
+                dmgValue);
+        if (h4 && hovered == null) {
+            hovered = List.of(
+                    Component.translatable("tenseicraft.gui.stats.tooltip.title", "⚔️ §6§l", Component.translatable("tenseicraft.stat.damage.name"), dmgTotal),
+                    formatBreakdownTooltip(dmgPerm, dmgActive, dmgCurios),
+                    Component.translatable("tenseicraft.gui.stats.dmg.tt1", dmgTypeName),
+                    Component.translatable("tenseicraft.gui.stats.dmg.tt2"),
+                    Component.translatable("tenseicraft.gui.stats.dmg.tt3"),
+                    Component.translatable("tenseicraft.gui.stats.dmg.tt4"),
+                    Component.translatable("tenseicraft.gui.stats.dmg.tt5")
+            );
+        }
+
         // Botones +1 scrolleables junto a cada tarjeta
         if (pendingPoints > 0) {
             int btnX = startX + cardW + 4;
@@ -472,6 +528,7 @@ public class RpgStatsScreen extends Screen {
             addDynamicStatUpgrade(g, btnX, y1 + 8, "dexterity", "§b+", pendingPoints, mouseX, mouseY, insideViewport);
             addDynamicStatUpgrade(g, btnX, y2 + 8, "spirit", "§d+", pendingPoints, mouseX, mouseY, insideViewport);
             addDynamicStatUpgrade(g, btnX, y3 + 8, "luck", "§a+", pendingPoints, mouseX, mouseY, insideViewport);
+            addDynamicStatUpgrade(g, btnX, y4 + 8, "damage", "§6+", pendingPoints, mouseX, mouseY, insideViewport);
         }
 
         return hovered;

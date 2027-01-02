@@ -236,7 +236,7 @@ public class GrimoireSupremeJudgementSpell extends AbstractCourtSpell {
         double spirit = 0;
         if (caster instanceof Player p) {
             PlayerRpgData d = p.getData(ModAttachments.PLAYER_RPG_DATA);
-            if (d != null) spirit = d.getTotalStatPoints(p, StatType.SPIRIT);
+            if (d != null) spirit = com.pablo.tenseicraft.data.AdaptiveDamage.offense(d, p, StatType.SPIRIT);
         }
         return List.of(
                 chantLine("«Liber Supremus — Iudicium!»"),

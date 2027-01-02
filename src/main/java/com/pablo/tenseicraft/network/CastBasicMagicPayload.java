@@ -89,12 +89,12 @@ public record CastBasicMagicPayload() implements CustomPacketPayload {
 
             player.getPersistentData().putLong("RpgBasicMagicCooldown", now + 12L);
 
-            // Daño: 5 + poder mágico (Espíritu * Spell Power de Iron's Spellbooks)
+            // Daño: 5 + poder mágico (Espíritu y Daño * Spell Power de Iron's Spellbooks)
             double spellPowerAttr = 1.0D;
             if (IronsSpellsCompat.isLoaded() && player.getAttributes().hasAttribute(AttributeRegistry.SPELL_POWER)) {
                 spellPowerAttr = Math.max(0.5D, player.getAttributeValue(AttributeRegistry.SPELL_POWER));
             }
-            float magicPower = (float) (spirit * 0.55D * spellPowerAttr);
+            float magicPower = (float) (com.pablo.tenseicraft.data.AdaptiveDamage.offense(rpgData, player, StatType.SPIRIT) * 0.55D * spellPowerAttr);
             float totalDamage = 5.0F + magicPower;
 
             String elem = rpgData.getSoulBladeElement() != null ? rpgData.getSoulBladeElement() : "arcana";

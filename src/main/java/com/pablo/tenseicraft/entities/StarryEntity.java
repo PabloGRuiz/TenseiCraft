@@ -116,7 +116,7 @@ public class StarryEntity extends TamableAnimal {
         }
         var attackAttr = this.getAttribute(Attributes.ATTACK_DAMAGE);
         if (attackAttr != null) {
-            attackAttr.setBaseValue(6.0D + (spirit * 0.25D));
+            attackAttr.setBaseValue(6.0D + ((data != null ? com.pablo.tenseicraft.data.AdaptiveDamage.offense(data, owner, StatType.SPIRIT) : 0) * 0.25D));
         }
     }
 

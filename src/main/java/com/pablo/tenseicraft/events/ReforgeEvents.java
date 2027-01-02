@@ -191,6 +191,10 @@ public class ReforgeEvents {
         if (atkSpd > 0.0) tooltip.add(Component.translatable("tenseicraft.reforge.stat.atk_spd", fmt(atkSpd * 100.0)));
         if (hp > 0.0) tooltip.add(Component.translatable("tenseicraft.reforge.stat.hp", fmt(hp)));
         if (armor > 0.0) tooltip.add(Component.translatable("tenseicraft.reforge.stat.armor", fmt(armor)));
+        if (stack.getItem() instanceof net.minecraft.world.item.ArmorItem) {
+            float resist = com.pablo.tenseicraft.reforge.ArmorResistance.forRank(rank) * 100.0F;
+            if (resist > 0.0F) tooltip.add(Component.translatable("tenseicraft.reforge.stat.damage_resist", fmt(resist)));
+        }
         if (speed > 0.0) tooltip.add(Component.translatable("tenseicraft.reforge.stat.speed", fmt(speed * 100.0)));
         if (luck > 0.0) tooltip.add(Component.translatable("tenseicraft.reforge.stat.luck", fmt(luck)));
         if (mining > 0.0) tooltip.add(Component.translatable("tenseicraft.reforge.stat.mining", fmt(mining * 100.0)));

@@ -53,7 +53,7 @@ public abstract class AbstractElementalHealSpell extends AbstractCourtSpell {
     protected abstract String getChant();
 
     protected float healAmount(int spellLevel, LivingEntity caster) {
-        return scaledPower(spellLevel, caster, HEAL_SPIRIT_SCALING);
+        return scaledPower(spellLevel, caster, HEAL_SPIRIT_SCALING, false);
     }
 
     /** Duración en ticks del efecto secundario, escalada por nivel. */

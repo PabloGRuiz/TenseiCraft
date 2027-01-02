@@ -443,7 +443,8 @@ public enum ThreatLevel {
         int totalStats = data.getTotalStatPoints(player, StatType.FORTITUDE)
                 + data.getTotalStatPoints(player, StatType.DEXTERITY)
                 + data.getTotalStatPoints(player, StatType.SPIRIT)
-                + data.getTotalStatPoints(player, StatType.LUCK);
+                + data.getTotalStatPoints(player, StatType.LUCK)
+                + data.getTotalStatPoints(player, StatType.DAMAGE) - 5;
 
         // Infamy depth: rep ranges from -1 to -100
         int infamy = Math.abs(rep); // 1 to 100

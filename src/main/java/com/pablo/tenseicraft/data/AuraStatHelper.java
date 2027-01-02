@@ -62,7 +62,8 @@ public class AuraStatHelper {
                 float dex = data.getTotalStatPoints(player, StatType.DEXTERITY);
                 float spirit = data.getTotalStatPoints(player, StatType.SPIRIT);
                 float luck = data.getTotalStatPoints(player, StatType.LUCK);
-                float total = Math.max(1.0f, (fort + dex + spirit + luck) / 4.0f);
+                float total = Math.max(1.0f, (fort + dex + spirit + luck
+                        + data.getTotalStatPoints(player, StatType.DAMAGE) - 5) / 4.0f);
                 return new AuraBreakdown(fort, dex, spirit, luck, 0.0f, total);
             }
             return new AuraBreakdown(1.0f, 1.0f, 1.0f, 1.0f, 0.0f, 1.0f);

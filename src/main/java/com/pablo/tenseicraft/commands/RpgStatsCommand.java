@@ -186,12 +186,16 @@ public class RpgStatsCommand {
         // /<root> choose <stat> -> Allocate one attribute point
         cmd.then(Commands.literal("choose")
                 .then(Commands.argument("stat", StringArgumentType.word())
-                        .suggests((c, b) -> SharedSuggestionProvider.suggest(new String[]{"fortaleza", "destreza", "espiritu", "suerte"}, b))
+                        .suggests((c, b) -> SharedSuggestionProvider.suggest(new String[]{"fortaleza", "destreza", "espiritu", "suerte", "dano"}, b))
                         .executes(context -> {
                             ServerPlayer player = context.getSource().getPlayerOrException();
                             String statName = StringArgumentType.getString(context, "stat");
                             return executeChoose(player, statName);
                         })));
+
+        // /<root> freereset -> Gasta el reinicio gratis de puntos de las partidas anteriores al stat de Daño
+        cmd.then(Commands.literal("freereset")
+                .executes(context -> executeFreeStatReset(context.getSource().getPlayerOrException())));
 
         // /<root> mastery [mana|crit|regen] -> Ver o invertir puntos de Maestría
         // /<root> mastery add <puntos> [jugadores] -> (Admin) Otorgar puntos de Maestría
@@ -388,7 +392,8 @@ public class RpgStatsCommand {
                                         data.getPermanentPoints(StatType.FORTITUDE),
                                         data.getPermanentPoints(StatType.DEXTERITY),
                                         data.getPermanentPoints(StatType.SPIRIT),
-                                        data.getPermanentPoints(StatType.LUCK)
+                                        data.getPermanentPoints(StatType.LUCK),
+                                        data.getPermanentPoints(StatType.DAMAGE)
                                 ));
                             }
                             return 1;
@@ -1531,6 +1536,20 @@ public class RpgStatsCommand {
         return 1;
     }
 
+    private static int executeFreeStatReset(ServerPlayer player) {
+        PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
+        if (!data.consumeFreeStatReset()) {
+            player.sendSystemMessage(Component.translatable("tenseicraft.stat.free_reset.none"));
+            return 0;
+        }
+        ModAttributesHandler.updatePlayerAttributes(player);
+        ModNetworking.syncToPlayer(player);
+        ModNetworking.syncMana(player);
+        player.sendSystemMessage(Component.translatable("tenseicraft.stat.free_reset.done", data.getPendingPointsCount()));
+        player.playNotifySound(SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.8f, 1.2f);
+        return 1;
+    }
+
     private static int executeMasteryInfo(ServerPlayer player) {
         PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
         player.sendSystemMessage(Component.translatable("tenseicraft.mastery.info.header"));
@@ -1641,6 +1660,8 @@ public class RpgStatsCommand {
                 case LUCK -> Component.translatable("tenseicraft.cmd.info.stat.luck_desc",
                         String.format(Locale.ROOT, "%.1f", data.getCritChance(player)),
                         (totalPoints * 3));
+                case DAMAGE -> Component.translatable("tenseicraft.cmd.info.stat.damage_desc",
+                        Component.translatable(com.pablo.tenseicraft.data.AdaptiveDamage.typeOf(data).getTranslationKey()));
             };
 
             Component curiosPart = curiosBonus > 0

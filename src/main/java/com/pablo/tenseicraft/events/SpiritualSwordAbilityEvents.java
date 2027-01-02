@@ -56,7 +56,7 @@ public final class SpiritualSwordAbilityEvents {
 
             int spirit = 0;
             PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
-            if (data != null) spirit = data.getTotalStatPoints(player, StatType.SPIRIT);
+            if (data != null) spirit = com.pablo.tenseicraft.data.AdaptiveDamage.offense(data, player, StatType.SPIRIT);
             float pulseDmg = 5.5F + (spellLevel * 1.8F) + (spirit * 0.14F);
 
             float yaw = (player.tickCount * 28.0F) % 360.0F;
@@ -110,7 +110,7 @@ public final class SpiritualSwordAbilityEvents {
             int spellLevel = Math.max(1, defender.getPersistentData().getInt(MirrorStanceSpell.TAG_LEVEL));
             int spirit = 0;
             PlayerRpgData data = defender.getData(ModAttachments.PLAYER_RPG_DATA);
-            if (data != null) spirit = data.getTotalStatPoints(defender, StatType.SPIRIT);
+            if (data != null) spirit = com.pablo.tenseicraft.data.AdaptiveDamage.offense(data, defender, StatType.SPIRIT);
             float counterDmg = 8.0F + (spellLevel * 2.5F) + (spirit * 0.25F);
 
             attacker.hurt(sl.damageSources().indirectMagic(defender, defender), counterDmg);

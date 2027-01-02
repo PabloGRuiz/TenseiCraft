@@ -140,7 +140,7 @@ public class ChubbyEntity extends TamableAnimal {
         }
         var attackAttr = this.getAttribute(Attributes.ATTACK_DAMAGE);
         if (attackAttr != null) {
-            attackAttr.setBaseValue(7.0D + (spirit * 0.3D));
+            attackAttr.setBaseValue(7.0D + ((data != null ? com.pablo.tenseicraft.data.AdaptiveDamage.offense(data, owner, StatType.SPIRIT) : 0) * 0.3D));
         }
     }
 
@@ -235,7 +235,7 @@ public class ChubbyEntity extends TamableAnimal {
 
         // Daño eléctrico directo y exclusivo a monstruos hostiles en el área
         PlayerRpgData data = owner.getData(ModAttachments.PLAYER_RPG_DATA);
-        int spirit = (data != null) ? data.getTotalStatPoints(owner, StatType.SPIRIT) : 0;
+        int spirit = (data != null) ? com.pablo.tenseicraft.data.AdaptiveDamage.offense(data, owner, StatType.SPIRIT) : 0;
         float damage = 14.0F + (spirit * 0.4F);
 
         List<Monster> hostiles = serverLevel.getEntitiesOfClass(Monster.class, target.getBoundingBox().inflate(3.5D), Monster::isAlive);
@@ -331,7 +331,7 @@ public class ChubbyEntity extends TamableAnimal {
             if (owner instanceof Player p) {
                 PlayerRpgData data = p.getData(ModAttachments.PLAYER_RPG_DATA);
                 if (data != null) {
-                    spirit = data.getTotalStatPoints(p, StatType.SPIRIT);
+                    spirit = com.pablo.tenseicraft.data.AdaptiveDamage.offense(data, p, StatType.SPIRIT);
                 }
             }
             float damage = (float) this.getAttributeValue(Attributes.ATTACK_DAMAGE) + (spirit * 0.25F);

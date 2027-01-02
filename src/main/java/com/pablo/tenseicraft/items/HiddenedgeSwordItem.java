@@ -78,7 +78,7 @@ public class HiddenedgeSwordItem extends SwordItem {
                 ModNetworking.syncMana(sp);
             }
 
-            float spiritBonus = (rpg != null) ? rpg.getTotalStatPoints(sp, StatType.SPIRIT) * 0.65F : 0.0F;
+            float spiritBonus = (rpg != null) ? com.pablo.tenseicraft.data.AdaptiveDamage.offense(rpg, sp, StatType.SPIRIT) * 0.65F : 0.0F;
             float slashDamage = 14.0F + spiritBonus;
             performShadowShift(sp, target, slashDamage);
             sp.getCooldowns().addCooldown(this, SHADOW_SHIFT_COOLDOWN_TICKS);

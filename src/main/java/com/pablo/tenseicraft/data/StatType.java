@@ -4,7 +4,9 @@ public enum StatType {
     FORTITUDE("fortitude", "tenseicraft.stat.fortitude.name", "🛡️"),
     DEXTERITY("dexterity", "tenseicraft.stat.dexterity.name", "🎯"),
     SPIRIT("spirit", "tenseicraft.stat.spirit.name", "✨"),
-    LUCK("luck", "tenseicraft.stat.luck.name", "🍀");
+    LUCK("luck", "tenseicraft.stat.luck.name", "🍀"),
+    /** Adaptable: refuerza el daño del atributo principal. Ver {@link AdaptiveDamage}. */
+    DAMAGE("damage", "tenseicraft.stat.damage.name", "⚔️");
 
     private final String id;
     private final String translationKey;
@@ -36,6 +38,7 @@ public enum StatType {
             case "dexterity", "destreza", "agilidad", "agility", "velocidad", "speed" -> DEXTERITY;
             case "spirit", "espiritu", "espíritu", "magia", "magic" -> SPIRIT;
             case "luck", "suerte", "lucky", "crit", "critico", "crítico" -> LUCK;
+            case "damage", "daño", "dano", "ataque", "attack" -> DAMAGE;
             default -> null;
         };
     }

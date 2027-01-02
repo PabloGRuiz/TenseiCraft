@@ -54,12 +54,16 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
     private int currentLifeDexterity = 0;
     private int currentLifeSpirit = 0;
     private int currentLifeLuck = 0;
+    private int currentLifeDamage = 0;
 
     // Base/Permanent attributes (rolled 1..10 at birth, standard baseline = 5)
     private int permanentFortitude = 5;
     private int permanentDexterity = 5;
     private int permanentSpirit = 5;
     private int permanentLuck = 5;
+    private int permanentDamage = 5;
+    /** Reinicio gratis de puntos para las partidas anteriores al stat de Daño; se gasta una sola vez. */
+    private boolean freeStatReset = false;
     private boolean birthStatsRolled = false;
 
     // Divine Blessing (Falna) & Independent RPG Level Progression
@@ -1172,7 +1176,9 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         int dex = getTotalStatPoints(player, StatType.DEXTERITY);
         int spirit = getTotalStatPoints(player, StatType.SPIRIT);
         int luck = getTotalStatPoints(player, StatType.LUCK);
-        float rawAura = Math.max(1.0f, (fort + dex + spirit + luck) / 4.0f);
+        // El Daño suma lo que tenga por encima del valor base, para no cambiar la escala de las auras existentes
+        int damage = getTotalStatPoints(player, StatType.DAMAGE) - 5;
+        float rawAura = Math.max(1.0f, (fort + dex + spirit + luck + damage) / 4.0f);
         return Math.max(1.0f, rawAura * powerOutputRatio);
     }
 
@@ -1278,6 +1284,7 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
             case DEXTERITY -> permanentDexterity;
             case SPIRIT -> permanentSpirit;
             case LUCK -> permanentLuck;
+            case DAMAGE -> permanentDamage;
         };
     }
 
@@ -1287,6 +1294,7 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
             case DEXTERITY -> permanentDexterity += points;
             case SPIRIT -> permanentSpirit += points;
             case LUCK -> permanentLuck += points;
+            case DAMAGE -> permanentDamage += points;
         }
     }
 
@@ -1296,6 +1304,7 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
             case DEXTERITY -> permanentDexterity = Math.max(0, points);
             case SPIRIT -> permanentSpirit = Math.max(0, points);
             case LUCK -> permanentLuck = Math.max(0, points);
+            case DAMAGE -> permanentDamage = Math.max(0, points);
         }
     }
 
@@ -1332,6 +1341,7 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         this.permanentDexterity = 1 + random.nextInt(10);
         this.permanentSpirit = 1 + random.nextInt(10);
         this.permanentLuck = 1 + random.nextInt(10);
+        this.permanentDamage = 1 + random.nextInt(10);
         rollSoulDensityIfNeeded(random);
         return true;
     }
@@ -1643,7 +1653,7 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
     }
 
     public int getAllocatedPointsCount() {
-        return currentLifeFortitude + currentLifeDexterity + currentLifeSpirit + currentLifeLuck;
+        return currentLifeFortitude + currentLifeDexterity + currentLifeSpirit + currentLifeLuck + currentLifeDamage;
     }
 
     public int getPendingPointsCount() {
@@ -1659,6 +1669,7 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
             case DEXTERITY -> currentLifeDexterity++;
             case SPIRIT -> currentLifeSpirit++;
             case LUCK -> currentLifeLuck++;
+            case DAMAGE -> currentLifeDamage++;
         }
         return true;
     }
@@ -1669,6 +1680,7 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
             case DEXTERITY -> currentLifeDexterity;
             case SPIRIT -> currentLifeSpirit;
             case LUCK -> currentLifeLuck;
+            case DAMAGE -> currentLifeDamage;
         };
     }
 
@@ -1678,6 +1690,7 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
             case DEXTERITY -> currentLifeDexterity = Math.max(0, points);
             case SPIRIT -> currentLifeSpirit = Math.max(0, points);
             case LUCK -> currentLifeLuck = Math.max(0, points);
+            case DAMAGE -> currentLifeDamage = Math.max(0, points);
         }
     }
 
@@ -1686,6 +1699,19 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         this.currentLifeDexterity = 0;
         this.currentLifeSpirit = 0;
         this.currentLifeLuck = 0;
+        this.currentLifeDamage = 0;
+    }
+
+    public boolean hasFreeStatReset() {
+        return freeStatReset;
+    }
+
+    /** Gasta el reinicio gratis y devuelve todos los puntos asignados. @return false si no había reinicio */
+    public boolean consumeFreeStatReset() {
+        if (!freeStatReset) return false;
+        freeStatReset = false;
+        resetAllocatedPoints();
+        return true;
     }
 
     public int getCuriosBonus(Player player, StatType statType) {
@@ -1752,10 +1778,19 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
      * multiplicadores que se aplican encima del daño). Sin la forma es la Destreza total de siempre.
      */
     public int getMobilityDexterity(Player player) {
+        return getMobilityStat(player, StatType.DEXTERITY);
+    }
+
+    /** Daño para los multiplicadores que se aplican encima del daño (ver {@link #getMobilityDexterity}). */
+    public int getMobilityDamage(Player player) {
+        return getMobilityStat(player, StatType.DAMAGE);
+    }
+
+    private int getMobilityStat(Player player, StatType statType) {
         return superFormActive
-                ? (int) Math.round(getPlainStatPoints(player, StatType.DEXTERITY)
+                ? (int) Math.round(getPlainStatPoints(player, statType)
                         * com.pablo.tenseicraft.superform.SuperForm.MOBILITY_MULTIPLIER)
-                : getTotalStatPoints(player, StatType.DEXTERITY);
+                : getTotalStatPoints(player, statType);
     }
 
     public int getTotalStatPoints(Player player, StatType statType) {
@@ -1823,47 +1858,19 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         return off.getItem() instanceof SpiritualSwordItem && SpiritualSwordItem.isFirstRelease(off);
     }
 
-    /**
-     * Physical Attack Damage Bonus determined by the relationship between Fortitude and Dexterity.
-     * Standard baseline at Fortitude = 5 and Dexterity = 5 gives +0.0 (so player base attack damage is 1.0).
-     */
+    /** Daño físico plano por atributos; 0 con todo en 5. Ver {@link AdaptiveDamage}. */
     public double getPhysicalRelationDamageBonus(Player player) {
-        int rawFort = (player != null) ? getTotalStatPoints(player, StatType.FORTITUDE) : 5;
-        int rawDex = (player != null) ? getTotalStatPoints(player, StatType.DEXTERITY) : 5;
-        double fDelta = (rawFort * powerOutputRatio) - 5.0;
-        double dDelta = (rawDex * powerOutputRatio) - 5.0;
-        double baseRelation = (fDelta * 0.15) + (dDelta * 0.15);
-        double synergy = (fDelta > 0.0 && dDelta > 0.0) ? Math.sqrt(fDelta * dDelta) * 0.10 : 0.0;
-        return Math.max(-0.5, baseRelation + synergy);
+        return AdaptiveDamage.physicalBonus(this, player);
     }
 
-    /**
-     * Bono de daño a distancia (flechas, ballestas, tridentes, agujas arrojadas...) según la Destreza
-     * (puntería) y la Suerte (golpes certeros). Base estándar en 5/5 = +0 %.
-     * Destreza: +3.5 % por punto sobre 5. Suerte: +2 % por punto sobre 5. Sinergia si ambas suben.
-     */
+    /** Bono de daño a distancia (flechas, ballestas, tridentes, agujas...); 0 con todo en 5. Ver {@link AdaptiveDamage}. */
     public double getRangedDamageBonus(Player player) {
-        int rawDex = (player != null) ? getTotalStatPoints(player, StatType.DEXTERITY) : 5;
-        int rawLuck = (player != null) ? getTotalStatPoints(player, StatType.LUCK) : 5;
-        double dDelta = (rawDex * powerOutputRatio) - 5.0;
-        double lDelta = (rawLuck * powerOutputRatio) - 5.0;
-        double base = (dDelta * 0.035) + (lDelta * 0.020);
-        double synergy = (dDelta > 0.0 && lDelta > 0.0) ? Math.sqrt(dDelta * lDelta) * 0.010 : 0.0;
-        return Math.max(-0.30, base + synergy);
+        return AdaptiveDamage.rangedBonus(this, player);
     }
 
-    /**
-     * Calcula el bono multiplicativo de Poder Mágico (ISB + Técnicas Espirituales) según la relación
-     * entre Espíritu y Destreza del jugador. Base estándar en 5/5 = +0.0 (100% poder base).
-     */
+    /** Bono de Poder Mágico (Iron's Spells + técnicas espirituales); 0 con todo en 5. Ver {@link AdaptiveDamage}. */
     public double getMagicRelationSpellPowerBonus(Player player) {
-        int rawSpirit = (player != null) ? getTotalStatPoints(player, StatType.SPIRIT) : 5;
-        int rawDex = (player != null) ? getTotalStatPoints(player, StatType.DEXTERITY) : 5;
-        double sDelta = (rawSpirit * powerOutputRatio) - 5.0;
-        double dDelta = (rawDex * powerOutputRatio) - 5.0;
-        double baseRelation = (sDelta * 0.020) + (dDelta * 0.012);
-        double synergy = (sDelta > 0.0 && dDelta > 0.0) ? Math.sqrt(sDelta * dDelta) * 0.013 : 0.0;
-        return Math.max(-0.25, baseRelation + synergy);
+        return AdaptiveDamage.magicBonus(this, player);
     }
 
     /**
@@ -1884,13 +1891,9 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         return Math.min(0.35, Math.max(0.0, dDelta * 0.005));
     }
 
-    /**
-     * Bonus damage granted to Spiritual Swords from the player's Spirit attribute.
-     */
+    /** Daño extra de las espadas espirituales según Espíritu y Daño. Ver {@link AdaptiveDamage}. */
     public double getSpiritualSwordSpiritBonus(Player player) {
-        int rawSpirit = (player != null) ? getTotalStatPoints(player, StatType.SPIRIT) : 5;
-        double effSpirit = rawSpirit * powerOutputRatio;
-        return Math.max(0.0, effSpirit * 0.15);
+        return AdaptiveDamage.spiritualSwordBonus(this, player);
     }
 
     /**
@@ -2114,10 +2117,13 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         this.currentLifeDexterity = 0;
         this.currentLifeSpirit = 0;
         this.currentLifeLuck = 0;
+        this.currentLifeDamage = 0;
         this.permanentFortitude = 5;
         this.permanentDexterity = 5;
         this.permanentSpirit = 5;
         this.permanentLuck = 5;
+        this.permanentDamage = 5;
+        this.freeStatReset = false;
         this.birthStatsRolled = false;
         this.divineBlessingUnlocked = false;
         this.patronGodId = "";
@@ -2169,10 +2175,13 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         tag.putInt("CurrentLifeDexterity", currentLifeDexterity);
         tag.putInt("CurrentLifeSpirit", currentLifeSpirit);
         tag.putInt("CurrentLifeLuck", currentLifeLuck);
+        tag.putInt("CurrentLifeDamage", currentLifeDamage);
         tag.putInt("PermFortitude", permanentFortitude);
         tag.putInt("PermDexterity", permanentDexterity);
         tag.putInt("PermSpirit", permanentSpirit);
         tag.putInt("PermLuck", permanentLuck);
+        tag.putInt("PermDamage", permanentDamage);
+        tag.putBoolean("FreeStatReset", freeStatReset);
         tag.putBoolean("BirthStatsRolled", birthStatsRolled);
         tag.putBoolean("DivineBlessingUnlocked", divineBlessingUnlocked);
         tag.putString("PatronGodId", getPatronGodId());
@@ -2578,6 +2587,15 @@ public class PlayerRpgData implements INBTSerializable<CompoundTag> {
         }
         if (tag.contains("PermLuck", Tag.TAG_INT)) {
             this.permanentLuck = tag.getInt("PermLuck");
+        }
+        this.currentLifeDamage = Math.max(0, tag.getInt("CurrentLifeDamage"));
+        if (tag.contains("PermDamage", Tag.TAG_INT)) {
+            this.permanentDamage = tag.getInt("PermDamage");
+            this.freeStatReset = tag.getBoolean("FreeStatReset");
+        } else {
+            // Partida anterior al stat de Daño: empieza en el valor base y puede recolocar sus puntos una vez
+            this.permanentDamage = 5;
+            this.freeStatReset = getAllocatedPointsCount() > 0;
         }
         if (tag.contains("BirthStatsRolled", Tag.TAG_BYTE)) {
             this.birthStatsRolled = tag.getBoolean("BirthStatsRolled");

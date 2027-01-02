@@ -246,6 +246,7 @@ public class RpgKitCommand {
         int dex = (data != null) ? data.getTotalStatPoints(player, StatType.DEXTERITY) : 0;
         int spi = (data != null) ? data.getTotalStatPoints(player, StatType.SPIRIT) : 0;
         int lck = (data != null) ? data.getTotalStatPoints(player, StatType.LUCK) : 0;
+        int dmg = (data != null) ? data.getTotalStatPoints(player, StatType.DAMAGE) : 0;
         int allocated = (data != null) ? data.getAllocatedPointsCount() : 0;
 
         player.sendSystemMessage(Component.empty());
@@ -253,7 +254,7 @@ public class RpgKitCommand {
                 ? "tenseicraft.cmd.kit.advanced2.title"
                 : "tenseicraft.cmd.kit.advanced.title"));
         player.sendSystemMessage(Component.translatable("tenseicraft.cmd.kit.advanced.rank", AdventurerRank.A.getBadge(), targetLevel));
-        player.sendSystemMessage(Component.translatable("tenseicraft.cmd.kit.advanced.stats", fort, dex, spi, lck, allocated));
+        player.sendSystemMessage(Component.translatable("tenseicraft.cmd.kit.advanced.stats", fort, dex, spi, lck, dmg, allocated));
         player.sendSystemMessage(Component.translatable(densePrimordial
                 ? "tenseicraft.cmd.kit.advanced.soul_dense"
                 : "tenseicraft.cmd.kit.advanced.soul_normal"));
@@ -342,13 +343,14 @@ public class RpgKitCommand {
         int dex = (data != null) ? data.getTotalStatPoints(player, StatType.DEXTERITY) : 0;
         int spi = (data != null) ? data.getTotalStatPoints(player, StatType.SPIRIT) : 0;
         int lck = (data != null) ? data.getTotalStatPoints(player, StatType.LUCK) : 0;
+        int dmg = (data != null) ? data.getTotalStatPoints(player, StatType.DAMAGE) : 0;
         int allocated = (data != null) ? data.getAllocatedPointsCount() : 0;
         Component elemComp = Component.translatable(element.getTranslationKey()).withStyle(element.getColor());
 
         player.sendSystemMessage(Component.empty());
         player.sendSystemMessage(Component.translatable("tenseicraft.cmd.kit.mage.title"));
         player.sendSystemMessage(Component.translatable("tenseicraft.cmd.kit.advanced.rank", AdventurerRank.A.getBadge(), targetLevel));
-        player.sendSystemMessage(Component.translatable("tenseicraft.cmd.kit.advanced.stats", fort, dex, spi, lck, allocated));
+        player.sendSystemMessage(Component.translatable("tenseicraft.cmd.kit.advanced.stats", fort, dex, spi, lck, dmg, allocated));
         player.sendSystemMessage(Component.translatable("tenseicraft.cmd.kit.mage.grimoire", elemComp, spellCount));
         player.sendSystemMessage(Component.translatable("tenseicraft.cmd.kit.advanced.armor"));
         player.sendSystemMessage(Component.empty());
@@ -384,6 +386,7 @@ public class RpgKitCommand {
         data.setLifePoints(StatType.DEXTERITY, 0);
         data.setLifePoints(StatType.SPIRIT, 0);
         data.setLifePoints(StatType.LUCK, 0);
+        data.setLifePoints(StatType.DAMAGE, 0);
         data.setBonusPendingPoints(0);
 
         // Limpiar flags de Furia Primordial por defecto (avanzado2 los activará luego)
@@ -426,6 +429,7 @@ public class RpgKitCommand {
                         case FORTITUDE -> 20;
                         case DEXTERITY -> 20;
                         case LUCK -> 15;
+                        case DAMAGE -> 35;
                     };
                     totalWeight += weights[i];
                 }

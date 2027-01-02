@@ -6,11 +6,15 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "As you level up through combat and quests, you will earn $(6)Attribute Points$(0) that you can allocate by pressing the $(l)[R]$(0) key.$(br2)There are 4 core attributes that define your character's fighting style and power."
+      "text": "As you level up through combat and quests, you will earn $(6)Attribute Points$(0) that you can allocate by pressing the $(l)[R]$(0) key.$(br2)There are 5 core attributes that define your character's fighting style and power."
     },
     {
       "type": "patchouli:text",
       "text": "$(c)$(l)🛡 Fortitude:$(0)$(br)Increases your max health (+2 HP per point) and physical damage resistance.$(br2)$(b)$(l)🎯 Dexterity:$(0)$(br)Increases your movement speed (+2%), agility, and combat readiness.$(br2)$(5)$(l)✨ Spirit:$(0)$(br)Increases your max mana pool and boosts the damage of your spells.$(br2)$(a)$(l)🍀 Luck:$(0)$(br)Increases your critical hit chance (+2%) and loot drops when defeating enemies."
+    },
+    {
+      "type": "patchouli:text",
+      "text": "$(6)$(l)⚔ Damage:$(0)$(br)Boosts the damage type of your highest attribute, accessories excluded: $(c)Fortitude$(0) for melee, $(b)Dexterity$(0) for bows and crossbows, $(5)Spirit$(0) for magic and the spiritual sword.$(br2)It works best when you split points between that attribute and Damage."
     }
   ]
 }

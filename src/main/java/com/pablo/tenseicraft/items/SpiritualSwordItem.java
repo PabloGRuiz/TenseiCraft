@@ -1474,8 +1474,8 @@ public class SpiritualSwordItem extends SwordItem implements IPresetSpellContain
                     if (attacker instanceof Player p) {
                         PlayerRpgData pData = p.getData(ModAttachments.PLAYER_RPG_DATA);
                         if (pData != null) {
-                            int sp = pData.getTotalStatPoints(p, StatType.SPIRIT);
-                            int dx = pData.getTotalStatPoints(p, StatType.DEXTERITY);
+                            int sp = com.pablo.tenseicraft.data.AdaptiveDamage.offense(pData, p, StatType.SPIRIT);
+                            int dx = com.pablo.tenseicraft.data.AdaptiveDamage.offense(pData, p, StatType.DEXTERITY);
                             cleaveDamage += (float) (sp * 0.18 + dx * 0.12);
                         }
                     }

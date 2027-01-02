@@ -133,7 +133,7 @@ public class BrambiEntity extends TamableAnimal {
         }
         var attackAttr = this.getAttribute(Attributes.ATTACK_DAMAGE);
         if (attackAttr != null) {
-            attackAttr.setBaseValue(8.5D + (spirit * 0.35D));
+            attackAttr.setBaseValue(8.5D + ((data != null ? com.pablo.tenseicraft.data.AdaptiveDamage.offense(data, owner, StatType.SPIRIT) : 0) * 0.35D));
         }
     }
 
