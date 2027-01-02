@@ -335,8 +335,9 @@ public class NpcExclamationRenderer {
                 return new MarkerInfo(QuestCategory.FACTION, true);
             }
             if (rpgData.hasCourtGrimoire() && !rpgData.isCourtMantleAwarded()) {
-                boolean active = questData != null && questData.isQuestActive("court_rogue_mage_hunt");
-                boolean done = questData != null && questData.isCompleted("court_rogue_mage_hunt");
+                boolean active = questData != null
+                        && questData.isQuestActive(com.pablo.tenseicraft.court.CourtProgress.Q_KNIGHT_DUEL);
+                boolean done = com.pablo.tenseicraft.court.CourtProgress.secondTrialDone(questData);
                 if (done) return new MarkerInfo(QuestCategory.FACTION, true);
                 if (!active) return new MarkerInfo(QuestCategory.FACTION, false);
             }

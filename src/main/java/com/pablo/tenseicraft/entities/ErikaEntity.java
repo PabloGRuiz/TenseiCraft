@@ -527,7 +527,8 @@ public class ErikaEntity extends PathfinderMob implements RpgCombatDuelist, Grim
         if (isDueling() || kind == DuelKind.NONE || !(this.level() instanceof ServerLevel sl)) return;
         ErikaWorldData world = ErikaWorldData.get(sl);
         // El primer duelo de un rechazado es contra la Erika que hay en el mundo: si ya es Intermedia, es mucho más dura
-        this.duelTier = (kind == DuelKind.ASCENSION || world.getStage() >= ErikaWorldData.STAGE_INTERMEDIATE)
+        this.duelTier = (kind == DuelKind.ASCENSION
+                || (kind != DuelKind.COURT && world.getStage() >= ErikaWorldData.STAGE_INTERMEDIATE))
                 ? ThreatLevel.A : ThreatLevel.C;
         this.duelTarget = player.getUUID();
         this.duelKind = kind;
@@ -551,6 +552,7 @@ public class ErikaEntity extends PathfinderMob implements RpgCombatDuelist, Grim
                         ? "tenseicraft.erika.challenge.entry_special" : "tenseicraft.erika.challenge.entry";
             }
             case ASCENSION -> "tenseicraft.erika.challenge.ascension";
+            case COURT -> "tenseicraft.erika.challenge.court";
             default -> "tenseicraft.erika.challenge.entry";
         };
         player.sendSystemMessage(Component.translatable(introKey, player.getName()));
@@ -640,12 +642,14 @@ public class ErikaEntity extends PathfinderMob implements RpgCombatDuelist, Grim
     public void cancelDuel(boolean notify) {
         if (!isDueling()) return;
         ServerPlayer player = duelPlayer();
+        boolean courtTrial = this.duelKind == DuelKind.COURT;
         endDuelState();
         setState(STATE_IDLE);
         this.setHealth(this.getMaxHealth());
         this.challengeCooldown = 600;
         if (player != null && notify) {
-            player.sendSystemMessage(Component.translatable("tenseicraft.erika.duel.interrupted"));
+            player.sendSystemMessage(Component.translatable(courtTrial
+                    ? "tenseicraft.court.knight_duel.interrupted" : "tenseicraft.erika.duel.interrupted"));
         }
     }
 

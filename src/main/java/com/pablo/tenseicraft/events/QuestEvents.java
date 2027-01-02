@@ -123,6 +123,7 @@ public class QuestEvents {
                 PlayerQuestData qd = player.getData(ModAttachments.PLAYER_QUEST_DATA);
                 PlayerRpgData rd = player.getData(ModAttachments.PLAYER_RPG_DATA);
                 com.pablo.tenseicraft.story.ReaperInitiation.refresh(player);
+                com.pablo.tenseicraft.court.CourtKnightDuel.migrate(player);
                 if (qd != null && rd != null && qd.isQuestActive("reaper_mirai_awakening")
                         && qd.getProgress("reaper_mirai_awakening") < 1
                         && MiraiCaptainNpcEntity.hasAwakenedSwordOrPrimordial(player, rd)) {

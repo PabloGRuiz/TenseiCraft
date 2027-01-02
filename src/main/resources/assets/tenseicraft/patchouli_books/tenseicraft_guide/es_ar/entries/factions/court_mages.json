@@ -10,7 +10,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Prueba Final:$(0) la Corte te enviará tras un $(c)Mago Malvado Desertor$(0) escondido a unos $(l)200 bloques$(0). Rastréalo y derrótalo para demostrar tu valía.$(br2)Vencerlo completa el $(l)Capítulo 7$(0) y te otorga el manto de la Orden."
+      "text": "$(l)Segunda prueba:$(0) un $(c)duelo de honor$(0) no letal. Habla con Rufus para empezarlo.$(br2)Contra $(l)Erika$(0) basta con aguantar: cuenta ganes o pierdas. Si ella ya ascendió, tendrás que vencer a otro caballero; puedes repetir cuantas veces quieras.$(br2)Después, vuelve con Rufus por tu manto."
     },
     {
       "type": "patchouli:spotlight",

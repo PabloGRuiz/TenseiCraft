@@ -10,7 +10,7 @@
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Final Trial:$(0) the Court will send you after a $(c)Rogue Deserter Mage$(0) hiding around $(l)200 blocks$(0) away. Track him down and defeat him to prove your worth.$(br2)Defeating him completes $(l)Chapter 7$(0) and earns you the Order's mantle."
+      "text": "$(l)Second Trial:$(0) a non-lethal $(c)duel of honor$(0). Talk to Rufus to begin it.$(br2)Against $(l)Erika$(0), standing your ground is enough: it counts whether you win or lose. If she has already ascended, you must defeat another knight; you may retry as often as you like.$(br2)Then return to Rufus for your mantle."
     },
     {
       "type": "patchouli:spotlight",

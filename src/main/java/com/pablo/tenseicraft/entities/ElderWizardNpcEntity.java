@@ -112,6 +112,7 @@ public class ElderWizardNpcEntity extends PathfinderMob {
             AdventurerRank rank = data.getRank();
             boolean hasGrimoire = data.hasCourtGrimoire();
             PlayerQuestData questData = serverPlayer.getData(ModAttachments.PLAYER_QUEST_DATA);
+            com.pablo.tenseicraft.court.CourtKnightDuel.migrate(serverPlayer);
             migrateCourtProgress(serverPlayer, data, questData);
             boolean outcast = data.isAntiMagicMage();
             boolean trialActive = questData != null && (outcast
@@ -140,15 +141,10 @@ public class ElderWizardNpcEntity extends PathfinderMob {
                             questData != null ? questData.getProgress(CourtProgress.Q_FIRST_MISSIONS) : 0,
                             CourtProgress.CONTRACTS_FOR_ASCENSION, CourtProgress.RIVAL_DUEL_RANK.getName()).getString();
                 } else if (!mantleAwarded) {
-                    boolean rogueActive = questData != null && questData.isQuestActive("court_rogue_mage_hunt");
-                    boolean rogueDone = questData != null && (questData.isCompleted("court_rogue_mage_hunt") || questData.isQuestClaimed("court_rogue_mage_hunt"));
-                    if (rogueDone) {
-                        dialogue = Component.translatable("tenseicraft.npc.elder_wizard.dialogue.rogue_ready", player.getName()).getString();
-                    } else if (rogueActive) {
-                        dialogue = Component.translatable("tenseicraft.npc.elder_wizard.dialogue.rogue_progress", player.getName()).getString();
-                    } else {
-                        dialogue = Component.translatable("tenseicraft.npc.elder_wizard.dialogue.rogue_intro", player.getName()).getString();
-                    }
+                    boolean duelActive = questData != null && questData.isQuestActive(CourtProgress.Q_KNIGHT_DUEL);
+                    String line = CourtProgress.secondTrialDone(questData) ? "duel_ready"
+                            : duelActive ? "duel_progress" : "duel_intro";
+                    dialogue = Component.translatable("tenseicraft.npc.elder_wizard.dialogue." + line, player.getName()).getString();
                 } else {
                     dialogue = data.isGrimoireRankCSpellClaimed()
                             ? Component.translatable("tenseicraft.npc.elder_wizard.dialogue.rank_c", player.getName()).getString()

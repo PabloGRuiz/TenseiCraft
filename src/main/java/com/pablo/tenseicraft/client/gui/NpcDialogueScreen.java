@@ -808,8 +808,7 @@ public class NpcDialogueScreen extends Screen {
 
             if (alreadyHasGrimoire) {
                 boolean mantleAwarded = checkData != null && checkData.isCourtMantleAwarded();
-                boolean rogueActive = qData != null && qData.isQuestActive("court_rogue_mage_hunt");
-                boolean rogueDone = qData != null && (qData.isCompleted("court_rogue_mage_hunt") || qData.isQuestClaimed("court_rogue_mage_hunt"));
+                boolean duelActive = qData != null && qData.isQuestActive(CourtProgress.Q_KNIGHT_DUEL);
 
                 boolean firstMissionsActive = qData != null && qData.isQuestActive(CourtProgress.Q_FIRST_MISSIONS);
                 if (mantleAwarded && firstMissionsActive && qData.isCompleted(CourtProgress.Q_FIRST_MISSIONS)) {
@@ -846,24 +845,20 @@ public class NpcDialogueScreen extends Screen {
                             .build();
                     doneBtn.active = false;
                     this.addRenderableWidget(doneBtn);
-                } else if (rogueDone || CourtProgress.antiMagicMantleReady(checkData, qData)) {
+                } else if (CourtProgress.secondTrialDone(qData) || CourtProgress.antiMagicMantleReady(checkData, qData)) {
                     this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.elder_wizard.claim_mantle"), b -> {
                         ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ELDER_WIZARD_CLAIM_MANTLE);
                     }).bounds(rightColumnX, secondRowY, 210, btnHeight)
                     .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.elder_wizard.claim_mantle.tooltip")))
                     .build());
-                } else if (rogueActive) {
-                    Button huntingBtn = Button.builder(Component.translatable("tenseicraft.social.elder_wizard.rogue_in_progress"), b -> {})
-                            .bounds(rightColumnX, secondRowY, 210, btnHeight)
-                            .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.elder_wizard.rogue_in_progress.tooltip")))
-                            .build();
-                    huntingBtn.active = false;
-                    this.addRenderableWidget(huntingBtn);
                 } else {
-                    this.addRenderableWidget(Button.builder(Component.translatable("tenseicraft.social.elder_wizard.start_rogue_hunt"), b -> {
-                        ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ELDER_WIZARD_START_ROGUE_HUNT);
+                    this.addRenderableWidget(Button.builder(Component.translatable(duelActive
+                            ? "tenseicraft.social.elder_wizard.knight_duel_again"
+                            : "tenseicraft.social.elder_wizard.knight_duel"), b -> {
+                        ModNetworking.sendNpcDialogueAction(entityId, NpcDialogueActionPayload.ACTION_ELDER_WIZARD_KNIGHT_DUEL);
+                        this.onClose();
                     }).bounds(rightColumnX, secondRowY, 210, btnHeight)
-                    .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.elder_wizard.start_rogue_hunt.tooltip")))
+                    .tooltip(Tooltip.create(Component.translatable("tenseicraft.social.elder_wizard.knight_duel.tooltip")))
                     .build());
                 }
             } else if (meetsRankD) {

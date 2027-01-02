@@ -734,6 +734,14 @@ public class QuestRegistry {
             1, "eclipse_invasion", 4000, ModItems.TENC.get(), 600, 0, false
     ));
 
+    public static final Quest COURT_KNIGHT_DUEL = register(Quest.factionQuest(
+            "court_knight_duel",
+            "tenseicraft.quest.court_knight_duel.title",
+            "tenseicraft.quest.court_knight_duel.desc",
+            FactionType.COURT_MAGES, AdventurerRank.D, QuestType.KILL_SPECIFIC_MOB,
+            1, "court_knight", 1000, ModItems.TENC.get(), 150, 0, false
+    ));
+
     public static final Quest COURT_ROGUE_MAGE_HUNT = register(Quest.factionQuest(
             "court_rogue_mage_hunt",
             "tenseicraft.quest.court_rogue_mage_hunt.title",
@@ -970,6 +978,7 @@ public class QuestRegistry {
                     && !"court_eclipse_invasion".equals(q.id())
                     && !"court_outcast_trial".equals(q.id())
                     && !"court_outcast_grimoire".equals(q.id())
+                    && !"court_knight_duel".equals(q.id())
                     && !"court_rogue_mage_hunt".equals(q.id())
                     && !"court_void_breach".equals(q.id())) {
                 result.add(q);

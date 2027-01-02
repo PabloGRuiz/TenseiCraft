@@ -9,7 +9,7 @@ import org.jetbrains.annotations.Nullable;
  * Progreso de la trama de los Magos de la Corte. Lo usan el servidor (diálogos, Erika) y el cliente (botones),
  * así que solo lee datos sincronizados: misiones y datos RPG.
  * <ol>
- *   <li>Ingreso: Iniciación Mágica + caza del Mago Desertor (alma normal o noble), o el rechazo y el duelo con Erika
+ *   <li>Ingreso: Iniciación Mágica + duelo por el manto (alma normal o noble), o el rechazo y el duelo con Erika
  *   que despierta la Antimagia.</li>
  *   <li>Primeras misiones: {@link #CONTRACTS_FOR_ASCENSION} contratos de la Corte.</li>
  *   <li>Ascenso a Caballero Mágico Intermedio y duelo de rivales con Erika (Rango B).</li>
@@ -21,6 +21,9 @@ public final class CourtProgress {
     public static final String Q_ERIKA_TRIAL = "court_erika_trial";
     /** Duelo de entrada de quien ya tiene un grimorio especial (Tomper / Rana): sin demonio, con su propia magia. */
     public static final String Q_ERIKA_SPECIAL_TRIAL = "court_erika_special_trial";
+    /** Segunda prueba: duelo no letal por el manto ({@link CourtKnightDuel}). */
+    public static final String Q_KNIGHT_DUEL = "court_knight_duel";
+    /** Segunda prueba anterior (caza del Mago Desertor): solo para partidas que ya la cumplieron. */
     public static final String Q_ROGUE_HUNT = "court_rogue_mage_hunt";
     public static final String Q_FIRST_MISSIONS = "court_first_missions";
     public static final String Q_ERIKA_REMATCH = "court_erika_rematch";
@@ -39,7 +42,9 @@ public final class CourtProgress {
         /** Camino Antimagia: el rechazado se cruza con Erika y su Antimagia despierta. */
         ENTRY,
         /** Tras el ascenso a Intermedio: el duelo de rivales. */
-        ASCENSION;
+        ASCENSION,
+        /** Segunda prueba de la Corte contra la Erika de rango C: ganar o perder aprueba. */
+        COURT;
 
         public static DuelKind byOrdinal(int ord) {
             DuelKind[] v = values();
@@ -52,6 +57,11 @@ public final class CourtProgress {
 
     public static boolean isDone(@Nullable PlayerQuestData qd, String id) {
         return qd != null && (qd.isCompleted(id) || qd.isQuestClaimed(id));
+    }
+
+    /** Cumplió la segunda prueba (la actual o la antigua) y puede recibir el manto. */
+    public static boolean secondTrialDone(@Nullable PlayerQuestData qd) {
+        return isDone(qd, Q_KNIGHT_DUEL) || isDone(qd, Q_ROGUE_HUNT);
     }
 
     public static boolean isIntermediate(@Nullable PlayerQuestData qd) {

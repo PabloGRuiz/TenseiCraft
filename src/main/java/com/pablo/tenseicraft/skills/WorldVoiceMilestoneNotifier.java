@@ -162,13 +162,12 @@ public final class WorldVoiceMilestoneNotifier {
                 list.add(new Milestone("court_antimagic_mantle",
                         Component.translatable("tenseicraft.voz.hito.court_mantle")));
             } else if (!rpg.isCourtMantleAwarded() && !rpg.isAntiMagicMage()) {
-                if (quests.isCompleted(CourtProgress.Q_ROGUE_HUNT)) {
+                if (CourtProgress.secondTrialDone(quests)) {
                     list.add(new Milestone("court_mantle",
                             Component.translatable("tenseicraft.voz.hito.court_mantle")));
-                } else if (!quests.isQuestActive(CourtProgress.Q_ROGUE_HUNT)
-                        && !quests.isQuestClaimed(CourtProgress.Q_ROGUE_HUNT)) {
-                    list.add(new Milestone("court_rogue_hunt",
-                            Component.translatable("tenseicraft.voz.hito.court_rogue_hunt")));
+                } else if (!quests.isQuestActive(CourtProgress.Q_KNIGHT_DUEL)) {
+                    list.add(new Milestone("court_knight_duel",
+                            Component.translatable("tenseicraft.voz.hito.court_knight_duel")));
                 }
             }
             if (CourtProgress.eclipseReady(rpg, quests) && !CourtProgress.eclipseDone(quests)

@@ -27,7 +27,7 @@ public enum QuestLine {
             "court_erika_special_trial",
             "court_outcast_trial",
             "court_outcast_grimoire",
-            "court_rogue_mage_hunt",
+            "court_knight_duel",
             "court_first_missions",
             "court_erika_rematch",
             "court_void_breach",
@@ -106,7 +106,7 @@ public enum QuestLine {
         all.removeIf(q -> "court_erika_special_trial".equals(q.id()));
         if (onOutcastPath) {
             all.removeIf(q -> "court_magic_initiation".equals(q.id())
-                    || ((COURT_OUTCAST_PATH.contains(q.id()) || "court_rogue_mage_hunt".equals(q.id()))
+                    || ((COURT_OUTCAST_PATH.contains(q.id()) || "court_knight_duel".equals(q.id()))
                     && !data.isQuestActive(q.id()) && !data.isQuestClaimed(q.id())));
         } else {
             all.removeIf(q -> COURT_OUTCAST_PATH.contains(q.id()));

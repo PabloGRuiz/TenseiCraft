@@ -11,7 +11,6 @@ import com.pablo.tenseicraft.items.SpiritualSwordItem;
 import io.redspace.ironsspellbooks.api.registry.SpellRegistry;
 import io.redspace.ironsspellbooks.api.spells.AbstractSpell;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -52,8 +51,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ServerLevelAccessor;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
@@ -379,68 +376,6 @@ public class RogueMageEntity extends Monster implements RpgCombatDuelist, Grimoi
                 configureThreatRank(vals[ord]);
             }
         }
-    }
-
-    /**
-     * Genera un Mago Desertor a ~200 bloques del jugador en una dirección aleatoria
-     * (imitando la aparición del Aventurero No Muerto).
-     */
-    @Nullable
-    public static BlockPos spawnRogueMageForQuest(ServerLevel level, ServerPlayer player, ThreatLevel rank) {
-        if (level == null || player == null) return null;
-        ServerLevel overworld = level.getServer().overworld();
-        if (overworld == null) overworld = level;
-
-        BlockPos origin = player.blockPosition();
-        BlockPos spawnPos = findSpawnPosAround(overworld, origin);
-        if (spawnPos == null) {
-            int fx = origin.getX() + 200;
-            int fz = origin.getZ();
-            overworld.getChunk(fx >> 4, fz >> 4);
-            int fy = overworld.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, fx, fz);
-            spawnPos = new BlockPos(fx, Math.max(overworld.getSeaLevel() + 1, fy), fz);
-        }
-
-        RogueMageEntity mage = ModEntities.ROGUE_MAGE.get().create(overworld);
-        if (mage == null) return null;
-
-        mage.moveTo(spawnPos.getX() + 0.5, spawnPos.getY(), spawnPos.getZ() + 0.5,
-                overworld.getRandom().nextFloat() * 360.0F, 0.0F);
-        mage.finalizeSpawn(overworld, overworld.getCurrentDifficultyAt(spawnPos), MobSpawnType.EVENT, null);
-        mage.configureThreatRank(rank);
-        mage.setPersistenceRequired();
-        overworld.addFreshEntity(mage);
-
-        overworld.playSound(null, spawnPos, SoundEvents.EVOKER_PREPARE_SUMMON, SoundSource.HOSTILE, 1.5F, 0.85F);
-        overworld.sendParticles(ParticleTypes.WITCH, spawnPos.getX() + 0.5, spawnPos.getY() + 1.2, spawnPos.getZ() + 0.5,
-                40, 0.8, 1.0, 0.8, 0.12);
-        return spawnPos;
-    }
-
-    @Nullable
-    private static BlockPos findSpawnPosAround(ServerLevel level, BlockPos origin) {
-        RandomSource random = level.getRandom();
-        for (int attempt = 0; attempt < 30; attempt++) {
-            double angle = random.nextDouble() * Math.PI * 2.0D;
-            int dist = 185 + random.nextInt(31); // 185..215 bloques (~200 bloques)
-            int x = origin.getX() + (int) Math.round(Math.cos(angle) * dist);
-            int z = origin.getZ() + (int) Math.round(Math.sin(angle) * dist);
-            level.getChunk(x >> 4, z >> 4);
-            int surfY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
-            if (surfY < level.getSeaLevel() || surfY > 150) continue;
-
-            BlockPos candidate = new BlockPos(x, surfY, z);
-            BlockState ground = level.getBlockState(candidate.below());
-            BlockState feet = level.getBlockState(candidate);
-            BlockState head = level.getBlockState(candidate.above());
-            if (ground.blocksMotion() && ground.getFluidState().isEmpty()
-                    && feet.getFluidState().isEmpty() && head.getFluidState().isEmpty()
-                    && feet.getCollisionShape(level, candidate).isEmpty()
-                    && head.getCollisionShape(level, candidate.above()).isEmpty()) {
-                return candidate;
-            }
-        }
-        return null;
     }
 
     private static class RogueMageSpellGoal extends Goal {

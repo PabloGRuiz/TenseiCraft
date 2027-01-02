@@ -243,6 +243,10 @@ public final class ErikaDuelManager {
                 player.sendSystemMessage(Component.translatable("tenseicraft.erika.entry.return_hint")
                         .withStyle(ChatFormatting.GRAY, ChatFormatting.ITALIC));
             }
+            case COURT -> {
+                player.sendSystemMessage(Component.translatable("tenseicraft.erika.court." + result, player.getName()));
+                CourtKnightDuel.pass(player);
+            }
             case ASCENSION -> {
                 player.sendSystemMessage(Component.translatable("tenseicraft.erika.ascension." + result, player.getName()));
                 ErikaWorldData world = ErikaWorldData.get(sl);

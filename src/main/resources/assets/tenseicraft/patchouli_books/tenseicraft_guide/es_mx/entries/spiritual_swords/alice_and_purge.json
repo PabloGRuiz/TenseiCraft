@@ -6,11 +6,11 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "$(5)Alice$(0), ingeniera de los Segadores Espirituales, espera en el Distrito de las Sombras de Ciudad Vega. Al alcanzar el $(l)Rango de Poder D$(0), te enviará a $(d)Entre Mundos$(0) para enfrentar las dos pruebas de iniciación de la facción."
+      "text": "$(5)Alice$(0), ingeniera de los Segadores Espirituales, espera en el Distrito de las Sombras de Ciudad Vega. Al alcanzar el $(l)Rango de Poder D$(0), te entregará una $(l)Espada Espiritual$(0) sin nombre."
     },
     {
       "type": "patchouli:text",
-      "text": "$(l)Prueba 1:$(0) un duelo contra $(5)Alice, Ingeniera Espiritual$(0).$(br2)$(l)Prueba 2:$(0) un duelo contra $(c)Redfox, Especialista en Combate$(0).$(br2)Gana ambas para volver, reclamar tu $(l)Espada Espiritual$(0) virgen, despertar tu alma y unirte como $(8)Segador Sin Rango$(0)."
+      "text": "$(l)1.$(0) Lucha con la espada hasta 50 de afinidad y pronuncia su nombre.$(br2)$(l)2.$(0) Vuelve con Alice y vence a $(c)Redfox, Especialista en Combate$(0), en $(d)Entre Mundos$(0). Serás $(8)Segador Sin Rango$(0).$(br2)$(l)3.$(0) Despierta tu espada."
     },
     {
       "type": "patchouli:text",
@@ -19,7 +19,7 @@
     {
       "type": "patchouli:spotlight",
       "item": "tenseicraft:reaper_emblem",
-      "text": "Caza 5 Voidborns para Alice y únete a un escuadrón: ella te entregará el $(l)Emblema de los Segadores$(0) (puedes volver a comprárselo si lo pierdes). Luego la $(l)Capitana Mirai$(0) te recluta como Oficial; muéstrale el Emblema para cobrar la recompensa en Tencs y XP RPG de cada Invasión del Vacío que repeles."
+      "text": "Tras despertar tu espada, Alice te entregará el $(l)Emblema de los Segadores$(0) (puedes volver a comprárselo si lo pierdes). Luego la $(l)Capitana Mirai$(0) te recluta como Oficial; muéstrale el Emblema para cobrar la recompensa en Tencs y XP RPG de cada Invasión del Vacío que repeles."
     }
   ]
 }

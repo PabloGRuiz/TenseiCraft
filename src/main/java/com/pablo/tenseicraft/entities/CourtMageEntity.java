@@ -70,6 +70,7 @@ public class CourtMageEntity extends PathfinderMob implements RpgCombatDuelist, 
     private int parryTicks = 0;
     private List<AbstractSpell> spellPool = List.of();
     private int spellCooldown = 40;
+    private float spellDamage = 8.0F;
 
     public CourtMageEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -237,6 +238,10 @@ public class CourtMageEntity extends PathfinderMob implements RpgCombatDuelist, 
         }
     }
 
+    public void setSpellDamage(float damage) {
+        this.spellDamage = damage;
+    }
+
     private List<AbstractSpell> getOrInitSpells() {
         if (this.spellPool == null || this.spellPool.isEmpty()) {
             this.spellPool = NpcSpellCasterHelper.buildSpellPoolForElement(getGrimoireElement(), this.getRandom(), 3);
@@ -336,7 +341,7 @@ public class CourtMageEntity extends PathfinderMob implements RpgCombatDuelist, 
                 List<AbstractSpell> pool = mage.getOrInitSpells();
                 AbstractSpell chosen = pool.isEmpty() ? null : pool.get(mage.getRandom().nextInt(pool.size()));
                 int level = 2 + mage.getRandom().nextInt(2);
-                NpcSpellCasterHelper.castSpellAtTarget(sl, mage, target, chosen, level, mage.getGrimoireElement(), 8.0F);
+                NpcSpellCasterHelper.castSpellAtTarget(sl, mage, target, chosen, level, mage.getGrimoireElement(), mage.spellDamage);
                 mage.spellCooldown = 48 + mage.getRandom().nextInt(26);
                 mage.setLastAttackGameTime(sl.getGameTime());
             }

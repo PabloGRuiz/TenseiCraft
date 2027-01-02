@@ -181,7 +181,11 @@ public final class ErikaDuelCinematicClient {
                     : rem > ErikaEntity.AWAKEN_FRONT_TICK ? "line2" : "line3";
             sub = Component.translatable("tenseicraft.erika.cine.awaken." + line);
         } else {
-            String kind = erika.getDuelKind() == DuelKind.ASCENSION ? "ascension" : "entry";
+            String kind = switch (erika.getDuelKind()) {
+                case ASCENSION -> "ascension";
+                case COURT -> "court";
+                default -> "entry";
+            };
             String line = rem > 80 ? "line1" : (rem > ErikaEntity.GRIMOIRE_RELEASE_TICK ? "line2" : "line3");
             sub = Component.translatable("tenseicraft.erika.cine." + kind + "." + line);
         }

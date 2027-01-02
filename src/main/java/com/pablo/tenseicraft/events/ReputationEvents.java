@@ -124,6 +124,9 @@ public class ReputationEvents {
         if (victim.getTags().contains(com.pablo.tenseicraft.guild.GuildExamManager.TAG_EXAMINER)) {
             return false;
         }
+        if (victim.getTags().contains(com.pablo.tenseicraft.court.CourtKnightDuel.TAG_KNIGHT)) {
+            return false;
+        }
         // Enemigos divinos (pruebas, profanadores, heraldos rivales): siempre objetivos legítimos
         if (victim.getTags().contains(com.pablo.tenseicraft.divine.DivinePowers.TAG_FOE)) {
             return false;

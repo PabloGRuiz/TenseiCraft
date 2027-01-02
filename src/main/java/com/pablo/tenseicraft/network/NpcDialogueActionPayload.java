@@ -24,7 +24,6 @@ import com.pablo.tenseicraft.entities.ShadowFrogNpcEntity;
 import com.pablo.tenseicraft.entities.WindMasterNpcEntity;
 import com.pablo.tenseicraft.entities.RedfoxEntity;
 import com.pablo.tenseicraft.entities.ReimuNpcEntity;
-import com.pablo.tenseicraft.entities.RogueMageEntity;
 import com.pablo.tenseicraft.entities.TownswomanNpcEntity;
 import com.pablo.tenseicraft.entities.WorldTravelerNpcEntity;
 import com.pablo.tenseicraft.events.BetweenWorldsDimensionEvents;
@@ -110,7 +109,7 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
     public static final int ACTION_MIRAI_RETURN_WORLD = 44;
     public static final int ACTION_MIRAI_CULTIST = 52;
     public static final int ACTION_MEGU_OPEN_SHOP = 45;
-    public static final int ACTION_ELDER_WIZARD_START_ROGUE_HUNT = 46;
+    public static final int ACTION_ELDER_WIZARD_KNIGHT_DUEL = 46;
     public static final int ACTION_ELDER_WIZARD_CLAIM_MANTLE = 47;
     public static final int ACTION_GUILD_RANKING = 48;
     public static final int ACTION_GUILD_SHOP = 49;
@@ -1933,43 +1932,19 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
                             : "tenseicraft.dialogue.elder_wizard.grimoire_granted";
                 }
             }
-            case ACTION_ELDER_WIZARD_START_ROGUE_HUNT -> {
+            case ACTION_ELDER_WIZARD_KNIGHT_DUEL -> {
                 PlayerQuestData qData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
                 if (!rpgData.hasCourtGrimoire()) {
                     responseDialogue = "tenseicraft.dialogue.elder_wizard.rogue_need_grimoire";
                 } else if (rpgData.isCourtMantleAwarded()) {
                     responseDialogue = "tenseicraft.dialogue.elder_wizard.mantle_already_awarded";
-                } else if (qData != null) {
-                    if (!qData.isQuestActive("court_rogue_mage_hunt") && !qData.isQuestClaimed("court_rogue_mage_hunt")) {
-                        // Elegir un rango de amenaza entre D y A acorde al rango del jugador
-                        int pIdx = rpgData.getRank().getIndex();
-                        ThreatLevel rogueRank;
-                        if (pIdx <= AdventurerRank.D.getIndex()) {
-                            rogueRank = player.getRandom().nextBoolean() ? ThreatLevel.D : ThreatLevel.C;
-                        } else if (pIdx == AdventurerRank.C.getIndex()) {
-                            rogueRank = player.getRandom().nextBoolean() ? ThreatLevel.C : ThreatLevel.B;
-                        } else {
-                            rogueRank = player.getRandom().nextBoolean() ? ThreatLevel.B : ThreatLevel.A;
-                        }
-
-                        BlockPos roguePos = RogueMageEntity
-                                .spawnRogueMageForQuest(player.serverLevel(), player, rogueRank);
-                        qData.acceptQuest("court_rogue_mage_hunt");
-                        if (roguePos != null) {
-                            qData.setQuestTargetPos("court_rogue_mage_hunt", roguePos);
-                            qData.setPinnedQuestId("court_rogue_mage_hunt");
-                            int dist = (int) Math.round(Math.hypot(roguePos.getX() - player.getX(), roguePos.getZ() - player.getZ()));
-                            player.sendSystemMessage(Component.translatable(
-                                    "tenseicraft.quest.court_rogue_mage.spawned_coords",
-                                    rogueRank.getBadge(), roguePos.getX(), roguePos.getY(), roguePos.getZ(), dist)
-                                    .withStyle(ChatFormatting.AQUA));
-                        }
-                        ModNetworking.sendQuestToast(player, "tenseicraft.quest.court_rogue_mage_hunt.title", "0/1", false);
-                        ModNetworking.syncQuestsToPlayer(player);
-                        player.serverLevel().playSound(null, wizard.getX(), wizard.getY(), wizard.getZ(),
-                                SoundEvents.EVOKER_PREPARE_SUMMON, SoundSource.PLAYERS, 0.9F, 1.1F);
-                    }
-                    responseDialogue = "tenseicraft.dialogue.elder_wizard.rogue_hunt_started";
+                } else if (CourtProgress.secondTrialDone(qData) || rpgData.isAntiMagicMage()) {
+                    responseDialogue = OpenNpcDialoguePayload.encodeText("tenseicraft.npc.elder_wizard.dialogue.duel_ready",
+                            player.getName().getString());
+                } else {
+                    String problem = com.pablo.tenseicraft.court.CourtKnightDuel.start(player);
+                    if (problem == null) return; // El duelo ya empezó: no se reabre el diálogo
+                    responseDialogue = problem;
                 }
             }
             case ACTION_ELDER_WIZARD_VOID_BREACH -> {
@@ -1998,19 +1973,18 @@ public record NpcDialogueActionPayload(int entityId, int actionType) implements 
             case ACTION_ELDER_WIZARD_ASCEND -> responseDialogue = ascendToIntermediate(player, wizard, rpgData);
             case ACTION_ELDER_WIZARD_CLAIM_MANTLE -> {
                 PlayerQuestData qData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
-                // El rechazado del camino Antimagia recibe su manto tras el duelo con Erika, sin cazar al Desertor
+                // El rechazado del camino Antimagia recibe su manto tras el duelo con Erika, sin otro duelo
                 boolean antiMagicReady = CourtProgress.antiMagicMantleReady(rpgData, qData);
-                boolean huntDone = antiMagicReady || (qData != null
-                        && (qData.isCompleted("court_rogue_mage_hunt") || qData.isQuestClaimed("court_rogue_mage_hunt")));
-                if (!rpgData.hasCourtGrimoire() || !huntDone) {
+                if (!rpgData.hasCourtGrimoire() || !(antiMagicReady || CourtProgress.secondTrialDone(qData))) {
                     player.serverLevel().playSound(null, wizard.getX(), wizard.getY(), wizard.getZ(),
                             SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 0.9F, 0.95F);
                     responseDialogue = "tenseicraft.dialogue.elder_wizard.rogue_not_completed";
                 } else if (rpgData.isCourtMantleAwarded()) {
                     responseDialogue = "tenseicraft.dialogue.elder_wizard.mantle_already_awarded";
                 } else {
-                    if (qData.isQuestActive("court_rogue_mage_hunt")) {
-                        qData.claimReward("court_rogue_mage_hunt", player);
+                    // Solo cobra una: quien ya venció al Desertor en una partida anterior no repite recompensa
+                    if (!qData.claimReward(CourtProgress.Q_ROGUE_HUNT, player)) {
+                        qData.claimReward(CourtProgress.Q_KNIGHT_DUEL, player);
                     }
                     if (qData.isQuestActive(CourtProgress.Q_ERIKA_TRIAL)) {
                         qData.claimReward(CourtProgress.Q_ERIKA_TRIAL, player);

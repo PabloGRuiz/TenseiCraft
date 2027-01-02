@@ -6,11 +6,11 @@
   "pages": [
     {
       "type": "patchouli:text",
-      "text": "La espada entregada por Alice es una hoja inerte. Para despertar su espíritu, debes forjar el $(5)Vínculo Maestro-Arma$(0):$(br2)$(6)Paso 1: Bautismo del Arma$(0)$(br)Lleva la espada a un yunque y dale un nombre propio.$(br2)$(b)Paso 2: Acumular Maná$(0)$(br)Entrena tu atributo de $(5)Espíritu$(0) hasta tener al menos $(l)200 puntos de Maná máximo$(0)."
+      "text": "La espada que entrega Alice aún no tiene nombre. Para forjar el $(5)Vínculo Maestro-Arma$(0):$(br2)$(6)Paso 1: Afinidad$(0)$(br)Derrota enemigos llevándola contigo hasta alcanzar $(l)50 de afinidad$(0)."
     },
     {
       "type": "patchouli:text",
-      "text": "$(d)Paso 3: Canalización$(0)$(br)Empuña la espada nombrada con tu maná completo y canaliza tu poder para sellar el pacto.$(br2)$(a)$(l)Propiedades del Vínculo:$(0)$(br)• La espada se vuelve $(l)indestructible$(0). Al dañarse, no se romperá.$(br)• Se autorrepara gradualmente consumiendo pequeñas dosis de tu maná residual.$(br)• Comienza a acumular afinidad por cada golpe acertado en combate."
+      "text": "$(d)Paso 2: Su nombre$(0)$(br)Cuando la espada te hable, empúñala y pulsa $(l)[Z]$(0) para llamarla por su nombre.$(br2)$(a)$(l)Propiedades del Vínculo:$(0)$(br)• Solo te responde a ti.$(br)• Su afinidad puede seguir creciendo hasta despertar."
     }
   ]
 }
