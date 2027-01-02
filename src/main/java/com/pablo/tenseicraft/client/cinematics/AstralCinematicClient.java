@@ -195,11 +195,16 @@ public class AstralCinematicClient {
         }
     }
 
-    /** Con el diálogo astral abierto se oculta la HUD (salvo títulos y barra de jefe) para que la escena respire. */
+    /** Con un diálogo abierto se oculta la HUD (salvo títulos y barra de jefe) para que la escena respire. */
     @SubscribeEvent
     public static void onRenderGuiLayerPre(RenderGuiLayerEvent.Pre event) {
-        if (!(Minecraft.getInstance().screen instanceof AstralDialogueScreen)) return;
+        var screen = Minecraft.getInstance().screen;
+        boolean npcTalk = screen instanceof com.pablo.tenseicraft.client.gui.NpcDialogueScreen;
+        if (!npcTalk && !(screen instanceof AstralDialogueScreen)
+                && !(screen instanceof com.pablo.tenseicraft.client.gui.DivineLoreDialogueScreen)) return;
         ResourceLocation name = event.getName();
+        // Hablando con un NPC, el chat y los avisos se siguen viendo: ahí salen los cobros y las recompensas
+        if (npcTalk && (name.equals(VanillaGuiLayers.CHAT) || name.equals(VanillaGuiLayers.OVERLAY_MESSAGE))) return;
         if (name.equals(VanillaGuiLayers.TITLE) || name.equals(VanillaGuiLayers.BOSS_OVERLAY)) return;
         event.setCanceled(true);
     }
