@@ -334,7 +334,7 @@ public final class CatacombsManager {
         net.minecraft.world.phys.Vec3 fromPos = player.position();
         player.teleportTo(overworld, x, y, z, Set.of(), yaw, 0.0F);
         player.resetFallDistance();
-        pullCompanions(player, fromLevel, fromPos, 64.0);
+        com.pablo.tenseicraft.party.CompanionTravel.pull(player, fromLevel, fromPos, 64.0);
         player.sendSystemMessage(Component.translatable("tenseicraft.catacombs.exit"));
         overworld.playSound(null, x, y, z, SoundEvents.IRON_DOOR_OPEN, SoundSource.BLOCKS, 0.8F, 0.7F);
     }
@@ -378,44 +378,7 @@ public final class CatacombsManager {
         net.minecraft.world.phys.Vec3 fromPos = player.position();
         player.teleportTo(level, pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5, Set.of(), yaw, 0.0F);
         player.resetFallDistance();
-        pullCompanions(player, fromLevel, fromPos, 48.0);
-    }
-
-    /**
-     * Lleva a los aventureros contratados y compañeros de historia (Kaelen/Erika) en modo seguir
-     * junto con su dueño al entrar, cambiar de piso o salir de las Catacumbas.
-     */
-    private static void pullCompanions(ServerPlayer owner, ServerLevel fromLevel, net.minecraft.world.phys.Vec3 fromPos, double radius) {
-        AABB box = new AABB(fromPos, fromPos).inflate(radius, 24.0, radius);
-        ServerLevel toLevel = owner.serverLevel();
-        net.minecraft.world.phys.Vec3 dest = owner.position();
-        float yaw = owner.getYRot();
-
-        List<com.pablo.tenseicraft.entities.AdventurerNpcEntity> adventurers = fromLevel.getEntitiesOfClass(
-                com.pablo.tenseicraft.entities.AdventurerNpcEntity.class, box,
-                a -> a.isAlive() && a.isHiredBy(owner) && !a.isStaying()
-                        && a.getStance() == com.pablo.tenseicraft.entities.CompanionStance.FOLLOW);
-        for (com.pablo.tenseicraft.entities.AdventurerNpcEntity adv : adventurers) {
-            moveCompanion(adv, toLevel, dest, yaw);
-        }
-
-        List<Mob> storyCompanions = fromLevel.getEntitiesOfClass(Mob.class, box,
-                m -> m.isAlive()
-                        && m instanceof com.pablo.tenseicraft.entities.StoryCompanion sc
-                        && sc.isRecruitedCompanion()
-                        && owner.getUUID().equals(sc.getCompanionOwnerUuid())
-                        && !sc.isDowned());
-        for (Mob comp : storyCompanions) {
-            moveCompanion(comp, toLevel, dest, yaw);
-        }
-    }
-
-    private static void moveCompanion(Mob mob, ServerLevel to, net.minecraft.world.phys.Vec3 dest, float yRot) {
-        mob.stopRiding();
-        mob.getNavigation().stop();
-        mob.setTarget(null);
-        mob.fallDistance = 0.0F;
-        mob.teleportTo(to, dest.x, dest.y, dest.z, Set.of(), yRot, 0.0F);
+        com.pablo.tenseicraft.party.CompanionTravel.pull(player, fromLevel, fromPos, 48.0);
     }
 
     static List<ServerPlayer> playersInside(ServerLevel catacombs, @Nullable ServerPlayer except) {

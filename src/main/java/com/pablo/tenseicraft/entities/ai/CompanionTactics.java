@@ -253,7 +253,7 @@ public final class CompanionTactics {
     public static void tickCompanion(PathfinderMob companion) {
         if (companion.level().isClientSide() || companion.tickCount % 10 != 0) return;
         ServerPlayer owner = ownerOf(companion);
-        if (owner == null) return;
+        if (owner == null || owner.level() != companion.level()) return;
         LivingEntity target = companion.getTarget();
         Order order = orderOf(owner);
 

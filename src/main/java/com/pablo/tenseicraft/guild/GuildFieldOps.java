@@ -192,7 +192,7 @@ public final class GuildFieldOps {
         op.putInt("Y", site.getY());
         op.putInt("Z", site.getZ());
         data.putFieldOp(quest.id(), op);
-        data.setQuestTargetPos(quest.id(), site);
+        data.setQuestTargetPos(quest.id(), site, player.level().dimension());
         data.setPinnedQuestId(quest.id());
 
         int dist = (int) Math.round(Math.hypot(site.getX() - origin.getX(), site.getZ() - origin.getZ()));
@@ -217,7 +217,9 @@ public final class GuildFieldOps {
         link.putUUID(K_LINKED, owner.getUUID());
         link.putString(K_KIND, op.getString(K_KIND));
         md.putFieldOp(questId, link);
-        md.setQuestTargetPos(questId, pos);
+        md.setQuestTargetPos(questId, pos, net.minecraft.resources.ResourceKey.create(
+                net.minecraft.core.registries.Registries.DIMENSION,
+                net.minecraft.resources.ResourceLocation.parse(od.getQuestTargetDimension(questId))));
     }
 
     /** Recompensa única del Gran Encargo, entregada al cobrar el contrato. */

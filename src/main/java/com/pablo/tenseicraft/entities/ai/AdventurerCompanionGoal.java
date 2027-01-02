@@ -121,6 +121,13 @@ public class AdventurerCompanionGoal extends Goal {
     public void tick() {
         if (owner == null) return;
 
+        // Dueño en otro mundo u ocupado con un dios: se queda esperando donde está
+        if (!com.pablo.tenseicraft.party.CompanionTravel.canFollow(npc, owner)) {
+            npc.getNavigation().stop();
+            stopInspection();
+            return;
+        }
+
         double distToOwnerSq = npc.distanceToSqr(owner);
         double distToOwner = Math.sqrt(distToOwnerSq);
 

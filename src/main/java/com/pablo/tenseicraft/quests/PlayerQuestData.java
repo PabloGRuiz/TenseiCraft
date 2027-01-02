@@ -33,6 +33,8 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
     private final Map<String, Integer> activeQuests = new LinkedHashMap<>();
     private final Set<String> claimedQuests = new HashSet<>();
     private final Map<String, net.minecraft.core.BlockPos> questTargetPositions = new LinkedHashMap<>();
+    /** Mundo de cada objetivo; los que no aparecen aquí están en la superficie (overworld). */
+    private final Map<String, String> questTargetDimensions = new java.util.HashMap<>();
     private int guildQuestsCompletedInRank = 0;
     private long guildBoardStartMs = 0L;
     private long guildBoardCycle = 0L;
@@ -280,7 +282,25 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
     public void setQuestTargetPos(String questId, net.minecraft.core.BlockPos pos) {
         if (questId != null && pos != null) {
             questTargetPositions.put(questId, pos.immutable());
+            questTargetDimensions.remove(questId);
         }
+    }
+
+    /** Objetivo en un mundo concreto: fuera de él no se dibuja en el mapa. */
+    public void setQuestTargetPos(String questId, net.minecraft.core.BlockPos pos,
+                                  net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension) {
+        setQuestTargetPos(questId, pos);
+        if (questId != null && pos != null && dimension != net.minecraft.world.level.Level.OVERWORLD) {
+            questTargetDimensions.put(questId, dimension.location().toString());
+        }
+    }
+
+    public String getQuestTargetDimension(String questId) {
+        return questTargetDimensions.getOrDefault(questId, "minecraft:overworld");
+    }
+
+    public boolean isQuestTargetIn(String questId, net.minecraft.world.level.Level level) {
+        return level.dimension().location().toString().equals(getQuestTargetDimension(questId));
     }
 
     public net.minecraft.core.BlockPos getQuestTargetPos(String questId) {
@@ -750,6 +770,8 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
             pTag.putInt("X", entry.getValue().getX());
             pTag.putInt("Y", entry.getValue().getY());
             pTag.putInt("Z", entry.getValue().getZ());
+            String targetDim = questTargetDimensions.get(entry.getKey());
+            if (targetDim != null) pTag.putString("Dim", targetDim);
             targetPosList.add(pTag);
         }
         tag.put("QuestTargetPositions", targetPosList);
@@ -824,6 +846,8 @@ public class PlayerQuestData implements INBTSerializable<CompoundTag> {
                 String id = pTag.getString("Id");
                 questTargetPositions.put(id, new net.minecraft.core.BlockPos(
                         pTag.getInt("X"), pTag.getInt("Y"), pTag.getInt("Z")));
+                if (pTag.contains("Dim")) questTargetDimensions.put(id, pTag.getString("Dim"));
+                else questTargetDimensions.remove(id);
             }
         }
     }

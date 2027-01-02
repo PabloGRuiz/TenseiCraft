@@ -247,6 +247,9 @@ public class AbyssTeleportHelper {
         if (entity instanceof com.pablo.tenseicraft.entities.SpiritualReaperEntity reaper) {
             return owner.getUUID().equals(reaper.getRecruiterUUID()) && !reaper.isWaiting();
         }
+        if (entity instanceof com.pablo.tenseicraft.entities.StoryCompanion) {
+            return owner.getUUID().equals(com.pablo.tenseicraft.party.CompanionTravel.followedOwnerId(entity));
+        }
         return entity instanceof AliceNpcEntity alice && alice.isEscorting(owner);
     }
 
@@ -265,11 +268,7 @@ public class AbyssTeleportHelper {
 
     private static void moveCompanion(Mob companion, ServerLevel to, double x, double y, double z) {
         if (companion instanceof AdventurerNpcEntity adv) adv.setStance(CompanionStance.FOLLOW);
-        companion.stopRiding();
-        companion.getNavigation().stop();
-        companion.setTarget(null);
-        companion.resetFallDistance();
-        companion.teleportTo(to, x, y, z, Set.of(), companion.getYRot(), companion.getXRot());
+        com.pablo.tenseicraft.party.CompanionTravel.move(companion, to, new Vec3(x, y, z), companion.getYRot());
     }
 
     /**

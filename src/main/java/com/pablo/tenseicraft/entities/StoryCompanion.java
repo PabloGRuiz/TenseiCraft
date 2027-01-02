@@ -373,6 +373,11 @@ public interface StoryCompanion {
         if (owner == null || !owner.isAlive() || owner.level() != sl) {
             return;
         }
+        if (com.pablo.tenseicraft.party.CompanionTravel.shouldHold(owner)) {
+            // Favor de un dios: espera aquí a que su compañero de viaje regrese
+            mob.getNavigation().stop();
+            return;
+        }
 
         // Limpiar target si es aliado o murió
         LivingEntity curTarget = mob.getTarget();

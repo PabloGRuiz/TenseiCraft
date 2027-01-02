@@ -177,10 +177,13 @@ public final class ClientWaypointManager {
         List<QuestObjectiveMarker> markers = new ArrayList<>();
         if (player == null) return markers;
 
-        for (ItemStack stack : player.getInventory().items) {
-            extractLetterMarker(stack, markers);
+        // Las cartas se entregan en los pueblos y ciudades de la superficie
+        if (player.level().dimension() == net.minecraft.world.level.Level.OVERWORLD) {
+            for (ItemStack stack : player.getInventory().items) {
+                extractLetterMarker(stack, markers);
+            }
+            extractLetterMarker(player.getOffhandItem(), markers);
         }
-        extractLetterMarker(player.getOffhandItem(), markers);
 
         // Marcadores de misiones especiales con coordenadas guardadas en PlayerQuestData (ej. Aventurero No Muerto)
         PlayerQuestData qData = player.getData(ModAttachments.PLAYER_QUEST_DATA);
@@ -188,6 +191,7 @@ public final class ClientWaypointManager {
             for (var entry : qData.getQuestTargetPositions().entrySet()) {
                 String qId = entry.getKey();
                 BlockPos pos = entry.getValue();
+                if (!qData.isQuestTargetIn(qId, player.level())) continue;
                 if (pos != null && qId.startsWith("gate:")) {
                     String label = net.minecraft.network.chat.Component.translatable("tenseicraft.marker.gate").getString();
                     markers.add(new QuestObjectiveMarker(qId, label, pos.getX(), pos.getY(), pos.getZ(), MapIcons.MarkerKind.GATE, null));

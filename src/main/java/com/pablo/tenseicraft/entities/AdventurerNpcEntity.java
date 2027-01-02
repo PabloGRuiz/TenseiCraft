@@ -811,10 +811,8 @@ public class AdventurerNpcEntity extends PathfinderMob implements RpgCombatDueli
         if (this.level().isClientSide()) {
             return (this.entityData != null) && (this.entityData.get(DATA_IS_HIRED) || this.entityData.get(DATA_IS_ETERNAL));
         }
-        if (this.isEternalComrade) {
-            return this.hiredOwnerUuid != null;
-        }
-        return hiredOwnerUuid != null && this.level().getGameTime() < hireExpiryGameTime;
+        // El vencimiento lo resuelve tick() (renovar o despedirse): si aquí contara la fecha, nunca llegaría a cobrar
+        return hiredOwnerUuid != null;
     }
 
     public boolean isHiredBy(Player player) {

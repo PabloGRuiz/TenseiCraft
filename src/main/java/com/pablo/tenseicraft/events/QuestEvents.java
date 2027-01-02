@@ -192,6 +192,14 @@ public class QuestEvents {
         } else if (victim.getLastAttacker() instanceof ServerPlayer sp) {
             player = sp;
         }
+        // Baja de un compañero NPC: cuenta para las cacerías con objetivo concreto de su dueño
+        boolean companionKill = false;
+        if (player == null && sourceEntity != null) {
+            java.util.UUID ownerId = com.pablo.tenseicraft.party.CompanionTravel.followedOwnerId(sourceEntity);
+            player = ownerId != null && victim.getServer() != null
+                    ? victim.getServer().getPlayerList().getPlayer(ownerId) : null;
+            companionKill = player != null;
+        }
         if (player == null) {
             return;
         }
@@ -250,7 +258,13 @@ public class QuestEvents {
                         && !"alice_cultist_hunt".equals(questId);
                 // El reto de la Ranita Errante cuenta para toda la Party que pelea contra la Rana Sombría
                 boolean isSharedFrogTrial = com.pablo.tenseicraft.quests.ShadowFrogQuests.Q_TRIAL.equals(questId);
-                if (!isDirectKiller && !isGuildSharedQuest && !isSharedFrogTrial) {
+                // Los fugitivos de la Corte son jefes: cuentan para todo el grupo que esté en la pelea
+                boolean isSharedBossHunt = quest.type() == QuestType.KILL_ISB_BOSS
+                        && member.level() == victim.level() && member.distanceToSqr(victim) < 64.0 * 64.0;
+                if (!isDirectKiller && !isGuildSharedQuest && !isSharedFrogTrial && !isSharedBossHunt) {
+                    continue;
+                }
+                if (companionKill && quest.type() != QuestType.KILL_ISB_BOSS && quest.type() != QuestType.KILL_SPECIFIC_MOB) {
                     continue;
                 }
 

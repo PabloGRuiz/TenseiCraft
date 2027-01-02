@@ -9,14 +9,15 @@ import net.minecraft.world.item.ItemStack;
  * de F a A suben de 15 en 15 (F = 15 … A = 90) y, como los rangos posteriores a A son monstruosamente más fuertes,
  * desde ahí cada rango suma 50 (Hazard 140, Calamity 190 … Genesis 390).
  * <p>
- * El iLvl de un jugador es el promedio de sus 4 piezas de armadura y de todas sus ranuras de accesorio (Curios,
- * salvo la del grimorio). Una ranura vacía o una pieza sin reforjar cuenta como 0. Todo lo que mira se sincroniza
+ * El iLvl de un jugador es el promedio de sus 4 piezas de armadura y de sus anillos, collares o amuletos y cinturones.
+ * Una ranura vacía o una pieza sin reforjar cuenta como 0. El escudo solo entra en el promedio si lo lleva puesto, para
+ * no penalizar a quien pelea sin él; los demás espacios (dijes, espalda, manos…) no cuentan. Todo lo que mira se sincroniza
  * con los demás clientes, así que se puede calcular en cualquier lado.
  */
 public final class ItemLevel {
 
-    /** Ranura de Curios del grimorio: no es equipo reforjable. */
-    private static final String SPELLBOOK_SLOT = "spellbook";
+    /** Ranuras de Curios que cuentan: solo las de accesorios que se pueden mejorar. */
+    private static final java.util.Set<String> COUNTED_SLOTS = java.util.Set.of("ring", "necklace", "amulet", "belt");
 
     private ItemLevel() {
     }
@@ -47,13 +48,18 @@ public final class ItemLevel {
         }
         top.theillusivec4.curios.api.CuriosApi.getCuriosInventory(player).ifPresent(inv ->
                 inv.getCurios().forEach((id, handler) -> {
-                    if (SPELLBOOK_SLOT.equals(id)) return;
+                    if (!COUNTED_SLOTS.contains(id)) return;
                     var stacks = handler.getStacks();
                     for (int i = 0; i < stacks.getSlots(); i++) {
                         sum[0] += of(stacks.getStackInSlot(i));
                         slots[0]++;
                     }
                 }));
+        ItemStack offhand = player.getOffhandItem();
+        if (offhand.getItem() instanceof net.minecraft.world.item.ShieldItem) {
+            sum[0] += of(offhand);
+            slots[0]++;
+        }
         return slots[0] == 0 ? 0 : Math.round(sum[0] / (float) slots[0]);
     }
 }

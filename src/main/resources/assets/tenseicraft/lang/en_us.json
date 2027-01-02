@@ -2980,7 +2980,7 @@
   "tenseicraft.guild_exam.intro.header": "⚔ Guild Colosseum — Exam for %s",
   "tenseicraft.guild_exam.intro.rule1": "§7• Beat §e%s round(s)§7 of examiners. You recover some health between rounds.",
   "tenseicraft.guild_exam.intro.rule2": "§7• It's a §esolo§7 fight: your summons don't count. Nobody dies: if you fall, you're knocked out.",
-  "tenseicraft.guild_exam.intro.rule3": "§7• You have §e%s seconds§7. Leaving the Colosseum forfeits the exam.",
+  "tenseicraft.guild_exam.intro.rule3": "§7• You have §e%s seconds§7 per round. Leaving the Colosseum forfeits the exam.",
   "tenseicraft.guild_exam.round": "Round %s/%s",
   "tenseicraft.guild_exam.round_sub": "%s examiner(s) enter the arena",
   "tenseicraft.guild_exam.final_round": "Final round!",
@@ -5948,5 +5948,12 @@
   "tenseicraft.cinematic.defeat.next": "[Space] Continue",
   "tenseicraft.cinematic.defeat.next_group": "[Space] Continue · Ready %s/%s",
   "tenseicraft.cinematic.defeat.skip": "[ESC] Skip the scene",
-  "tenseicraft.cinematic.defeat.skip_voted": "Skip: waiting for the group"
+  "tenseicraft.cinematic.defeat.skip_voted": "Skip: waiting for the group",
+  "tenseicraft.quest.target_in": "Target in: %s",
+  "tenseicraft.dimension.overworld": "Astralis (surface)",
+  "tenseicraft.dimension.the_nether": "the Nether",
+  "tenseicraft.dimension.the_end": "the End",
+  "tenseicraft.dimension.abyss_rift": "the Abyss",
+  "tenseicraft.dimension.catacombs": "the Catacombs",
+  "tenseicraft.dimension.gate_realm": "a gate"
 }

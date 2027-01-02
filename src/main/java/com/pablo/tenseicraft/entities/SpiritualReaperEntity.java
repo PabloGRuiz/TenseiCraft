@@ -482,7 +482,7 @@ public class SpiritualReaperEntity extends PathfinderMob implements RpgCombatDue
         @Nullable
         private ServerPlayer owner() {
             ServerPlayer owner = reaper.getRecruiter();
-            return owner != null && owner.isAlive() && !owner.isSpectator() && owner.level() == reaper.level() ? owner : null;
+            return owner != null && owner.isAlive() && !owner.isSpectator() && com.pablo.tenseicraft.party.CompanionTravel.canFollow(reaper, owner) ? owner : null;
         }
 
         @Override

@@ -166,7 +166,7 @@ public final class StoryWaypointTrailClient {
         String pinned = qd.getPinnedQuestId();
         if (pinned != null && !pinned.isEmpty()) {
             BlockPos pos = qd.getQuestTargetPos(pinned);
-            if (pos != null) {
+            if (pos != null && qd.isQuestTargetIn(pinned, level)) {
                 return Vec3.atCenterOf(pos);
             }
         }

@@ -180,6 +180,17 @@ public class QuestHudClientEvents {
         guiGraphics.fill(x, y, x + width, y + height, 0xCC12141F);
         guiGraphics.renderOutline(x, y, width, height, cat.border);
         guiGraphics.drawString(font, Component.literal(fullText), x + 6, y + 5, cat.color, false);
+
+        // Objetivo en otro mundo: no hay flecha que seguir, así que se dice dónde está
+        if (!isDone && questData.getQuestTargetPos(pinnedId) != null && !questData.isQuestTargetIn(pinnedId, player.level())) {
+            String dim = questData.getQuestTargetDimension(pinnedId);
+            String path = dim.substring(dim.indexOf(':') + 1);
+            Component where = Component.translatable("tenseicraft.quest.target_in",
+                    Component.translatableWithFallback("tenseicraft.dimension." + path, path));
+            int w = font.width(where);
+            guiGraphics.drawString(font, where, guiGraphics.guiWidth() - w - 12, y + height + 2, 0xFFB8C0D0, true);
+            return y + height + 12;
+        }
         return y + height;
     }
 

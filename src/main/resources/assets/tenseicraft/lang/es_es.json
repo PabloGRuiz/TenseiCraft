@@ -2980,7 +2980,7 @@
   "tenseicraft.guild_exam.intro.header": "⚔ Coliseo del Gremio — Examen para %s",
   "tenseicraft.guild_exam.intro.rule1": "§7• Supera §e%s ronda(s)§7 de examinadores. Entre rondas recuperas un poco de vida.",
   "tenseicraft.guild_exam.intro.rule2": "§7• Es un combate §esolo tuyo§7: tus invocaciones no cuentan. Nadie muere: si caes, quedas fuera de combate.",
-  "tenseicraft.guild_exam.intro.rule3": "§7• Tienes §e%s segundos§7. Salir del Coliseo es abandonar el examen.",
+  "tenseicraft.guild_exam.intro.rule3": "§7• Tienes §e%s segundos§7 por ronda. Salir del Coliseo es abandonar el examen.",
   "tenseicraft.guild_exam.round": "Ronda %s/%s",
   "tenseicraft.guild_exam.round_sub": "%s examinador(es) entran a la arena",
   "tenseicraft.guild_exam.final_round": "¡Ronda final!",
@@ -5948,5 +5948,12 @@
   "tenseicraft.cinematic.defeat.next": "[Espacio] Continuar",
   "tenseicraft.cinematic.defeat.next_group": "[Espacio] Continuar · Listos %s/%s",
   "tenseicraft.cinematic.defeat.skip": "[ESC] Saltar la escena",
-  "tenseicraft.cinematic.defeat.skip_voted": "Saltar: falta el resto del grupo"
+  "tenseicraft.cinematic.defeat.skip_voted": "Saltar: falta el resto del grupo",
+  "tenseicraft.quest.target_in": "Objetivo en: %s",
+  "tenseicraft.dimension.overworld": "Astralis (superficie)",
+  "tenseicraft.dimension.the_nether": "el Nether",
+  "tenseicraft.dimension.the_end": "el End",
+  "tenseicraft.dimension.abyss_rift": "el Abismo",
+  "tenseicraft.dimension.catacombs": "las Catacumbas",
+  "tenseicraft.dimension.gate_realm": "un portal"
 }

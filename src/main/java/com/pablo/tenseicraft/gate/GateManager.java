@@ -9,6 +9,7 @@ import com.pablo.tenseicraft.divine.DivinePowers;
 import com.pablo.tenseicraft.economy.TencEconomyHelper;
 import com.pablo.tenseicraft.entities.AdventurerNpcEntity;
 import com.pablo.tenseicraft.entities.ai.CompanionTactics;
+import com.pablo.tenseicraft.party.CompanionTravel;
 import com.pablo.tenseicraft.skills.SendaEffects;
 import com.pablo.tenseicraft.entities.ModEntities;
 import com.pablo.tenseicraft.guild.GuildRanking;
@@ -349,7 +350,7 @@ public final class GateManager {
             p.playNotifySound(SoundEvents.ELDER_GUARDIAN_CURSE, SoundSource.AMBIENT, 0.5F, 1.4F);
             PlayerQuestData qd = p.getData(ModAttachments.PLAYER_QUEST_DATA);
             if (qd != null) {
-                qd.setQuestTargetPos(g.markerKey(), pos);
+                qd.setQuestTargetPos(g.markerKey(), pos, g.dim);
                 ModNetworking.syncQuestsToPlayer(p);
             }
         }
@@ -366,7 +367,7 @@ public final class GateManager {
         for (ServerPlayer p : partyOf(owner)) {
             PlayerQuestData qd = p.getData(ModAttachments.PLAYER_QUEST_DATA);
             if (qd == null || !qd.isQuestActive(quest.id())) continue;
-            qd.setQuestTargetPos(quest.id(), pos);
+            qd.setQuestTargetPos(quest.id(), pos, g.dim);
             ModNetworking.syncQuestsToPlayer(p);
             p.sendSystemMessage(Component.translatable("tenseicraft.gate.contract_spawn", rankComp(g), themeComp(g),
                     pos.getX(), pos.getY(), pos.getZ(), (int) (CONTRACT_LIFE / 1200L)).withStyle(ChatFormatting.GOLD));
@@ -457,7 +458,7 @@ public final class GateManager {
         ServerLevel origin = player.serverLevel();
         Vec3 from = player.position();
         if (!enterOne(player, g)) return;
-        pullCompanions(player, origin, from, PARTY_PULL_RADIUS);
+        CompanionTravel.pull(player, origin, from, PARTY_PULL_RADIUS);
         for (ServerPlayer mate : partyOf(player)) {
             if (mate == player || !mate.isAlive() || mate.isSpectator()) continue;
             if (mate.serverLevel() != origin || mate.position().distanceTo(from) > PARTY_PULL_RADIUS) continue;
@@ -465,44 +466,29 @@ public final class GateManager {
             if (enterOne(mate, g)) {
                 mate.sendSystemMessage(Component.translatable("tenseicraft.gate.party_pulled", player.getDisplayName())
                         .withStyle(ChatFormatting.LIGHT_PURPLE));
-                pullCompanions(mate, origin, mateFrom, PARTY_PULL_RADIUS);
+                CompanionTravel.pull(mate, origin, mateFrom, PARTY_PULL_RADIUS);
             }
         }
     }
 
-    /**
-     * Lleva a los aventureros contratados por {@code owner} (en modo seguir) desde {@code fromLevel}
-     * hasta la posición actual del dueño, aunque sea en otra dimensión.
-     */
-    private static void pullCompanions(ServerPlayer owner, ServerLevel fromLevel, Vec3 fromPos, double radius) {
-        AABB box = new AABB(fromPos, fromPos).inflate(radius, 24.0, radius);
-        List<AdventurerNpcEntity> list = fromLevel.getEntitiesOfClass(AdventurerNpcEntity.class, box,
-                a -> a.isAlive() && a.isHiredBy(owner) && !a.isStaying()
-                        && a.getStance() == com.pablo.tenseicraft.entities.CompanionStance.FOLLOW);
-        for (AdventurerNpcEntity adv : list) {
-            moveCompanion(adv, owner.serverLevel(), owner.position(), owner.getYRot());
-        }
-    }
-
-    private static void moveCompanion(AdventurerNpcEntity adv, ServerLevel to, Vec3 dest, float yRot) {
-        adv.stopRiding();
-        adv.getNavigation().stop();
-        adv.setTarget(null);
-        adv.fallDistance = 0.0F;
-        adv.teleportTo(to, dest.x, dest.y, dest.z, Set.of(), yRot, 0.0F);
+    /** Dueño de un compañero, lo esté siguiendo o esperando; null si no es un compañero. */
+    @Nullable
+    private static java.util.UUID ownerOfAny(Entity e) {
+        if (e instanceof AdventurerNpcEntity adv && adv.isHired()) return adv.getHiringPlayerUUID();
+        if (e instanceof com.pablo.tenseicraft.entities.SpiritualReaperEntity r && r.isRecruited()) return r.getRecruiterUUID();
+        return e instanceof com.pablo.tenseicraft.entities.StoryCompanion sc ? sc.getCompanionOwnerUuid() : null;
     }
 
     /** Al cerrarse una instancia, los contratados que sigan dentro vuelven con su dueño (o al portal). */
-    private static void rescueCompanion(MinecraftServer server, AdventurerNpcEntity adv, Gate g) {
-        java.util.UUID ownerId = adv.getHiringPlayerUUID();
-        ServerPlayer owner = ownerId != null ? server.getPlayerList().getPlayer(ownerId) : null;
+    private static void rescueCompanion(MinecraftServer server, Mob adv, java.util.UUID ownerId, Gate g) {
+        ServerPlayer owner = server.getPlayerList().getPlayer(ownerId);
         if (owner != null && !ModDimensions.GATE_REALM_LEVEL.equals(owner.level().dimension())) {
-            moveCompanion(adv, owner.serverLevel(), owner.position(), owner.getYRot());
+            CompanionTravel.move(adv, owner.serverLevel(), owner.position(), owner.getYRot());
             return;
         }
         ServerLevel world = server.getLevel(g.dim);
         if (world != null) {
-            moveCompanion(adv, world, g.pos.add(1.5, 0.0, 1.5), 0.0F);
+            CompanionTravel.move(adv, world, g.pos.add(1.5, 0.0, 1.5), 0.0F);
         } else {
             adv.discard();
         }
@@ -568,7 +554,7 @@ public final class GateManager {
         Vec3 fromPos = player.position();
         sendBack(player, ret);
         if (fromLevel != player.serverLevel()) {
-            pullCompanions(player, fromLevel, fromPos, 96.0);
+            CompanionTravel.pull(player, fromLevel, fromPos, 96.0);
         }
     }
 
@@ -1535,8 +1521,9 @@ public final class GateManager {
             }
             if (g.inst.bar != null) g.inst.bar.removeAllPlayers();
             for (Entity e : realm.getEntities((Entity) null, g.inst.bounds(), e -> !(e instanceof Player))) {
-                if (e instanceof AdventurerNpcEntity adv && adv.isHired()) {
-                    rescueCompanion(server, adv, g);
+                java.util.UUID ownerId = ownerOfAny(e);
+                if (ownerId != null && e instanceof Mob mob) {
+                    rescueCompanion(server, mob, ownerId, g);
                     continue;
                 }
                 e.discard();

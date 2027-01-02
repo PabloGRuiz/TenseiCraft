@@ -27,7 +27,7 @@ public class CompanionDefendOwnerGoal extends TargetGoal {
         }
 
         Player owner = npc.getHiringPlayer();
-        if (owner == null) {
+        if (owner == null || owner.level() != npc.level()) {
             return false;
         }
 

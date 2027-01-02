@@ -120,7 +120,7 @@ public final class SkillHudClientEvents {
         String pinned = quests.getPinnedQuestId();
         if (pinned == null || pinned.isEmpty()) return;
         BlockPos target = quests.getQuestTargetPos(pinned);
-        if (target == null || !player.level().dimension().equals(net.minecraft.world.level.Level.OVERWORLD)) return;
+        if (target == null || !quests.isQuestTargetIn(pinned, player.level())) return;
         float angle = relativeAngle(player, target.getX() + 0.5, target.getZ() + 0.5);
         String text = arrowFor(angle);
         if (tracking >= 2) {
