@@ -28,6 +28,10 @@ public enum SkillNode {
     FIRM_GUARD("firm_guard", SkillBranch.COMBAT, 3, Unlock.DEED, "blocked_damage", 500, new int[]{0, 0, 0}, 1, 0, null, 0, Items.IRON_CHESTPLATE),
     STREAK("streak", SkillBranch.COMBAT, 3, Unlock.DEED, "streak_record", 10, new int[]{0, 3, 3}, 1, 1, null, 0, Items.BLAZE_POWDER),
     CHARGED_STRIKE("charged_strike", SkillBranch.COMBAT, 3, Unlock.NPC, null, 0, new int[]{1, 3, 5}, 2, 0, null, 0, Items.MACE),
+    QUICK_HANDS("quick_hands", SkillBranch.COMBAT, 3, Unlock.DEED, "melee_hits", 300, new int[]{0, 0, 3}, 2, 1, null, 0, Items.GOLDEN_SWORD),
+    STEADY_AIM("steady_aim", SkillBranch.COMBAT, 3, Unlock.DEED, "arrow_hits", 100, new int[]{0, 0, 3}, 0, 2, null, 0, Items.SPECTRAL_ARROW),
+    TOUGH_SKIN("tough_skin", SkillBranch.COMBAT, 3, Unlock.DEED, "damage_taken", 1000, new int[]{0, 2, 4}, 3, 0, null, 0, Items.ARMADILLO_SCUTE),
+    LAST_BREATH("last_breath", SkillBranch.COMBAT, 3, Unlock.DEED, "near_death", 10, new int[]{0, 2, 4}, 3, 1, null, 0, Items.GOLDEN_APPLE),
     MASTERY_CRIT("mastery_crit", SkillBranch.COMBAT, MasteryPerk.MAX_RANK, Unlock.MASTERY, null, 0, null, 1, 2, null, 0, Items.NETHERITE_SWORD),
 
     // ----- Percepción -----
@@ -36,6 +40,8 @@ public enum SkillNode {
     SILENT_STEP("silent_step", SkillBranch.PERCEPTION, 3, Unlock.DEED, "crouch_blocks", 500, new int[]{0, 0, 0}, 1, 0, null, 0, Items.ECHO_SHARD),
     LOOTER_EYE("looter_eye", SkillBranch.PERCEPTION, 3, Unlock.DEED, "loot_chests", 20, new int[]{0, 0, 4}, 1, 1, null, 0, Items.CHEST),
     DANGER_SENSE("danger_sense", SkillBranch.PERCEPTION, 2, Unlock.DEED, "back_hits", 20, new int[]{0, 0}, 2, 0, null, 0, Items.BELL),
+    UNASSUMING("unassuming", SkillBranch.PERCEPTION, 3, Unlock.DEED, "crouch_blocks", 1000, new int[]{0, 2, 4}, 2, 1, null, 0, Items.CARVED_PUMPKIN),
+    CALM_MIND("calm_mind", SkillBranch.PERCEPTION, 3, Unlock.DEED, "spells_cast", 100, new int[]{0, 0, 3}, 2, 2, null, 0, Items.ENCHANTED_BOOK),
     MASTERY_MANA("mastery_mana", SkillBranch.PERCEPTION, MasteryPerk.MAX_RANK, Unlock.MASTERY, null, 0, null, 1, 2, null, 0, Items.AMETHYST_SHARD),
 
     // ----- Senda del Sanador -----

@@ -64,6 +64,7 @@ public final class SkillTree {
         PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
         if (data == null || !isToggleablePassive(node) || rawLevel(data, node) <= 0) return false;
         boolean nowDisabled = data.getSkillTree().toggleDisabled(node.getId());
+        com.pablo.tenseicraft.events.ModAttributesHandler.updatePlayerAttributes(player);
         ModNetworking.syncToPlayer(player);
         player.serverLevel().playSound(null, player.getX(), player.getY(), player.getZ(),
                 SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.PLAYERS, 0.5F, nowDisabled ? 0.8F : 1.25F);
@@ -315,6 +316,7 @@ public final class SkillTree {
         } else {
             data.getSkillTree().setLevel(node.getId(), next);
         }
+        com.pablo.tenseicraft.events.ModAttributesHandler.updatePlayerAttributes(player);
         ModNetworking.syncToPlayer(player);
         if (node.getSenda() != null) {
             refreshSpellWheel(player);
@@ -336,6 +338,7 @@ public final class SkillTree {
             if (!node.isMastery()) tree.setLevel(node.getId(), 0);
         }
         tree.setRespecCount(tree.getRespecCount() + 1);
+        com.pablo.tenseicraft.events.ModAttributesHandler.updatePlayerAttributes(player);
         ModNetworking.syncToPlayer(player);
         refreshSpellWheel(player);
     }
@@ -407,6 +410,7 @@ public final class SkillTree {
         PlayerRpgData data = player.getData(ModAttachments.PLAYER_RPG_DATA);
         if (data == null || isUnlocked(data, node)) return false;
         data.getSkillTree().addUnlockedFlag(node.getId());
+        com.pablo.tenseicraft.events.ModAttributesHandler.updatePlayerAttributes(player);
         ModNetworking.syncToPlayer(player);
         WorldVoice.announce(player, "habilidad_desbloqueada",
                 Component.translatable("tenseicraft.skilltree.voice_unlocked", node.getName()));

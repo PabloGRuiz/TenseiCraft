@@ -365,8 +365,9 @@ public final class SkillEffects {
             }
         }
 
-        // Hazaña de Paso silencioso: bloques recorridos agachado (estadística de Minecraft)
-        if (now % 100 == 0 && !SkillTree.isUnlocked(data, SkillNode.SILENT_STEP)) {
+        // Hazañas de Paso silencioso y Aspecto poco amenazante: bloques recorridos agachado (estadística de Minecraft)
+        if (now % 100 == 0 && (!SkillTree.isUnlocked(data, SkillNode.SILENT_STEP)
+                || !SkillTree.isUnlocked(data, SkillNode.UNASSUMING))) {
             int cm = player.getStats().getValue(Stats.CUSTOM.get(Stats.CROUCH_ONE_CM));
             SkillTree.setDeed(player, "crouch_blocks", cm / 100);
         }

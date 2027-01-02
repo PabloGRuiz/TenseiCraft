@@ -42,6 +42,7 @@ public final class ArmorResistance {
 
     /** Reducción total aplicada al jugador, ya con el tope. */
     public static float total(Player player) {
-        return Math.min(MAX_TOTAL, ofArmor(player));
+        return Math.min(MAX_TOTAL, ofArmor(player) + com.pablo.tenseicraft.skills.PassiveSkillEffects.damageReduction(
+                player.getData(com.pablo.tenseicraft.data.ModAttachments.PLAYER_RPG_DATA)));
     }
 }

@@ -30,6 +30,7 @@ public class ModAttributesHandler {
     private static final ResourceLocation MOD_FORT_DAMAGE = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "stat_fortitude_damage");
     private static final ResourceLocation MOD_SPIRIT_SWORD_DAMAGE = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "stat_spirit_sword_damage");
 
+    private static final ResourceLocation MOD_QUICK_HANDS = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "skill_quick_hands");
     private static final ResourceLocation MOD_DEX_ATTACK_SPEED = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "stat_dexterity_attack_speed");
     private static final ResourceLocation MOD_DEX_SPEED = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "stat_dexterity_movement_speed");
     private static final ResourceLocation MOD_DEX_JUMP = ResourceLocation.fromNamespaceAndPath(TenseiCraftMod.MOD_ID, "stat_dexterity_jump");
@@ -145,6 +146,8 @@ public class ModAttributesHandler {
 
         // 2. DEXTERITY (Attack Speed, Movement Speed, Jump Strength, Safe Fall Distance - estándar = 0% en Destreza 5)
         applyModifier(player, Attributes.ATTACK_SPEED, MOD_DEX_ATTACK_SPEED, attackSpeedDelta * 0.025 * atkSpeedRatio, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
+        applyModifier(player, Attributes.ATTACK_SPEED, MOD_QUICK_HANDS,
+                com.pablo.tenseicraft.skills.PassiveSkillEffects.attackSpeedBonus(data) * atkSpeedRatio, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
         applyModifier(player, Attributes.MOVEMENT_SPEED, MOD_DEX_SPEED, mobilityDelta * 0.012 * moveRatio, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
         applyModifier(player, Attributes.JUMP_STRENGTH, MOD_DEX_JUMP, mobilityDelta * 0.01 * jumpRatio, AttributeModifier.Operation.ADD_MULTIPLIED_BASE);
         applyModifier(player, Attributes.SAFE_FALL_DISTANCE, MOD_DEX_FALL, Math.max(0.0, mobilityDelta * 0.4 * jumpRatio), AttributeModifier.Operation.ADD_VALUE);
@@ -172,7 +175,7 @@ public class ModAttributesHandler {
                     data.getChannelMagicTier(),
                     surge,
                     magicRelationSpellPower,
-                    data.getDexterityCastTimeReduction(player),
+                    data.getDexterityCastTimeReduction(player) + com.pablo.tenseicraft.skills.PassiveSkillEffects.castTimeReduction(data),
                     data.getDexterityCooldownReduction(player)
             );
             // Maestría: +1 % maná máximo / +1 % regeneración de maná por rango
